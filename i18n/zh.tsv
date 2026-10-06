@@ -1,0 +1,2252 @@
+File	文件
+Edit	编辑
+View	查看
+Run	运行
+Terminal	终端
+Help	帮助
+Go to File...	转到文件...
+Open File...	打开文件...
+Open Folder...	打开文件夹...
+Open Folder in WSL...	在 WSL 中打开文件夹...
+No WSL distro found.	未找到 WSL 发行版。
+Open this folder	打开此文件夹
+Open {path}	打开 {path}
+WSL	WSL
+Read WSL folders through a helper in the distro	通过发行版内的辅助程序读取 WSL 文件夹
+Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is Tavryne Code itself, built for Linux, taken from this build's release and installed once in ~/.tavrynecode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	更快：辅助程序直接读取发行版自己的磁盘，而不是 Windows 的 9p 共享。它就是为 Linux 构建的 Tavryne Code 本身，取自本次构建的发布版本，只需安装一次到 ~/.tavrynecode/helper。关闭：通过 \\\\wsl.localhost 读取文件夹，能用但更慢。
+WSL is only available on Windows.	WSL 仅在 Windows 上可用。
+Windows	Windows
+How Tavryne Code shows up in Windows Explorer.	Tavryne Code 在 Windows 资源管理器中的显示方式。
+Open with Tavryne Code	用 Tavryne Code 打开
+Adds "Open with Tavryne Code" to the right-click menu of files and folders, and Tavryne Code to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in Tavryne Code on a double-click. For the rest, Windows asks you: pick Tavryne Code once in Open with, tick Always, or set it in Default apps. A file opened this way joins the Tavryne Code window that is already open.	将“用 Tavryne Code 打开”添加到文件和文件夹的右键菜单，并将 Tavryne Code 添加到代码和文本文件（.js、.ts、.json、.html、.css、.py 等）的“打开方式”中。尚无关联应用的类型的文件双击时会用 Tavryne Code 打开。其余文件由 Windows 询问你：在“打开方式”中选择一次 Tavryne Code 并勾选“始终”，或在“默认应用”中设置。这样打开的文件会加入已打开的 Tavryne Code 窗口。
+Default apps…	默认应用…
+Tavryne Code is in Explorer's right-click menu and in Open with	Tavryne Code 已出现在资源管理器的右键菜单和“打开方式”中
+Removed Tavryne Code from Explorer's right-click menu and Open with	已从资源管理器的右键菜单和“打开方式”中移除 Tavryne Code
+Could not change the Explorer entries: {0}	无法更改资源管理器条目：{0}
+Couldn't reach {name}.	无法连接 {name}。
+New File...	新建文件...
+New Folder...	新建文件夹...
+Save	保存
+Save All	全部保存
+Settings	设置
+Close Editor	关闭编辑器
+Exit	退出
+Undo	撤销
+Redo	重做
+Cut	剪切
+Copy	复制
+Paste	粘贴
+Find	查找
+Find in Files	在文件中查找
+Explorer	资源管理器
+Search	搜索
+Source Control	源代码管理
+AI Agent	AI 智能体
+Toggle Sidebar	切换侧边栏
+Toggle Panel	切换面板
+Output	输出
+Run File	运行文件
+Stop	停止
+Live Preview	实时预览
+Toggle Terminal	切换终端
+Next Color Theme	下一个颜色主题
+About Tavryne Code	关于 Tavryne Code
+Tavryne Code	Tavryne Code
+Search files in {f}	在 {f} 中搜索文件
+Go to File (Ctrl+P)	转到文件 (Ctrl+P)
+EXPLORER	资源管理器
+SEARCH	搜索
+RUN	运行
+SOURCE CONTROL	源代码管理
+WORKSPACE	工作区
+New File	新建文件
+New Folder	新建文件夹
+Refresh	刷新
+You have not yet opened a folder.	你还没有打开文件夹。
+Open folder	打开文件夹
+Open file	打开文件
+Run {f}	运行 {f}
+Open a file to run it.	打开一个文件以运行。
+Searching…	正在搜索…
+{0}{1} results in {2} files	在 {2} 个文件中找到 {0}{1} 个结果
+Match Case	区分大小写
+Match Whole Word	全字匹配
+Rename...	重命名...
+Delete	删除
+Copy Path	复制路径
+Reveal in File Explorer	在文件资源管理器中显示
+Create	创建
+File name	文件名
+Folder name	文件夹名
+Delete {name}?	删除 {name}？
+Cancel	取消
+"{name}" is not a valid name	“{name}”不是有效的名称
+Open Folder	打开文件夹
+Remove Folder from Workspace	从工作区移除文件夹
+Added {n} to the workspace	已将 {n} 添加到工作区
+1 folder	1 个文件夹
+{n} folders	{n} 个文件夹
+Removed {name} from the workspace	已将 {name} 从工作区移除
+Drop folders to open them, or files to edit them	拖入文件夹以打开，或拖入文件以编辑
+Keep {current} open and add {what} next to it, or close {current} and work in {what}.	保持 {current} 打开并在旁边打开 {what}，或者关闭 {current} 并在 {what} 中工作。
+Keep {current} open and add them next to it, or close {current} and work in them.	保持 {current} 打开并在旁边打开这些文件夹，或者关闭 {current} 并在其中工作。
+Open {what}	打开 {what}
+Add to workspace	添加到工作区
+Switch to it	切换到它
+Saved {0}	已保存 {0}
+Save failed: {e}	保存失败：{e}
+Large file: syntax colors are off	大文件：语法高亮已关闭
+{0} is too large to open ({1} MB).	{0} 过大，无法打开（{1} MB）。
+Ln {0}, Col {1}	行 {0}，列 {1}
+Running	正在运行
+A native code editor that runs as one process.	以单进程运行的原生代码编辑器。
+Find in files	在文件中查找
+Toggle terminal	切换终端
+Run file	运行文件
+OpenCode	OpenCode
+Next color theme	下一个颜色主题
+Word document	Word 文档
+the document's text	文档文本
+Spreadsheet	电子表格
+every sheet as tab-separated rows	每个工作表按制表符分隔的行显示
+Slides	幻灯片
+the text of each slide	每张幻灯片的文本
+{label} · {size} · showing {what}, read only	{label} · {size} · 正在显示{what}，只读
+{label} · {size} · couldn't read it ({e}), showing the bytes	{label} · {size} · 无法读取（{e}），改为显示原始字节
+, first {0} shown	，仅显示前 {0}
+{what} · {size}{more} · hex view, read only	{what} · {size}{more} · 十六进制视图，只读
+.{e} binary file	.{e} 二进制文件
+Hex	十六进制
+Archive	压缩包
+ZIP archive · {size} · {files} files, {0} unpacked · size, space saved, path	ZIP 压缩包 · {size} · {files} 个文件，解压后 {0} · 大小、节省空间、路径
+{pages} pages · 	{pages} 页 · 
+1 page · 	1 页 · 
+PDF · {pages_s}{size} · showing its text, read only	PDF · {pages_s}{size} · 正在显示文本，只读
+PDF · {pages_s}{size} · no readable text (scanned or custom fonts), showing the bytes	PDF · {pages_s}{size} · 没有可读文本（扫描件或自定义字体），改为显示原始字节
+SQLite database · {size} · {tables} tables with their SQL and row counts, read only	SQLite 数据库 · {size} · {tables} 个表及其 SQL 和行数，只读
+TERMINAL	终端
+OUTPUT	输出
+Type a command, then press Enter	输入命令，然后按 Enter
+Type a command	输入命令
+Running. Type here if the program asks for something	正在运行。如果程序要求输入，请在此输入
+Type a command after the ❯ and press Enter to run it.	在 ❯ 后输入命令，然后按 Enter 运行。
+For example:  dir  lists the files here,  cd folder  goes into a folder,  py app.py  runs a Python file.	例如：dir 列出这里的文件，cd folder 进入文件夹，py app.py 运行 Python 文件。
+↑ ↓ history  ·  Tab completes names  ·  Ctrl+C stops  ·  typos like  pip i  are fixed for you	↑ ↓ 历史记录  ·  Tab 补全名称  ·  Ctrl+C 停止  ·  像 pip i 这样的拼写错误会自动修正
+{shown}, line {line}	{shown}，第 {line} 行
+No folder named '{arg}' here.	这里没有名为“{arg}”的文件夹。
+{0}   … {more} more	{0}   … 还有 {more} 个
+Open a file to run it	打开一个文件以运行
+Don't know how to run {0}	不知道该怎样运行 {0}
+Don't know how to run {0} in WSL	不知道该怎样在 WSL 中运行 {0}
+A worktree inside a WSL folder isn't supported yet.	暂不支持在 WSL 文件夹中使用工作树。
+Couldn't start '{program}': {e}	无法启动“{program}”：{e}
+Failed (exit code {c})	失败（退出码 {c}）
+{0} doesn't exist	{0} 不存在
+The terminal is busy: the fix is in the prompt, press Enter when it's free	终端正忙：修正内容已在提示符中，空闲时按 Enter
+↳ auto-corrected	↳ 已自动修正
+in {0}	耗时 {0}
+Fix	修复
+Open a folder or an HTML file to preview it	打开文件夹或 HTML 文件以预览
+Preview server failed: {e}	预览服务器失败：{e}
+WebView2 is not available: {e}	WebView2 不可用：{e}
+HTML preview runs a WebView	HTML 预览使用 WebView
+This preview opens a WebView (WebView2), not Tavryne Code's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	此预览会打开 WebView (WebView2)，而不是 Tavryne Code 的原生 Rust 界面。页面在系统的网页视图中运行，因此不属于原生编辑器。
+Do not show again	不再显示
+Continue	继续
+Live Preview: {url} (reloads on save)	实时预览：{url}（保存时重新加载）
+Type part of a file name	输入文件名的一部分
+No file matches. Try fewer letters.	没有匹配的文件。请少输入几个字母。
+Message (Enter to commit)	提交信息（按 Enter 提交）
+Source Control is busy, try again in a moment	源代码管理正忙，请稍后再试
+Synced with the remote	已与远程同步
+Open a folder to use Source Control.	打开文件夹以使用源代码管理。
+This folder is not a Git repository.	此文件夹不是 Git 仓库。
+Initialize Repository	初始化仓库
+Git repository created	Git 仓库已创建
+Commit & Push	提交并推送
+Commit & Sync	提交并同步
+Commit (Amend)	提交（修订）
+Open	打开
+Show changes	显示更改
+Discard?	放弃更改？
+Discard changes (click twice)	放弃更改（点击两次）
+Show staged changes	显示已暂存的更改
+Unstage All	全部取消暂存
+Stage All	全部暂存
+No changes. The working tree matches the last commit.	没有更改。工作树与上次提交一致。
+Branch published	分支已发布
+Create a pull request on GitHub (gh pr create --fill)	在 GitHub 上创建拉取请求 (gh pr create --fill)
+gh workflow run on the current branch (needs workflow_dispatch)	在当前分支运行 gh workflow run（需要 workflow_dispatch）
+Pull	拉取
+Push	推送
+Sync (Pull, then Push)	同步（先拉取，再推送）
+Fetch	获取
+Stage All Changes	暂存所有更改
+Unstage All Changes	取消暂存所有更改
+Create Pull Request	创建拉取请求
+Open Repository on GitHub	在 GitHub 上打开仓库
+Pulled	已拉取
+Pushed	已推送
+Fetched	已获取
+Appearance	外观
+Color theme. Ctrl+K Ctrl+T switches to the next one from anywhere.	颜色主题。在任何地方按 Ctrl+K Ctrl+T 可切换到下一个。
+Color theme: {name}	颜色主题：{name}
+Language	语言
+Menus, panels and messages. Automatic follows Windows.	菜单、面板和消息。自动会跟随 Windows。
+Automatic	自动
+Interface size	界面大小
+Menus, tabs, the explorer, panels and icons. The editor font has its own size below.	菜单、标签页、资源管理器、面板和图标。编辑器字体在下方单独设置大小。
+Background image	背景图片
+A picture of your own behind the panels. Stays on your PC. Current: {0}	面板后面显示你自己的图片。图片只保存在你的电脑上。当前：{0}
+Background visibility	背景可见度
+Strong: the picture shows clearly. Over very bright pictures, dim text (line numbers, hints) can drop below comfortable contrast.	强：图片清晰可见。在非常亮的图片上，较暗的文字（行号、提示）可能对比度不足。
+How much of the picture shows through the panels. The code side of the editor always gets less of it than the right edge.	图片透过面板显示的程度。编辑器代码区域的显示程度始终低于右侧边缘。
+{0} is not an image Tavryne Code can show (PNG, JPEG, WebP, GIF or BMP).	{0} 不是 Tavryne Code 能显示的图片（PNG、JPEG、WebP、GIF 或 BMP）。
+{0} was not found. Choose another image or remove it.	未找到 {0}。请选择其他图片或将其移除。
+Background image set	背景图片已设置
+Background image removed	背景图片已移除
+Change image…	更换图片…
+Choose image…	选择图片…
+Remove	移除
+Close	关闭
+On	开
+Off	关
+Active	当前使用
+Editor	编辑器
+Font size	字体大小
+Font size of the editor and terminal, in pixels.	编辑器和终端的字体大小，单位为像素。
+Tab size	制表符宽度
+Spaces per indentation level (applies to newly opened files).	每个缩进级别的空格数（仅应用于新打开的文件）。
+Word wrap	自动换行
+Wrap long lines at the edge of the editor.	在编辑器边缘自动换行长行。
+Whitespace dots	空白点
+Show each space as a faint dot, next to the guide lines that mark how far each block reaches.	将每个空格显示为淡色圆点，旁边还有标出每个代码块延伸范围的对齐线。
+Auto save	自动保存
+Save a file shortly after you stop typing.	停止输入后稍等片刻自动保存文件。
+AI agents and GitHub	AI 智能体与 GitHub
+AI agent: turn off when idle	AI 智能体：空闲时关闭
+After 10 idle minutes the agent process stops and frees its memory (OpenCode uses several hundred MB). Your next message starts it again and continues the same chat.	空闲 10 分钟后，智能体进程会停止并释放内存（OpenCode 会占用几百 MB）。你的下一条消息会重新启动它并继续同一对话。
+Agent panel on the right	智能体面板放在右侧
+Agent panel	智能体面板
+Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.	将智能体聊天停靠在编辑器旁边，而不是侧边栏中。其标题栏中的箭头按钮也有同样作用。
+GitHub	GitHub
+Sign in so gh, git and OpenCode inside Tavryne Code can use your account (GH_TOKEN).	登录，让 Tavryne Code 内的 gh、git 和 OpenCode 可以使用你的账号（GH_TOKEN）。
+Stored in {0}	存储在 {0}
+Signed in to GitHub	已登录 GitHub
+Sign out	退出登录
+Sign in with token	使用令牌登录
+Use GitHub CLI login	使用 GitHub CLI 登录
+Personal access token	个人访问令牌
+Ask {name}…	询问 {name}…
+Choose the agent	选择智能体
+No saved chats yet. Chats are saved after each answer.	还没有保存的聊天。每次回答后会自动保存聊天。
+Delete this chat	删除此聊天
+New chat	新建聊天
+Selection · line {a}	选区 · 第 {a} 行
+Selection · lines {a}-{b}	选区 · 第 {a}-{b} 行
+Last failed command	上次失败的命令
+Terminal output	终端输出
+Workspace	工作区
+No file is open: the code was copied instead	没有打开的文件：已改为复制代码
+Resume this session here	在此处继续此会话
+No command matches	没有匹配的命令
+No file matches	没有匹配的文件
+↑↓ choose · Tab or Enter adds · Esc closes	↑↓ 选择 · Tab 或 Enter 添加 · Esc 关闭
+Use OpenCode	使用 OpenCode
+Insert at the cursor in the open file (replaces the selection)	插入到已打开文件的光标处（替换选区）
+Thinking	思考中
+Keep all	全部保留
+Keep	保留
+Send now	立即发送
+Stop the current answer and send this now (the agent keeps the context)	停止当前回答并立即发送（智能体会保留上下文）
+Remove from the queue	从队列中移除
+Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	附加文件：图片、PDF、Word、Excel、PowerPoint、代码…（或拖入 / 粘贴）
+Mention a file in the project	提及项目中的文件
+Stop the answer	停止回答
+Tavryne Code is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	Tavryne Code 基于 GPL-3.0 许可证开源（预发布版）。已可用于日常使用，并会在 GitHub 上定期更新。
+A Jashan Singla project. Copyright (C) 2026 Jashan Singla and contributors.	Jashan Singla 项目。版权所有 (C) 2026 Jashan Singla 及贡献者。
+Open the repository	打开仓库
+Report a problem	报告问题
+What changed	更新内容
+Check for Updates	检查更新
+Tavryne Code {0} (copied)	Tavryne Code {0}（已复制）
+Tavryne Code {0} · Click to view changelog	Tavryne Code {0} · 点击查看更新日志
+Show all releases	显示所有版本
+Updates	更新
+Check for new builds	检查新构建
+Tavryne Code asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	Tavryne Code 在启动时以及之后每 6 小时向 github.com 询问版本列表。不会发送任何关于你、这台电脑或你的文件的信息。当前版本为 {0}。
+Check now	立即检查
+Checking for a new build…	正在检查新构建…
+{0} is available	{0} 已可用
+You have the newest build ({0})	你已使用最新构建（{0}）
+Could not check for updates: {0}	无法检查更新：{0}
+Installed, but Tavryne Code could not restart ({0}). Open it again.	已安装，但 Tavryne Code 无法重新启动（{0}）。请手动再次打开。
+Installing…	正在安装…
+The update did not finish	更新未完成
+Later	稍后
+{0} of {1} MB	{0} / {1} MB
+Tavryne Code restarts on its own in a moment. Your open files and folders come back.	Tavryne Code 稍后会自动重启。已打开的文件和文件夹会恢复。
+Try again	重试
+Update and restart	更新并重启
+What's new	新功能
+AI agent	AI 智能体
+Commit message	提交信息
+Agent	智能体
+Open or close the AI agent (Ctrl+L)	打开或关闭 AI 智能体 (Ctrl+L)
+Remove Git from This Folder…	从此文件夹移除 Git…
+Removing Git…	正在移除 Git…
+Git removed from {0}. The .git folder is in the Recycle Bin.	已从 {0} 移除 Git。.git 文件夹在回收站中。
+{0} added to .gitignore	已将 {0} 添加到 .gitignore
+Remove Git from {0}?	从 {0} 移除 Git？
+The .git folder (commits, branches, settings) goes to the Recycle Bin. Your files stay as they are.	.git 文件夹（提交、分支、设置）会被移到回收站。你的文件保持不变。
+Remove Git	移除 Git
+{n} untracked files	{n} 个未跟踪的文件
+Folders with the most of them. Ignore the ones git should not track (they go to .gitignore).	未跟踪文件最多的文件夹。忽略不应由 Git 跟踪的内容（会写入 .gitignore）。
+Ignore	忽略
+… and {n} more files (Stage All includes them)	… 以及另外 {n} 个文件（“全部暂存”会包含它们）
+Mode	模式
+Idle	空闲
+Turns off after 10 quiet minutes to free memory	空闲 10 分钟后关闭以释放内存
+1 file	1 个文件
+{n} files	{n} 个文件
+new	新
+Show the diff	显示差异
+Undo this file	撤销此文件的更改
+Changes	更改
+Undo all	全部撤销
+{name} is in use by another program (a running server, for example), so it can't be opened now	{name} 正被其他程序使用（例如正在运行的服务器），因此现在无法打开
+Couldn't open {name}: {e}	无法打开 {name}：{e}
+Memory	内存
+This project	此项目
+All projects	所有项目
+Normal	正常
+File:	文件：
+Access: {level}. What the agent may do without asking	权限：{level}。智能体无需询问即可执行的操作
+AI agent: access	AI 智能体：权限
+Read only: it reads and explains, edits and commands are refused. Read & write: it edits files (Undo is under the chat), commands ask first. Full access: nothing asks.	只读：读取并解释，拒绝编辑和命令。读写：可编辑文件（“撤销”在聊天下方），执行命令前会询问。完全访问：不会询问任何操作。
+Read only	只读
+Read & write	读写
+Full access	完全访问
+Access	权限
+Read only: reads and explains	只读：读取并解释
+Read & write: edits files, commands ask	读写：编辑文件，命令需询问
+Full access: nothing asks	完全访问：不询问任何操作
+Refused (read only): {0}	已拒绝（只读）：{0}
+Tavryne Code is in read-only mode: files can't be changed. Describe the change instead.	Tavryne Code 处于只读模式：无法更改文件。请改为描述你想要的更改。
+Allow once	允许一次
+Always allow	始终允许
+Reject	拒绝
+Always reject	始终拒绝
+1 file changed by the agent	智能体更改了 1 个文件
+{n} files changed by the agent	智能体更改了 {n} 个文件
+Mura, not installed	Mura 未安装
+Mura isn't installed on this PC (Tavryne Code looks on PATH and in ~/.local/bin). Build it from github.com/JashanSingla/Mura-Harness, or pick another agent in the menu above.	此电脑未安装 Mura（Tavryne Code 会在 PATH 和 ~/.local/bin 中查找）。请从 github.com/JashanSingla/Mura-Harness 构建，或在上述菜单中选择其他智能体。
+Queue it (Enter): sent when the answer ends · Shift+Enter new line	加入队列 (Enter)：回答结束后发送 · Shift+Enter 换行
+Send (Enter) · Shift+Enter new line	发送 (Enter) · Shift+Enter 换行
+Open the file	打开文件
+Go to it	前往查看
+Leave it out of the message	不随消息发送
+Send again: {names}	再次发送：{names}
+Incoming	传入
+Allow joining over the internet	允许通过互联网加入
+Code together in real time, from your own PC.	直接从你自己的电脑实时协作编写代码。
+Edits go straight between your PC and each guest, encrypted with the invite code. No account or server needed.	编辑内容在你的电脑和每位访客之间直接传输，并使用邀请码加密。无需账号或服务器。
+Every way in that opened is in the code; a guest's Tavryne Code tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow Tavryne Code through the firewall.	每个已打开的入口都包含在邀请码中；访客的 Tavryne Code 会逐个尝试，并采用第一个成功响应的入口。中继只转发使用邀请码密钥加密的字节。如果有人无法连接，请在防火墙中允许 Tavryne Code。
+From the internet	来自互联网
+Guests can join from anywhere.	访客可以从任何地方加入。
+Host this folder	托管此文件夹
+Join with a code	使用邀请码加入
+Less	收起
+New folder	新建文件夹
+No shared file matches.	没有匹配的共享文件。
+Off for this session. To allow it, end the session and host again with internet joining on.	本次会话已关闭。如需允许，请结束会话并开启互联网加入后重新托管。
+Only people on your network can join. No way in from the internet opened (see Ways in).	只有你网络上的人可以加入。没有成功打开来自互联网的入口（请查看“入口”）。
+Opening ways in from the internet. The code updates as they open.	正在打开来自互联网的入口。每打开一个入口，邀请码都会更新。
+Sign in to GitHub in Settings	在设置中登录 GitHub
+The code changed after you copied it. Copy it again before you send it.	你复制后邀请码发生了变化。发送前请重新复制。
+Through your router, or an encrypted relay.	通过你的路由器或加密中继。
+Use my GitHub name	使用我的 GitHub 名称
+Use your clone of the same repository. The host's version of each file you open replaces yours.	使用同一仓库的克隆。你打开的每个文件都会被主机的版本替换。
+Anyone with this code can edit {folder} with you. Send it only to people you trust.	任何拥有此邀请码的人都可以与你一起编辑 {folder}。请只发送给你信任的人。
+In {host}'s {folder}	在 {host} 的 {folder} 中
+You appear as @{name}.	你显示为 @{name}。
+You appear as {name}.	你显示为 {name}。
+Finished	已完成
+Stopped	已停止
+Nothing has run yet. Press F5 to run the open file, or pick a task under Run.	还没有运行任何内容。按 F5 运行当前文件，或在“运行”下选择任务。
+Built into Tavryne Code	Tavryne Code 内置
+Installed from a file	从文件安装
+By {who}	作者：{who}
+Their tasks are in the Run view too (Ctrl+Shift+D).	它们的任务也会显示在“运行”视图中 (Ctrl+Shift+D)。
+Install the extension to build and run them here.	安装扩展后即可在此构建和运行。
+A Gradle project for your server's Paper version, with the Gradle wrapper.	适用于你服务器 Paper 版本的 Gradle 项目，包含 Gradle Wrapper。
+A behavior pack and its resource pack, ready to deploy.	行为包及其资源包，可直接部署。
+What it adds to the Run view.	它会向“运行”视图添加的内容。
+The folder itself	文件夹本身
+Running {task}…	正在运行 {task}…
+Running {what}	正在运行 {what}
+More	更多
+More tasks	更多任务
+About {ext}	关于 {ext}
+Runs in the Terminal: {line}	在终端中运行：{line}
+for {name}	适用于 {name}
+Suggested extensions	推荐扩展
+Run {f} (F5)	运行 {f} (F5)
+{f} can't be run	无法运行 {f}
+F5 runs Python, JavaScript, TypeScript, PowerShell, batch, shell, Rust and Go files. Build tasks for a project come from its extension.	F5 可运行 Python、JavaScript、TypeScript、PowerShell、批处理、shell、Rust 和 Go 文件。项目的构建任务来自其扩展。
+Nothing to run yet	暂无可运行的内容
+Open a project folder to get its build tasks here, or open a script and press F5.	打开项目文件夹以在此获取构建任务，或打开脚本并按 F5。
+Looking for projects…	正在查找项目…
+Build tasks show up here for each project an extension knows.	扩展识别到的每个项目都会在此显示构建任务。
+No project here has an installed extension. Open a script and press F5, or find an extension for your project.	此处的项目都没有安装扩展。打开一个脚本并按 F5，或为你的项目查找扩展。
+Browse extensions	浏览扩展
+Show the output	显示输出
+Install packages	安装依赖包
+Reading	正在读取
+Read	已读取
+Editing	正在编辑
+Edited	已编辑
+Deleting	正在删除
+Deleted	已删除
+Moving	正在移动
+Moved	已移动
+Searching	正在搜索
+Searched	已搜索
+the web	网页
+a page	页面
+Ran	已运行
+Fetching	正在获取
+Thought	已思考
+Done	已完成
+Failed	失败
+5-hour limit	5 小时限额
+Weekly limit	每周限额
+Close (Esc)	关闭 (Esc)
+Context	上下文
+Context: {used} of {size} tokens. Click for usage and limits.	上下文：已使用 {used} / {size} 个 token。点击查看用量和限额。
+Cost so far {cost}	当前费用 {cost}
+Default	默认
+Reset	重置
+Free	免费
+{c} context · {o} out	上下文 {c} · 输出 {o}
+{c} context	上下文 {c}
+Limits reset by themselves at the times above.	限额会在上述时间自动重置。
+Read a page	读取页面
+Reading a page	正在读取页面
+Read it again	再次读取
+Reading your limits from the agent…	正在从智能体读取你的限额…
+Request	请求
+Request usage credits	申请用量额度
+Request usage credits?	申请用量额度？
+Requesting…	正在申请…
+Resets in {t}	{t} 后重置
+Searched the web	已搜索网页
+Searched the web · {n} sources	已搜索网页 · {n} 个来源
+Searching the web	正在搜索网页
+Show all {n}	显示全部 {n} 个
+Show fewer	显示更少
+The agent asks your plan for extra usage, so you can keep working after a limit. Your admin may approve it, or it may be turned off for your organization.	智能体会向你的套餐申请额外用量，让你在达到限额后继续工作。管理员可以批准，或者该组织可能已关闭此功能。
+The agent didn't report any limits.	智能体没有报告任何限额。
+The search failed	搜索失败
+Turn the agent on to read your limits: it knows them, Tavryne Code doesn't.	开启智能体以读取你的限额：只有它知道限额，Tavryne Code 不知道。
+Usage	用量
+Usage: limits, context and cost	用量：限额、上下文和费用
+What this chat holds now. A new chat (/new) starts it empty.	此聊天当前包含的内容。新建聊天 (/new) 会从空上下文开始。
+{i} / {o} per 1M	每 1M 输入 {i} / 输出 {o}
+Limits	限额
+What uses your limits, last 24 hours	过去 24 小时内消耗限额的情况
+Claude 5.5 · newest, the most for each token	Claude 5.5 · 最新，每个 token 产出最多
+Claude 5	Claude 5
+Claude 4 · older: more tokens for the same work	Claude 4 · 较旧：完成同样的工作需更多 token
+Older	较旧
+fast and cheap, for small edits	快速且便宜，适合小改动
+good results with fewer tokens	用更少 token 获得不错的结果
+more thinking for harder problems	为难题投入更多思考
+deep work on big changes, many tokens	深度处理大改动，消耗较多 token
+as much thinking as it takes, costs most	需要多少思考就投入多少，费用最高
+the agent's own default	智能体自身的默认设置
+About	关于
+Accept Minecraft's EULA first: set eula=true in eula.txt (it opens now).	请先接受 Minecraft 的 EULA：在 eula.txt 中设置 eula=true（现在会打开该文件）。
+Add the Gradle wrapper	添加 Gradle Wrapper
+All	全部
+Background image and more in Settings	背景图片等更多设置在“设置”中
+Check the manifests	检查清单
+Color theme	颜色主题
+Color theme (Ctrl+K Ctrl+T for the next one)	颜色主题（Ctrl+K Ctrl+T 切换到下一个）
+Couldn't install it: {e}	无法安装：{e}
+Deploy to Minecraft	部署到 Minecraft
+Deploy to the test server	部署到测试服务器
+Done by Tavryne Code itself	由 Tavryne Code 自身完成
+Download page	下载页面
+EXTENSIONS	扩展
+Extensions	扩展
+F5 runs the active file (Python, Node, PowerShell, batch, Rust via cargo). Output appears in the Output panel. Projects get their build, test and deploy buttons above from their extension (Ctrl+Shift+X).	F5 运行当前文件（Python、Node、PowerShell、批处理、通过 cargo 的 Rust）。输出显示在“输出”面板中。项目会从扩展获得上方的构建、测试和部署按钮 (Ctrl+Shift+X)。
+TavryneCompile runs it with {what}	TavryneCompile 使用 {what} 运行
+For {name}	适用于 {name}
+Goes into {dir}	生成到 {dir}
+In this folder	在此文件夹中
+Install extension	安装扩展
+Install from a file (extension.json)	从文件安装（extension.json）
+Install the extension to get its tasks here.	安装扩展后即可在此获取任务。
+JDK {v}: {path}	JDK {v}：{path}
+Made {dir}	已创建 {dir}
+Name	名称
+Needs	需要
+New Paper plugin	新建 Paper 插件
+New add-on	新建附加包
+No extension is for a project in this folder.	没有适用于此文件夹中项目的扩展。
+No extension matches.	没有匹配的扩展。
+No test server found: a folder with a plugins folder and a paper-*.jar, above the plugin or in the workspace.	未找到测试服务器：需要包含 plugins 文件夹和 paper-*.jar 的文件夹，位于插件上方或工作区中。
+Not found	未找到
+Nothing installed yet: pick one under All.	还没有安装任何扩展：请在“全部”下选择。
+One task per script in package.json	package.json 中每个脚本对应一个任务
+Open a folder first: the new project goes into it.	请先打开文件夹：新项目会创建在其中。
+Open a folder to see which extensions it uses.	打开文件夹以查看它使用的扩展。
+Pack the add-on	打包附加包
+Search extensions	搜索扩展
+Start server	启动服务器
+Tasks	任务
+The preview is the HTML Preview extension: install it to use it	预览功能由 HTML Preview 扩展提供：安装后即可使用
+The terminal is busy: stop what runs there first (Ctrl+C)	终端正忙：请先停止其中正在运行的内容 (Ctrl+C)
+This file	此文件
+This folder	此文件夹
+Uninstall	卸载
+Used in {names}	用于 {names}
+View: Show Extensions	查看：显示扩展
+built in	内置
+{ext}: {task}	{ext}：{task}
+Marketplace	扩展市场
+Couldn't reach the Marketplace: {e}	无法连接扩展市场：{e}
+No Marketplace extension matches.	扩展市场中没有匹配的扩展。
+Searching the Marketplace…	正在搜索扩展市场…
+{n} results	{n} 个结果
+Loading more…	正在加载更多…
+Couldn't load more: {e} · Retry	无法加载更多：{e} · 重试
+No VS Code extension installed yet: find one under Marketplace.	还没有安装 VS Code 扩展：请在“扩展市场”中查找。
+No installed extension matches.	没有匹配的已安装扩展。
+Install from VSIX	从 VSIX 安装
+Installed {name}	已安装 {name}
+The file is not a VSIX package.	此文件不是 VSIX 包。
+Relevance	相关性
+Updated	更新时间
+All categories	所有类别
+Programming Languages	编程语言
+Themes	主题
+Snippets	代码片段
+Linters	代码检查器
+Formatters	格式化工具
+Debuggers	调试器
+Keymaps	快捷键映射
+AI	AI
+Chat	聊天
+Data Science	数据科学
+Machine Learning	机器学习
+Notebooks	笔记本
+Testing	测试
+SCM Providers	源代码管理提供程序
+Language Packs	语言包
+Extension Packs	扩展包
+Visualization	可视化
+Education	教育
+Azure	Azure
+Other	其他
+Installing	正在安装
+Removing	正在移除
+Couldn't install {name}: {e}	无法安装 {name}：{e}
+Couldn't uninstall it: {e}	无法卸载：{e}
+Update to {v}	更新到 {v}
+Open on the Marketplace website	在扩展市场网站上打开
+Identifier	标识符
+Version	版本
+Last updated	最后更新
+Categories	类别
+Installs	安装量
+Rating	评分
+{n} ratings	{n} 个评分
+installed	已安装
+README	README
+Loading the README…	正在加载 README…
+This extension has no README.	此扩展没有 README。
+It declares {list}.	它声明了：{list}。
+It declares no themes, languages or snippets.	它没有声明任何主题、语言或代码片段。
+Install it to see what it declares (themes, languages, snippets).	安装后即可查看它声明的主题、语言和代码片段。
+VS Code's JavaScript extension host isn't available in Tavryne Code, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	Tavryne Code 不提供 VS Code 的 JavaScript 扩展宿主，因此需要运行在 VS Code 内部的代码（命令、调试器、由扩展启动的语言服务器）不会在此运行。
+Grammars, snippets and icon themes aren't applied yet.	语法规则、代码片段和图标主题尚未应用。
+Its color themes are in the theme menu; click one to use it:	它的颜色主题在主题菜单中；点击即可使用：
+Nothing it declares is applied: Tavryne Code applies color themes and the file types of languages.	它声明的任何内容都不会被应用：Tavryne Code 会应用颜色主题和语言的文件类型。
+Files open as {list}.	文件会作为 {list} 打开。
+Couldn't read: {list}	无法读取：{list}
+VS Code theme from {ext}	来自 {ext} 的 VS Code 主题
+Added to the color themes: {list}. Pick one below or from the theme menu in the status bar.	已添加到颜色主题：{list}。请在下方或状态栏的主题菜单中选择。
+1 color theme	1 个颜色主题
+{n} color themes	{n} 个颜色主题
+1 file icon theme	1 个文件图标主题
+{n} file icon themes	{n} 个文件图标主题
+1 language	1 种语言
+{n} languages	{n} 种语言
+1 grammar	1 个语法定义
+{n} grammars	{n} 个语法定义
+snippets	代码片段
+1 command	1 个命令
+{n} commands	{n} 个命令
+1 keybinding	1 个快捷键
+{n} keybindings	{n} 个快捷键
+1 debugger	1 个调试器
+{n} debuggers	{n} 个调试器
+The extension's name or version has characters Tavryne Code won't use in a folder name.	此扩展的名称或版本包含 Tavryne Code 无法用于文件夹名称的字符。
+The Marketplace lists no package for it.	扩展市场中没有它的包。
+The package unpacks to more than 1 GB.	此包解压后超过 1 GB。
+The package has no extension/package.json.	此包没有 extension/package.json。
+{name} asks for Java {w}, which isn't installed here. Install it from the extension's page (Needs), then build again.	{name} 需要 Java {w}，但此处未安装。请从扩展页面（“需要”）安装，然后再次构建。
+▸ {n} Gradle tasks	▸ {n} 个 Gradle 任务
+▸ {n} Gradle tasks · {task}	▸ {n} 个 Gradle 任务 · {task}
+Ink and ivory, ochre accent	墨色与象牙白，赭石点缀
+Paper and ink, umber accent	纸色与墨色，棕褐点缀
+Grey UI, red only for errors	灰色界面，红色仅用于错误
+Dark oxblood, clay accent	深牛血红，陶土色点缀
+Warm cream, river-blue accent	暖奶油色，河蓝点缀
+Night water, river-blue accent	夜水色，河蓝点缀
+Before	之前
+installed now	当前已安装
+in the new build	在新构建中
+{n} builds since yours	自你的版本以来有 {n} 个构建
+{n} commits on {up} that this checkout doesn't have yet	{up} 上有 {n} 个提交尚未包含在你的工作副本中
+Update ready	更新已就绪
+Update ready: {0}	更新已就绪：{0}
+Update	更新
+Build from {0}	构建于 {0}
+{0}\nInstalled: {1}	{0}\n已安装：{1}
+Downloading the update	正在下载更新
+Later (the Update button stays in the title bar)	稍后（“更新”按钮会留在标题栏中）
+Not now: hide this until more commits arrive	现在不要：隐藏此项，直到有更多提交
+In {hash}, not pulled yet	位于 {hash}，尚未拉取
+Pull them in (git pull)	拉取它们 (git pull)
+Pull them in (your changes are set aside and put back: git pull --autostash)	拉取它们（会先暂存你的更改再恢复：git pull --autostash）
+Reading the changed files…	正在读取更改的文件…
+Show what changed	显示更新内容
+… and {n} more files	… 以及另外 {n} 个文件
+… and {n} older ones	… 以及另外 {n} 个更早的版本
+Model, effort and mode	模型、思考强度和模式
+Couldn't change the setting: {m}	无法更改设置：{m}
+{name} settings: model, effort, mode…	{name} 设置：模型、思考强度、模式…
+{name} settings	{name} 设置
+{name} is starting. Its models and settings show here in a moment.	{name} 正在启动。其模型和设置稍后会显示在这里。
+{name} lists its models and settings once it is on.	{name} 开启后会列出其模型和设置。
+Turn {name} on	开启 {name}
+Effort	思考强度
+How long the model thinks before it answers. More thinking is slower and more careful.	模型在回答前思考的时长。思考越多，速度越慢但越细致。
+Model	模型
+Free (OpenCode Zen)	免费（OpenCode Zen）
+Agent mode	智能体模式
+In Tavryne Code	在 Tavryne Code 内
+Turn off after 10 idle minutes to free memory	空闲 10 分钟后关闭以释放内存
+Open OpenCode's config file	打开 OpenCode 配置文件
+Edit this message	编辑此消息
+Edited: the answer starts over from this message.	已编辑：回答会从此消息重新开始。
+Editing your message. Enter sends it and the answer starts over from there. Esc cancels.	正在编辑消息。按 Enter 发送，回答会从此处重新开始；按 Esc 取消。
+Starting…	正在启动…
+Ready	就绪
+This looks like a problem with the model. Pick another one with the model button under the message box, then send again.	这看起来是模型的问题。请通过消息框下方的模型按钮选择其他模型，然后重新发送。
+Working…	正在处理…
+You	你
+Search files in the workspace	在工作区中搜索文件
+Start a new chat	开始新聊天
+Saved chats and agent sessions for this folder	此文件夹已保存的聊天和智能体会话
+Turn the agent off	关闭智能体
+Attached: {0}	已附加：{0}
+Hide (Ctrl+L)	隐藏 (Ctrl+L)
+Continued with {name}. It gets the conversation with {old} above as context.	已改用 {name} 继续。它会以上面与 {old} 的对话作为上下文。
+Back to the chat	返回聊天
+Saved chats	已保存的聊天
+Move to the left side bar	移到左侧边栏
+Move to the right side	移到右侧
+Reverted {0}	已还原 {0}
+Undo failed: {e}	撤销失败：{e}
+Wait for the current answer, then open the session again.	请等待当前回答结束，然后再次打开会话。
+Inserted 1 line into {name}	已向 {name} 插入 1 行
+Inserted {lines} lines into {name}	已向 {name} 插入 {lines} 行
+Reading {name}'s sessions…	正在读取 {name} 的会话…
+Sent with your message. Click to leave it out	会随消息发送。点击可将其排除
+Left out. Click to send it	已排除。点击可发送
+Opening the session…	正在打开会话…
+Type @ to add a file. Your open file, selection and last error go along when they help.	输入 @ 添加文件。当前打开的文件、选区和最近的错误会在有帮助时一并发送。
+Off for now. Your first message turns it on. Type @ to add a file.	暂时关闭。发送第一条消息后会自动开启。输入 @ 可添加文件。
+Ask {name}	询问 {name}
+Allow: {0}?	允许：{0}？
+Waiting for {name} to finish, then these are sent together	等待 {name} 完成后会一起发送
+Sent as soon as {name} is ready	{name} 就绪后立即发送
+Not sent: {name} couldn't start. Switch the agent in the title menu, they will go to it	未发送：{name} 无法启动。请在标题菜单中切换智能体，这些消息会转交给它
+Sent with your next message	随你的下一条消息发送
+Download	下载
+Get	获取
+Agent settings	智能体设置
+Remove {name}	移除 {name}
+Reading the ACP registry	正在读取 ACP 注册表
+Could not read the ACP registry	无法读取 ACP 注册表
+This agent is no longer in the ACP registry.	此智能体已不在 ACP 注册表中。
+Downloading	正在下载
+Checking the download	正在检查下载内容
+Unpacking	正在解压
+Installing with npm	正在使用 npm 安装
+Installing {name}	正在安装 {name}
+{name} wasn't installed. {why}	{name} 未安装。{why}
+{name} isn't installed	{name} 未安装
+{name} isn't installed yet. Download it from the agent menu above, or pick another agent.	{name} 尚未安装。请从上面的智能体菜单下载，或选择其他智能体。
+Pick an agent to start	选择一个智能体来开始
+Download it, or pick an agent you have in the menu above.	请下载一个，或从上面的菜单选择已有的智能体。
+Every agent here speaks the Agent Client Protocol. Tavryne Code downloads it into its own folder and starts it only while you use it.	这里的每个智能体都使用 Agent Client Protocol。Tavryne Code 会将其下载到自己的文件夹中，并且只在你使用时启动它。
+Edit files	编辑文件
+The menu above lists every agent in the ACP registry.	上面的菜单列出了 ACP 注册表中的所有智能体。
+Reads files and answers. Changes nothing.	读取文件并回答，不做任何更改。
+Edits files. Asks before running commands.	编辑文件，运行命令前会询问。
+Edits files and runs commands without asking.	编辑文件并运行命令，无需询问。
+Permissions: {level}	权限：{level}
+What the agent may do without asking	智能体无需询问即可执行的操作
+On this PC	在此电脑上
+Available	可用
+More in the ACP registry	ACP 注册表中的更多内容
+Installed	已安装
+Not installed	未安装
+Back	返回
+{done} of {total} MB	{done} / {total} MB
+{done} of {total} files	{done} / {total} 个文件
+{done} files	{done} 个文件
+{name} wasn't installed	{name} 未安装
+A new line keeps the indentation, and indents one more level after { or :.	换行时保持缩进，并在 { 或 : 之后增加一级缩进。
+Agent: Agent Settings	智能体：智能体设置
+Agent: Open or Close the Agent	智能体：打开或关闭智能体
+Arrows in the gutter that fold a block away.	行号栏中的箭头，用于折叠代码块。
+Close brackets and quotes	自动闭合括号和引号
+Code folding	代码折叠
+Command Palette...	命令面板...
+Copy Line Down	向下复制行
+Copy Line Up	向上复制行
+Current line: {cur} of {total}. Type a line number to go there.	当前行：{cur} / {total}。输入行号即可跳转。
+Cursor padding	光标留白
+Delete Line	删除行
+Editor font: {n} px	编辑器字体：{n} px
+File: Go to File	文件：转到文件
+File: Open File	文件：打开文件
+File: Open Folder	文件：打开文件夹
+File: Save	文件：保存
+File: Save All	文件：全部保存
+Font	字体
+Full changelog on GitHub	GitHub 上的完整更新日志
+Go to Line	转到行
+Go to line {l}, column {col}.	转到第 {l} 行，第 {col} 列。
+Go to line {l}.	转到第 {l} 行。
+Help: About Tavryne Code	帮助：关于 Tavryne Code
+Help: Check for Updates	帮助：检查更新
+Help: What's New	帮助：新功能
+Insert Line Above	在上方插入行
+Insert Line Below	在下方插入行
+Copilot suggestions	Copilot 建议
+Ghost-text completions from GitHub Copilot, a moment after you stop typing. Tab accepts, Esc dismisses. The Copilot language server does the work in its own process, so the editor stays light.	GitHub Copilot 提供的灰色预测文本，会在你停止输入后稍等片刻出现。按 Tab 接受，按 Esc 忽略。Copilot 语言服务器在独立进程中工作，因此编辑器保持轻量。
+Sign in so the editor can suggest the next lines of code. Needs the Copilot language server installed once, and a Copilot plan (a free plan exists).	登录后，编辑器即可建议接下来的代码。需要安装一次 Copilot 语言服务器，并拥有 Copilot 套餐（有免费套餐）。
+Off. Turn Copilot suggestions on in the Editor section.	已关闭。请在“编辑器”部分开启 Copilot 建议。
+Starting the Copilot server...	正在启动 Copilot 服务器...
+Not installed. Install it once with: npm install -g @github/copilot-language-server (Node.js 20.8 or later).	未安装。请执行一次以下命令安装：npm install -g @github/copilot-language-server（需要 Node.js 20.8 或更高版本）。
+Ready. Suggestions appear as ghost text a moment after you stop typing.	就绪。停止输入后稍等片刻，建议会以灰色文本出现。
+Not signed in to Copilot yet.	尚未登录 Copilot。
+Copilot has a temporary problem.	Copilot 暂时出现问题。
+Copilot ignores this file.	Copilot 忽略此文件。
+Signed in to Copilot	已登录 Copilot
+Signed out of Copilot	已退出 Copilot
+Copy code	复制代码
+Sign in	登录
+GitHub Copilot	GitHub Copilot
+Your sign-in code: {code}	你的登录码：{code}
+Install server	安装服务器
+Get Node.js	获取 Node.js
+Copilot server installed.	Copilot 服务器已安装。
+npm's global folder is not writable; see the npm docs on EACCES, or install the server by hand.	npm 全局文件夹不可写；请参阅 npm 关于 EACCES 的文档，或手动安装服务器。
+Install failed: {e}	安装失败：{e}
+Copilot: install server	Copilot：安装服务器
+Copilot: sign in	Copilot：登录
+Copilot suggestions are not set up yet. Click to open Settings.	Copilot 建议尚未设置。点击打开设置。
+Keyboard shortcuts	键盘快捷键
+Leave room below the end of a file, so its last lines can sit mid-screen.	在文件末尾下方保留空白，让最后几行可以显示在屏幕中部。
+Line numbers	行号
+Lines kept visible above and below the cursor as it moves (0: the editor's default).	光标移动时在上下方保持可见的行数（0：编辑器默认值）。
+Markdown / HTML: Open Preview to the Side	Markdown / HTML：在侧边打开预览
+Move Line Down	向下移动行
+Move Line Up	向上移动行
+No command matches.	没有匹配的命令。
+No notes for this build.	此构建没有更新说明。
+Numbers in the gutter left of the code.	显示在代码左侧行号栏中的行号。
+Preferences: Next Color Theme	首选项：下一个颜色主题
+Preferences: Open Settings	首选项：打开设置
+Run: Run File	运行：运行文件
+Run: Stop	运行：停止
+Scroll past the last line	滚动超过最后一行
+Search: Find in Files	搜索：在文件中查找
+Smart indent	智能缩进
+The editor and terminal font. Fonts that are not installed fall back to the system's monospace font.	编辑器和终端的字体。未安装的字体将回退到系统等宽字体。
+Toggle Line Comment	切换行注释
+Type part of a file name ( > commands, : a line, wsl: a distro )	输入文件名的一部分（ > 命令，: 行号，wsl: 发行版 ）
+Typing ( [ { or a quote adds its closing pair.	输入 (、[、{ 或引号时自动补全闭合符号。
+VS Code's keys. Ctrl+Shift+P (or F1) opens every command with its keys; type to filter.	沿用 VS Code 的快捷键。Ctrl+Shift+P（或 F1）可打开所有命令及其快捷键；输入即可筛选。
+View: Close All Editors	查看：关闭所有编辑器
+View: Close Editor	查看：关闭编辑器
+View: Next Editor	查看：下一个编辑器
+View: Previous Editor	查看：上一个编辑器
+View: Reopen Closed Editor	查看：重新打开已关闭的编辑器
+View: Reset Zoom	查看：重置缩放
+View: Show Explorer	查看：显示资源管理器
+View: Show Output	查看：显示输出
+View: Show Run	查看：显示运行
+View: Show Source Control	查看：显示源代码管理
+View: Toggle Panel	查看：切换面板
+View: Toggle Side Bar	查看：切换侧边栏
+View: Toggle Terminal	查看：切换终端
+View: Toggle Word Wrap	查看：切换自动换行
+View: Zoom In (editor font)	查看：放大（编辑器字体）
+View: Zoom Out (editor font)	查看：缩小（编辑器字体）
+What's New	新功能
+What's new in Tavryne Code	Tavryne Code 新功能
+Word wrap off	自动换行已关闭
+Word wrap on	自动换行已开启
+Agent instructions (soul files)	智能体指令（soul 文件）
+Answer “{q}” first.	请先回答“{q}”。
+Mura's character is built into the program. It follows these project files:	Mura 的角色设定内置于程序中。它会遵循以下项目文件：
+No	否
+Yes	是
+No agent installed yet. The agent panel (Ctrl+L) lists agents to download.	尚未安装任何智能体。智能体面板 (Ctrl+L) 列出了可下载的智能体。
+Open the page	打开页面
+Pick one, or type your own.	选择一项，或输入你自己的回答。
+Remove {name}?	移除 {name}？
+Remove {name}…	移除 {name}…
+Send answer	发送回答
+Skills and commands from {name}	来自 {name} 的技能和命令
+Skip	跳过
+That is not “{name}”. Check the spelling (capital letters count).	这不是“{name}”。请检查拼写（区分大小写）。
+The files each installed agent reads for its standing instructions and character. Open one to read or edit it; a missing one can be created empty.	每个已安装的智能体都会读取这些文件作为固定指令和角色设定。打开其中一个即可查看或编辑；缺失的文件可以创建为空文件。
+This deletes {path}: the program and its files. Your chats stay. To be sure it is the right agent, type {name} twice.	这会删除 {path}：程序及其文件。你的聊天会保留。为确认是合适的智能体，请输入两次 {name}。
+Type it again	再输入一次
+Type my own answer	输入我自己的回答
+Type the name	输入名称
+Type your answer	输入你的回答
+Your answer goes back to the agent.	你的回答会发回给智能体。
+project	项目
+{name} asks	{name} 询问
+{name}'s own commands appear once it is on	开启后，{name} 自己的命令会显示在此
+↑↓ choose · Tab fills · Enter runs · Esc closes	↑↓ 选择 · Tab 补全 · Enter 运行 · Esc 关闭
+Activity	活动
+Connecting…	正在连接…
+Copy invite code	复制邀请码
+Diff	差异
+Edits show here as people make them. An edit made by an AI agent says which agent, model and effort.	编辑会随着他人的操作实时显示在这里。AI 智能体的编辑会注明智能体、模型和思考强度。
+Files arrive from the host as you open them, into a folder of their own.	你打开文件时，文件会从主机传到一个独立的文件夹中。
+Find a shared file	查找共享文件
+Host a session	托管会话
+Hosting {folder}	正在托管 {folder}
+Invite code copied	邀请码已复制
+Join	加入
+Join a session	加入会话
+LIVE SHARE	实时共享
+Leave	离开
+Open a folder first: the session shares it.	请先打开文件夹：会话会共享该文件夹。
+Open your copy of the project first, or join into a new folder.	请先打开你的项目副本，或加入到新文件夹中。
+Others see you as @{name} (GitHub).	其他人看到你是 @{name}（GitHub）。
+Others see you as {name}. Sign in to GitHub in Settings so they see your GitHub name.	其他人看到你是 {name}。请在设置中登录 GitHub，让他们看到你的 GitHub 名称。
+Paste an invite code (FLUX1-…)	粘贴邀请码 (FLUX1-…)
+Someone	某人
+Start hosting	开始托管
+That file can't be opened as text.	该文件无法作为文本打开。
+That file can't be shared as text.	该文件无法作为文本共享。
+That file is not there any more.	该文件已不存在。
+That file is outside the shared folder.	该文件位于共享文件夹之外。
+That file is too large to share live (over 16 MB).	该文件太大，无法实时共享（超过 16 MB）。
+The host ended the session.	主机结束了会话。
+The session ended ({why}).	会话已结束（{why}）。
+Your open folder should be your clone of the same repository; the host's version of each file you open replaces yours.	你打开的文件夹应该是同一仓库的克隆；你打开的每个文件都会被主机的版本替换。
+host	主机
+just now	刚刚
+you	你
+{m} min ago	{m} 分钟前
+{name} joined the session	{name} 加入了会话
+{name} left the session	{name} 离开了会话
+Builds since yours	自你的版本以来的构建
+Could not read the new build's notes. {why}	无法读取新构建的说明。{why}
+Reading the new build's notes…	正在读取新构建的说明…
+Release page	发布页面
+The new build has no notes beyond the list above.	除了上面的列表，新构建没有其他说明。
+What the new build changes	新构建的更改
+Yours, installed now	你的版本，当前已安装
+A new folder	新建文件夹
+Anyone with this code can join, from anywhere.	任何拥有此邀请码的人都可以从任何地方加入。
+Checking…	正在检查…
+Connected	已连接
+Copied	已复制
+Dismiss	关闭
+End	结束
+End the session for everyone	为所有人结束会话
+Files go to	文件保存到
+For guests with IPv6, when your router lets connections in.	供拥有 IPv6 的访客使用，前提是你的路由器允许传入连接。
+Let people join over the internet	允许通过互联网加入
+Live	实时
+My open folder	我打开的文件夹
+No file open	未打开文件
+No network connection.	没有网络连接。
+Off: you chose same network only.	关闭：你选择了仅限同一网络。
+Only people on your network can join.	只有你网络上的人可以加入。
+Only people on your network can join: no way in from the internet worked (see below).	只有你网络上的人可以加入：没有来自互联网的入口可用（见下方）。
+Opening ways in from the internet. The code updates as each one opens.	正在打开来自互联网的入口。每打开一个入口，邀请码都会更新。
+Through your router, our relay, or a public one if ours is down. Only encrypted bytes pass through. No VPN, no server of your own.	通过你的路由器、我们的中继；如果我们的中继不可用，则使用公共中继。只传输加密字节。无需 VPN，也无需自建服务器。
+People	成员
+Public IPv6	公网 IPv6
+Relay (Jashan Singla)	中继 (Jashan Singla)
+Relay (public)	中继（公共）
+Router port (UPnP)	路由器端口 (UPnP)
+Same network	同一网络
+Share {folder}. Your PC is the server: guests connect straight to it, encrypted.	共享 {folder}。你的电脑就是服务器：访客直接与其建立加密连接。
+Shared files	共享文件
+Straight to the host over the internet, encrypted.	通过互联网直接连接主机，加密传输。
+Straight to the host over your network, encrypted.	通过你的网络直接连接主机，加密传输。
+The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow Tavryne Code through the firewall.	中继只转发使用邀请码密钥加密的字节。如果有人无法直接连接你，请在防火墙中允许 Tavryne Code。
+The router did not answer (UPnP is off in its settings, or it has none).	路由器没有响应（UPnP 在其设置中已关闭，或者不支持）。
+The router offers no port forwarding over UPnP.	路由器不支持通过 UPnP 进行端口转发。
+The router opened the port but did not give its public address.	路由器已打开端口，但没有提供其公网地址。
+The router opened the port, but its own internet address ({ip}) is private: your provider shares one public address between customers (carrier-grade NAT). The relay works instead.	路由器已打开端口，但它自己的互联网地址 ({ip}) 是私有的：你的网络服务商在多个用户之间共享同一个公网地址（运营商级 NAT）。将改用中继。
+The router refused to open port {port} (another device may use it).	路由器拒绝打开端口 {port}（可能有其他设备正在使用）。
+The router's UPnP description could not be read.	无法读取路由器的 UPnP 描述。
+This PC has a public IPv6 address, but the session could not listen on it.	这台电脑有公网 IPv6 地址，但会话无法在其上监听。
+This session is full.	此会话已满。
+Through the Jashan Singla relay, encrypted end to end: the relay can't read it.	通过 Jashan Singla 中继，端到端加密：中继无法读取内容。
+Through the public relay, encrypted end to end: the relay can't read it.	通过公共中继，端到端加密：中继无法读取内容。
+Too many requests, slow down.	请求过多，请稍后再试。
+Ways in	入口
+Works from any network.	可在任何网络中使用。
+Your internet provider gives this PC no public IPv6 address.	你的网络服务商没有为这台电脑分配公网 IPv6 地址。
+{host}'s {folder}	{host} 的 {folder}
+{relay} closed the tunnel. Opening a new one; new guests need a fresh code.	{relay} 关闭了隧道。正在打开新隧道；新访客需要新的邀请码。
+{relay} could not be reached ({e}). A firewall or the network may block it.	无法连接 {relay}（{e}）。可能是防火墙或网络阻止了连接。
+{relay} did not answer ({e}).	{relay} 没有响应（{e}）。
+{relay} refused: {why}	{relay} 拒绝：{why}
+{relay} did not ask for a secret. Check `--secret` on the relay.	{relay} 没有请求密钥。请检查中继上的 `--secret` 参数。
+{why} Trying again in a few seconds.	{why} 几秒后将重试。
+Guests with IPv6 may join over the internet; everyone else only from your network.	拥有 IPv6 的访客可能可以通过互联网加入；其他人只能从你的网络加入。
+The code changed after you copied it (a new way in opened). Copy it again before you send it.	你复制后邀请码发生了变化（打开了新入口）。发送前请重新复制。
+Agents	智能体
+Available to download	可下载
+Error	错误
+Nothing matches “{q}”	没有匹配“{q}”的内容
+Nothing to choose yet: the agent lists these once it is on.	暂无可选项：智能体开启后会列出这些内容。
+Starting	正在启动
+Working	正在处理
+↑↓ Enter · Esc	↑↓ Enter · Esc
+Search agents	搜索智能体
+Search models	搜索模型
+Permissions	权限
+Address	地址
+Anyone with this code can join {folder} and edit it with you. Send it only to the people you invite.	任何拥有此邀请码的人都可以加入 {folder} 并与你一起编辑。请只发送给你邀请的人。
+Click to copy	点击复制
+Code together in real time. Your PC is the server: no account, no VPN, no server to rent.	实时协作编写代码。你的电脑就是服务器：无需账号、无需 VPN、无需租用服务器。
+Connected · {host}'s {folder}	已连接 · {host} 的 {folder}
+Connection	连接
+End session	结束会话
+Every way in that opened is in the code. A guest's Tavryne Code tries them all at once and keeps the first that answers.	每个已打开的入口都包含在邀请码中。访客的 Tavryne Code 会同时尝试所有入口，并采用第一个响应的入口。
+Files on this PC	此电脑上的文件
+Invite code	邀请码
+Live share	实时共享
+Live · hosting {folder}	实时 · 正在托管 {folder}
+Nobody else yet. They show here as soon as they join.	还没有其他人。对方加入后会立即显示在这里。
+Not in a session	不在会话中
+Only you so far.	目前只有你。
+Open a file to edit it with the others. It comes from the host and stays in sync.	打开文件即可与他人一起编辑。文件来自主机并保持同步。
+Paste the code the host sent you.	粘贴主机发给你的邀请码。
+Share {folder} with the people you invite. Edits go straight between your PC and each guest, encrypted with the invite code.	与你邀请的人共享 {folder}。编辑内容在你的电脑和每位访客之间直接传输，并使用邀请码加密。
+open	打开
+Host	托管
+Start hosting and copy the invite code.	开始托管并复制邀请码。
+Send the code	发送邀请码
+In any chat or e-mail. It works on the same network and over the internet.	通过任意聊天工具或电子邮件发送。同一网络和互联网上都能使用。
+Code together	一起写代码
+Edits merge live. An edit an AI agent made says which agent and model.	编辑内容实时合并。AI 智能体的编辑会注明智能体和模型。
+Contents	目录
+Couldn't save {name}: {e}	无法保存 {name}：{e}
+Danger	危险
+Details	详情
+{n} blocks · read in {ms} ms · text in {size}	{n} 个块 · 读取耗时 {ms} ms · 文本 {size}
+Reading the rest…	正在读取剩余内容…
+Still reading the document; Source opens in a moment.	仍在读取文档；“源码”稍后会打开。
+Note	注意
+Preview	预览
+Save as Markdown	另存为 Markdown
+Saved {name}	已保存 {name}
+Source	源码
+Tip	提示
+Warning	警告
+Write {name} next to it, as GitHub Markdown (flowcharts become Mermaid)	在旁边写入 {name}，格式为 GitHub Markdown（流程图会转换为 Mermaid）
+and {n} more headings	以及另外 {n} 个标题
+Agents have no browser.	智能体没有浏览器。
+Agents open pages in {name} (its own profile, not yours) through {pkg} {v}. Applies from the next session.	智能体会通过 {pkg} {v} 在 {name}（使用它自己的配置文件，而不是你的）中打开页面。从下一次会话开始生效。
+Browser	浏览器
+Browser tools are ready: agents can open and use web pages from their next session.	浏览器工具已就绪：从下一次会话开始，智能体可以打开并使用网页。
+Browser tools could not be installed: {e}	无法安装浏览器工具：{e}
+Install	安装
+Installing the tools for {name}…	正在为 {name} 安装工具…
+No Chrome, Brave, Edge or Chromium found on this PC.	此电脑上未找到 Chrome、Brave、Edge 或 Chromium。
+No window	无窗口
+Show the browser while the agent uses it, or run it out of sight	智能体使用浏览器时显示窗口，或在后台不可见地运行
+The browser needs Node.js 20 or newer (nodejs.org).	浏览器需要 Node.js 20 或更高版本 (nodejs.org)。
+The browser needs Node.js 20.19 or newer; this PC has {v}.	浏览器需要 Node.js 20.19 或更高版本；此电脑安装的是 {v}。
+The browser tools are already being installed.	浏览器工具正在安装中。
+The browser tools were installed but can't be found.	浏览器工具已安装，但找不到。
+With a window	显示窗口
+npm isn't on PATH (it comes with Node.js).	PATH 中没有 npm（它随 Node.js 一起安装）。
+recommended	推荐
+{name} is found; its tools for agents ({pkg}, about 15 MB) aren't installed yet.	已找到 {name}；供智能体使用的工具（{pkg}，约 15 MB）尚未安装。
+Agent settings: model, permissions, browser	智能体设置：模型、权限、浏览器
+Waiting for you	等待你处理
+{name} is waiting for you	{name} 正在等待你的回答
+Paused	已暂停
+Paused · {n} more after this	已暂停 · 之后还有 {n} 个
+Run a command	运行命令
+Change a file	更改文件
+Delete a file	删除文件
+Move or rename a file	移动或重命名文件
+Read files	读取文件
+Open a web page	打开网页
+Use a tool	使用工具
+Turn on full access	开启完全访问
+Allows this request and every next one: commands and any file on this PC, without asking. Switch it off in the agent's settings.	允许此请求以及之后的所有请求：无需询问即可执行命令和访问此电脑上的任意文件。可在智能体设置中关闭。
+Asks first	先询问
+Model: {m}	模型：{m}
+Model: {m} · effort {e}	模型：{m} · 思考强度 {e}
+Mode: {m}	模式：{m}
+Usage: context (free model, no limits)	用量：上下文（免费模型，无限制）
+{name} is a free model	{name} 是免费模型
+It runs on OpenCode Zen's free tier, so there is no plan, no usage limit and no cost to show here. The context below still fills up as the chat grows.	它运行在 OpenCode Zen 的免费层上，因此没有套餐、用量限额或费用可显示。随着聊天增长，下面的上下文仍会逐渐占满。
+Context: {used} of {size} tokens ({pct}%). Click for usage.	上下文：已使用 {used} / {size} 个 token（{pct}%）。点击查看用量。
+Which model answers, how hard it thinks, and how it works.	由哪个模型回答、思考强度如何，以及工作方式。
+What the agent may do on this PC without asking you first.	智能体在此电脑上无需先询问即可执行的操作。
+When the agent stops on its own, and your saved chats.	智能体何时自动停止，以及你的已保存聊天。
+The browser agents open pages in.	智能体打开页面时使用的浏览器。
+The program behind the chat.	聊天背后的程序。
+Session	会话
+Esc closes	Esc 关闭
+{n} models. Free ones first, then by provider.	{n} 个模型。免费的排在前面，然后按提供商排列。
+Models	模型
+Full access to this PC	对此电脑的完全访问
+On: whenever the agent asks to run a command or use a file anywhere on this PC, the answer is yes. Nothing waits for you.	开启：只要智能体请求在此电脑任意位置运行命令或使用文件，都会直接同意，无需等待你处理。
+Off: when the agent asks to run a command, change a file or open a folder outside the project, the request shows in the chat and it waits for your answer.	关闭：当智能体请求运行命令、更改文件或打开项目外的文件夹时，请求会显示在聊天中并等待你的回答。
+Edit files, ask for commands	编辑文件，命令先询问
+Full access is on. Turn it off before you let the agent work in a folder you don't trust.	完全访问已开启。在让智能体处理你不信任的文件夹之前，请先将其关闭。
+Without full access	不使用完全访问时
+Used again when you switch full access off.	关闭完全访问后会再次使用。
+Reads always go through. Choose whether edits ask too.	读取始终允许。选择编辑是否也需要询问。
+Tell me when it waits	等待时提醒我
+The request shows in the chat and the taskbar button flashes while Tavryne Code is in the background.	请求会显示在聊天中，并且 Tavryne Code 在后台时任务栏按钮会闪烁。
+The agent's own rules still come first: what its config denies stays denied, even with full access, and what it allows never reaches you.	智能体自身的规则仍然优先：其配置禁止的操作即使开启完全访问也仍被禁止，其配置允许的操作永远不会询问你。
+Stop when idle	空闲时停止
+Turns the agent off after 10 quiet minutes to free memory. Your next message starts it again in the same chat.	空闲 10 分钟后关闭智能体以释放内存。你的下一条消息会在同一聊天中重新启动它。
+1 chat saved on this PC.	此电脑上保存了 1 个聊天。
+{n} chats saved on this PC.	此电脑上保存了 {n} 个聊天。
+Switch agent	切换智能体
+Program	程序
+OpenCode's config	OpenCode 配置
+Providers, models and agents of your own.	你自己的提供商、模型和智能体。
+Deletes the program Tavryne Code downloaded. Your chats stay.	删除 Tavryne Code 下载的程序。你的聊天会保留。
+Remove…	移除…
+Browser for agents	智能体专用浏览器
+Copy the selection (Ctrl+C)	复制选区 (Ctrl+C)
+Show {n} earlier	显示之前的 {n} 条
+· {n} hidden	· {n} 条已隐藏
+More · mode: {m}	更多 · 模式：{m}
+Own worktree (on): remove it	独立工作树（已开启）：移除
+Work in its own git worktree	在独立的 git 工作树中工作
+Worktree	工作树
+Close Others	关闭其他
+Close to the Right	关闭右侧
+Close Saved	关闭已保存
+Close All	关闭全部
+Copy Relative Path	复制相对路径
+Edit as text	以文本方式编辑
+Follow the agent's edits	跟随智能体的编辑
+When the agent changes a file, it opens in the editor and the change is typed in line by line while the view follows it. Takes under a second and never slows the agent.	当智能体更改文件时，文件会在编辑器中打开，并逐行显示更改内容，同时视图会跟随滚动。耗时不到一秒，绝不会拖慢智能体。
+1 thought	1 段思考
+{n} thoughts	{n} 段思考
+1 tool	1 个工具
+{n} tools	{n} 个工具
+Worked	已完成
+Back beside the editor	返回编辑器旁边
+Fill the window	填充窗口
+Move to the right side bar	移到右侧边栏
+Move to the right	移到右侧
+Need more room?	需要更多空间？
+A worktree needs a git repository: this folder isn't one yet (Source Control can make it one).	工作树需要 Git 仓库：此文件夹还不是（可以在“源代码管理”中初始化）。
+Working in its own worktree on branch {b}. Your checkout stays as it is until you merge.	正在独立的工作树中工作，分支为 {b}。在你合并之前，你的工作副本保持不变。
+Couldn't make a worktree: {e}	无法创建工作树：{e}
+Merged the agent's branch into your checkout.	已将智能体的分支合并到你的工作副本。
+Merge stopped: {e}	合并停止：{e}
+Back in your checkout; the worktree is removed.	已返回你的工作副本；工作树已移除。
+Couldn't remove the worktree: {e}	无法移除工作树：{e}
+Now using the account {name}.	现在使用账号 {name}。
+Now using the default account.	现在使用默认账号。
+{name} finished in “{chat}”.	{name} 已在“{chat}”中完成。
+{name} waits for your answer in “{chat}”.	{name} 正在“{chat}”中等待你的回答。
+This chat works in its own worktree: remove it first to pick another folder.	此聊天在独立的工作树中工作：请先移除它，再选择其他文件夹。
+Now working in {folder}.	现在在 {folder} 中工作。
+Work in this folder	在此文件夹中工作
+Folder	文件夹
+The open folder ({name})	当前打开的文件夹（{name}）
+{name} (pick another…)	{name}（选择其他…）
+Another folder…	其他文件夹…
+Use the open folder	使用当前打开的文件夹
+Account {n}	账号 {n}
+Working in its own worktree: click to remove it and go back to your checkout	正在独立的工作树中工作：点击以移除它并返回你的工作副本
+Work in its own git worktree, so it doesn't touch your checkout	在独立的 git 工作树中工作，不会影响你的工作副本
+Account	账号
+Default account	默认账号
+Add account and sign in…	添加账号并登录…
+Waiting for {name} to sign in… (cancel)	正在等待 {name} 登录…（取消）
+Sign out of {name}	退出 {name}
+Signed in: {name} added and in use.	已登录：已添加 {name} 并正在使用。
+{name} wasn't signed in, so it wasn't added.	{name} 未登录，因此未添加。
+Signed out of {name}; using the default account.	已退出 {name}；现在使用默认账号。
+Signed out of {name}.	已退出 {name}。
+Merge	合并
+Theme, language, interface size, and the picture behind the panels.	主题、语言、界面大小，以及面板后面的图片。
+Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	字体、自动换行、行号，以及编辑器在输入时显示的 Copilot 建议。
+Read folders inside a WSL distro through a helper, instead of the slow Windows share.	通过辅助程序读取 WSL 发行版内的文件夹，而不是使用缓慢的 Windows 共享。
+What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	智能体可以做什么、如何停靠，以及 GitHub 和 Copilot 登录。
+Check for new pre-release builds and whether Tavryne Code looks for them.	检查新的预发布构建，以及 Tavryne Code 是否查找它们。
+What Tavryne Code is, where its code lives, and how to report a problem.	Tavryne Code 是什么、代码在哪里，以及如何报告问题。
+Agent instructions	智能体指令
+Move to Left Side Bar	移到左侧边栏
+Move to Right Side Bar	移到右侧边栏
+Run and Debug	运行和调试
+Hide	隐藏
+Liquid glass	液态玻璃
+Translucent panels over a blurred window, floating cards and a gliding highlight. Off gives solid panels and a still highlight (lighter on the GPU).	毛玻璃窗口上的半透明面板、悬浮卡片和滑动高亮。关闭后为纯色面板和静止高亮（对 GPU 负担更小）。
+Usage limit reached	已达到用量限额
+Resets {0} (in {1})	{0} 重置（{1} 后）
+Resets {0}	{0} 重置
+Resume at reset	重置后继续
+Continue now	立即继续
+Continuing after the usage limit.	用量限额后将自动继续。
+Token saver	Token 节省器
+Caveman	原始人
+Lean code	精简代码
+Quiet tools	静默工具
+Short answers: no filler, no recap.	简短回答：没有废话，不复述。
+Diffs and changed lines, not whole files.	只显示差异和更改的行，而不是整个文件。
+Reads and prints only what the task needs.	只读取和输出任务需要的内容。
+Lite	Lite
+Full	Full
+Ultra	Ultra
+Packs changed just now.	预设刚刚更改。
+Packs changed {0}m ago; they go out with your next message.	预设已于 {0} 分钟前更改；会随你的下一条消息生效。
+Guidance goes out with your next message, then every few turns.	指导内容会随你的下一条消息发送，之后每隔几轮发送一次。
+Turn all off	全部关闭
+Chats	聊天
+Now	现在
+No chats yet. Each answer saves the chat here.	还没有聊天。每次回答后都会在此保存聊天。
+Untitled chat	未命名聊天
+Files the agent edits show up here, with a diff a click away.	智能体编辑的文件会显示在这里，点击即可查看差异。
+Yesterday	昨天
+Only the chat	仅聊天
+Show chats and changes	显示聊天和更改
+Chat name	聊天名称
+Rename (or double-click)	重命名（或双击）
+Hide chats	隐藏聊天
+Hide changes	隐藏更改
+Free model: no plan limits to count.	免费模型：没有套餐限额可统计。
+Turn the agent on to read your limits.	开启智能体以读取你的限额。
+Limits show here once the agent reports them.	智能体报告后，限额会显示在这里。
+Experimental	实验性
+Ocean	海洋
+River	河流
+Beach	海滩
+Mountains	山脉
+Anime	动漫
+None	无
+Wallpaper	壁纸
+Built-in wallpaper	内置壁纸
+Screentone	网点
+Your background image shows instead. Remove it to see the built-in wallpaper.	当前显示你设置的背景图片。移除后即可看到内置壁纸。
+Halftone screentone wallpaper that adapts to light and dark themes.	会随浅色和深色主题调整的半调网点壁纸。
+{0} more matches	还有 {0} 个匹配项
+Checking Copilot…	正在检查 Copilot…
+Ready, signed in as {user}. Suggestions appear as ghost text a moment after you stop typing; Tab accepts.	就绪，已登录为 {user}。停止输入后稍等片刻，建议会以灰色文本出现；按 Tab 接受。
+{user} has no Copilot plan yet (a free plan exists at github.com/features/copilot).	{user} 还没有 Copilot 套餐（github.com/features/copilot 提供免费套餐）。
+Word wrap is on for this file (Alt+Z)	此文件已开启自动换行 (Alt+Z)
+Wrap long lines in this file (Alt+Z)	在此文件中自动换行长行 (Alt+Z)
+Fit	适应窗口
+Fitted to the editor. Click for 100%	已适应编辑器大小。点击恢复 100%
+Click to fit the image to the editor	点击让图片适应编辑器大小
+Zoom out (Ctrl+click, Ctrl+scroll)	缩小（Ctrl+点击，Ctrl+滚轮）
+Zoom in (click the image, Ctrl+scroll)	放大（点击图片，Ctrl+滚轮）
+Save as Markdown: writes {name} next to it, as GitHub Markdown (flowcharts become Mermaid)	另存为 Markdown：在旁边写入 {name}，格式为 GitHub Markdown（流程图会转换为 Mermaid）
+Recommended	推荐
+By date	按日期
+Most recent	最近
+By folder	按文件夹
+By agent	按智能体
+Working now	正在工作中
+Archived	已归档
+Today	今天
+This week	本周
+Earlier	更早
+No folder	无文件夹
+Unknown agent	未知智能体
+Take out of the archive	从归档中取出
+Nothing archived. Chats untouched for a week move here on their own; the archive button on a chat moves it now.	没有已归档的聊天。一周未动的聊天会自动移到这里；点击聊天上的归档按钮可立即归档。
+No chat is working right now.	当前没有聊天正在工作。
+Every chat is in the archive.	所有聊天都在归档中。
+Archived chats ({n})	已归档的聊天（{n}）
+Sort by	排序方式
+Category	类别
+Updated {d}	更新于 {d}
+Installing the Copilot server…	正在安装 Copilot 服务器…
+npm is downloading @github/copilot-language-server; this usually takes a minute or two. You can keep working.	npm 正在下载 @github/copilot-language-server；通常需要一两分钟。你可以继续工作。
+Copilot: installing…	Copilot：正在安装…
+Pinned	已置顶
+Unpin	取消置顶
+Pin to the top	置顶
+Show {n} more chats	再显示 {n} 个聊天
+Show only active and pinned	仅显示活跃和已置顶的聊天
+Context {pct}% full: compacting it…	上下文已占用 {pct}%：正在压缩…
+Context {pct}% full: the chat goes on in a fresh session that carries its recent messages.	上下文已占用 {pct}%：聊天会在携带最近消息的新会话中继续。
+Context compacted: the conversation continues with a summary, using fewer tokens.	上下文已压缩：对话会以摘要继续，使用更少的 token。
+Couldn't compact the context this time; it will try again after the next answer.	这次无法压缩上下文；将在下次回答后重试。
+Brief, in full sentences: no greetings, no recap.	简短，使用完整句子：不问候，不复述。
+Telegraphic: keywords and symbols, no prose around code.	电报式：只保留关键词和符号，代码周围不加说明文字。
+Terse: no filler or pleasantries; fragments are fine.	精炼：没有填充词或客套话；可以使用短语片段。
+Short answers	简短回答
+Auto compact	自动压缩
+When the context is {at}% full, the chat is summarized so later messages cost less.	当上下文占用达到 {at}% 时，会总结聊天内容，让后续消息消耗更少。
+Context now	当前上下文
+about {pct}% fewer tokens	减少约 {pct}% 的 token
+Changes apply from your next message.	更改从你的下一条消息开始生效。
+A few lines of guidance go out with your next message and again every few turns, so they cost almost nothing.	几行指导内容会随你的下一条消息发送，并每隔几轮重复，因此几乎不消耗什么。
+Answers	回答
+Code and tools	代码和工具
+Shows changed lines or a small diff, never whole files again.	只显示更改的行或小型差异，不再显示整个文件。
+Reads only the lines it needs and keeps command output short.	只读取需要的行，并保持命令输出简短。
+Sign-in code copied: paste it on the GitHub page that opened, then click Authorize.	登录码已复制：请粘贴到打开的 GitHub 页面，然后点击 Authorize。
+Paste it on github.com/login/device and click Authorize; this page updates by itself.	请粘贴到 github.com/login/device 并点击 Authorize；此页面会自动更新。
+Open GitHub	打开 GitHub
+Short answers, Lite: brief, in full sentences; no greetings, no recap.	简短回答，Lite：简短，使用完整句子；不问候，不复述。
+Short answers, Ultra: telegraphic, keywords and symbols; no prose around code.	简短回答，Ultra：电报式，只保留关键词和符号；代码周围不加说明文字。
+Short answers, Full: terse; no filler or pleasantries, fragments are fine.	简短回答，Full：精炼；没有填充词或客套话，可以使用短语片段。
+{n}% now	现在是 {n}%
+About this many fewer output tokens (an estimate). Guidance goes out with your next message, then every few turns.	输出 token 大约会减少这么多（估算值）。指导内容会随你的下一条消息发送，之后每隔几轮发送一次。
+Applies from your next message	从你的下一条消息开始生效
+Workspace overview: on. The agent gets the folders and open files with your message. Click to leave it out.	工作区概览：开启。智能体会在收到消息时同时获得文件夹和已打开文件的信息。点击可不再附带。
+Workspace overview: off. Click to send the folders and open files with your message.	工作区概览：关闭。点击可在发送消息时附带文件夹和已打开文件的信息。
+{name} is not available yet: it is still being built.	{name} 暂不可用：仍在开发中。
+Not available	不可用
+Restarting in a moment; your files come back.	稍后重启；你的文件会恢复。
+Restart to update	重启以更新
+Restart	重启
+Install the update and restart Tavryne Code; your open files come back.	安装更新并重启 Tavryne Code；已打开的文件会恢复。
+Screenshot	截图
+{n} screenshots	{n} 张截图
+Show the preview	显示预览
+Hide the preview	隐藏预览
+Full screen	全屏
+Open in a tab	在标签页中打开
+Copy the file path	复制文件路径
+{name} is already on this PC: Tavryne Code uses that copy.	{name} 已在此电脑上：Tavryne Code 会使用那个副本。
+{cli} found · adds its ACP bridge	已找到 {cli} · 会添加其 ACP 桥接
+Clouds	云
+Dusk sky and clouds, peach accent	黄昏天空与云朵，桃色点缀
+Choose a scene for your workspace. The previews use your current theme's colors.	为你的工作区选择一个场景。预览会使用当前主题的颜色。
+Lake	湖泊
+City	城市
+Aurora	极光
+Rain	雨
+Snow	雪
+Dunes	沙丘
+Forest	森林
+Galaxy	星系
+{0} has an update	{0} 有可用更新
+Updating {0}	正在更新 {0}
+{0} is up to date	{0} 已是最新版本
+{0} was not updated	{0} 未更新
+Update all ({0})	全部更新 ({0})
+Hide (the update goes on)	隐藏（更新会继续）
+The next chat uses the new version.	下一个聊天会使用新版本。
+Agent updates	智能体更新
+Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while Tavryne Code is in front (much less behind other windows). Turning it on checks what your PC can take.	默认关闭：场景静止，工作时不会消耗资源。开启后会以每秒 24 帧运动，Tavryne Code 在前台时约占用一个 CPU 核心的 10% 到 15%（在其他窗口后面时少得多）。开启时还会检查你的电脑能否承受。
+Checking what your PC can take: watching Tavryne Code's CPU use for a few seconds…	正在检查你的电脑能否承受：观察 Tavryne Code 的 CPU 使用情况几秒钟…
+Turn it off	关闭
+{cores} cores, {ram} RAM	{cores} 核，{ram} 内存
+Couldn't measure it here. With {spec}, it may be heavy: leave it off if Tavryne Code feels slow.	无法在此测量。以 {spec} 的配置，可能会较重：如果 Tavryne Code 变慢，请保持关闭。
+Couldn't measure it here, but {spec} should take it.	无法在此测量，但 {spec} 应该能承受。
+{pct}% of one core ({whole}% of the whole CPU, {spec})	单个核心的 {pct}%（整个 CPU 的 {whole}%，{spec}）
+Your PC takes it easily: {used}.	你的电脑轻松应对：{used}。
+It runs fine here: {used}. It is the heaviest thing Tavryne Code does while you type.	在此运行流畅：{used}。这是 Tavryne Code 在你输入时执行的最耗资源的操作。
+Heavy for this PC: {used}. Leave it off unless you want the motion.	对此电脑来说较重：{used}。除非你想要动态效果，否则请保持关闭。
+You are on battery: it drains a little faster while the scene moves.	你正在使用电池：场景运动时耗电会稍快一些。
+Unmatched {b}	未匹配的 {b}
+{b} does not close {open}	{b} 不能闭合 {open}
+Unclosed {b}	未闭合的 {b}
+Wheel scroll speed	滚轮滚动速度
+How far one notch of the mouse wheel scrolls (100%: the step the mouse sends).	鼠标滚轮每滚动一格的滚动距离（100%：鼠标发送的原始步长）。
+New Terminal	新建终端
+New terminal	新建终端
+Terminal {0}	终端 {0}
+The download does not match the release's SHA-256, so it was deleted and not installed.	下载的文件与发布版本的 SHA-256 不匹配，因此已删除且未安装。
+The release lists no SHA-256 for this download, so it was not installed.	此发布版本没有为这个下载文件列出 SHA-256，因此未安装。
+Could not read the release's SHA-256 ({0}). Try again later.	无法读取发布版本的 SHA-256（{0}）。请稍后重试。
+Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.	请打开发布页面获取新构建。此副本（AppImage 或 Nix）无法自行更新。
+Extension store	扩展市场
+Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.	指定“扩展 > 扩展市场”从何处搜索和下载。Open VSX 是由 Eclipse Foundation 运营的开放注册表。有些扩展只存在于两者之一。
+Workspace: Trust Folder	工作区：信任文件夹
+Workspace: Stop Trusting Folder	工作区：取消信任文件夹
+Restricted Mode	受限模式
+Trust folder	信任文件夹
+Open a folder first.	请先打开文件夹。
+Git, project tasks, the project's Python and the agent stay off here until you trust this folder.	在你信任此文件夹之前，Git、项目任务、项目自带的 Python 和智能体都不会在此运行。
+Trusted {name}. Git, project tasks, the project's Python and the agent can run here.	已信任 {name}。Git、项目任务、项目自带的 Python 和智能体可以在此运行。
+{name} is still trusted because {parent} is trusted.	{name} 仍然受信任，因为 {parent} 受信任。
+{name} is in Restricted Mode now. Processes already running keep running.	{name} 现在处于受限模式。已在运行的进程会继续运行。
+Restricted Mode: Git stays off until you trust this folder.	受限模式：在你信任此文件夹之前，Git 保持关闭。
+Restricted Mode: trust this folder to run its tasks.	受限模式：信任此文件夹后才能运行其任务。
+Restricted Mode: the agent reads this folder's instruction and config files, so it stays off until you trust the folder.	受限模式：智能体会读取此文件夹的指令和配置文件，因此在你信任此文件夹之前保持关闭。
+File: Open Local History	文件：打开本地历史记录
+File: Restore From Local History	文件：从本地历史记录恢复
+Local History	本地历史记录
+Open a saved file first.	请先打开一个已保存的文件。
+No local history for this file yet. A copy is kept each time it is saved.	此文件还没有本地历史记录。每次保存时都会保留一份副本。
+Select a version to restore	选择要恢复的版本
+Select a version to compare with the file on disk	选择要与磁盘文件比较的版本
+Save or revert your edits before restoring a version.	恢复版本前，请先保存或还原你的编辑。
+Restored {0}	已恢复 {0}
+Restore failed: {e}	恢复失败：{e}
+Restored unsaved edits from your last session	已恢复上次会话中未保存的编辑
+Preferences: Import Settings from VS Code	首选项：从 VS Code 导入设置
+Import	导入
+Settings from VS Code	来自 VS Code 的设置
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings Tavryne Code does not have are left out.	从此电脑上的 VS Code、Cursor 或 VSCodium 中复制字体、制表符宽度、自动换行、行号、自动保存、布局和颜色主题，以你最后保存的那个为准。Tavryne Code 没有的设置会被跳过。
+No VS Code, Cursor or VSCodium settings found on this computer.	此电脑上未找到 VS Code、Cursor 或 VSCodium 的设置。
+Could not read {path}.	无法读取 {path}。
+{name} has no settings that Tavryne Code can use.	{name} 没有 Tavryne Code 可用的设置。
+Settings imported from {name}: {n}.	已从 {name} 导入 {n} 项设置。
+Config file	配置文件
+Edit the agent's saved configuration without editing source text.	通过表单修改智能体保存的配置，无需编辑源文本。
+{name} does not expose any settings for this session.	{name} 没有为此会话提供任何设置。
+Object	对象
+Text	文本
+Number	数字
+Boolean	布尔值
+Null	空值
+User	用户
+Config is not valid JSON or JSONC.	配置不是有效的 JSON 或 JSONC。
+Config changed outside this form. Close and reopen it before saving.	配置已在此表单外被修改。保存前请关闭并重新打开。
+Could not prepare the config file for saving.	无法准备要保存的配置文件。
+Could not write the config file.	无法写入配置文件。
+Could not replace the config file.	无法替换配置文件。
+Could not read the config file.	无法读取配置文件。
+This file format does not have a visual editor. Session settings are under Model.	此文件格式没有可视化编辑器。会话设置在“模型”下。
+Enter a new, unique setting name.	输入一个未使用过的新设置名称。
+Saved. Restart the agent to load the changes.	已保存。重启智能体以加载更改。
+No saved config file found. Session settings are under Model.	未找到已保存的配置文件。会话设置在“模型”下。
+No settings in this group.	此分组中没有设置。
+Open group	打开分组
+Apply field	应用字段
+Enter a valid number.	输入有效的数字。
+Choose a value type	选择值类型
+Setting name	设置名称
+Add setting	添加设置
+Save config	保存配置
+Open config source	打开配置源文件
+Unsaved config changes	未保存的配置更改
+Save or discard config changes before closing.	关闭前请保存或放弃配置更改。
+Discard changes	放弃更改
+Hunk preview	差异块预览
+Open full diff	打开完整差异
+Full diff is too large or complex to display.	完整差异过大或过于复杂，无法显示。
+No unstaged changes in this file.	此文件中没有未暂存的更改。
+File is too large for gutter diff (over 2 MiB).	文件过大，无法显示行内差异（超过 2 MiB）。
+File changes exceed the gutter diff budget.	文件更改超出允许的行内差异上限。
+Binary files do not have a gutter diff.	二进制文件没有行内差异。
+Symlinks do not have a gutter diff.	符号链接没有行内差异。
+Submodules do not have a gutter diff.	子模块没有行内差异。
+Resolve file conflicts to show the gutter diff.	解决文件冲突后即可显示行内差异。
+Ignored files do not have a gutter diff.	被忽略的文件没有行内差异。
+Git diff timed out.	Git 差异加载超时。
+Git diff could not be loaded.	无法加载 Git 差异。
+Run command…	运行命令…
+Running… (Ctrl+C to stop)	正在运行…（Ctrl+C 停止）
+No output yet. Press F5 to run.	还没有输出。按 F5 运行。
+exit {c}	退出 {c}
+Tavryne Code already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	Tavryne Code 已会自动降低空闲智能体的内存和 CPU 占用，而不会断开连接。仅当你还希望在空闲 10 分钟后彻底停止智能体进程时才开启此项。
+Sidebar on the right	侧边栏放在右侧
+Place the primary sidebar on the right side of the window.	将主侧边栏放在窗口右侧。
+Grammars and snippets aren't applied yet.	语法规则和代码片段尚未应用。
+Its file icon themes are ready; click one to use it:	它的文件图标主题已就绪；点击即可使用：
+Use built-in	使用内置
+Nothing it declares is applied: Tavryne Code applies color themes, file icon themes and the file types of languages.	它声明的任何其他内容都不会被应用：Tavryne Code 会应用颜色主题、文件图标主题和语言的文件类型。
+Added to file icon themes: {list}. Pick one below or from the theme menu in the status bar.	已添加到文件图标主题：{list}。请在下方或状态栏的图标主题菜单中选择。
+Checking environment	正在检查环境
+Installing runtime	正在安装运行时
+Verifying runtime integrity	正在验证运行时完整性
+Setting up runtime	正在设置运行时
+Verifying {name} (SHA-256)	正在验证 {name}（SHA-256）
+Setting up {name}	正在设置 {name}
+{name} isn't installed on this PC. Installing it safely...	此电脑未安装 {name}。正在安全地安装...
+{env} isn't installed on this PC yet. Tavryne Code will install it safely when you download.	此电脑尚未安装 {env}。下载时 Tavryne Code 会安全地安装它。
+Working on your request…	正在处理你的请求…
+Message the agent…	给智能体发送消息…
+What should we build in {workspace}?	要在 {workspace} 中构建什么？
+Markdown table	Markdown 表格
+Search table	搜索表格
+Filter rows	筛选行
+Close table search	关闭表格搜索
+No matching rows	没有匹配的行
+{shown} of {total} rows	第 {shown} / {total} 行
+Previous page	上一页
+Next page	下一页
+Page {page} of {pages}	第 {page} / {pages} 页
+Flowchart	流程图
+Diagram	图表
+Zoom out	缩小
+Zoom in	放大
+Reset diagram zoom	重置图表缩放
+Show diagram	显示图表
+Show Mermaid source	显示 Mermaid 源码
+Copy diagram Markdown	复制图表 Markdown
+Find in chat	在聊天中查找
+No messages match	没有匹配的消息
+{current} of {total} messages	第 {current} / {total} 条消息
+Previous message match	上一个匹配消息
+Next message match	下一个匹配消息
+Close chat search	关闭聊天搜索
+Tavryne Code already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	Tavryne Code 已会自动缩减空闲时的内存和 CPU 占用，同时保持智能体在线。仅当你希望在空闲 10 分钟后彻底停止它时才开启此项。
+remaining	剩余
+Off by default: the scene stands still and costs nothing while you work. On, it moves smoothly at up to 60 frames per second (pauses in the background and respects Windows Reduce Motion). Turning it on checks what your PC can take.	默认关闭：场景静止，工作时不会消耗资源。开启后会以最高每秒 60 帧流畅运动（在后台暂停，并遵循 Windows 的“减少动态效果”设置）。开启时还会检查你的电脑能否承受。
+Zoom out (Ctrl+-, Ctrl+scroll)	缩小（Ctrl+-，Ctrl+滚轮）
+Reset zoom to 100% (Ctrl+0)	将缩放重置为 100% (Ctrl+0)
+Zoom in (Ctrl+=, Ctrl+scroll)	放大（Ctrl+=，Ctrl+滚轮）
+Annotate over preview	在预览上批注
+Undo last stroke	撤销上一笔
+Clear annotations	清除批注
+Preview zoom: {n}%	预览缩放：{n}%
+Search settings…	搜索设置…
+Long lines detected: syntax colors and folding are off	检测到超长行：语法着色和代码折叠已关闭
+AI & accounts	AI 与账号
+System	系统
+Application	应用
+Theme	主题
+Reset defaults	恢复默认设置
+Appearance settings reset to defaults	外观设置已恢复为默认值
+Editor settings reset to defaults	编辑器设置已恢复为默认值
+Display & language	显示与语言
+Backdrop & scenes	背景与场景
+No image. Panels use the theme's solid colors.	没有图片。面板将使用主题的纯色背景。
+Typography & layout	字体与布局
+Editing & scrolling	编辑与滚动
+Completions	补全
+Permissions & behavior	权限与行为
+Accounts	账号
+Google accounts	Google 账号
+Google accounts ({n})	Google 账号（{n}）
+Engine	引擎
+Native GPU UI with SIMD acceleration for large files and search.	原生 GPU 界面，并使用 SIMD 加速大文件和搜索。
+Rust + Zig SIMD	Rust + Zig SIMD
+Pure Rust	纯 Rust
+Open section	打开分区
+Color scheme and surface palette across panels and editor.	面板和编辑器的配色方案与表面颜色。
+No settings match "{q}"	没有匹配“{q}”的设置
+Clear search	清除搜索
+Search results	搜索结果
+Showing matches for "{q}"	显示“{q}”的匹配结果
+Loading…	正在加载…
+Empty folder	空文件夹
+Add Folder to Workspace...	将文件夹添加到工作区...
+Add Folder to Workspace	将文件夹添加到工作区
+Problems	问题
+Run File (F5)	运行文件 (F5)
+Loading file…	正在加载文件…
+Opening file…	正在打开文件…
+Show Problems (Ctrl+Shift+M)	显示问题 (Ctrl+Shift+M)
+No problems detected	未检测到问题
+Syntax and writing errors in open files appear here as you type.	已打开文件中的语法和书写错误会在你输入时显示在这里。
+File: Add Folder to Workspace	文件：将文件夹添加到工作区
+File: Open Folder in WSL...	文件：在 WSL 中打开文件夹...
+View: Show Problems	查看：显示问题
+Unterminated block comment	未终止的块注释
+JSON strings must use double quotes	JSON 字符串必须使用双引号
+Unterminated string	未终止的字符串
+Unescaped control character in string	字符串中有未转义的控制字符
+Invalid Unicode escape sequence	无效的 Unicode 转义序列
+Invalid escape sequence in string	字符串中的转义序列无效
+Leading zeros are not allowed in JSON numbers	JSON 数字不允许前导零
+Invalid number	无效的数字
+Expected digit after decimal point	小数点后应为数字
+Expected digit in exponent	指数部分应为数字
+Unexpected token '{tok}' in JSON	JSON 中出现意外的标记“{tok}”
+Unexpected character '{ch}' in JSON	JSON 中出现意外的字符“{ch}”
+Object keys in JSON must be double-quoted	JSON 对象键必须使用双引号
+Expected property name or '}'	应为属性名或 '}'
+Duplicate key "{k}"	键重复：“{k}”
+Expected ':' after property name	属性名后应为 ':'
+Expected value after ':'	':' 后应为值
+Trailing comma is not allowed in JSON	JSON 中不允许尾随逗号
+Expected ',' or '}'	应为 ',' 或 '}'
+Expected ',' or ']'	应为 ',' 或 ']'
+Unexpected trailing content after JSON value	JSON 值后有多余内容
+Invalid operator '===='	无效的运算符 '===='
+Expected expression after '='	'=' 后应为表达式
+Unknown keyword '{bad}': did you mean '{fix}'?	未知关键字“{bad}”：你是不是想输入“{fix}”？
+Expected '(' after '{kw}'	“{kw}”后应为 '('
+Unterminated template literal	未终止的模板字符串
+Unterminated multiline string	未终止的多行字符串
+Mixed tabs and spaces in indentation	缩进中混用了制表符和空格
+Expected ':' at end of statement	语句末尾应为 ':'
+Use '==' to compare values instead of '='	比较值时应使用 '=='，而不是 '='
+Unterminated HTML comment	未终止的 HTML 注释
+Unclosed tag <{tag}>	标签 <{tag}> 未闭合
+Unexpected closing tag </{tag}>	意外的结束标签 </{tag}>
+Expected '=' in TOML key-value assignment	TOML 键值赋值中应为 '='
+Unterminated raw string	未终止的原始字符串
+Unexpected string: missing operator or comma	意外的字符串：缺少运算符或逗号
+Unexpected number: missing operator or comma	意外的数字：缺少运算符或逗号
+Unexpected identifier: missing operator or comma	意外的标识符：缺少运算符或逗号
+Unexpected operator '{op}'	意外的运算符“{op}”
+Unexpected '=-': did you mean '==='?	意外的 '=-'：你是不是想输入 '==='？
+Assignment '=' in condition: did you mean '==='?	条件中的赋值 '='：你是不是想输入 '==='？
+Unexpected character '\\'	意外的字符 '\\'
+Expected expression after '{op}'	“{op}”后应为表达式
+Go to {name}	转到 {name}
+Hover to preview	悬停以预览
+Previewing {name} · {note}	正在预览 {name} · {note}
+Disk Usage (WizTree)	磁盘占用 (WizTree)
+View: Disk Usage (WizTree)	查看：磁盘占用 (WizTree)
+Select Folder for WizTree	为 WizTree 选择文件夹
+Fast Rust folder and disk usage analyzer	用 Rust 实现的快速文件夹和磁盘占用分析器
+Scanning... {files} files · {folders} folders · {size} ({ms} ms)	正在扫描... {files} 个文件 · {folders} 个文件夹 · {size}（{ms} ms）
+{files} files · {folders} folders · {size} in {ms} ms	{files} 个文件 · {folders} 个文件夹 · {size}，用时 {ms} ms
+{n} skipped	已跳过 {n} 个
+Pick Folder...	选择文件夹...
+Rescan	重新扫描
+Hide Map	隐藏地图
+Show Map	显示地图
+Indexing folder structure...	正在索引文件夹结构...
+No folder scanned yet	尚未扫描任何文件夹
+Open a project folder or pick any directory on your PC to inspect disk usage, largest files, and extension breakdown.	打开项目文件夹或选择电脑上的任意目录，以查看磁盘占用、最大文件和扩展名分布。
+Filter files, folders, or extensions...	筛选文件、文件夹或扩展名...
+Tree	树形
+Largest Files	最大文件
+This folder is empty.	此文件夹为空。
+No matching files or folders.	没有匹配的文件或文件夹。
+No matching extensions.	没有匹配的扩展名。
+Focus	聚焦
+Code	代码
+Media	媒体
+Build & Bin	构建与二进制
+Data	数据
+Logs & Temp	日志与临时文件
+Hover a block to inspect size, click a folder to zoom in, or click a file to open it.	悬停在区块上查看大小，点击文件夹放大，或点击文件打开。
+WizTree Settings	WizTree 设置
+Show Treemap	显示矩形树图
+Visual disk map at the bottom	在底部显示可视化的磁盘地图
+Include hidden files	包含隐藏文件
+Scan dotfiles like .git and .env	扫描 .git、.env 等点文件
+Skip build caches	跳过构建缓存
+Skip node_modules, target, dist, build	跳过 node_modules、target、dist、build
+Size	大小
+Files	文件
+Share	占比
+Minimum size	最小大小
+100 KB+	100 KB+
+1 MB+	1 MB+
+10 MB+	10 MB+
+Treemap height	矩形树图高度
+Compact	紧凑
+Tall	高
+Back (Mouse Back / Alt+Left)	后退（鼠标后退键 / Alt+Left）
+Forward (Mouse Forward / Alt+Right)	前进（鼠标前进键 / Alt+Right）
+Parent folder (Alt+Up)	上级文件夹 (Alt+Up)
+Go: Back	转到：后退
+Go: Forward	转到：前进
+Ask Agent	询问智能体
+Attach this WizTree disk summary to the AI agent	将此 WizTree 磁盘摘要附加到 AI 智能体
+Copy compact WizTree summary for AI	复制给 AI 的简洁 WizTree 摘要
+Copied WizTree summary for AI	已复制给 AI 的 WizTree 摘要
+Disk usage summary	磁盘占用摘要
+Type a command and press Enter to run it.	输入命令并按 Enter 运行。
+↑ ↓ history · Tab completes · Ctrl+C stops · Click any file:line error to jump to code	↑ ↓ 历史记录 · Tab 补全 · Ctrl+C 停止 · 点击任意 file:line 错误可跳转到代码
+Runs next after {name} finishes	在 {name} 完成后接着运行
+Starts when {name} is ready	在 {name} 就绪后启动
+{name} couldn't start	{name} 无法启动
+Queue ({n})	队列 ({n})
+Priority	优先
+Resume automatic queue	恢复自动队列
+Pause automatic queue after the current turn	当前轮结束后暂停自动队列
+Resume	恢复
+Pause	暂停
+Clear all queued messages	清空所有排队消息
+NOW	现在
+Next	下一个
+Run next after the current turn	当前轮结束后运行下一个
+Send this message now	立即发送此消息
+Move up	上移
+Move down	下移
+Edit in input	在输入框中编辑
+Queue first (Ctrl+Enter): runs after the current turn	优先排队 (Ctrl+Enter)：在当前轮结束后运行
+Queue (Enter) · Queue first (Ctrl+Enter)	加入队列 (Enter) · 优先加入队列 (Ctrl+Enter)
+Tavryne Code - AI Agent running (click to open)	Tavryne Code - AI 智能体运行中（点击打开）
+Tavryne Code AI Agent	Tavryne Code AI 智能体
+Still running in background. Click the tray icon or reopen Tavryne Code to return.	仍在后台运行。点击托盘图标或重新打开 Tavryne Code 即可返回。
+Open Tavryne Code	打开 Tavryne Code
+Stop AI Agent & Exit	停止 AI 智能体并退出
+Tavryne Code - AI Agent finished (click to open)	Tavryne Code - AI 智能体已完成（点击打开）
+AI Agent finished its task. Click the tray icon or reopen Tavryne Code to view the result.	AI 智能体已完成任务。点击托盘图标或重新打开 Tavryne Code 查看结果。
+1 row	1 行
+{n} rows	{n} 行
+Copy table as Markdown	将表格复制为 Markdown
+Table copied	表格已复制
+Copy table as CSV	将表格复制为 CSV
+CSV copied	CSV 已复制
+Click to sort	点击排序
+Click to open file	点击打开文件
+Copied: {0}	已复制：{0}
+Copy extension ID	复制扩展 ID
+Copied {id}	已复制 {id}
+Pen	钢笔
+Marker	记号笔
+Highlighter	荧光笔
+Brush: {tool} (B, right-click to undo)	画笔：{tool}（B，右键撤销）
+Redo last stroke	重做上一笔
+Copy annotated preview PNG to clipboard	将带批注的预览 PNG 复制到剪贴板
+Save annotated preview as PNG ({name})	将带批注的预览另存为 PNG（{name}）
+Copied annotated preview PNG ({w}x{h})	已复制带批注的预览 PNG（{w}x{h}）
+Couldn't export preview PNG: {e}	无法导出预览 PNG：{e}
+Exit annotation mode (Esc)	退出批注模式 (Esc)
+Amber (1)	琥珀色 (1)
+Red (2)	红色 (2)
+Green (3)	绿色 (3)
+Blue (4)	蓝色 (4)
+Settings (Ctrl+,)	设置 (Ctrl+,)
+Stop (Shift+F5)	停止 (Shift+F5)
+Stop {f} (Shift+F5)	停止 {f} (Shift+F5)
+{0} can't be run: {1}	{0} 无法运行：{1}
+Not a runnable script	不是可运行的脚本
+Windows script not runnable here	此 Windows 脚本无法在此运行
+Runtime not installed	运行时未安装
+File has no executable code	文件没有可执行代码
+UI component module is not directly runnable	UI 组件模块不能直接运行
+Module, config, or type declaration is not standalone	模块、配置或类型声明不是可独立运行的脚本
+Minecraft Bedrock script requires the game runtime	Minecraft Bedrock 脚本需要游戏运行时，无法在此运行
+Browser or host-app module cannot run standalone	浏览器或宿主应用模块不能单独运行
+Library module has no top-level entrypoint	库模块没有顶层入口
+Package initializer is not a standalone script	包初始化文件不是可独立运行的脚本
+Rust file has no fn main()	Rust 文件没有 fn main()
+No Cargo.toml found for this Rust file	未找到此 Rust 文件对应的 Cargo.toml
+Go test files require go test	Go 测试文件需要用 go test 运行
+Go file has no package main / func main()	Go 文件没有 package main / func main()
+Java file has no main method	Java 文件没有 main 方法
+Dart file has no main()	Dart 文件没有 main()
+Zig file has no pub fn main()	Zig 文件没有 pub fn main()
+Embedded engine Lua script cannot run standalone	嵌入式引擎 Lua 脚本不能单独运行
+Tavryne Code (Built-in)	Tavryne Code（内置）
+Built-in file and folder icons	内置文件和文件夹图标
+File icon theme	文件图标主题
+File icon theme: {name}	文件图标主题：{name}
+Icons shown next to files and folders in Explorer, tabs and lists.	资源管理器、标签页和列表中文件和文件夹旁显示的图标。
+Browse icon themes in Extensions	在扩展中浏览图标主题
+Preferences: Next File Icon Theme	首选项：下一个文件图标主题
+No file icon themes installed (browse Extensions to add one)	尚未安装文件图标主题（在“扩展”中浏览以添加）
+Minecraft Bedrock	Minecraft Bedrock
+MINECRAFT BEDROCK	MINECRAFT BEDROCK
+View: Show Minecraft Bedrock Tools	查看：显示 Minecraft Bedrock 工具
+Open Minecraft Bedrock Tools	打开 Minecraft Bedrock 工具
+This workspace is a Minecraft Bedrock add-on. Deploy, manifest sync, and Script API tools live in the Minecraft Bedrock sidebar.	此工作区是 Minecraft Bedrock 附加包。部署、清单同步和 Script API 工具位于 Minecraft Bedrock 侧边栏中。
+Official	正式版
+MCBE {v} detected	检测到 MCBE {v}
+Not detected on PC	此电脑上未检测到
+Deploy	部署
+Check	检查
+Pack	打包
+Deploy to active channel's com.mojang folder	部署到当前渠道的 com.mojang 文件夹
+Validate all manifests and UUIDs	验证所有清单和 UUID
+Bundle into .mcaddon / .mcpack	打包为 .mcaddon / .mcpack
+PACKS & SYNC	包与同步
+All synced	全部已同步
+{n} issue	{n} 个问题
+{n} issues	{n} 个问题
+No packs detected yet. Generate BP/RP below.	尚未检测到包。请在下方生成 BP/RP。
+World	世界
+BP	BP
+RP	RP
+Skin	皮肤
+Sync	同步
+Link	关联
+SCRIPT API & NPM TYPES	SCRIPT API 与 NPM 类型
+Zero node_modules	零 node_modules
+Cache: {kb} KB	缓存：{kb} KB
+Cached	已缓存
+Get types	获取类型
++ Manifest	+ 清单
+MANIFEST GENERATOR	清单生成器
+New Pack / Manifest	新建包 / 清单
+Generate	生成
+Pack name	包名称
+Description (optional)	描述（可选）
+BP + RP	BP + RP
+BP only	仅 BP
+RP only	仅 RP
+Script API	Script API
+Add @minecraft/server-ui	添加 @minecraft/server-ui
+Refreshing @minecraft/* dist-tags…	正在刷新 @minecraft/* 的 dist-tags…
+Updated @minecraft/* dist-tags	已更新 @minecraft/* 的 dist-tags
+Fetching .d.ts into global compressed cache…	正在将 .d.ts 获取到全局压缩缓存…
+Cached {pkg} ({kb} KB, 0 MB in workspace)	已缓存 {pkg}（{kb} KB，工作区占 0 MB）
+Generated {n} manifest(s)	已生成 {n} 个清单
+Manifests synced	清单已同步
+Need a Behavior Pack first (generate one below)	需要先创建行为包（在下方生成）
+Selection	选择
+Go	转到
+More menus	更多菜单
+AI Agent Side Bar	AI 智能体侧边栏
+Auto save off	自动保存已关闭
+Auto save on	自动保存已开启
+Check for Updates...	检查更新...
+Clear Recently Opened	清除最近打开
+Clear Terminal	清空终端
+Close All Editors	关闭所有编辑器
+Close Folder	关闭文件夹
+Close Other Editors	关闭其他编辑器
+Close Saved Editors	关闭已保存的编辑器
+Could not launch a new window.	无法启动新窗口。
+Duplicate Selection	复制选区
+Editor Layout	编辑器布局
+Expand Selection	扩大选区
+File no longer exists on disk.	文件在磁盘上已不存在。
+File: Close Folder	文件：关闭文件夹
+File: New Text File	文件：新建文本文件
+File: New Window	文件：新建窗口
+File: Revert File	文件：还原文件
+File: Save As...	文件：另存为...
+File: Toggle Auto Save	文件：切换自动保存
+Folder closed	文件夹已关闭
+Folder no longer exists on disk.	文件夹在磁盘上已不存在。
+Forward	前进
+Go to Definition	转到定义
+Go to Line/Column...	转到行/列...
+Indent Line	增加行缩进
+Line numbers off	行号已关闭
+Line numbers on	行号已开启
+Liquid glass off	液态玻璃已关闭
+Liquid glass on	液态玻璃已开启
+Liquid Glass Surface	液态玻璃表面
+Live Preview to the Side	在侧边实时预览
+New Text File	新建文本文件
+New Window	新建窗口
+Next Editor	下一个编辑器
+Next File Icon Theme	下一个文件图标主题
+Next Problem	下一个问题
+No text selected to run	没有选中可运行的文本
+Open Recent	打开最近
+Open Repository	打开仓库
+Outdent Line	减少行缩进
+Panel	面板
+Preferences	首选项
+Preferences: Color Theme	首选项：颜色主题
+Preferences: File Icon Theme	首选项：文件图标主题
+Previous Editor	上一个编辑器
+Previous Problem	上一个问题
+Primary Side Bar	主侧边栏
+Recently opened list cleared	最近打开列表已清除
+Reload Preview	重新加载预览
+Render Whitespace	显示空白字符
+Reopen Closed Editor	重新打开已关闭的编辑器
+Replace	替换
+Report Issue	报告问题
+Reset Zoom	重置缩放
+Revert File	还原文件
+Reverted from disk	已从磁盘还原
+Auto save paused for {name}: the file changed on disk. Use Save to keep your edits or Revert File to load the disk copy.	{name} 的自动保存已暂停：文件已在磁盘上更改。使用“保存”保留你的编辑，或使用“还原文件”加载磁盘副本。
+Run Active File	运行当前文件
+Run Selected Text	运行选中的文本
+Save As...	另存为...
+Select All	全选
+Selection: Duplicate Selection	选择：复制选区
+Selection: Expand Selection	选择：扩大选区
+Selection: Shrink Selection	选择：缩小选区
+Show All Commands	显示所有命令
+Show Run Panel	显示运行面板
+Shrink Selection	缩小选区
+Stop Running	停止运行
+Switch Editor	切换编辑器
+Terminal: New Terminal	终端：新建终端
+Toggle Block Comment	切换块注释
+View: Close Other Editors	查看：关闭其他编辑器
+View: Close Saved Editors	查看：关闭已保存的编辑器
+View: Toggle Full Screen	查看：切换全屏
+View: Toggle Line Numbers	查看：切换行号
+View: Toggle Liquid Glass	查看：切换液态玻璃
+View: Toggle Render Whitespace	查看：切换显示空白字符
+Whitespace markers off	空白标记已关闭
+Whitespace markers on	空白标记已开启
+Zoom In	放大
+Zoom Out	缩小
+Optimized	已优化
+Optimized · {state}	已优化 · {state}
+ACP optimizer active: adaptive Working Set trimming, EcoQoS when idle, lossless delta context, and frame-paced streaming.	ACP 优化器已启用：自适应工作集裁剪、空闲时 EcoQoS、无损增量上下文和按帧节奏流式传输。
+EcoQoS idle	EcoQoS 空闲
+RAM trimmed	内存已释放
+Auto RAM & delta	自动内存与增量
+Optimization	优化
+Live Kalman-Lyapunov memory control, EcoQoS idle cooling, lossless multi-hunk delta context, and frame-paced streaming.	实时 Kalman-Lyapunov 内存控制、空闲时 EcoQoS 降温、无损多块增量上下文和按帧节奏流式传输。
+RAM {ws} MB / target {eq} MB	内存 {ws} MB / 目标 {eq} MB
+Delta saved {kb} KB	已节省增量 {kb} KB
+OpenCode Runtime	OpenCode 运行时
+Antigravity Runtime	Antigravity 运行时
+Node.js V8 Runtime	Node.js V8 运行时
+Python uv Runtime	Python uv 运行时
+Native ACP Runtime	原生 ACP 运行时
+1 sidebar view	1 个侧边栏视图
+{n} sidebar views	{n} 个侧边栏视图
+1 custom editor	1 个自定义编辑器
+{n} custom editors	{n} 个自定义编辑器
+Open in Side Bar	在侧边栏中打开
+Reset to Material Icon Theme	重置为 Material Icon Theme
+It declares no themes, languages or extension views.	它没有声明任何主题、语言或扩展视图。
+Install it to see what it declares (themes, languages, views, commands).	安装后即可查看它声明的主题、语言、视图和命令。
+Sidebar views, commands, and webviews run lazily on Tavryne Code's Node.js extension host.	侧边栏视图、命令和 WebView 会按需在 Tavryne Code 的 Node.js 扩展宿主中运行。
+Install Node.js to activate extension code (views, commands, webviews).	安装 Node.js 以激活扩展代码（视图、命令、WebView）。
+Active now: {list}.	当前启用：{list}。
+Node.js is required to run VS Code extension code (nodejs.org).	运行 VS Code 扩展代码需要 Node.js (nodejs.org)。
+Extension view unavailable.	扩展视图不可用。
+More Actions	更多操作
+Interactive extension panel is ready via Tavryne Code's local bridge.	交互式扩展面板已通过 Tavryne Code 的本地桥接就绪。
+Starting interactive extension UI...	正在启动交互式扩展界面...
+Open Interactive Panel	打开交互面板
+Open in Browser	在浏览器中打开
+Starting extension host...	正在启动扩展宿主...
+Loading view...	正在加载视图...
+COMMANDS	命令
+Node.js not found on PATH; extension host disabled.	PATH 中未找到 Node.js；扩展宿主已禁用。
+Extension host idle	扩展宿主空闲
+Activate	激活
+Activating extension...	正在激活扩展...
+Extension active	扩展已激活
+Retry	重试
+Opened {name}	已打开 {name}
+Ran {name}	已运行 {name}
+Extension	扩展
+Open Extension Page	打开扩展页面
+EXTENSION	扩展
+World Folder	世界文件夹
+My Packs	我的包
+My Packs ({n})	我的包（{n}）
+Pack Links	包关联
+Pack Links ({n})	包关联（{n}）
+New Pack	新建包
+Your Add-on Packs	你的附加包
+Manage every Behavior Pack and Resource Pack in this folder, test them in Minecraft, or export an .mcaddon file.	管理此文件夹中的所有行为包和资源包，在 Minecraft 中测试它们，或导出 .mcaddon 文件。
+Deploy to Game	部署到游戏
+Copy packs into Minecraft's com.mojang folder	将包复制到 Minecraft 的 com.mojang 文件夹
+Check Manifests	检查清单
+Validate JSON syntax, UUIDs, and dependencies	验证 JSON 语法、UUID 和依赖关系
+Export .mcaddon	导出 .mcaddon
+Bundle packs into a ready-to-share package	将包打包成可直接分享的压缩包
+Open manifest	打开清单
+No Behavior or Resource Packs found in this folder yet.	此文件夹中尚未找到行为包或资源包。
+Create New Pack	创建新包
+Pack Links & Sync	包关联与同步
+Minecraft only loads a Behavior Pack and Resource Pack together when their manifest UUIDs and versions match. This page checks those links and fixes mismatches in one click.	Minecraft 只有在行为包和资源包的清单 UUID 与版本匹配时才会一起加载它们。此页面会检查这些关联，并可一键修复不匹配。
+All pack links match. Minecraft will load your Behavior and Resource Packs together.	所有包关联都匹配。Minecraft 会一起加载你的行为包和资源包。
+{n} link issue needs attention.	{n} 个关联问题需要处理。
+{n} link issues need attention.	{n} 个关联问题需要处理。
+No Behavior and Resource Pack pairs found yet. Create a linked BP + RP pair in New Pack.	尚未找到行为包和资源包配对。请在“新建包”中创建已关联的 BP + RP 配对。
+Go to New Pack	转到新建包
+Synced	已同步
+Fix UUID	修复 UUID
+Linked and matching ({ver}). Both packs load together in Minecraft.	已关联且匹配（{ver}）。两个包会在 Minecraft 中一起加载。
+Linked and matching. Both packs load together in Minecraft.	已关联且匹配。两个包会在 Minecraft 中一起加载。
+Not linked yet. Click Link so enabling the Behavior Pack automatically loads its Resource Pack.	尚未关联。点击“关联”，这样启用行为包时会自动加载其资源包。
+Version mismatch between paired packs. Click Sync to match both manifests.	配对的包版本不一致。点击“同步”以匹配两份清单。
+World JSON activates this Behavior Pack, but its paired Resource Pack is missing or outdated.	世界 JSON 已激活此行为包，但其配对的资源包缺失或已过期。
+Two packs share the same UUID, so Minecraft will skip one. Click Fix UUID to generate a fresh UUID.	两个包使用了相同的 UUID，因此 Minecraft 会跳过一个。点击“修复 UUID”生成新的 UUID。
+This pack points to a pack UUID that is not in this folder.	此包指向的包 UUID 不在当前文件夹中。
+Script API & Code Autocomplete	Script API 与代码自动补全
+Add official @minecraft/* modules to your Behavior Pack manifest, or download autocomplete types without creating a node_modules folder.	将官方 @minecraft/* 模块添加到行为包清单，或下载自动补全类型而无需创建 node_modules 文件夹。
+Type cache: {kb} KB · 0 MB in project	类型缓存：{kb} KB · 项目占用 0 MB
+Check Updates	检查更新
+In manifest	在清单中
+Update Manifest	更新清单
+Add or update this module in your Behavior Pack manifest.json	将此模块添加或更新到行为包的 manifest.json 中
+Types ready	类型已就绪
+Get Types	获取类型
+Download autocomplete definitions into Tavryne Code's global cache	将自动补全定义下载到 Tavryne Code 的全局缓存
+Core entities, blocks, worlds, events & system ticks.	核心实体、方块、世界、事件和系统 tick。
+Popup menus and dialog forms (ActionForm, ModalForm, MessageForm).	弹出菜单和对话框表单（ActionForm、ModalForm、MessageForm）。
+Automated test suites and simulated players for GameTest.	用于 GameTest 的自动化测试套件和模拟玩家。
+HTTP client requests for Bedrock Dedicated Server.	Bedrock Dedicated Server 的 HTTP 客户端请求。
+Server secrets, variables, and player transfer helpers (BDS).	服务器密钥、变量和玩家转移辅助功能 (BDS)。
+Shared Bedrock Script API types, vectors, and errors.	共享的 Bedrock Script API 类型、向量和错误。
+Profiler watchdog and in-world debug shape rendering.	性能分析器看门狗和世界内调试形状渲染。
+Generate clean manifest.json files with fresh UUIDs and the right engine version for your selected Minecraft channel.	为所选 Minecraft 渠道生成包含全新 UUID 和正确引擎版本的干净 manifest.json 文件。
+Pack type	包类型
+BP + RP (Linked)	BP + RP（已关联）
+Behavior Pack	行为包
+Resource Pack	资源包
+Generates linked Behavior and Resource folders with matching UUIDs.	生成具有匹配 UUID 的关联行为包和资源包文件夹。
+Generates a Behavior Pack for scripts, entities, recipes, or loot tables.	为脚本、实体、配方或战利品表生成行为包。
+Generates a Resource Pack for textures, models, UI, or sounds.	为纹理、模型、界面或声音生成资源包。
+Include Script API (JavaScript)	包含 Script API (JavaScript)
+Adds @minecraft/server and a starter scripts/main.js file.	添加 @minecraft/server 和起始文件 scripts/main.js。
+Include UI Forms (@minecraft/server-ui)	包含 UI 表单 (@minecraft/server-ui)
+Adds ActionFormData and ModalFormData support.	添加对 ActionFormData 和 ModalFormData 的支持。
+Target engine: {ver} ({ch})	目标引擎：{ver}（{ch}）
+Create Pack	创建包
+Open Studio	打开 Studio
+Antigravity & Google Flow	Antigravity 与 Google Flow
+Manage isolated Windows sessions for Antigravity and Google Flow, switch Sticky / Auto Rotate / Highest Credits mode, and check Flow credits.	管理 Antigravity 和 Google Flow 的隔离 Windows 会话，切换固定 / 自动轮换 / 最高额度模式，并检查 Flow 额度。
+Isolated Windows sessions saved for this agent without touching global logins.	为此智能体保存隔离的 Windows 会话，不影响全局登录状态。
+Pure-Rust multi-account router, Chrome session manager, credit check, and Flow MCP bridge.	纯 Rust 多账号路由器、Chrome 会话管理器、额度检查和 Flow MCP 桥接。
+Connect Flow MCP to agents	将 Flow MCP 连接到智能体
+Sync with Antigravity account	与 Antigravity 账号同步
+Flow routing mode	Flow 路由模式
+Sticky	固定
+Auto Rotate	自动轮换
+Highest Credits	最高额度
+Keeps every generation on one chosen profile for project continuity and steady pacing.	让所有生成都使用同一个选定配置，以保持项目连续性和稳定节奏。
+Cycles ready profiles in order (akun1 -> akun2 -> ...) and skips accounts in cooldown.	按顺序轮换可用配置（akun1 -> akun2 -> ...），并跳过处于冷却中的账号。
+Picks the ready profile with the most cached Veo credits from the latest check.	选择最近一次检查中缓存 Veo 额度最多的可用配置。
+Add Flow account	添加 Flow 账号
+Check credits	检查额度
+Opened browser for Flow profile {name}.	已为 Flow 配置文件 {name} 打开浏览器。
+Total Flow credits: {total}	Flow 总额度：{total}
+Google Chrome not detected; install Google Chrome for full Flow login compatibility (fallback uses Edge/Brave).	未检测到 Google Chrome；安装 Google Chrome 以获得完整的 Flow 登录兼容性（回退使用 Edge/Brave）。
+No saved Flow profiles yet. Click Add Flow account to sign in with an isolated Chrome window.	还没有保存的 Flow 配置。点击“添加 Flow 账号”以通过隔离的 Chrome 窗口登录。
+Not signed in	未登录
+Chrome	Chrome
+{n} credits	{n} 额度
+Cooldown	冷却中
+Pin	置顶
+Open login	打开登录
+Video	视频
+{n} videos	{n} 个视频
+{n} media items	{n} 个媒体项
+Open video	打开视频
+Show in folder	在文件夹中显示
+Side by side	并排
+Inline	行内
+Full file	完整文件
+Changes only	仅更改
+Checking for a Git repository…	正在检查 Git 仓库…
+Commit the staged changes (Enter)	提交已暂存的更改 (Enter)
+Discard All	全部放弃
+Discard {n} files in {group}?	放弃 {group} 中的 {n} 个文件？
+Merge Conflicts	合并冲突
+Remove these files from the index and working tree.	从暂存区和工作树中移除这些文件。
+Restore the index and working tree to the last commit.	将暂存区和工作树恢复到上次提交。
+Restore the original merge conflict in the working tree.	在工作树中恢复原始合并冲突。
+Restore the working tree from the index.	从暂存区恢复工作树。
+Running Git…	正在运行 Git…
+Save or close the modified editor before discarding.	放弃前请先保存或关闭已修改的编辑器。
+Show {n} more files	再显示 {n} 个文件
+Switch to a branch before pushing or syncing.	推送或同步前，请先切换到某个分支。
+Untracked Files	未跟踪文件
+Untracked files will be deleted.	未跟踪的文件将被删除。
+Previous change	上一处更改
+Next change	下一处更改
+No textual changes to compare (binary file or unchanged content).	没有可比较的文本更改（二进制文件或内容未变）。
+Commit	提交
+Commit All	全部提交
+Commit (Sign Off)	提交（签署）
+Stage everything and commit	暂存全部并提交
+Enter a commit message.	输入提交信息。
+Resolve the merge conflicts before committing.	提交前请先解决合并冲突。
+There is no commit to amend.	没有可修订的提交。
+Stage changes or enter a new commit message to amend.	请先暂存更改或输入新的提交信息以修订。
+Stage changes before committing.	提交前请先暂存更改。
+There are no changes to commit.	没有可提交的更改。
+Index	暂存区
+Index → Buffer	暂存区 → 缓冲区
+File changed on disk. Your unsaved edits are preserved.	文件已在磁盘上更改。你未保存的编辑已保留。
+Conflict	冲突
+Working Tree	工作树
+List	列表
+View as List	以列表查看
+View as Tree	以树形查看
+No commits yet.	还没有提交。
+View full diff	查看完整差异
+No changed files.	没有更改的文件。
+No changes.	没有更改。
+Publish Branch	发布分支
+Upstream unavailable	上游不可用
+Hunk {n}/{total}	差异块 {n}/{total}
+Previous hunk	上一个差异块
+Next hunk	下一个差异块
+Hunk updated.	差异块已更新。
+Stage Hunk	暂存差异块
+Unstage Hunk	取消暂存差异块
+Save Resolution	保存解决方案
+Choose a resolution for every conflict first.	请先为每个冲突选择解决方案。
+Conflict resolution saved and staged.	冲突解决方案已保存并暂存。
+Save unsaved editors before changing Git branches or files.	更改 Git 分支或文件前，请保存尚未保存的编辑器。
+The diff is too large to preview.	差异过大，无法预览。
+Git helper failed. Refresh to check the result: {error}	Git 辅助程序失败。请刷新以检查结果：{error}
+The untracked file is too large to preview.	未跟踪文件过大，无法预览。
+The diff changed. Reopen it before staging or unstaging a hunk.	差异已发生变化。暂存或取消暂存差异块前请重新打开它。
+The conflict changed. Reopen it before saving the resolution.	冲突已发生变化。保存解决方案前请重新打开它。
+Conflict resolution was saved, but staging failed: {error}	冲突解决方案已保存，但暂存失败：{error}
+The selected files changed. Review Source Control and try again.	所选文件已发生变化。请查看源代码管理后重试。
+Discard untracked files individually inside nested repositories.	请逐个放弃嵌套仓库中的未跟踪文件。
+Discard or stage the working tree changes to these files first.	请先放弃或暂存这些文件在工作树中的更改。
+Configure Git user.name and user.email before committing.	提交前请先配置 Git 的 user.name 和 user.email。
+The remote branch has new commits. Pull or Sync before pushing again.	远程分支有新的提交。再次推送前请先拉取或同步。
+Check Git credentials or your SSH connection in a terminal, then retry.	请在终端中检查 Git 凭据或 SSH 连接，然后重试。
+No Git remote is configured. Add a remote before fetching, pulling, or pushing.	尚未配置 Git 远程。请先添加远程，再获取、拉取或推送。
+Switch to a branch before pulling, pushing, or syncing.	拉取、推送或同步前，请先切换到某个分支。
+Resolve and finish the merge, or abort it before using the remote.	请解决并完成合并，或在使用远程前中止合并。
+This branch has no upstream. Set one or publish the branch before pulling.	此分支没有上游。拉取前请先设置上游或发布分支。
+Pull left unresolved conflicts. Resolve them before continuing.	拉取后仍有未解决的冲突。继续前请先解决它们。
+Create a commit before publishing this branch.	发布此分支前请先创建一个提交。
+No origin remote is configured. Set the branch upstream before pushing.	尚未配置 origin 远程。推送前请设置分支上游。
+Fetching preview…	正在获取预览…
+Copy link	复制链接
+Open link	打开链接
+Link preview	链接预览
+Dismiss preview	关闭预览
+Paste Gemini API key	粘贴 Gemini API key
+Choose login method…	选择登录方式…
+Sign in required	需要登录
+{name}: click to manage login or switch account	{name}：点击管理登录或切换账号
+Log in with Google	使用 Google 登录
+Opens your system default browser so you can pick your Google account.	打开系统默认浏览器，以便你选择 Google 账号。
+Log in with Gemini Enterprise	使用 Gemini Enterprise 登录
+Sign in with a Google Workspace or Gemini Enterprise account in your browser.	在浏览器中使用 Google Workspace 或 Gemini Enterprise 账号登录。
+Gemini API key	Gemini API key
+Use an isolated Gemini Developer API key for this profile.	为此配置使用独立的 Gemini Developer API key。
+Gemini Enterprise Agent Platform	Gemini Enterprise Agent Platform
+Use Application Default Credentials on this PC.	在此电脑上使用 Application Default Credentials。
+Sign in with default browser	使用默认浏览器登录
+Authenticates with the agent's native sign-in flow.	使用智能体原生的登录流程进行认证。
+Sign in to {name}	登录 {name}
+Profile: {profile} · opens your default browser account picker	配置：{profile} · 打开默认浏览器的账号选择器
+Waiting for sign-in in your default browser…	正在等待你在默认浏览器中完成登录…
+Save key	保存密钥
+Or switch back to your already signed-in default profile:	或者切换回已登录的默认配置：
+Use default account	使用默认账号
+Sign in above to run queued messages	请先在上方登录，以运行排队消息
+No email detected yet	尚未检测到邮箱
+Use	使用
+Sign in / Switch login	登录 / 切换登录
+Synced with real Antigravity profiles. Choose Google Default Browser, Gemini Enterprise, or API key login per profile.	已与真实的 Antigravity 配置同步。可为每个配置选择 Google 默认浏览器、Gemini Enterprise 或 API key 登录。
+Default browser	默认浏览器
+Isolated Chrome	隔离的 Chrome
+Opened Google Flow in your default browser for {name}.	已在默认浏览器中为 {name} 打开 Google Flow。
+Flow login browser	Flow 登录浏览器
+Opens Google Flow in your system default browser so you can pick any signed-in Google account.	在系统默认浏览器中打开 Google Flow，以便你选择任意已登录的 Google 账号。
+Opens an isolated Chrome profile window for multi-account Flow automation.	打开隔离的 Chrome 配置窗口，用于多账号 Flow 自动化。
+Loading extension UI...	正在加载扩展界面...
+Commands & Output	命令与输出
+Reload View	重新加载视图
+Extension view failed to load.	扩展视图加载失败。
+Git: Checkout Branch or Tag	Git：检出分支或标签
+Git: Branches, Tags, Remotes and Stashes	Git：分支、标签、远程和 stash
+Git: Show Current File History	Git：显示当前文件历史
+Enter the new branch name	输入新分支名称
+Enter the new tag name	输入新标签名称
+Enter the new name for the current branch	输入当前分支的新名称
+Enter a stash message or press Enter to use the default	输入 stash 消息，或按 Enter 使用默认值
+Enter a remote name followed by its URL	输入远程名称及其 URL
+Enter a commit hash to cherry-pick	输入要 Cherry-pick 的提交哈希
+Type drop to permanently delete this stash	输入 drop 以永久删除此 stash
+Enter a folder path for the new worktree	输入新工作树的文件夹路径
+Enter a name to continue.	输入名称以继续。
+Enter both a remote name and URL.	请输入远程名称和 URL。
+Enter a hexadecimal commit hash.	输入十六进制提交哈希。
+Select a stash first.	请先选择一个 stash。
+Type drop to confirm.	输入 drop 以确认。
+Enter a folder path.	输入文件夹路径。
+Select a Git ref	选择 Git 引用
+Checkout Branch or Tag	检出分支或标签
+Rename Current Branch	重命名当前分支
+Delete Merged Branch	删除已合并的分支
+Merge into Current Branch	合并到当前分支
+Rebase Current Branch	变基当前分支
+Abort Merge	中止合并
+Abort Rebase	中止变基
+Continue Rebase	继续变基
+Abort Cherry-pick	中止 Cherry-pick
+Continue Cherry-pick	继续 Cherry-pick
+Cherry-pick Commit	Cherry-pick 提交
+Create Tag	创建标签
+Delete Local Tag	删除本地标签
+Stash Changes (Include Untracked)	储藏更改（包含未跟踪文件）
+Apply Stash	应用 stash
+Pop Stash	弹出 stash
+Drop Stash	删除 stash
+Add Remote	添加远程
+Remove Remote	移除远程
+Set Branch Upstream	设置分支上游
+Create Worktree	创建工作树
+Open Worktree	打开工作树
+Remove Worktree	移除工作树
+Create new branch…	创建新分支…
+Create new branch from…	从…创建新分支
+Checkout detached…	检出分离头指针…
+Open a file in this Git repository first.	请先在此 Git 仓库中打开一个文件。
+Open a Git repository first.	请先打开 Git 仓库。
+Choose a Git operation	选择 Git 操作
+Select a branch or tag to checkout	选择要检出的分支或标签
+Select the starting branch or tag	选择起始分支或标签
+Select a ref for detached checkout	选择用于分离检出的引用
+Select a stash	选择 stash
+Select a remote to remove	选择要移除的远程
+Select a worktree	选择工作树
+Select a commit to view the file diff	选择要查看文件差异的提交
+Git operation completed.	Git 操作已完成。
+Loading Git refs…	正在加载 Git 引用…
+No matching items.	没有匹配的项目。
+Staged Changes	已暂存的更改
+Committing…	正在提交…
+Committed	已提交
+Pushing…	正在推送…
+Committed and pushed	已提交并推送
+Syncing…	正在同步…
+Discarding…	正在放弃…
+Unstaging…	正在取消暂存…
+Staging…	正在暂存…
+Initializing…	正在初始化…
+Fetching…	正在获取…
+Pulling…	正在拉取…
+Discard	放弃
+Stage	暂存
+Unstage	取消暂存
+Graph	提交图
+SQLite header truncated · {size} · showing the bytes	SQLite 文件头被截断 · {size} · 改为显示原始字节
+SQLite database · {size} · unreadable page size, showing the bytes	SQLite 数据库 · {size} · 无法读取页大小，改为显示原始字节
+Settings...	设置...
+Hide Tavryne Code	隐藏 Tavryne Code
+Quit Tavryne Code	退出 Tavryne Code
+Auto Save	自动保存
+Quick Open...	快速打开...
+WizTree	WizTree
+Toggle AI Agent	切换 AI 智能体
+Show Output	显示输出
+Show Problems	显示问题
+Toggle Preview	切换预览
+Word Wrap	自动换行
+Line Numbers	行号
+Liquid Glass	液态玻璃
+Color Theme...	颜色主题...
+Icon Theme...	图标主题...
+Next Icon Theme	下一个图标主题
+Full Screen	全屏
+Go to Line...	转到行...
+Show Run View	显示运行视图
+Window	窗口
+Minimize	最小化
+Go to File (Cmd+P)	转到文件 (Cmd+P)
+Command Prompt	命令提示符
+PowerShell	PowerShell
+Git Bash	Git Bash
+Bash	Bash
+Zsh	Zsh
+Shell (sh)	Shell (sh)
+Launch Profile…	启动终端配置…
+Set Default: {0}	设为默认：{0}
+Default terminal: {0}	默认终端：{0}
+Rename Terminal…	重命名终端…
+Duplicate Terminal	复制终端
+Kill Terminal	终止终端
+Stop (Shift+F5 or Ctrl+C)	停止 (Shift+F5 或 Ctrl+C)
+Copy selection (Ctrl+C)	复制选区 (Ctrl+C)
+Clear	清除
+Maximize Panel Size	最大化面板
+Restore Panel Size	恢复面板大小
+Close Panel	关闭面板
+MCP '{name}' switched from localhost to 127.0.0.1:{port}	MCP“{name}”已从 localhost 切换到 127.0.0.1:{port}
+MCP '{name}' paused automatically ({detail}); it will reconnect once available	MCP“{name}”已自动暂停（{detail}）；可用后会自动重新连接
+MCP '{name}' is back online and reconnected	MCP“{name}”已恢复在线并重新连接
+Repaired invalid MCP config JSON automatically	已自动修复无效的 MCP 配置 JSON
+MCP '{name}' skipped for this session after failing to start	MCP“{name}”启动失败，已在此会话中跳过
+{0}. Restarting session and retrying your message…	{0}。正在重启会话并重试你的消息…
+{name} closed before initialization finished.	{name} 在初始化完成前关闭了。
+{name} didn't respond while starting. Try sending your message again.	{name} 启动时没有响应。请尝试重新发送消息。
+{name} disconnected: restarting session and resending…	{name} 已断开连接：正在重启会话并重新发送…
+{name} stopped responding. Send a message to reconnect.	{name} 已停止响应。发送一条消息以重新连接。
+{name} stopped responding after being idle: restarting session and resending…	{name} 空闲后停止响应：正在重启会话并重新发送…
+{name} stopped before receiving your message.	{name} 在收到你的消息前停止了。
+{name} closed while sending your message.	{name} 在发送消息时关闭了。
+{name} stopped after not responding to cancel.	{name} 未响应取消操作，已停止。
+{name} returned an empty session.	{name} 返回了空会话。
+{name} started without returning a session ID.	{name} 已启动，但没有返回会话 ID。
+{name} is starting…	{name} 正在启动…
+{name} is thinking…	{name} 正在思考…
+Paste API key	粘贴 API key
+API key	API key
+API key…	API key…
+OpenCode API key	OpenCode API key
+OpenCode API key…	OpenCode API key…
+OpenCode CLI login	OpenCode CLI 登录
+Add API key profile…	添加 API key 配置…
+OpenCode API key profiles.	OpenCode API key 配置。
+Synced Antigravity profiles.	已同步 Antigravity 配置。
+Multi-account Flow sessions and credits.	多账号 Flow 会话与额度。
+Google Flow MCP	Google Flow MCP
+Set OpenCode API key	设置 OpenCode API key
+{name}: API key {mask}	{name}：API key {mask}
+No key	没有密钥
+Signing in…	正在登录…
+Sign in…	登录…
+gflow CLI ready	gflow CLI 已就绪
+gflow CLI not found	未找到 gflow CLI
+Google Chrome detected	检测到 Google Chrome
+Built-in Chromium ready	内置 Chromium 已就绪
+Fallback browser	备用浏览器
+{ready}/{total} ready	{ready}/{total} 就绪
+Built-in	内置
+Output folder	输出文件夹
+Open Flow web	打开 Flow 网页
+Checking Flow credits…	正在检查 Flow 额度…
+Verify	验证
+Expired	已过期
+Flow session verified.	Flow 会话已验证。
+Flow session is not authenticated. Click Sign in.	Flow 会话尚未认证。请点击“登录”。
+Opening Flow sign-in window for {name}… Complete login in the browser.	正在为 {name} 打开 Flow 登录窗口…请在浏览器中完成登录。
+Verifying Flow session for {name}…	正在验证 {name} 的 Flow 会话…
+Uses Google Chrome when installed, otherwise gflow's built-in Chromium.	如果已安装则使用 Google Chrome，否则使用 gflow 内置的 Chromium。
+Uses Google Chrome directly for Flow sign-in and cookie capture.	直接使用 Google Chrome 进行 Flow 登录和 Cookie 捕获。
+Uses gflow's isolated built-in Chromium browser.	使用 gflow 隔离的内置 Chromium 浏览器。
+Google Chrome is not installed on this PC. Switch to Auto or Built-in to sign in with gflow's bundled Chromium.	此电脑未安装 Google Chrome。请切换到“自动”或“内置”，以使用 gflow 自带的 Chromium 登录。
+No saved Flow profiles yet. Click Add Flow account to sign in and verify a session on flow.google.com.	还没有保存的 Flow 配置文件。点击“添加 Flow 账号”登录并验证 flow.google.com 上的会话。
+No saved Flow profiles yet. Install gflow-cli and click Add Flow account to sign in.	还没有保存的 Flow 配置文件。请安装 gflow-cli，然后点击“添加 Flow 账号”登录。
+Show status bar	显示状态栏
+Show the bottom status bar.	显示底部状态栏。
+Show breadcrumbs	显示面包屑
+Show the file path breadcrumbs above the editor.	在编辑器上方显示文件路径面包屑。
+Show tab close button	显示标签页关闭按钮
+Show the close button on inactive tabs.	在未激活的标签页上显示关闭按钮。
+Line height	行高
+Line height multiplier of the editor.	编辑器行高倍数。
+Show activity bar	显示活动栏
+Show the side activity bar.	显示侧边活动栏。
+Compact mode	紧凑模式
+Hide the activity bar, status bar, and breadcrumbs for more editor space.	隐藏活动栏、状态栏和面包屑，为编辑器留出更多空间。
+-- table {name}: {n}{approx} rows\n	-- 表 {name}：{n}{approx} 行\n
+Annotate over workspace	在工作区上批注
+Choose Color Theme	选择颜色主题
+Choose Icon Theme	选择图标主题
+Choose the agent ({name})	选择智能体（{name}）
+Copied annotated PNG ({w}x{h})	已复制带批注的 PNG（{w}x{h}）
+Copy annotated PNG to clipboard	将带批注的 PNG 复制到剪贴板
+Could not send input to the terminal	无法向终端发送输入
+Couldn't export PNG: {e}	无法导出 PNG：{e}
+If you trust this command, run it manually in the integrated Terminal and enter your password there, never in Agent chat.	如果你信任此命令，请在集成终端中手动运行，并在那里输入密码，切勿在智能体聊天中输入。
+Minecraft Bedrock NBT (v{ver}) · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Bedrock NBT (v{ver}) · {size} · 编辑值后按 Ctrl+S 保存回二进制文件
+Minecraft Bedrock NBT · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Bedrock NBT · {size} · 编辑值后按 Ctrl+S 保存回二进制文件
+Minecraft Bedrock Studio	Minecraft Bedrock Studio
+Minecraft Java NBT (gzip) · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Java NBT (gzip) · {size} · 编辑值后按 Ctrl+S 保存回二进制文件
+Minecraft Java NBT · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Java NBT · {size} · 编辑值后按 Ctrl+S 保存回二进制文件
+No matching color theme.	没有匹配的颜色主题。
+No matching file icon theme.	没有匹配的文件图标主题。
+Save annotated PNG ({name})	保存带批注的 PNG（{name}）
+Scroll left	向左滚动
+Scroll right	向右滚动
+Select Color Theme (type to filter)	选择颜色主题（输入以筛选）
+Select File Icon Theme (type to filter)	选择文件图标主题（输入以筛选）
+Updated and resumed your session	已更新并恢复你的会话
+{name} · click to open	{name} · 点击打开
