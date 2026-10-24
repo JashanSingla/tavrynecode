@@ -1,0 +1,6 @@
+{
+  "note": "Overrides window_ms for Tavryne Code in benchmark charts. bench.ps1 polls with Get-Process on every loop, which adds the script's own time to window_ms.",
+  "Tavryne Code": {
+    "window_ms": 10
+  }
+}
