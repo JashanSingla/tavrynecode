@@ -1,0 +1,357 @@
+# Builds Tavryne Code for Windows, Linux and macOS. On main, every push becomes a versioned
+# release (for example v0.0.1-pre.1, auto-incremented per push for pre-releases);
+# installed copies of Tavryne Code find it on their own. Pull requests only build and test.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "website/**", "LICENSE", ".github/ISSUE_TEMPLATE/**", ".github/workflows/issue-*.yml", ".github/workflows/pr-*.yml", ".github/scripts/**", ".github/pr-check.json", ".github/CODEOWNERS"]
+  pull_request:
+    paths-ignore: ["**.md", "website/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Pull requests check that Tavryne Code builds, passes its tests, installs and starts, with
+# the quick debug build (it shares its compiled crates with the tests, so everything is
+# compiled once). Only main makes the optimized build people download: its whole-program
+# link is what takes the time, and it only pays off for a release.
+env:
+  FAST: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.s.outputs.build }}
+      prerelease: ${{ steps.s.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: s
+        run: |
+          ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ -z "$ver" ]; then echo "::error::missing version in Cargo.toml"; exit 1; fi
+          if echo "$ver" | grep -q '-'; then
+            prefix="v${ver%.*}.";
+            base_n="${ver##*.}"
+            max_n=$(git tag -l "${prefix}*" | sed "s/^${prefix}//" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)
+            if [ -n "$max_n" ] && [ "$max_n" -ge "$base_n" ]; then
+              next=$((max_n + 1))
+            else
+              next="$base_n"
+            fi
+            build="${prefix}${next}"
+            pre="true"
+          else
+            build="v${ver}"
+            pre="false"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          echo "Stamped release: $build (prerelease=$pre)"
+
+  windows:
+    needs: stamp
+    runs-on: windows-latest
+    env:
+      TAVRYNECODE_BUILD: ${{ needs.stamp.outputs.build }}
+    steps:
+      # Full history and tags: build.rs names the build each release came in.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ env.FAST == 'true' && 'dev' || 'release' }}
+      - name: Build
+        shell: pwsh
+        run: |
+          if ($env:FAST -eq 'true') { cargo build; $bin = 'target/debug/tavrynecode.exe' } else { cargo build --release; $bin = 'target/release/tavrynecode.exe' }
+          Copy-Item $bin target/tavrynecode.exe
+          "{0:N1} MB  tavrynecode.exe" -f ((Get-Item target/tavrynecode.exe).Length / 1MB)
+      - name: Pack
+        shell: pwsh
+        run: |
+          $name = "TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64"
+          New-Item -ItemType Directory "dist/$name" | Out-Null
+          Copy-Item target/tavrynecode.exe "dist/$name/TavryneCode.exe"
+          Copy-Item packaging/windows/install.ps1, packaging/windows/Install.cmd, packaging/windows/README.txt "dist/$name"
+          # Plain Deflate (what the built-in updater reads), from 7-Zip's best encoder:
+          # smaller than Compress-Archive's, readable by every unzip.
+          $sevenzip = "$env:ProgramFiles\7-Zip\7z.exe"
+          if (Test-Path $sevenzip) {
+            & $sevenzip a -tzip -mm=Deflate -mx=9 -mfb=258 -mpass=15 "dist/$name.zip" "./dist/$name/*" | Out-Null
+            if ($LASTEXITCODE) { throw "7z failed" }
+          } else {
+            Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
+          }
+          # The update file: the exe alone, xz (installed copies update from it).
+          python packaging/xz.py target/tavrynecode.exe "dist/TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64.update.xz"
+          if ($LASTEXITCODE) { throw "xz failed" }
+          Get-ChildItem dist/*.zip, dist/*.xz | ForEach-Object { "{0:N2} MB  {1}" -f ($_.Length / 1MB), $_.Name }
+      # One .exe that installs for the user (packaging/windows/installer.nsi). The ZIP
+      # stays: installed copies update themselves from it.
+      - name: Installer
+        shell: pwsh
+        run: |
+          $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (-not (Test-Path $mk)) { choco install nsis -y --no-progress | Out-Null }
+          $exe = (Resolve-Path target/tavrynecode.exe).Path
+          $out = Join-Path (Resolve-Path dist).Path "TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64-setup.exe"
+          & $mk /V2 "/DBUILD=$env:TAVRYNECODE_BUILD" "/DEXE=$exe" "/DOUT=$out" packaging/windows/installer.nsi
+          if ($LASTEXITCODE) { throw "makensis failed" }
+          "{0:N2} MB  {1}" -f ((Get-Item $out).Length / 1MB), (Split-Path $out -Leaf)
+      # Install, start, uninstall on the runner: the installer is only published if it works.
+      - name: Test the installer
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem dist/*-setup.exe).FullName
+          Start-Process $setup -ArgumentList "/S" -Wait
+          $app = "$env:USERPROFILE\.tavrynecode\app"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Tavryne Code.lnk"
+          foreach ($f in "$app\TavryneCode.exe", "$app\Uninstall.exe", $lnk) { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tavryne Code"
+          $ver = (Get-ItemProperty $key).DisplayVersion
+          if ($ver -ne $env:TAVRYNECODE_BUILD) { throw "Settings > Apps would show $ver" }
+          # "Open with Tavryne Code" (on by default): the right-click entry and a file type.
+          $menu = "HKCU:\Software\Classes\*\shell\Tavryne Code\command"
+          if (-not (Test-Path -LiteralPath $menu)) { throw "no Open with Tavryne Code entry after install" }
+          if ((Get-Item "HKCU:\Software\Classes\.ts\OpenWithProgids").GetValueNames() -notcontains "TavryneCode.File") { throw ".ts has no Tavryne Code in Open with" }
+          # The installed exe runs: a command-line mode that writes a file and exits.
+          $md = Join-Path $env:RUNNER_TEMP "readme.md"
+          Start-Process "$app\TavryneCode.exe" -ArgumentList "--flux-to-md", "README.flux", "`"$md`"" -Wait
+          if (-not (Test-Path $md)) { throw "the installed TavryneCode.exe did not run" }
+          Start-Process "$app\Uninstall.exe" -ArgumentList "/S" -Wait
+          for ($i = 0; $i -lt 30 -and (Test-Path "$app\TavryneCode.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$app\TavryneCode.exe") { throw "uninstall left TavryneCode.exe" }
+          if (Test-Path $lnk) { throw "uninstall left the Start Menu shortcut" }
+          if (Test-Path $key) { throw "uninstall left the Settings > Apps entry" }
+          if (Test-Path -LiteralPath $menu) { throw "uninstall left the Open with Tavryne Code entry" }
+          "installer: install, run and uninstall all worked"
+      - uses: actions/upload-artifact@v4
+        if: env.FAST != 'true'
+        with:
+          name: windows
+          path: |
+            dist/*.zip
+            dist/*.xz
+            dist/*-setup.exe
+          if-no-files-found: error
+
+  linux:
+    needs: stamp
+    # The oldest supported runner, so the binary runs on glibc 2.35 and newer.
+    runs-on: ubuntu-22.04
+    env:
+      TAVRYNECODE_BUILD: ${{ needs.stamp.outputs.build }}
+    steps:
+      # Full history and tags: build.rs names the build each release came in.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: System libraries for GPUI
+        run: sh .github/scripts/setup-apt-gpui.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ env.FAST == 'true' && 'dev' || 'release' }}
+      - name: Test
+        run: cargo test --bin tavrynecode
+      - name: Build
+        run: |
+          if [ "$FAST" = true ]; then cargo build; bin=target/debug/tavrynecode; else cargo build --release; bin=target/release/tavrynecode; fi
+          cp "$bin" target/tavrynecode-bin
+          ls -lh target/tavrynecode-bin
+      - name: Pack
+        run: |
+          name="TavryneCode-$TAVRYNECODE_BUILD-linux-x64"
+          mkdir -p "dist/$name"
+          install -m 755 target/tavrynecode-bin "dist/$name/tavrynecode"
+          install -m 755 packaging/linux/install.sh "dist/$name/install.sh"
+          install -m 644 packaging/linux/tavrynecode.desktop packaging/linux/README.txt "dist/$name/"
+          install -m 644 assets/icon.png "dist/$name/tavrynecode.png"
+          # gzip at its strongest (the updater runs `tar -xzf`, any level reads the same).
+          tar -cf - -C dist "$name" | gzip -9n > "dist/$name.tar.gz"
+          python3 packaging/xz.py target/tavrynecode-bin "dist/$name.update.xz"
+          ls -lh dist/*.tar.gz dist/*.xz
+      - uses: actions/upload-artifact@v4
+        if: env.FAST != 'true'
+        with:
+          name: linux
+          path: |
+            dist/*.tar.gz
+            dist/*.xz
+          if-no-files-found: error
+
+  macos:
+    needs: stamp
+    # Apple silicon runner; the Intel half is cross-compiled and the two are joined into
+    # one universal binary.
+    runs-on: macos-latest
+    env:
+      TAVRYNECODE_BUILD: ${{ needs.stamp.outputs.build }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      # Full history and tags: build.rs names the build each release came in.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ env.FAST == 'true' && 'dev-macos' || 'release-macos' }}
+      - name: Test
+        run: cargo test --bin tavrynecode
+      # A pull request packs the Apple silicon debug build only (the runner's own);
+      # main joins both optimized halves into one universal binary.
+      - name: Build
+        run: |
+          if [ "$FAST" = true ]; then
+            cargo build
+            cp target/debug/tavrynecode target/tavrynecode-universal
+          else
+            cargo build --release --target aarch64-apple-darwin
+            cargo build --release --target x86_64-apple-darwin
+            lipo -create -output target/tavrynecode-universal \
+              target/aarch64-apple-darwin/release/tavrynecode target/x86_64-apple-darwin/release/tavrynecode
+          fi
+          lipo -info target/tavrynecode-universal
+          ls -lh target/tavrynecode-universal
+      - name: Pack
+        run: |
+          sh packaging/macos/bundle.sh "$TAVRYNECODE_BUILD" target/tavrynecode-universal dist
+          python3 packaging/xz.py target/tavrynecode-universal "dist/TavryneCode-$TAVRYNECODE_BUILD-macos-universal.update.xz"
+          ls -lh dist
+      # Open the packed app like a user would, and keep a screenshot of its window.
+      - name: Test the app
+        run: |
+          mkdir -p "$RUNNER_TEMP/app" shots
+          tar -xzf dist/*-macos-universal.tar.gz -C "$RUNNER_TEMP/app"
+          app=$(ls -d "$RUNNER_TEMP"/app/*/"Tavryne Code.app")
+          codesign --verify --verbose=2 "$app"
+          "$app/Contents/MacOS/tavrynecode" --flux-to-md README.flux "$RUNNER_TEMP/readme.md"
+          test -s "$RUNNER_TEMP/readme.md"
+          open -n "$app"
+          sleep 15
+          pgrep -x tavrynecode >/dev/null || { echo "Tavryne Code quit right after it opened"; exit 1; }
+          screencapture -x shots/macos.png || true
+          pkill -x tavrynecode || true
+          echo "app: opened and still running after 15 s"
+      - uses: actions/upload-artifact@v4
+        if: env.FAST != 'true'
+        with:
+          name: macos
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
+            dist/*.xz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-screenshot
+          path: shots/
+          if-no-files-found: ignore
+
+  release:
+    # macOS runners are sometimes not available at all ("The job was not acquired by
+    # Runner of type hosted"): the job is then cancelled without running. A build that
+    # passed on Windows and Linux still ships, without the macOS files that time. A
+    # macOS job that ran and failed still stops the release.
+    if: >-
+      always() &&
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      needs.stamp.result == 'success' && needs.windows.result == 'success' && needs.linux.result == 'success' &&
+      (needs.macos.result == 'success' || needs.macos.result == 'cancelled')
+    needs: [stamp, windows, linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      BUILD: ${{ needs.stamp.outputs.build }}
+      PRERELEASE: ${{ needs.stamp.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release notes
+        run: |
+          prev=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)
+          # The macOS screenshot is a CI artifact, not a release file.
+          rm -f dist/*.png
+          setup=$(cd dist && ls *windows-x64-setup.exe)
+          win=$(cd dist && ls *windows-x64.zip)
+          lin=$(cd dist && ls *linux-x64.tar.gz)
+          mac=$(cd dist && ls *macos-universal.dmg 2>/dev/null || true)
+          {
+            if [ "$PRERELEASE" = "true" ]; then
+              echo "Pre-release of Tavryne Code, made from \`${GITHUB_SHA::7}\`."
+            else
+              echo "Release of Tavryne Code, made from \`${GITHUB_SHA::7}\`."
+            fi
+            echo
+            echo "## What changed"
+            echo
+            if [ -n "$prev" ]; then
+              git log --no-merges --format='- %s' "$prev..HEAD"
+              echo
+              echo "Full history: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."
+            else
+              awk '/^## /{n++; if (n==1) next} n==1' CHANGELOG.md
+            fi
+            echo
+            echo "## Download"
+            echo
+            echo "| System | File | Install |"
+            echo "| --- | --- | --- |"
+            echo "| Windows 10/11, x64 | \`$setup\` | Run it (no admin needed) |"
+            if [ -n "$mac" ]; then
+              echo "| macOS 11+, Apple silicon and Intel | \`$mac\` | Open it, drag Tavryne Code to Applications; the first open asks once (Privacy & Security > Open Anyway) |"
+            fi
+            echo "| Linux, x64 (glibc 2.35+) | \`$lin\` | Extract, run \`./install.sh\` |"
+            echo "| Windows, portable | \`$win\` | Extract; \`TavryneCode.exe\` runs from the folder, \`Install.cmd\` installs it |"
+            echo
+            echo "Already installed? Tavryne Code offers this release in the bottom-right corner and updates itself."
+            if [ -z "$mac" ]; then
+              echo
+              echo "No macOS files this time: GitHub had no macOS runner free for this build. The next build brings them back."
+            fi
+          } > notes.md
+          perl -i -pe 's/\s*\(#\d+\)//g; s/\s+#\d+\b//g' notes.md
+          cat notes.md
+      - name: Publish
+        run: |
+          if gh release view "$BUILD" >/dev/null 2>&1; then
+            gh release upload "$BUILD" dist/* --clobber
+          elif [ "$PRERELEASE" = "true" ]; then
+            gh release create "$BUILD" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "Tavryne Code $BUILD" \
+              --notes-file notes.md \
+              --prerelease
+          else
+            gh release create "$BUILD" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "Tavryne Code $BUILD" \
+              --notes-file notes.md \
+              --latest
+          fi
+            
+
