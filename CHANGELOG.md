@@ -6,10 +6,17 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-21
+
 ### Fixed
 
 - Renaming an open file now keeps the tab attached to the new path on macOS
   and on systems where the workspace path contains symlinks.
+- CodeRun rejects a custom output path that resolves to the source file
+  through a symlink.
+- The file tree, search replacement, git status and file watcher accept
+  equivalent canonical path spellings such as `/var` and `/private/var` on
+  macOS or extended-length paths on Windows.
 
 ## [1.1.0] - 2026-11-21
 
@@ -198,6 +205,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.1.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.1
 [1.1.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.0
 [1.0.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.1
 [1.0.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.0

@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.1.0
+Version:        1.1.1
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,12 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sat Nov 21 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.1-1
+- Keep renamed tabs attached to their files on macOS.
+- Reject CodeRun output paths that reach the source through a symlink.
+- Tolerate canonical path variants in the file tree, search, git status
+  and file watcher.
+
 * Sat Nov 21 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.0-1
 - Install CodeRun from the latest verified GitHub release.
 - Add the Run button and Ctrl+J terminal toggle.
