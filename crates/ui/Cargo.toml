@@ -1,0 +1,34 @@
+[package]
+name = "tavryne-ui"
+description = "egui user interface for Tavryne Code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+arboard.workspace = true
+eframe.workspace = true
+egui.workspace = true
+log.workspace = true
+rfd.workspace = true
+tavryne-app.workspace = true
+tavryne-buffer.workspace = true
+tavryne-commands.workspace = true
+tavryne-config.workspace = true
+tavryne-editor.workspace = true
+tavryne-filesystem.workspace = true
+tavryne-syntax.workspace = true
+tavryne-terminal.workspace = true
+tavryne-theme.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+
+[features]
+default = ["glow"]
+glow = ["eframe/glow"]
+wgpu = ["eframe/wgpu"]

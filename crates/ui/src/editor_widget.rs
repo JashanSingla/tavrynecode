@@ -1,0 +1,787 @@
+//! The custom egui editor widget.
+//!
+//! egui has no text editor engine, so Tavryne paints its own. The widget only
+//! renders a snapshot of a [`Tab`] and routes pointer input back into the
+//! editor engine; every text mutation still happens through
+//! [`tavryne_app::Application`] and its editor.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use egui::text::LayoutJob;
+use egui::{
+    Align, Align2, Color32, CursorIcon, FontFamily, FontId, Galley, Pos2, Rect, Sense, Stroke,
+    TextFormat, Ui, Vec2,
+};
+use tavryne_app::Tab;
+use tavryne_config::EditorSettings as EditorOptions;
+use tavryne_editor::{FindMatch, visual_column};
+use tavryne_syntax::{TokenKind, TokenSpan};
+use tavryne_theme::Theme;
+
+use crate::style;
+use crate::util::{color32, color32_alpha};
+
+/// Per-tab view state that is not part of the editor engine.
+#[derive(Debug, Clone, Default)]
+pub struct EditorUiState {
+    /// Horizontal scroll offset in points.
+    pub scroll_x: f32,
+    /// Character offset where a drag selection started.
+    drag_anchor: Option<usize>,
+    /// Last primary cursor offset, used to keep the caret horizontally visible.
+    last_cursor: Option<usize>,
+    /// Last layout width, so a resize can re-reveal the caret.
+    last_width: f32,
+    /// Last document revision seen by the view.
+    last_revision: u64,
+}
+
+/// What the widget observed during a frame.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EditorResponse {
+    /// The user clicked or dragged inside the editor.
+    pub clicked: bool,
+    /// The user asked to add a caret at this character offset.
+    pub add_cursor: Option<usize>,
+}
+
+struct RenderedLine {
+    line: usize,
+    top: f32,
+    height: f32,
+    galley: Arc<Galley>,
+    origin: Pos2,
+    source_len: usize,
+    source_to_display: Vec<usize>,
+    display_to_source: Vec<usize>,
+}
+
+impl RenderedLine {
+    fn display_index(&self, source: usize) -> usize {
+        self.source_to_display
+            .get(source)
+            .copied()
+            .unwrap_or_else(|| self.galley.text().chars().count())
+    }
+
+    fn source_index(&self, display: usize) -> usize {
+        self.display_to_source
+            .get(display)
+            .copied()
+            .unwrap_or(self.source_len)
+    }
+
+    fn cursor_rect(&self, source: usize) -> Rect {
+        let display = self.display_index(source.min(self.source_len));
+        self.galley
+            .pos_from_cursor(egui::text::CCursor::new(display))
+    }
+}
+
+/// Draw one editor pane.
+pub fn show(
+    ui: &mut Ui,
+    tab: &mut Tab,
+    theme: &Theme,
+    options: &EditorOptions,
+    state: &mut EditorUiState,
+    focused: bool,
+    interactive: bool,
+) -> EditorResponse {
+    let size = ui.available_size();
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    if rect.width() <= 1.0 || rect.height() <= 1.0 {
+        return EditorResponse::default();
+    }
+
+    let response = ui.interact(
+        rect,
+        ui.id().with(("editor", tab.id().get())),
+        Sense::click_and_drag(),
+    );
+    let response = response.on_hover_cursor(CursorIcon::Text);
+
+    let font = style::editor_font(options.font_size.max(6.0));
+    let row_height = ui.fonts(|fonts| fonts.row_height(&font));
+    let line_height = (row_height * 1.45).max(row_height + 2.0);
+    let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
+    let tab_size = options.tab_size.max(1);
+
+    let padding = 8.0;
+    let line_count = tab.line_count().max(1);
+    let digits = line_count.to_string().len().max(2);
+    let gutter = if options.line_numbers {
+        digits as f32 * char_width + 18.0
+    } else {
+        0.0
+    };
+    let scrollbar = 10.0;
+    let text_left = rect.left() + gutter + padding;
+    let text_right = rect.right() - scrollbar - padding;
+    let text_width = (text_right - text_left).max(40.0);
+    let text_bottom = rect.bottom() - padding - if options.word_wrap { 0.0 } else { scrollbar };
+
+    let visible_lines =
+        (((text_bottom - (rect.top() + padding)) / line_height).floor() as usize).max(1);
+    {
+        let editor = tab.editor_mut();
+        let count = editor.line_count();
+        editor.viewport_mut().set_visible_lines(visible_lines);
+        editor.viewport_mut().clamp(count);
+    }
+
+    // Horizontal scrolling is line based; keep the caret in view when it moves
+    // or when the pane changes width.
+    let cursor_position = tab.editor().primary_cursor().position();
+    if state.last_cursor != Some(cursor_position)
+        || (state.last_width - rect.width()).abs() > 1.0
+        || state.last_revision != tab.revision()
+    {
+        let visual = visual_column(tab.editor().document(), cursor_position, tab_size);
+        let caret_x = visual as f32 * char_width;
+        if caret_x < state.scroll_x {
+            state.scroll_x = (caret_x - char_width * 4.0).max(0.0);
+        } else if caret_x > state.scroll_x + text_width - char_width * 4.0 {
+            state.scroll_x = caret_x - text_width + char_width * 6.0;
+        }
+        state.last_cursor = Some(cursor_position);
+        state.last_width = rect.width();
+        state.last_revision = tab.revision();
+    }
+
+    if interactive && response.hovered() {
+        let (scroll, shift) = ui.input(|input| (input.smooth_scroll_delta, input.modifiers.shift));
+        if scroll.y.abs() > 0.01 {
+            if shift && !options.word_wrap {
+                state.scroll_x = (state.scroll_x - scroll.y).max(0.0);
+            } else {
+                let lines = (scroll.y / line_height).round();
+                let lines = if lines.abs() < 1.0 {
+                    scroll.y.signum()
+                } else {
+                    lines
+                };
+                tab.editor_mut()
+                    .viewport_mut()
+                    .scroll_lines(-(lines as isize));
+                let line_count = tab.editor().line_count();
+                tab.editor_mut().viewport_mut().clamp(line_count);
+            }
+        }
+        if !options.word_wrap && scroll.x.abs() > 0.01 {
+            state.scroll_x = (state.scroll_x - scroll.x).max(0.0);
+        }
+    }
+
+    let matches: Vec<FindMatch> = tab.editor_mut().find_matches().to_vec();
+    let current_match = tab.editor().find_state().current_index();
+    let bracket = tab.editor().matching_brackets();
+    let cursors = tab.editor().cursors().to_vec();
+    let selections: Vec<_> = cursors.iter().map(|cursor| cursor.selection()).collect();
+
+    let top_line = tab.editor().viewport().top_line();
+    let scroll_x = if options.word_wrap {
+        0.0
+    } else {
+        state.scroll_x
+    };
+    let text_origin_x = text_left - scroll_x;
+
+    let mut rendered: Vec<RenderedLine> = Vec::new();
+    let mut y = rect.top() + padding;
+    for line in top_line..line_count {
+        if !rendered.is_empty() && y >= text_bottom {
+            break;
+        }
+        if rendered.len() >= 800 {
+            break;
+        }
+        let line_text = tab.line_text(line);
+        let spans: Vec<TokenSpan> = tab.spans(line).to_vec();
+        let (galley, source_to_display, display_to_source) = layout_line(
+            ui,
+            &line_text,
+            &spans,
+            theme,
+            &font,
+            line_height,
+            tab_size,
+            if options.word_wrap {
+                text_width
+            } else {
+                f32::INFINITY
+            },
+        );
+        let height = galley.rect.height().max(line_height);
+        rendered.push(RenderedLine {
+            line,
+            top: y,
+            height,
+            galley,
+            origin: Pos2::new(text_origin_x, y),
+            source_len: line_text.chars().count(),
+            source_to_display,
+            display_to_source,
+        });
+        y += height;
+    }
+
+    // Clamp horizontal scroll to the widest visible line. This keeps manual
+    // scrolling from drifting into empty space.
+    if !options.word_wrap {
+        let max_width = rendered
+            .iter()
+            .map(|line| line.galley.rect.width())
+            .fold(0.0_f32, f32::max);
+        let max_scroll = (max_width - text_width + char_width * 2.0).max(0.0);
+        state.scroll_x = state.scroll_x.clamp(0.0, max_scroll);
+    }
+
+    let painter = ui.painter_at(rect);
+    let colors = &theme.colors;
+    painter.rect_filled(rect, 0.0, color32(colors.editor));
+
+    if gutter > 0.0 {
+        let gutter_rect = Rect::from_min_max(
+            rect.left_top(),
+            Pos2::new(rect.left() + gutter, rect.bottom()),
+        );
+        painter.rect_filled(gutter_rect, 0.0, color32(colors.sidebar));
+        painter.line_segment(
+            [
+                Pos2::new(rect.left() + gutter, rect.top()),
+                Pos2::new(rect.left() + gutter, rect.bottom()),
+            ],
+            Stroke::new(1.0_f32, color32(colors.border)),
+        );
+    }
+
+    let selection_color = if focused {
+        color32_alpha(colors.selection, 150)
+    } else {
+        color32_alpha(colors.selection_inactive, 110)
+    };
+    let find_color = color32_alpha(colors.warning, 55);
+    let current_find_color = color32_alpha(colors.warning, 120);
+    let bracket_color = color32_alpha(colors.accent, 90);
+
+    // Current line highlight.
+    if options.highlight_current_line {
+        let cursor_line = tab
+            .editor()
+            .document()
+            .char_to_line(tab.editor().primary_cursor().position());
+        if let Some(line) = rendered.iter().find(|line| line.line == cursor_line) {
+            painter.rect_filled(
+                Rect::from_min_max(
+                    Pos2::new(rect.left() + gutter, line.top),
+                    Pos2::new(rect.right() - scrollbar, line.top + line.height),
+                ),
+                0.0,
+                color32(colors.line_highlight),
+            );
+        }
+    }
+
+    // Find highlights, grouped by logical line.
+    if !matches.is_empty() {
+        for (index, found) in matches.iter().enumerate() {
+            for line in &rendered {
+                if let Some((start, end)) = selection_segment(tab, line, found.start, found.end) {
+                    let start = line.cursor_rect(start);
+                    let end = line.cursor_rect(end);
+                    let x1 = line.origin.x + start.left();
+                    let x2 = line.origin.x + end.left();
+                    let rect = Rect::from_min_max(
+                        Pos2::new(x1.min(x2), line.top),
+                        Pos2::new((x1.max(x2)).max(x1 + 2.0), line.top + line.height),
+                    );
+                    painter.rect_filled(
+                        rect,
+                        1.0,
+                        if Some(index) == current_match {
+                            current_find_color
+                        } else {
+                            find_color
+                        },
+                    );
+                }
+            }
+        }
+    }
+
+    // Selections.
+    for selection in &selections {
+        if selection.is_empty() {
+            continue;
+        }
+        for line in &rendered {
+            if let Some((start, end)) = selection_segment(tab, line, selection.start, selection.end)
+            {
+                let start = line.cursor_rect(start);
+                let end = line.cursor_rect(end);
+                let line_start = tab.editor().document().line_start(line.line);
+                let line_end = line_start + line.source_len;
+                let extends = selection.end > line_end;
+                let x1 = line.origin.x + start.left();
+                let mut x2 = line.origin.x + end.left();
+                if extends {
+                    x2 = text_right;
+                }
+                let x1 = x1.min(text_right);
+                let x2 = x2.clamp(x1, text_right);
+                painter.rect_filled(
+                    Rect::from_min_max(
+                        Pos2::new(x1, line.top),
+                        Pos2::new((x2).max(x1 + 2.0), line.top + line.height),
+                    ),
+                    0.0,
+                    selection_color,
+                );
+            }
+        }
+    }
+
+    // Bracket matches.
+    if options.bracket_matching {
+        if let Some(found) = bracket {
+            for position in [found.open, found.close] {
+                let document = tab.editor().document();
+                let line_index = document.char_to_line(position);
+                let line_start = document.line_start(line_index);
+                if let Some(line) = rendered.iter().find(|line| line.line == line_index) {
+                    let column = position.saturating_sub(line_start);
+                    let cursor = line.cursor_rect(column);
+                    let x = line.origin.x + cursor.left();
+                    painter.rect_filled(
+                        Rect::from_min_size(
+                            Pos2::new(x, line.top),
+                            Vec2::new(char_width.max(cursor.width()), line.height),
+                        ),
+                        2.0,
+                        bracket_color,
+                    );
+                }
+            }
+        }
+    }
+
+    // Text.
+    for line in &rendered {
+        painter.galley(line.origin, line.galley.clone(), color32(colors.foreground));
+    }
+
+    // Carets.
+    let blink_on = !options.cursor_blink || (ui.input(|input| input.time) % 1.0) < 0.5;
+    if focused && blink_on {
+        let caret_color = color32(colors.cursor);
+        for cursor in &cursors {
+            let document = tab.editor().document();
+            let line_index = document.char_to_line(cursor.position());
+            let line_start = document.line_start(line_index);
+            if let Some(line) = rendered.iter().find(|line| line.line == line_index) {
+                let column = cursor.position().saturating_sub(line_start);
+                let cursor_rect = line.cursor_rect(column);
+                let x = line.origin.x + cursor_rect.left();
+                let top = line.top + cursor_rect.top();
+                let height = cursor_rect.height().max(line_height * 0.75);
+                painter.rect_filled(
+                    Rect::from_min_size(Pos2::new(x, top), Vec2::new(2.0, height)),
+                    0.0,
+                    caret_color,
+                );
+            }
+        }
+        if options.cursor_blink {
+            ui.ctx().request_repaint_after(Duration::from_millis(500));
+        }
+    }
+
+    // Line numbers.
+    if options.line_numbers {
+        let number_font = FontId::new((options.font_size - 1.0).max(6.0), FontFamily::Monospace);
+        let active_line = tab
+            .editor()
+            .document()
+            .char_to_line(tab.editor().primary_cursor().position());
+        for line in &rendered {
+            let color = if line.line == active_line {
+                color32(colors.active_line_number)
+            } else {
+                color32(colors.muted)
+            };
+            painter.text(
+                Pos2::new(rect.left() + gutter - 8.0, line.top),
+                Align2::RIGHT_TOP,
+                (line.line + 1).to_string(),
+                number_font.clone(),
+                color,
+            );
+        }
+    }
+
+    // Pointer input.
+    let mut result = EditorResponse::default();
+    if interactive {
+        if let Some(pointer) = response.interact_pointer_pos() {
+            if response.clicked() || response.drag_started() {
+                result.clicked = true;
+                ui.memory_mut(|memory| memory.stop_text_input());
+            }
+            if response.drag_started() {
+                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                    let add = ui.input(|input| input.modifiers.alt || input.modifiers.command);
+                    if add {
+                        result.add_cursor = Some(offset);
+                    } else {
+                        tab.editor_mut().set_cursor(offset);
+                        state.drag_anchor = Some(offset);
+                    }
+                }
+            } else if response.dragged() {
+                if let Some(anchor) = state.drag_anchor {
+                    if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                        tab.editor_mut().set_selection(anchor, offset);
+                    }
+                }
+            } else if response.double_clicked() {
+                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                    tab.editor_mut().set_cursor(offset);
+                    tab.editor_mut().select_word();
+                }
+            } else if response.triple_clicked() {
+                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                    tab.editor_mut().set_cursor(offset);
+                    tab.editor_mut().select_line();
+                }
+            } else if response.clicked() {
+                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                    let add = ui.input(|input| input.modifiers.alt || input.modifiers.command);
+                    if add {
+                        result.add_cursor = Some(offset);
+                    } else {
+                        tab.editor_mut().set_cursor(offset);
+                    }
+                }
+            }
+        }
+        if response.drag_stopped() {
+            state.drag_anchor = None;
+        }
+    }
+
+    // Scrollbars.
+    if interactive {
+        vertical_scrollbar(ui, tab, rect, scrollbar, padding);
+        if !options.word_wrap {
+            let max_width = rendered
+                .iter()
+                .map(|line| line.galley.rect.width())
+                .fold(0.0_f32, f32::max);
+            if max_width > text_width {
+                let track = Rect::from_min_max(
+                    Pos2::new(rect.left() + padding, rect.bottom() - scrollbar),
+                    Pos2::new(rect.right() - scrollbar, rect.bottom() - 2.0),
+                );
+                horizontal_scrollbar(ui, state, track, text_width, max_width, tab.id().get());
+            }
+        }
+    }
+
+    if focused {
+        painter.rect_stroke(
+            rect.shrink(0.5),
+            0.0,
+            Stroke::new(1.0_f32, color32(colors.accent)),
+            egui::StrokeKind::Inside,
+        );
+    }
+
+    result
+}
+
+fn selection_segment(
+    tab: &Tab,
+    line: &RenderedLine,
+    start: usize,
+    end: usize,
+) -> Option<(usize, usize)> {
+    if start >= end {
+        return None;
+    }
+    let document = tab.editor().document();
+    let line_start = document.line_start(line.line);
+    let line_end = line_start + line.source_len;
+    if end < line_start || start > line_end {
+        return None;
+    }
+    let segment_start = start.saturating_sub(line_start).min(line.source_len);
+    let segment_end = end.saturating_sub(line_start).min(line.source_len);
+    if segment_start == segment_end && end <= line_end {
+        return None;
+    }
+    Some((segment_start, segment_end))
+}
+
+fn hit_test(tab: &Tab, rendered: &[RenderedLine], pos: Pos2, text_right: f32) -> Option<usize> {
+    let document = tab.editor().document();
+    if rendered.is_empty() {
+        return None;
+    }
+    let first = rendered.first()?;
+    let last = rendered.last()?;
+    let line = if pos.y < first.top {
+        first
+    } else if pos.y >= last.top + last.height {
+        last
+    } else {
+        rendered
+            .iter()
+            .find(|line| pos.y >= line.top && pos.y < line.top + line.height)?
+    };
+    let local = Vec2::new(
+        (pos.x - line.origin.x).min(text_right - line.origin.x),
+        pos.y - line.top,
+    );
+    let cursor = line.galley.cursor_from_pos(local);
+    let column = line.source_index(cursor.index);
+    Some(document.line_start(line.line) + column)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_line(
+    ui: &Ui,
+    text: &str,
+    spans: &[TokenSpan],
+    theme: &Theme,
+    font: &FontId,
+    line_height: f32,
+    tab_size: usize,
+    wrap_width: f32,
+) -> (Arc<Galley>, Vec<usize>, Vec<usize>) {
+    let source_len = text.chars().count();
+    let mut byte_to_char = vec![0usize; text.len() + 1];
+    let mut char_index = 0usize;
+    for (byte, ch) in text.char_indices() {
+        for slot in &mut byte_to_char[byte..byte + ch.len_utf8()] {
+            *slot = char_index;
+        }
+        char_index += 1;
+    }
+    byte_to_char[text.len()] = char_index;
+
+    let mut builder = LineBuilder {
+        job: LayoutJob::default(),
+        source_to_display: vec![0usize; source_len + 1],
+        display_to_source: Vec::with_capacity(source_len + 1),
+        display_column: 0,
+        tab_size: tab_size.max(1),
+    };
+    builder.job.first_row_min_height = line_height;
+    builder.job.wrap.max_width = wrap_width;
+    builder.job.wrap.break_anywhere = wrap_width.is_finite();
+    builder.job.break_on_newline = false;
+    builder.job.halign = Align::LEFT;
+
+    let plain_format = format_for(TokenKind::Plain, theme, font, line_height);
+    let mut cursor = 0usize;
+    for span in spans {
+        let start = byte_to_char
+            .get(span.start.min(text.len()))
+            .copied()
+            .unwrap_or(source_len)
+            .min(source_len);
+        let end = byte_to_char
+            .get(span.end.min(text.len()))
+            .copied()
+            .unwrap_or(source_len)
+            .min(source_len);
+        let start = start.max(cursor);
+        if end <= start {
+            continue;
+        }
+        if start > cursor {
+            builder.append(text, cursor, start, plain_format.clone());
+        }
+        builder.append(
+            text,
+            start,
+            end,
+            format_for(span.kind, theme, font, line_height),
+        );
+        cursor = end;
+    }
+    if cursor < source_len {
+        builder.append(text, cursor, source_len, plain_format.clone());
+    }
+    if builder.job.sections.is_empty() {
+        builder.job.append("", 0.0, plain_format);
+    }
+    builder.finish(source_len);
+    let LineBuilder {
+        job,
+        source_to_display,
+        display_to_source,
+        ..
+    } = builder;
+
+    let galley = ui.fonts(|fonts| fonts.layout_job(job));
+    (galley, source_to_display, display_to_source)
+}
+
+fn format_for(kind: TokenKind, theme: &Theme, font: &FontId, line_height: f32) -> TextFormat {
+    TextFormat {
+        font_id: font.clone(),
+        color: color32(kind.color(theme)),
+        line_height: Some(line_height),
+        ..Default::default()
+    }
+}
+
+struct LineBuilder {
+    job: LayoutJob,
+    source_to_display: Vec<usize>,
+    display_to_source: Vec<usize>,
+    display_column: usize,
+    tab_size: usize,
+}
+
+impl LineBuilder {
+    fn append(&mut self, text: &str, start: usize, end: usize, format: TextFormat) {
+        if start >= end {
+            return;
+        }
+        let mut chunk = String::with_capacity(end - start);
+        for (offset, ch) in text.chars().skip(start).take(end - start).enumerate() {
+            let source = start + offset;
+            self.source_to_display[source] = self.display_column;
+            if ch == '\t' {
+                let spaces = self.tab_size - (self.display_column % self.tab_size);
+                for _ in 0..spaces {
+                    chunk.push(' ');
+                    self.display_to_source.push(source);
+                    self.display_column += 1;
+                }
+            } else {
+                chunk.push(ch);
+                self.display_to_source.push(source);
+                self.display_column += 1;
+            }
+        }
+        self.job.append(&chunk, 0.0, format);
+    }
+
+    fn finish(&mut self, source_len: usize) {
+        self.source_to_display[source_len] = self.display_column;
+        self.display_to_source.push(source_len);
+    }
+}
+
+fn vertical_scrollbar(ui: &mut Ui, tab: &mut Tab, rect: Rect, width: f32, padding: f32) {
+    let line_count = tab.line_count().max(1);
+    let visible = tab.editor().viewport().visible_lines().max(1);
+    if line_count <= visible {
+        return;
+    }
+    let track = Rect::from_min_max(
+        Pos2::new(rect.right() - width, rect.top() + padding),
+        Pos2::new(rect.right() - 2.0, rect.bottom() - padding),
+    );
+    let thumb_height = (track.height() * visible as f32 / line_count as f32)
+        .max(24.0)
+        .min(track.height());
+    let max_top = line_count.saturating_sub(visible);
+    let top_line = tab.editor().viewport().top_line().min(max_top);
+    let fraction = top_line as f32 / max_top.max(1) as f32;
+    let thumb = Rect::from_min_size(
+        Pos2::new(
+            track.left(),
+            track.top() + (track.height() - thumb_height) * fraction,
+        ),
+        Vec2::new(track.width(), thumb_height),
+    );
+    let response = ui.interact(
+        track,
+        ui.id().with(("editor-vscroll", tab.id().get())),
+        Sense::click_and_drag(),
+    );
+    let color = if response.hovered() || response.dragged() {
+        ui.visuals().widgets.hovered.bg_fill
+    } else {
+        ui.visuals().widgets.inactive.bg_fill
+    };
+    ui.painter().rect_filled(track, 4.0, Color32::TRANSPARENT);
+    ui.painter().rect_filled(thumb, 4.0, color);
+    if response.dragged() || response.clicked() {
+        if let Some(pointer) = response.interact_pointer_pos() {
+            let local = (pointer.y - track.top() - thumb_height / 2.0)
+                .clamp(0.0, (track.height() - thumb_height).max(1.0));
+            let fraction = local / (track.height() - thumb_height).max(1.0);
+            let line = (fraction * max_top as f32).round() as usize;
+            tab.editor_mut().viewport_mut().set_top_line(line);
+        }
+    }
+}
+
+fn horizontal_scrollbar(
+    ui: &mut Ui,
+    state: &mut EditorUiState,
+    track: Rect,
+    text_width: f32,
+    max_width: f32,
+    tab_id: u64,
+) {
+    let max_scroll = (max_width - text_width + 16.0).max(1.0);
+    let thumb_width = (track.width() * text_width / max_width)
+        .max(32.0)
+        .min(track.width());
+    let fraction = (state.scroll_x / max_scroll).clamp(0.0, 1.0);
+    let thumb = Rect::from_min_size(
+        Pos2::new(
+            track.left() + (track.width() - thumb_width) * fraction,
+            track.top(),
+        ),
+        Vec2::new(thumb_width, track.height()),
+    );
+    let response = ui.interact(
+        track,
+        ui.id().with(("editor-hscroll", tab_id)),
+        Sense::click_and_drag(),
+    );
+    let color = if response.hovered() || response.dragged() {
+        ui.visuals().widgets.hovered.bg_fill
+    } else {
+        ui.visuals().widgets.inactive.bg_fill
+    };
+    ui.painter().rect_filled(thumb, 4.0, color);
+    if response.dragged() || response.clicked() {
+        if let Some(pointer) = response.interact_pointer_pos() {
+            let local = (pointer.x - track.left() - thumb_width / 2.0)
+                .clamp(0.0, (track.width() - thumb_width).max(1.0));
+            let fraction = local / (track.width() - thumb_width).max(1.0);
+            state.scroll_x = fraction * max_scroll;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_builder_expands_tabs_and_maps_offsets() {
+        let mut builder = LineBuilder {
+            job: LayoutJob::default(),
+            source_to_display: vec![0; 3],
+            display_to_source: Vec::new(),
+            display_column: 0,
+            tab_size: 4,
+        };
+        builder.append("\ta", 0, 2, TextFormat::default());
+        builder.finish(2);
+        assert_eq!(builder.job.text, "    a");
+        assert_eq!(builder.source_to_display, vec![0, 4, 5]);
+        assert_eq!(builder.display_to_source, vec![0, 0, 0, 0, 1, 2]);
+    }
+}
