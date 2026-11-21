@@ -1,0 +1,32 @@
+[package]
+name = "tavryne-filesystem"
+description = "Files, folders, ignore-aware search and filesystem watching"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+ignore.workspace = true
+memchr.workspace = true
+notify.workspace = true
+regex.workspace = true
+thiserror.workspace = true
+log.workspace = true
+tempfile.workspace = true
+
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "search"
+path = "../../benches/search.rs"
+harness = false
+
+[[test]]
+name = "filesystem_integration"
+path = "../../tests/filesystem/workspace.rs"
