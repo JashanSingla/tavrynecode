@@ -47,6 +47,10 @@ install -m644 README.md "$app/Contents/Resources/README.md"
 install -m644 LICENSE "$app/Contents/Resources/LICENSE"
 install -m755 packaging/macos/install-cli.command \
   "$app/Contents/Resources/install-cli.command"
+install -m755 packaging/coderun/install-coderun.sh \
+  "$app/Contents/Resources/install-coderun.sh"
+install -m644 packaging/coderun/release.env \
+  "$app/Contents/Resources/release.env"
 install -m644 packaging/macos/README-DMG.txt \
   "$app/Contents/Resources/README-DMG.txt"
 cp -r themes "$app/Contents/Resources/themes"

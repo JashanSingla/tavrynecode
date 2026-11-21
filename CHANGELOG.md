@@ -4,6 +4,66 @@ All notable changes to Tavryne Code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-21
+
+CodeRun is now installed from its latest published GitHub release, and the
+editor gains a one-click Run button for the active file.
+
+### Added
+
+- Automatic CodeRun installation from the latest GitHub release. The bundled
+  installer selects the archive for the current OS and CPU, verifies its
+  SHA-256 checksum against `SHA256SUMS`, checks the compatibility floor, and
+  replaces the managed copy atomically. It never clones the repository,
+  downloads source archives, or runs a remote installation script.
+- A ▶ **Run** button in the breadcrumb bar. It saves the active file, opens the
+  bottom terminal, and runs `coderun "<absolute path>"` in a real PTY. Output,
+  errors and standard input stay in the terminal; **Run → Stop** and
+  `Shift+F5` terminate the run.
+- `Ctrl+J` as an alternative shortcut for toggling the bottom terminal panel,
+  alongside `` Ctrl+` ``.
+- CodeRun status in Settings and the status bar, including the installed
+  version, executable path, installation errors, and an **Install or Update
+  CodeRun…** action in both Settings and the Run menu.
+- `auto_install` in `[tools.coderun]` to disable first-run installation.
+- A managed `coderun` discovery source: after `PATH`, the editor reads a
+  `coderun.path` pointer, then a copy beside the executable.
+- Installer tests covering platform and architecture selection, checksum
+  verification, atomic replacement, PATH registration, pointer files, paths
+  with spaces, and independent-install protection.
+
+### Changed
+
+- Autosave is now enabled by default. Saved files are written after the
+  configured idle delay (`files.auto_save_delay_ms`, one second by default);
+  untitled buffers are never written. Disable it in **Settings → Files** or
+  with `auto_save = false` in `[files]`.
+- Debian packages install CodeRun system-wide from `postinst`; AppImage,
+  tarball, macOS and portable Windows builds install it in user mode on first
+  launch. A failed download never fails package installation or startup.
+- Windows installers place `coderun.ps1` and `coderun.cmd` in `{app}\bin`
+  alongside `tavrynecode.cmd`, and both commands are registered on `PATH`.
+- An independent `coderun` earlier on `PATH` is preferred and never
+  overwritten. The managed copy is separate.
+- Settings now report whether CodeRun is installed, a compiler is missing, or
+  the runner is unavailable.
+
+### Fixed
+
+- Run actions quote absolute file paths and the configured shell correctly,
+  including paths with spaces and apostrophes.
+- Repeated Run clicks reuse the terminal instead of starting overlapping
+  processes, and a missing CodeRun reports an actionable error instead of
+  failing silently.
+
+### Security
+
+- CodeRun archives are accepted only with a matching SHA-256 checksum from the
+  same release.
+- No remote installation scripts are executed.
+- CodeRun remains independently usable with `coderun <file>` from any
+  terminal.
+
 ## [1.0.1] - 2026-11-21
 
 Distribution release: Tavryne Code now ships as a native installer on Windows
@@ -131,5 +191,6 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.1.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.0
 [1.0.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.1
 [1.0.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.0

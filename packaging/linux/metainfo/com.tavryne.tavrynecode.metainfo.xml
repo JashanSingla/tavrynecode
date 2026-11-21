@@ -51,6 +51,15 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.0" date="2026-11-21">
+      <description>
+        <p>
+          Install CodeRun from its latest verified GitHub release, run the
+          active file with the new Run button, and toggle the terminal with
+          Ctrl+J.
+        </p>
+      </description>
+    </release>
     <release version="1.0.1" date="2026-11-21">
       <description>
         <p>

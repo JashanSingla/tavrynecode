@@ -1,3 +1,14 @@
+tavryne-code (1.1.0) unstable; urgency=medium
+
+  * Install CodeRun from the latest verified GitHub release in postinst;
+    network failures never fail package installation.
+  * Add the coderun command and managed discovery for the Run button.
+  * Add a Run button, Ctrl+J terminal toggle and CodeRun update actions.
+  * Preserve independent CodeRun installations and clean up only the
+    package-managed copy on removal.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sat, 21 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.0.1) unstable; urgency=medium
 
   * Distribution release: native Windows and macOS installers, a complete

@@ -53,7 +53,7 @@
 | Command | Shortcut |
 | --- | --- |
 | Toggle sidebar | `Primary+B` |
-| Toggle terminal | `` Ctrl+` `` |
+| Toggle terminal | `` Ctrl+` `` or `Ctrl+J` |
 | Split editor | `Primary+\` |
 | Focus explorer | `Ctrl+Shift+E` |
 | Focus editor | `Ctrl+1` |
@@ -92,7 +92,7 @@ The editor handles these directly rather than through the keymap:
 
 When the terminal has focus, `Ctrl+letter` combinations go to the shell, so
 `Ctrl+C` sends `SIGINT`. Application shortcuts use `Ctrl+Shift`, `Alt`, `Cmd`,
-function keys, `Ctrl+Tab`, `Ctrl+PageUp/Down` or `` Ctrl+` ``. Use
+function keys, `Ctrl+Tab`, `Ctrl+PageUp/Down`, `Ctrl+J` or `` Ctrl+` ``. Use
 `Ctrl+Shift+C` to copy a terminal selection and `Ctrl+V` (or `Cmd+V`) to paste.
 
 ## Custom bindings

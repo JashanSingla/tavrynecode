@@ -169,15 +169,16 @@ creates a detached armored signature at `SHA256SUMS.txt.sig`.
 5. Commit, tag and push:
 
    ```bash
-   git tag -a v1.0.1 -m "Tavryne Code 1.0.1"
+   git tag -a v1.1.0 -m "Tavryne Code 1.1.0"
    git push origin main
-   git push origin v1.0.1
+   git push origin v1.1.0
    ```
 
 6. Watch the release workflow and verify every asset, the checksum file, the
    optional signature and the rendered release notes. Confirm that the
-   `tavrynecode` launcher is present in the Windows ZIP, the macOS bundle and
-   DMG, and the Linux `.deb`, tarball and AppImage.
+   `tavrynecode` launcher and the CodeRun installer are present in the Windows
+   ZIP and installer, the macOS bundle and DMG, and the Linux `.deb`, tarball
+   and AppImage.
 
 Do not move an existing release tag. If a release is wrong, publish a new
 patch version.
@@ -189,11 +190,11 @@ signed:
 
 | Channel | Version | Command |
 | --- | --- | --- |
-| WinGet | 1.1 | `winget install Tavryne.TavryneCode` |
-| Homebrew Cask | 1.1 | `brew install --cask tavryne-code` |
-| APT repository | 1.1 | `sudo apt install tavryne-code` |
-| RPM | 1.2 | `sudo dnf install tavryne-code` |
-| Flatpak | 1.2 | `flatpak install ...` |
+| WinGet | 1.2 | `winget install Tavryne.TavryneCode` |
+| Homebrew Cask | 1.2 | `brew install --cask tavryne-code` |
+| APT repository | 1.2 | `sudo apt install tavryne-code` |
+| RPM | 1.3 | `sudo dnf install tavryne-code` |
+| Flatpak | 1.3 | `flatpak install ...` |
 
 The manifests and repository builder are already in the tree so a release can
 be submitted without inventing the metadata at the last minute. None of these

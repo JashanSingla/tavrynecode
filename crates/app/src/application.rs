@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use tavryne_buffer::{EditKind, TextEdit};
-use tavryne_coderun::{RunMode, RunPlan};
+use tavryne_coderun::{QuoteStyle, RunMode, RunPlan, language_for_path};
 use tavryne_commands::{
     Command, CommandDef, CommandRegistry, KeyChord, KeyLookup, KeyName, Keymap,
 };
@@ -14,7 +14,7 @@ use tavryne_filesystem::{GitStatus, GitStatuses};
 use tavryne_formatter::{FormatEdit, FormatEngine};
 use tavryne_terminal::{
     KeyModifiers, ScrollDirection, TerminalKey, TerminalManager, TerminalModes, TerminalSize,
-    TerminalSnapshot,
+    TerminalSnapshot, default_shell,
 };
 use tavryne_theme::ThemeManager;
 
@@ -32,6 +32,87 @@ use crate::workspace::Workspace;
 const CLOSED_TAB_LIMIT: usize = 20;
 /// Maximum number of quick-open entries returned to the UI at once.
 pub const QUICK_OPEN_RESULT_LIMIT: usize = 200;
+
+/// The shell family used by the integrated terminal.
+///
+/// Quoting and exit-status reporting differ between POSIX shells, fish,
+/// PowerShell and `cmd.exe`, so the Run command adapts to the configured
+/// shell instead of assuming a platform default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShellStyle {
+    Posix,
+    Fish,
+    PowerShell,
+    Cmd,
+}
+
+/// Classify a configured shell path (or the platform default) by family.
+fn shell_style_for(shell: Option<&str>) -> ShellStyle {
+    let shell = shell
+        .map(str::trim)
+        .filter(|shell| !shell.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(default_shell);
+    let name = shell
+        .file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    if name.contains("fish") {
+        ShellStyle::Fish
+    } else if name == "pwsh" || name == "powershell" {
+        ShellStyle::PowerShell
+    } else if name == "cmd" {
+        ShellStyle::Cmd
+    } else {
+        ShellStyle::Posix
+    }
+}
+
+/// The quoting rules CodeRun should use for this shell family.
+fn quote_style(style: ShellStyle) -> QuoteStyle {
+    match style {
+        ShellStyle::Posix | ShellStyle::Fish => QuoteStyle::Posix,
+        ShellStyle::PowerShell => QuoteStyle::PowerShell,
+        ShellStyle::Cmd => QuoteStyle::Cmd,
+    }
+}
+
+/// A command prefix that returns to the run directory in a reused terminal.
+fn directory_command(style: ShellStyle, directory: &Path) -> String {
+    let directory = directory.to_string_lossy();
+    match style {
+        ShellStyle::Posix | ShellStyle::Fish => {
+            format!("cd {} &&", QuoteStyle::Posix.quote(&directory))
+        }
+        ShellStyle::PowerShell => format!(
+            "Set-Location -LiteralPath {};",
+            QuoteStyle::PowerShell.quote(&directory)
+        ),
+        ShellStyle::Cmd => format!("cd /d {} &&", QuoteStyle::Cmd.quote(&directory)),
+    }
+}
+
+/// Append a same-line exit-status report.
+///
+/// The report stays on the same shell line so it is not buffered as input for
+/// an interactive program: the shell only parses it after the program exits.
+fn with_exit_status(style: ShellStyle, command: String) -> String {
+    match style {
+        ShellStyle::Posix => format!(
+            "{command}; __tavryne_status=$?; printf '\\n[exit %s]\\n' \"$__tavryne_status\""
+        ),
+        ShellStyle::Fish => format!(
+            "{command}; set __tavryne_status $status; printf '\\n[exit %s]\\n' $__tavryne_status"
+        ),
+        ShellStyle::PowerShell => {
+            format!("{command}; Write-Host \"[exit $LASTEXITCODE]\"")
+        }
+        ShellStyle::Cmd => format!(
+            "setlocal EnableDelayedExpansion & {command} & echo [exit !ERRORLEVEL!] & endlocal"
+        ),
+    }
+}
 
 /// What the keymap decided for a key chord.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +149,10 @@ pub struct Application {
     overlay: Overlay,
     search: SearchState,
     coderun: CodeRunState,
+    /// The dedicated terminal tab used by the Run button, when one exists.
+    coderun_terminal: Option<u64>,
+    /// The directory the dedicated Run terminal was started in.
+    coderun_terminal_directory: Option<PathBuf>,
     terminals: TerminalManager,
     tasks: BackgroundTasks,
     storage: Storage,
@@ -191,6 +276,8 @@ impl Application {
             overlay: Overlay::None,
             search,
             coderun,
+            coderun_terminal: None,
+            coderun_terminal_directory: None,
             terminals: TerminalManager::new(terminal_options),
             tasks: BackgroundTasks::new(),
             storage,
@@ -1361,6 +1448,11 @@ impl Application {
 
     pub fn kill_terminal(&mut self) -> Option<u64> {
         let id = self.terminals.close_active();
+        if self.coderun_terminal == id {
+            self.coderun_terminal = None;
+            self.coderun_terminal_directory = None;
+            self.coderun.running = false;
+        }
         if self.terminals.is_empty() {
             self.terminal_visible = false;
             if self.focus == Focus::Terminal {
@@ -1463,6 +1555,9 @@ impl Application {
     }
 
     pub fn discover_coderun(&mut self) {
+        if self.coderun.installing {
+            return;
+        }
         if !self.config.settings.tools.coderun.enabled {
             self.coderun.availability = CodeRunAvailability::Disabled;
             return;
@@ -1473,11 +1568,54 @@ impl Application {
             .discover_coderun(self.config.settings.tools.coderun.clone());
     }
 
+    /// Download and install the latest CodeRun release with the bundled
+    /// installer. Used for first-run setup and for explicit retries/updates.
+    pub fn install_coderun(&mut self) {
+        if self.coderun.installing {
+            return;
+        }
+        if !self.config.settings.tools.coderun.enabled {
+            self.notify_warning("Enable CodeRun integration in Settings first");
+            return;
+        }
+        let Some(script) = crate::coderun_install::installer_path() else {
+            let message = "the bundled CodeRun installer is missing from this build";
+            self.coderun.availability = CodeRunAvailability::Unavailable(message.to_string());
+            self.coderun.last_error = Some(message.to_string());
+            self.notify_warning(message);
+            return;
+        };
+
+        self.coderun.installing = true;
+        self.coderun.auto_install_attempted = true;
+        self.coderun.availability = CodeRunAvailability::Installing;
+        self.tasks.install_coderun(script);
+        self.notify_info("Installing CodeRun from the latest GitHub release…");
+    }
+
+    /// Whether the active file can be run with CodeRun right now.
+    pub fn can_run_active(&self) -> bool {
+        self.config.settings.tools.coderun.enabled
+            && self.coderun.install.is_some()
+            && self
+                .active_tab()
+                .and_then(Tab::path)
+                .is_some_and(|path| language_for_path(path).is_some())
+    }
+
+    /// Run the active file with CodeRun. Used by the editor's Run button.
+    pub fn run_active_file(&mut self) -> Result<()> {
+        self.run_active(RunMode::Run)
+    }
+
     pub fn run_active(&mut self, mode: RunMode) -> Result<()> {
-        let source = self
+        let Some(source) = self
             .active_tab()
             .and_then(|tab| tab.path().map(Path::to_path_buf))
-            .ok_or(AppError::UnsavedDocument)?;
+        else {
+            self.notify_warning("Save the file before running it");
+            return Err(AppError::UnsavedDocument);
+        };
         self.run_source(source, mode, Vec::new())
     }
 
@@ -1504,37 +1642,97 @@ impl Application {
         mode: RunMode,
         arguments: Vec<String>,
     ) -> Result<()> {
+        let source = source.as_ref();
+        self.save_before_run(source)?;
+
         let settings = self.config.settings.tools.coderun.clone();
         if !settings.enabled {
             self.notify_warning("CodeRun is disabled in settings");
             return Ok(());
         }
-        let Some(install) = self.coderun.install.clone() else {
-            self.coderun.last_error = Some("CodeRun was not found".to_string());
-            self.notify_warning(
-                "CodeRun was not found. Install it or set tools.coderun.executable.",
-            );
-            if self.coderun.availability != CodeRunAvailability::Checking {
-                self.discover_coderun();
+
+        // Background discovery is started at launch, but a Run click can
+        // arrive before it finishes. Resolving here is a cheap PATH lookup and
+        // keeps the button responsive.
+        let install = if let Some(install) = self.coderun.install.clone() {
+            install
+        } else {
+            match settings.install() {
+                Ok(install) => {
+                    self.coderun.install = Some(install.clone());
+                    self.coderun.availability = CodeRunAvailability::Available;
+                    install
+                }
+                Err(error) => {
+                    let message = error.to_string();
+                    self.coderun.last_error = Some(message.clone());
+                    self.notify_warning(format!(
+                        "CodeRun is unavailable: {message}. Install it or set tools.coderun.executable."
+                    ));
+                    if self.coderun.availability != CodeRunAvailability::Checking {
+                        self.discover_coderun();
+                    }
+                    return Ok(());
+                }
             }
-            return Ok(());
         };
 
         let workspace = self.workspace.as_ref().map(|w| w.root().to_path_buf());
-        let mut request = settings.run_request(source.as_ref(), workspace);
+        let mut request = settings.run_request(source, workspace);
         request.mode = mode;
         request.arguments.extend(arguments);
         let plan = request.build(&install)?;
 
         self.terminal_visible = true;
         self.focus = Focus::Terminal;
-        if self.ensure_terminal().is_none() {
+
+        let directory = plan.working_directory().to_path_buf();
+        let reuse = self
+            .coderun_terminal
+            .filter(|id| self.terminals.session(*id).is_some())
+            .filter(|_| self.coderun_terminal_directory.as_deref() == Some(directory.as_path()));
+
+        let reused = reuse.is_some();
+        let id = if let Some(id) = reuse {
+            self.terminals.set_active(id);
+            id
+        } else {
+            if let Some(previous) = self.coderun_terminal.take() {
+                self.terminals.close(previous);
+            }
+            let options = self
+                .config
+                .settings
+                .terminal
+                .terminal_options(Some(directory.clone()));
+            match self.terminals.new_session_with(options) {
+                Ok(id) => id,
+                Err(error) => {
+                    self.notify_error(format!("Terminal failed to start: {error}"));
+                    return Ok(());
+                }
+            }
+        };
+
+        self.coderun_terminal = Some(id);
+        self.coderun_terminal_directory = Some(directory.clone());
+
+        let style = self.shell_style();
+        let mut command = plan.command_line_with(quote_style(style));
+        if reused {
+            command = format!("{} {}", directory_command(style, &directory), command);
+        }
+        let command = with_exit_status(style, command);
+
+        let Some(session) = self.terminals.session(id) else {
             return Ok(());
+        };
+        if self.coderun.running {
+            session.write(b"\x03")?;
         }
-        if let Some(session) = self.terminals.active() {
-            session.write(plan.command_line().as_bytes())?;
-            session.write(b"\r")?;
-        }
+        session.write(command.as_bytes())?;
+        session.write(b"\r")?;
+
         self.coderun.running = mode == RunMode::Run;
         self.coderun.last_error = None;
         self.coderun.last_plan = Some(plan.clone());
@@ -1542,8 +1740,30 @@ impl Application {
         Ok(())
     }
 
+    /// Save the active document when it is the file being run.
+    fn save_before_run(&mut self, source: &Path) -> Result<()> {
+        let Some(id) = self.active_tab_id() else {
+            return Ok(());
+        };
+        if self.tab(id).and_then(Tab::path) != Some(source) {
+            return Ok(());
+        }
+        if self.tab(id).is_some_and(Tab::is_dirty) {
+            self.save_tab(id)?;
+        }
+        Ok(())
+    }
+
+    fn shell_style(&self) -> ShellStyle {
+        shell_style_for(self.config.settings.terminal.shell.as_deref())
+    }
+
     pub fn stop_run(&mut self) -> Result<()> {
-        if let Some(session) = self.terminals.active() {
+        let id = self
+            .coderun_terminal
+            .filter(|id| self.terminals.session(*id).is_some())
+            .or_else(|| self.terminals.active_id());
+        if let Some(session) = id.and_then(|id| self.terminals.session(id)) {
             session.write(b"\x03")?;
         }
         self.coderun.running = false;
@@ -1565,6 +1785,13 @@ impl Application {
         self.poll_watcher();
         self.expire_notifications();
         let removed = self.terminals.remove_exited();
+        if let Some(id) = self.coderun_terminal {
+            if removed.contains(&id) {
+                self.coderun_terminal = None;
+                self.coderun_terminal_directory = None;
+                self.coderun.running = false;
+            }
+        }
         if !removed.is_empty() && self.terminals.is_empty() {
             self.coderun.running = false;
         }
@@ -1743,9 +1970,29 @@ impl Application {
                     } else {
                         CodeRunAvailability::Disabled
                     };
+                    let should_install = install.is_none()
+                        && self.config.settings.tools.coderun.enabled
+                        && self.config.settings.tools.coderun.auto_install
+                        && !self.coderun.auto_install_attempted
+                        && !self.coderun.installing;
                     self.coderun.version = version;
                     self.coderun.last_error = error;
                     self.coderun.install = install;
+                    if should_install {
+                        self.install_coderun();
+                    }
+                }
+                BackgroundEvent::CodeRunInstalled { success, message } => {
+                    self.coderun.installing = false;
+                    if success {
+                        self.notify_success(message);
+                        self.discover_coderun();
+                    } else {
+                        self.coderun.availability =
+                            CodeRunAvailability::Unavailable(message.clone());
+                        self.coderun.last_error = Some(message.clone());
+                        self.notify_warning(format!("{message} Retry from the Run menu."));
+                    }
                 }
                 BackgroundEvent::GitStatusReady {
                     root,
@@ -2292,6 +2539,30 @@ impl Application {
     pub fn status(&self) -> Status {
         let tab = self.active_tab();
         let (line, column, selected, cursors) = tab.map(Tab::cursor_status).unwrap_or((1, 1, 0, 0));
+        let code_run_ready = self.coderun.availability == CodeRunAvailability::Available;
+        let code_run_detail = match &self.coderun.availability {
+            CodeRunAvailability::Available => {
+                let mut lines = Vec::new();
+                match &self.coderun.version {
+                    Some(version) => lines.push(version.clone()),
+                    None => lines.push("CodeRun ready".to_string()),
+                }
+                if let Some(install) = &self.coderun.install {
+                    lines.push(install.executable().display().to_string());
+                }
+                lines.push("Click to check again".to_string());
+                lines.join("\n")
+            }
+            CodeRunAvailability::Unavailable(error) => {
+                format!("{error}\nClick to check again")
+            }
+            CodeRunAvailability::Checking => "Finding CodeRun…".to_string(),
+            CodeRunAvailability::Installing => {
+                "Downloading the latest CodeRun release…".to_string()
+            }
+            CodeRunAvailability::Disabled => "CodeRun is disabled in settings".to_string(),
+            CodeRunAvailability::Unknown => "Click to check for CodeRun".to_string(),
+        };
         Status {
             line,
             column,
@@ -2312,6 +2583,8 @@ impl Application {
             theme: self.themes.active_name().to_string(),
             terminal_sessions: self.terminals.len(),
             code_run: self.coderun.label(),
+            code_run_ready,
+            code_run_detail,
         }
     }
 
@@ -2608,6 +2881,31 @@ mod tests {
                 .any(|note| note.message.starts_with("Saved")),
             "autosave should stay quiet"
         );
+    }
+
+    #[test]
+    fn autosave_off_leaves_dirty_files_unsaved() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut config = Config::with_paths(config_paths(config_directory.path())).unwrap();
+        config.settings.files.auto_save = false;
+        config.settings.files.auto_save_delay_ms = 100;
+        let mut app = Application::new(config);
+
+        app.open_workspace(project.path()).unwrap();
+        let path = project.path().join("src").join("main.rs");
+        let id = app.open_file(&path).unwrap();
+        app.select_all();
+        assert!(app.insert_text("fn main() { println!(\"draft\"); }\n"));
+
+        let deadline = Instant::now() + Duration::from_millis(400);
+        while Instant::now() < deadline {
+            app.tick();
+            thread::sleep(Duration::from_millis(10));
+        }
+
+        assert!(app.tab(id).unwrap().is_dirty());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "fn main() {}\n");
     }
 
     #[test]

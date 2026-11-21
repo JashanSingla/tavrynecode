@@ -253,7 +253,7 @@ impl Default for FileSettings {
             show_hidden: false,
             respect_gitignore: true,
             excludes: Vec::new(),
-            auto_save: false,
+            auto_save: true,
             auto_save_delay_ms: 1_000,
             watch_files: true,
             max_file_size: 50 * 1024 * 1024,
@@ -407,6 +407,8 @@ pub struct CodeRunSettings {
     pub enabled: bool,
     pub executable: String,
     pub auto_detect: bool,
+    /// Install CodeRun from the latest GitHub release when it is missing.
+    pub auto_install: bool,
     pub run_in_terminal: bool,
     pub working_directory: DirectorySetting,
     pub arguments: Vec<String>,
@@ -421,6 +423,7 @@ impl Default for CodeRunSettings {
             enabled: true,
             executable: "coderun".to_string(),
             auto_detect: true,
+            auto_install: true,
             run_in_terminal: true,
             working_directory: DirectorySetting::default(),
             arguments: Vec::new(),
@@ -614,8 +617,10 @@ mod tests {
         assert!(settings.editor.line_numbers);
         assert_eq!(settings.appearance.theme, "midnight");
         assert!(settings.tools.coderun.enabled);
+        assert!(settings.files.auto_save);
         assert_eq!(settings.tools.coderun.executable, "coderun");
         assert!(settings.tools.coderun.auto_detect);
+        assert!(settings.tools.coderun.auto_install);
         assert!(settings.tools.coderun.run_in_terminal);
         assert_eq!(
             settings.tools.coderun.working_directory,
@@ -672,6 +677,12 @@ working_directory = "source"
             coderun.working_directory,
             DirectorySetting::Preset(WorkingDirectoryPreset::Source)
         );
+    }
+
+    #[test]
+    fn autosave_can_be_disabled_in_settings() {
+        let settings = Settings::parse("[files]\nauto_save = false\n").unwrap();
+        assert!(!settings.files.auto_save);
     }
 
     #[test]

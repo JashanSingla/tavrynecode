@@ -1,0 +1,14 @@
+#!/bin/sh
+# Install CodeRun for all users after the Tavryne Code package is configured.
+#
+# Network failure must never fail the package installation. The editor retries
+# from its Run menu, and an existing working CodeRun installation is preserved.
+set -e
+
+if [ -x /usr/lib/tavryne-code/install-coderun.sh ]; then
+    CODERUN_DOWNLOAD_TIMEOUT=60 \
+        /usr/lib/tavryne-code/install-coderun.sh --mode system --quiet \
+        || echo "tavryne-code: CodeRun could not be downloaded now; open Tavryne Code to retry." >&2
+fi
+
+exit 0

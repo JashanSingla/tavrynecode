@@ -20,7 +20,7 @@ A complete desktop code editor in a single native binary:
 - 16 embedded languages with semantic syntax highlighting;
 - native and external formatters with a diff preview;
 - Git status indicators, portable mode and TOML configuration;
-- first-class [CodeRun](docs/coderun.md) discovery, run and stop.
+- first-class [CodeRun](docs/coderun.md) installation, discovery, run and stop.
 
 ## What it solves
 
@@ -43,24 +43,24 @@ weight of a web stack.
 ## Download
 
 Everything is published on GitHub Releases. The latest release is
-**[v1.0.1](https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.1)**.
+**[v1.1.0](https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.0)**.
 
 ### Primary installers
 
 | Platform | Download | Size | Type |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | **[TavryneCode-Setup-1.0.1-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-Setup-1.0.1-x64.exe)** | 5.1 MB | Installer |
-| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.0.1-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.dmg)** | 9.5 MB | Disk image |
-| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code_1.0.1_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/tavryne-code_1.0.1_amd64.deb)** | 4.5 MB | Debian package |
+| Windows 10/11 x64 | **[TavryneCode-Setup-1.1.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-Setup-1.1.0-x64.exe)** | 5.1 MB | Installer |
+| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.1.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-universal.dmg)** | 9.5 MB | Disk image |
+| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code_1.1.0_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/tavryne-code_1.1.0_amd64.deb)** | 4.6 MB | Debian package |
 
 ### Portable and standalone downloads
 
 | Platform | Download | Size | Type |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | **[TavryneCode-1.0.1-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
-| macOS 11+ | **[TavryneCode-1.0.1-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.zip)** | 8.8 MB | Application ZIP |
-| Linux x64 | **[TavryneCode-1.0.1-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.AppImage)** | 6.1 MB | Standalone AppImage |
-| Linux x64 | **[TavryneCode-1.0.1-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.tar.gz)** | 5.6 MB | Portable tarball |
+| Windows 10/11 x64 | **[TavryneCode-1.1.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
+| macOS 11+ | **[TavryneCode-1.1.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-universal.zip)** | 8.8 MB | Application ZIP |
+| Linux x64 | **[TavryneCode-1.1.0-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-Linux-x64.AppImage)** | 6.2 MB | Standalone AppImage |
+| Linux x64 | **[TavryneCode-1.1.0-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-Linux-x64.tar.gz)** | 5.7 MB | Portable tarball |
 
 All files, checksums and release notes live at
 [github.com/pjprogrammers/tavrynecode/releases](https://github.com/pjprogrammers/tavrynecode/releases).
@@ -73,7 +73,7 @@ detail.
 
 #### Installer — recommended
 
-**[Download TavryneCode-Setup-1.0.1-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-Setup-1.0.1-x64.exe)** (5.1 MB)
+**[Download TavryneCode-Setup-1.1.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-Setup-1.1.0-x64.exe)** (5.1 MB)
 
 1. Run the installer.
 2. Choose a current-user install (default) or an all-users install.
@@ -82,7 +82,9 @@ detail.
 4. Launch Tavryne Code from the Start menu or the final installer page.
 
 The installer writes an uninstaller and preserves your settings in `%APPDATA%`
-when you uninstall. It never changes file associations without consent.
+when you uninstall. It never changes file associations without consent. On
+first launch, Tavryne Code installs the latest CodeRun release into
+`<install>\bin` and adds both `tavrynecode` and `coderun` to PATH.
 
 The `tavrynecode` task installs `tavrynecode.cmd` in the application's `bin`
 folder and adds that folder to PATH. Open a new terminal, then run:
@@ -94,7 +96,7 @@ tavrynecode src\main.rs
 
 #### Portable ZIP
 
-**[Download TavryneCode-1.0.1-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Windows-x64.zip)** (4.1 MB)
+**[Download TavryneCode-1.1.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-Windows-x64.zip)** (4.1 MB)
 
 1. Extract the archive anywhere.
 2. Run `tavryne.exe`.
@@ -108,7 +110,7 @@ executable.
 
 #### Universal DMG — recommended
 
-**[Download TavryneCode-1.0.1-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.dmg)** (9.5 MB)
+**[Download TavryneCode-1.1.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-universal.dmg)** (9.5 MB)
 
 1. Open the DMG.
 2. Drag **Tavryne Code** into **Applications**.
@@ -118,11 +120,13 @@ executable.
 
 The DMG contains both `aarch64-apple-darwin` and `x86_64-apple-darwin`
 binaries. The command-line installer can also be run later from
-`/Applications/Tavryne Code.app/Contents/Resources/install-cli.command`.
+`/Applications/Tavryne Code.app/Contents/Resources/install-cli.command`. On
+first launch, Tavryne Code installs the latest CodeRun release and registers
+`coderun` in `~/.local/bin`.
 
 #### Universal ZIP
 
-**[Download TavryneCode-1.0.1-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.zip)** (8.8 MB)
+**[Download TavryneCode-1.1.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-universal.zip)** (8.8 MB)
 
 1. Unzip the archive.
 2. Drag **Tavryne Code.app** into **Applications**.
@@ -132,33 +136,36 @@ binaries. The command-line installer can also be run later from
 
 #### Debian package — recommended
 
-**[Download tavryne-code_1.0.1_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/tavryne-code_1.0.1_amd64.deb)** (4.5 MB)
+**[Download tavryne-code_1.1.0_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/tavryne-code_1.1.0_amd64.deb)** (4.5 MB)
 
 Install with `apt` so runtime dependencies are resolved:
 
 ```bash
-sudo apt install ./tavryne-code_1.0.1_amd64.deb
+sudo apt install ./tavryne-code_1.1.0_amd64.deb
 tavrynecode .
 ```
 
 The package installs `/usr/bin/tavryne`, the `/usr/bin/tavrynecode` launcher,
-the desktop entry, AppStream metadata, hicolor icons, themes and assets.
+`/usr/bin/coderun`, the desktop entry, AppStream metadata, hicolor icons,
+themes and assets. `postinst` downloads the latest verified CodeRun release; a
+network failure does not fail the package installation, and the editor can
+retry from **Run → Install or Update CodeRun…**.
 Remove it with `sudo apt remove tavryne-code`; user settings are left in place.
 
 #### AppImage
 
-**[Download TavryneCode-1.0.1-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.AppImage)** (6.1 MB)
+**[Download TavryneCode-1.1.0-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-Linux-x64.AppImage)** (6.1 MB)
 
 ```bash
-chmod +x TavryneCode-1.0.1-Linux-x64.AppImage
-./TavryneCode-1.0.1-Linux-x64.AppImage
+chmod +x TavryneCode-1.1.0-Linux-x64.AppImage
+./TavryneCode-1.1.0-Linux-x64.AppImage
 ```
 
 AppImage needs FUSE 2. On Ubuntu 22.04 install `libfuse2`; on Ubuntu 24.04
 install `libfuse2t64`. Without FUSE:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.0.1-Linux-x64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.1.0-Linux-x64.AppImage
 ```
 
 The AppImage does not add `tavrynecode` to the host PATH. Use the Debian
@@ -166,11 +173,11 @@ package for a system-wide launcher.
 
 #### Portable tarball
 
-**[Download TavryneCode-1.0.1-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.tar.gz)** (5.6 MB)
+**[Download TavryneCode-1.1.0-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/TavryneCode-1.1.0-Linux-x64.tar.gz)** (5.6 MB)
 
 ```bash
-tar -xzf TavryneCode-1.0.1-Linux-x64.tar.gz
-./TavryneCode-1.0.1-Linux-x64/tavrynecode .
+tar -xzf TavryneCode-1.1.0-Linux-x64.tar.gz
+./TavryneCode-1.1.0-Linux-x64/tavrynecode .
 ```
 
 The archive contains a `tavrynecode` symlink beside `tavryne`. Add the
@@ -180,7 +187,7 @@ extracted folder to PATH if you want the command available everywhere. Pass
 ### Verify a download
 
 Every release publishes
-**[SHA256SUMS.txt](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/SHA256SUMS.txt)**.
+**[SHA256SUMS.txt](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.0/SHA256SUMS.txt)**.
 
 ```bash
 # Linux
@@ -190,14 +197,14 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 # Windows PowerShell
-Get-FileHash .\TavryneCode-Setup-1.0.1-x64.exe -Algorithm SHA256
+Get-FileHash .\TavryneCode-Setup-1.1.0-x64.exe -Algorithm SHA256
 ```
 
 Compare the result with the matching line in `SHA256SUMS.txt`.
 
 ### Signing status
 
-The `1.0.1` builds are **not code-signed on Windows and not signed or
+The `1.1.0` builds are **not code-signed on Windows and not signed or
 notarized on macOS** because release signing credentials are not configured.
 Windows SmartScreen may show "Unknown publisher"; macOS Gatekeeper may ask you
 to allow the app under **System Settings → Privacy & Security**. Verify the
@@ -255,8 +262,8 @@ tavryne --log-level debug
 - **Find and replace** in the document and across the workspace, with literal
   and regex modes, case and whole-word toggles, gitignore-aware search, and a
   per-file preview before a workspace-wide replacement.
-- **Optional autosave** after a configurable idle delay; untitled buffers are
-  never written without a path.
+- **Autosave on by default** after a configurable idle delay, with a settings
+  toggle to turn it off; untitled buffers are never written without a path.
 - **16 embedded languages:** Rust, C, C++, Python, Java, JavaScript,
   TypeScript, HTML, CSS, JSON, TOML, YAML, Markdown, Bash, SQL and R.
 - **Semantic syntax tokens** so themes switch instantly without re-parsing.
@@ -269,8 +276,9 @@ tavryne --log-level debug
   in the background; missing git or a non-repository is harmless.
 - **Integrated terminal** built on `portable-pty` and `alacritty_terminal`,
   started lazily and fully independent of the editor core.
-- **First-class CodeRun integration:** discovery, run, run-with-arguments,
-  stop and clean, all routed through the integrated terminal.
+- **First-class CodeRun integration:** automatic verified installation from
+  the latest GitHub release, a ▶ Run button, run-with-arguments, stop and
+  clean, all routed through the integrated terminal.
 - **Two-pane split editing**, clickable path breadcrumbs, a project explorer,
   quick open, command palette, go-to-line, keyboard shortcuts and a status bar.
 - **Portable mode:** keep settings, themes, sessions and logs beside the
@@ -286,7 +294,7 @@ tavryne --log-level debug
 | macOS | macOS 11 or later, Intel and Apple Silicon (universal) |
 | Linux | x64; Debian 12 / Ubuntu 22.04+ for the `.deb`, AppImage or tarball elsewhere |
 
-ARM64 Windows and Linux builds are not published for `1.0.1`. Build from
+ARM64 Windows and Linux builds are not published for `1.1.0`. Build from
 source if you need them, and treat them as untested until a release ships them.
 
 Linux builds load X11, Wayland and OpenGL libraries dynamically. A headless or
@@ -317,6 +325,20 @@ existing `portable/` directory. Settings and keybindings reload when the files
 change. See [`docs/themes.md`](docs/themes.md) and
 [`docs/portability.md`](docs/portability.md).
 
+### Autosave
+
+Autosave is enabled by default. After the configured idle delay, every dirty
+file with a path is written atomically and without a notification. Untitled
+buffers are never saved automatically because they have no destination.
+
+```toml
+[files]
+auto_save = true          # set false to turn autosave off
+auto_save_delay_ms = 1000 # 100–60000 ms
+```
+
+The same controls are in **Settings → Files**.
+
 ## Keybindings
 
 | Action | Shortcut |
@@ -332,7 +354,7 @@ change. See [`docs/themes.md`](docs/themes.md) and
 | Command palette | `Ctrl/Cmd+Shift+P` |
 | Quick open | `Ctrl/Cmd+P` |
 | Go to line | `Ctrl/Cmd+G` |
-| Toggle terminal | `` Ctrl+` `` |
+| Toggle terminal | `` Ctrl+` `` or `Ctrl+J` |
 | Toggle sidebar | `Ctrl/Cmd+B` |
 | Split editor | `Ctrl/Cmd+\` |
 | Run file | `Ctrl+F5` |
@@ -350,15 +372,24 @@ The full, platform-aware table is in
 
 ## CodeRun
 
-Tavryne Code never downloads or installs CodeRun. It discovers `coderun` on
-`PATH` (or a configured executable), then runs:
+Tavryne Code installs the latest published CodeRun release on first use. The
+bundled installer selects the archive for your OS and CPU, verifies its
+SHA-256 checksum against the release's `SHA256SUMS`, and puts both
+`tavrynecode` and `coderun` on PATH. It never clones the repository or runs a
+remote installation script.
 
-```
-coderun <file> [arguments...]
-```
+- **▶ Run** in the breadcrumb bar saves the active file and runs
+  `coderun "<absolute path>"` in the bottom terminal.
+- **Run → Install or Update CodeRun…** retries a failed download or updates to
+  the latest release.
+- **Run → Stop** and `Shift+F5` terminate the run.
+- `Ctrl+J` toggles the bottom terminal panel.
 
-Everything after the file is forwarded unchanged. Output is shown in the
-integrated terminal. See [`docs/coderun.md`](docs/coderun.md).
+An independent `coderun` earlier on PATH is preferred and is never
+overwritten. CodeRun remains independently usable with `coderun <file>` from
+any terminal. If the download is unavailable, editing, search, formatting and
+the terminal continue to work and the installation can be retried later. See
+[`docs/coderun.md`](docs/coderun.md).
 
 ## Workspace layout
 

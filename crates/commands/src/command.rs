@@ -534,7 +534,10 @@ impl Command {
             Self::CommandPalette => one(primary_shift('P')),
             Self::QuickOpen => one(primary('P')),
             Self::ToggleSidebar => one(primary('B')),
-            Self::ToggleTerminal => one(K::new(N::Backtick).ctrl()),
+            Self::ToggleTerminal => {
+                one(K::new(N::Backtick).ctrl());
+                one(K::new(N::Char('J')).ctrl());
+            }
             Self::SplitEditor => one(primary('\\')),
             Self::FocusExplorer => one(K::new(N::Char('E')).ctrl().shift()),
             Self::FocusEditor => one(K::new(N::Char('1')).ctrl()),

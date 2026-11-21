@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.0.1
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -17,6 +17,7 @@ BuildRequires:  pkgconfig(xi)
 BuildRequires:  pkgconfig(gl)
 
 Requires:       xdg-utils
+Requires:       curl
 Recommends:     git
 
 %description
@@ -49,6 +50,26 @@ for size in 16 24 32 48 64 128 256 512; do
 done
 mkdir -p %{buildroot}%{_datadir}/tavryne-code
 cp -r themes assets %{buildroot}%{_datadir}/tavryne-code/
+install -Dm755 packaging/coderun/install-coderun.sh \
+  %{buildroot}%{_libexecdir}/tavryne-code/install-coderun.sh
+install -Dm644 packaging/coderun/release.env \
+  %{buildroot}%{_libexecdir}/tavryne-code/release.env
+
+%post
+if [ -x %{_libexecdir}/tavryne-code/install-coderun.sh ]; then
+  CODERUN_DOWNLOAD_TIMEOUT=60 %{_libexecdir}/tavryne-code/install-coderun.sh \
+    --mode system --quiet || :
+fi
+
+%preun
+if [ "$1" -eq 0 ]; then
+  link=%{_bindir}/coderun
+  target=%{_libexecdir}/tavryne-code/coderun
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+    rm -f "$link"
+  fi
+  rm -f "$target" %{_libexecdir}/tavryne-code/coderun.path
+fi
 
 %files
 %license LICENSE
@@ -59,8 +80,10 @@ cp -r themes assets %{buildroot}%{_datadir}/tavryne-code/
 %{_datadir}/metainfo/com.tavryne.tavrynecode.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/tavryne.*
 %{_datadir}/tavryne-code
+%{_libexecdir}/tavryne-code/install-coderun.sh
+%{_libexecdir}/tavryne-code/release.env
 
 %changelog
-* Sat Nov 21 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.0.1-1
-- Distribution release with Windows installer, universal macOS disk image,
-  complete Debian metadata and GitHub Releases as the download source.
+* Sat Nov 21 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.0-1
+- Install CodeRun from the latest verified GitHub release.
+- Add the Run button and Ctrl+J terminal toggle.

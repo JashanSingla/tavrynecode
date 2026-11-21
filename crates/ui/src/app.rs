@@ -1139,8 +1139,11 @@ impl TavryneApp {
                     self.ui.settings_draft = Some(self.app.settings().clone());
                 }
                 let theme = &self.ui.theme;
+                let code_run = self.app.coderun_state().clone();
                 let draft = self.ui.settings_draft.as_mut().expect("draft was set");
-                if let Some(action) = dialogs::settings_modal(ctx, draft, &theme_names, theme) {
+                if let Some(action) =
+                    dialogs::settings_modal(ctx, draft, &theme_names, theme, &code_run)
+                {
                     match action {
                         SettingsAction::Apply => {
                             if let Some(settings) = self.ui.settings_draft.clone() {
@@ -1152,6 +1155,7 @@ impl TavryneApp {
                             self.ui.settings_draft = None;
                             self.app.close_overlay();
                         }
+                        SettingsAction::InstallCodeRun => self.app.install_coderun(),
                     }
                 }
             }
@@ -1329,6 +1333,22 @@ fn run_menu(ui: &mut Ui, app: &mut Application) {
     menu_item(ui, app, "Run File", Command::RunFile);
     menu_item(ui, app, "Run with Arguments\u{2026}", Command::RunWithArgs);
     menu_item(ui, app, "Stop", Command::StopRun);
+    ui.separator();
+    let installing = app.coderun_state().installing;
+    if ui
+        .add_enabled(
+            !installing,
+            egui::Button::new(if installing {
+                "Installing CodeRun\u{2026}"
+            } else {
+                "Install or Update CodeRun\u{2026}"
+            }),
+        )
+        .clicked()
+    {
+        app.install_coderun();
+        ui.close();
+    }
     ui.separator();
     let status = match app.run_plan() {
         Some(plan) => plan.command_line(),

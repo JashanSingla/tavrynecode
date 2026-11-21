@@ -2,7 +2,7 @@
 ;
 ; Build from the repository root:
 ;   ISCC.exe packaging\windows\installer\tavryne.iss ^
-;     /DAppVersion=1.0.1 ^
+;     /DAppVersion=1.1.0 ^
 ;     /DSourceDir=%CD% ^
 ;     /DOutputDir=%CD%\dist ^
 ;     /DIconFile=%CD%\packaging\windows\icon.ico
@@ -20,7 +20,7 @@
 #define AppURL "https://github.com/pjprogrammers/tavrynecode"
 
 #ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.1.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\.."
@@ -69,12 +69,15 @@ VersionInfoProductVersion={#AppVersion}
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "cli"; Description: "Install the tavrynecode command-line launcher and add it to PATH"; GroupDescription: "Integration:"; Flags: checkedonce
+Name: "cli"; Description: "Install the tavrynecode and coderun command-line launchers and add them to PATH"; GroupDescription: "Integration:"; Flags: checkedonce
 Name: "associate"; Description: "Show Tavryne Code in the ""Open with"" menu for source files"; GroupDescription: "Integration:"; Flags: checkedonce
 
 [Files]
 Source: "{#SourceDir}\target\release\tavryne.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\packaging\windows\tavrynecode.cmd"; DestDir: "{app}\bin"; Flags: ignoreversion; Tasks: cli
+Source: "{#SourceDir}\packaging\coderun\install-coderun.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\packaging\coderun\install-coderun.cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\packaging\coderun\release.env"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\themes\*"; DestDir: "{app}\themes"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -114,6 +117,10 @@ Root: HKA; Subkey: "Software\Classes\Applications\tavryne.exe\SupportedTypes"; V
 Root: HKA; Subkey: "Software\Classes\Applications\tavryne.exe\SupportedTypes"; ValueType: string; ValueName: ".r"; ValueData: ""; Tasks: associate; Flags: uninsdeletevalue
 
 [UninstallDelete]
+Type: files; Name: "{app}\bin\coderun.ps1"
+Type: files; Name: "{app}\bin\coderun.cmd"
+Type: files; Name: "{localappdata}\TavryneCode\coderun.path"
+Type: files; Name: "{commonappdata}\TavryneCode\coderun.path"
 Type: dirifempty; Name: "{app}\bin"
 
 [Code]
@@ -178,10 +185,32 @@ begin
   RegWriteExpandStringValue(EnvironmentRoot(), EnvironmentSubKey(), 'Path', CurrentPath);
 end;
 
+procedure InstallCodeRun();
+var
+  Parameters: String;
+  ResultCode: Integer;
+begin
+  { Silent installs skip the download; the editor retries on first launch. }
+  if WizardSilent() then
+    Exit;
+
+  Parameters := '-NoProfile -ExecutionPolicy Bypass -File "' +
+    ExpandConstant('{app}\install-coderun.ps1') + '" -Mode user -InstallDir "' +
+    ExpandConstant('{app}\bin') + '" -BinDir "' +
+    ExpandConstant('{app}\bin') + '" -NoPath -Quiet';
+  if not Exec('powershell.exe', Parameters, '', SW_HIDE,
+    ewWaitUntilTerminated, ResultCode) then
+    Log('CodeRun installer could not be started');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('cli') then
-    AddToPath();
+  if CurStep = ssPostInstall then
+  begin
+    if WizardIsTaskSelected('cli') then
+      AddToPath();
+    InstallCodeRun();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

@@ -166,10 +166,13 @@ EOF
 4. Launch Tavryne Code from the Start menu.
 
 The installer registers an uninstaller and leaves your settings in \`%APPDATA%\`
-when you uninstall. Open a new terminal after installation to use:
+when you uninstall. On first launch Tavryne Code installs the latest verified
+CodeRun release into \`<install>\\bin\` and adds both commands to PATH. Open a
+new terminal after installation to use:
 
 \`\`\`powershell
 tavrynecode .
+coderun main.cpp
 \`\`\`
 
 ### macOS
@@ -185,7 +188,9 @@ The universal application contains both \`aarch64-apple-darwin\` and
 \`x86_64-apple-darwin\` binaries. The command-line installer can also be run
 later from
 \`/Applications/Tavryne Code.app/Contents/Resources/install-cli.command\`. If
-\`/usr/local/bin\` is not on your PATH, add it to your shell profile.
+\`/usr/local/bin\` is not on your PATH, add it to your shell profile. First
+launch installs the latest verified CodeRun release and registers \`coderun\`
+in \`~/.local/bin\`.
 
 ### Debian and Ubuntu
 
@@ -196,7 +201,10 @@ tavrynecode .
 
 The package installs \`/usr/bin/tavryne\` and the \`/usr/bin/tavrynecode\`
 launcher, plus the desktop entry, AppStream metadata, icons, themes and assets.
-Remove it with \`sudo apt remove tavryne-code\`.
+\`postinst\` downloads the latest verified CodeRun release to
+\`/usr/lib/tavryne-code\` and registers \`/usr/bin/coderun\`; a network failure
+does not fail the package installation. Remove it with
+\`sudo apt remove tavryne-code\`.
 
 ### AppImage and tarball
 
@@ -220,7 +228,28 @@ tar -xzf $tarball
 \`\`\`
 
 The tarball includes a \`tavrynecode\` symlink beside \`tavryne\`. Add the
-extracted folder to PATH if you want the command available everywhere.
+extracted folder to PATH if you want the command available everywhere. First
+launch installs CodeRun in user mode and registers \`coderun\` in
+\`~/.local/bin\`.
+
+## CodeRun
+
+Tavryne Code installs the latest published CodeRun release on first use. The
+bundled installer selects the archive for your OS and CPU, verifies its
+SHA-256 checksum against the release's \`SHA256SUMS\`, and never clones the
+repository or runs a remote installation script.
+
+- **▶ Run** in the breadcrumb bar saves the active file and runs
+  \`coderun "<absolute path>"\` in the bottom terminal.
+- **Run → Install or Update CodeRun…** retries a failed download or updates to
+  the latest release.
+- **Run → Stop** and \`Shift+F5\` terminate the run.
+- \`Ctrl+J\` toggles the bottom terminal panel.
+
+An independent \`coderun\` earlier on PATH is preferred and never overwritten.
+Offline first launches fail gracefully and can be retried without affecting
+editing, search, formatting or the terminal. See
+[\`docs/coderun.md\`]($repo/blob/main/docs/coderun.md).
 
 ## Command line
 
@@ -238,6 +267,7 @@ default on Windows.
 | \`tavrynecode --new-window\` | Open a new window |
 | \`tavrynecode --version\` | Show the installed version |
 | \`tavrynecode --help\` | Show command-line help |
+| \`coderun file.cpp\` | Run a file with the installed CodeRun |
 
 \`--new-window\` is accepted for compatibility; each invocation already starts
 a new process.
@@ -327,8 +357,8 @@ EOF
 
 ## Package managers
 
-WinGet, Homebrew Cask and the APT repository are planned for 1.1. RPM and
-Flatpak are planned for 1.2. Until those channels are published, use the
+WinGet, Homebrew Cask and the APT repository are planned for 1.2. RPM and
+Flatpak are planned for 1.3. Until those channels are published, use the
 installers above.
 
 ## Documentation

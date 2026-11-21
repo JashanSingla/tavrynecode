@@ -10,6 +10,7 @@
 //! makes the UI a rendering layer rather than a second source of truth.
 
 mod application;
+mod coderun_install;
 mod error;
 mod events;
 mod state;
@@ -18,6 +19,7 @@ mod tab;
 mod workspace;
 
 pub use application::{Application, DOCUMENTATION_URL, KeyHandling, QUICK_OPEN_RESULT_LIMIT};
+pub use coderun_install::{InstallMode, InstallOutcome, installer_path, installer_path_for};
 pub use error::{AppError, Result};
 pub use events::{AppRequest, BackgroundEvent, BackgroundTasks};
 pub use state::{

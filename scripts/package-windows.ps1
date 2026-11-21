@@ -42,6 +42,9 @@ New-Item -ItemType Directory -Path (Join-Path $Stage "portable") | Out-Null
 
 Copy-Item "target\release\tavryne.exe" (Join-Path $Stage "tavryne.exe")
 Copy-Item "packaging\windows\tavrynecode.cmd" (Join-Path $Stage "tavrynecode.cmd")
+Copy-Item "packaging\coderun\install-coderun.ps1" (Join-Path $Stage "install-coderun.ps1")
+Copy-Item "packaging\coderun\install-coderun.cmd" (Join-Path $Stage "install-coderun.cmd")
+Copy-Item "packaging\coderun\release.env" (Join-Path $Stage "release.env")
 Copy-Item "README.md" $Stage
 Copy-Item "LICENSE" $Stage
 Copy-Item -Recurse "themes" (Join-Path $Stage "themes")
@@ -59,6 +62,9 @@ Tavryne Code with files or folders, for example:
   ..\tavrynecode.cmd src\main.rs
 
 Add the archive root to PATH if you want the command available everywhere.
+
+Run install-coderun.cmd to install or update CodeRun manually. Tavryne Code
+also does this automatically on first launch.
 "@ | Set-Content -Path (Join-Path $Stage "portable\README.txt") -Encoding UTF8
 
 $Archive = Join-Path $Dist "TavryneCode-$Version-Windows-x64.zip"

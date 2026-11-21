@@ -30,6 +30,8 @@ APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-<version>-Linux-x64.AppImage
 ```
 
 The AppImage is a secondary download. It contains `usr/bin/tavrynecode` inside
-the image but does not install a command on the host PATH; use the Debian
-package for a system-wide `tavrynecode` launcher. The Debian package is the
-primary Linux installer.
+the image but does not install a `tavrynecode` command on the host PATH; use
+the Debian package for a system-wide launcher. The editor still installs
+CodeRun in user mode on first launch, and `AppRun` prepends `~/.local/bin` so
+the managed `coderun` is visible to the integrated terminal. The Debian
+package is the primary Linux installer.

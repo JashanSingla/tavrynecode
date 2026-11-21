@@ -41,7 +41,7 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
     let segments = match &path {
         Some(path) => segments(path, root.as_deref()),
         None => vec![Segment {
-            name: title,
+            name: title.clone(),
             target: None,
         }],
     };
@@ -49,6 +49,16 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
     let mut reveal = None;
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
+    let runnable = app.can_run_active();
+    let run_hint = if !app.settings().tools.coderun.enabled {
+        "CodeRun is disabled in Settings".to_string()
+    } else if app.coderun_state().install.is_none() {
+        "CodeRun is not installed yet. Install it from Settings.".to_string()
+    } else if path.is_none() {
+        "Save the file before running it".to_string()
+    } else {
+        "CodeRun does not support this file type".to_string()
+    };
     egui::Frame::new()
         .fill(color32(theme.colors.panel))
         .inner_margin(egui::Margin::symmetric(8, 2))
@@ -84,6 +94,27 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let run = ui.add_enabled(
+                        runnable,
+                        egui::Button::new(RichText::new("\u{25B6}").size(11.0).color(
+                            if runnable {
+                                color32(theme.colors.success)
+                            } else {
+                                muted
+                            },
+                        ))
+                        .frame(false),
+                    );
+                    let run = if runnable {
+                        run.on_hover_text(format!("Run {title} with CodeRun (Ctrl+F5)"))
+                    } else {
+                        run.on_hover_text(run_hint)
+                    };
+                    if run.clicked() {
+                        if let Err(error) = app.run_active_file() {
+                            log::debug!("run request was not started: {error}");
+                        }
+                    }
                     ui.label(
                         RichText::new(language)
                             .size(10.0)

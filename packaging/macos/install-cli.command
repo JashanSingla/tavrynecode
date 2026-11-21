@@ -28,6 +28,17 @@ if [[ -z "$app" ]]; then
   exit 1
 fi
 
+# Install CodeRun as the invoking user, before any sudo escalation. The editor
+# also retries this automatically on first launch if GitHub is unreachable.
+if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+  coderun_installer="$app/Contents/Resources/install-coderun.sh"
+  if [[ -x "$coderun_installer" ]]; then
+    echo "Installing CodeRun..."
+    "$coderun_installer" --mode user --quiet \
+      || echo "CodeRun could not be installed now. Open Tavryne Code to retry."
+  fi
+fi
+
 launcher="/usr/local/bin/tavrynecode"
 
 if [[ ! -w "$(dirname "$launcher")" ]]; then

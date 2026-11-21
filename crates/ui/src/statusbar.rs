@@ -91,11 +91,23 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
                 action = Some(StatusAction::ToggleTerminal);
             }
 
+            let code_run_color = if status.code_run_ready {
+                color32(theme.colors.success)
+            } else {
+                muted
+            };
             let code_run = ui.add(
-                egui::Button::new(RichText::new(&status.code_run).size(11.0).color(muted))
-                    .frame(false),
+                egui::Button::new(
+                    RichText::new(&status.code_run)
+                        .size(11.0)
+                        .color(code_run_color),
+                )
+                .frame(false),
             );
-            if code_run.on_hover_text("Check CodeRun again").clicked() {
+            if code_run
+                .on_hover_text(status.code_run_detail.as_str())
+                .clicked()
+            {
                 action = Some(StatusAction::RefreshCodeRun);
             }
 

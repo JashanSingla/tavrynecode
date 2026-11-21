@@ -226,6 +226,7 @@ pub enum CodeRunAvailability {
     #[default]
     Unknown,
     Checking,
+    Installing,
     Available,
     Disabled,
     Unavailable(String),
@@ -236,6 +237,7 @@ impl CodeRunAvailability {
         match self {
             Self::Unknown => "CodeRun not checked".to_string(),
             Self::Checking => "Finding CodeRun…".to_string(),
+            Self::Installing => "Installing CodeRun…".to_string(),
             Self::Available => "CodeRun ready".to_string(),
             Self::Disabled => "CodeRun disabled".to_string(),
             Self::Unavailable(_) => "CodeRun unavailable".to_string(),
@@ -252,6 +254,10 @@ pub struct CodeRunState {
     pub last_plan: Option<RunPlan>,
     pub last_error: Option<String>,
     pub running: bool,
+    /// A background installation is in progress.
+    pub installing: bool,
+    /// The automatic first-run installation was already attempted.
+    pub auto_install_attempted: bool,
 }
 
 impl CodeRunState {
@@ -297,6 +303,10 @@ pub struct Status {
     pub theme: String,
     pub terminal_sessions: usize,
     pub code_run: String,
+    /// Whether CodeRun is installed and ready to run.
+    pub code_run_ready: bool,
+    /// Version, executable path or error shown in the status-bar tooltip.
+    pub code_run_detail: String,
     /// Git state of the active file, when the workspace is a repository.
     pub git: Option<GitStatus>,
 }

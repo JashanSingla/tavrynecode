@@ -1,8 +1,9 @@
 //! First-class CodeRun integration for Tavryne Code.
 //!
-//! The crate locates an existing `coderun` installation, validates run
-//! requests, and produces the exact command line the UI types into the
-//! integrated terminal. It never downloads, installs, or bundles CodeRun.
+//! The crate locates an installed `coderun`, validates run requests, and
+//! produces the exact command line the UI types into the integrated terminal.
+//! Installation is handled by the application's bundled installer; this crate
+//! never downloads, installs, or bundles CodeRun itself.
 //!
 //! Discovery searches `PATH` (including Windows `.exe`, `.cmd`, `.bat` and
 //! `.ps1` suffixes) and also accepts a manually configured executable. Run
@@ -19,8 +20,10 @@ mod languages;
 mod run;
 
 pub use discovery::{
-    CodeRunInstall, DiscoverySource, PROGRAM_NAME, Platform, candidate_names, discover,
-    discover_in, find_in_path, is_executable, resolve, resolve_in, validate_executable,
+    CodeRunInstall, DiscoverySource, PROGRAM_NAME, Platform, bundled_candidates, candidate_names,
+    discover, discover_bundled, discover_bundled_from, discover_in, discover_managed,
+    discover_managed_from, find_in_path, is_executable, managed_pointer_paths, resolve, resolve_in,
+    validate_executable,
 };
 pub use error::{CodeRunError, Result};
 pub use languages::{LANGUAGES, Language, language_by_id, language_for_path};

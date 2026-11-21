@@ -12,7 +12,8 @@ use egui::{
     Layout, Modal, RichText, ScrollArea, Stroke, TextEdit, Ui,
 };
 use tavryne_app::{
-    AppRequest, Application, DOCUMENTATION_URL, FormatPreview, NotificationLevel, Overlay, TabId,
+    AppRequest, Application, CodeRunState, DOCUMENTATION_URL, FormatPreview, NotificationLevel,
+    Overlay, TabId,
 };
 use tavryne_commands::Category;
 use tavryne_config::{LineEndingSetting, Settings};
@@ -580,6 +581,7 @@ fn prompt_description(kind: &PromptKind) -> String {
 pub enum SettingsAction {
     Apply,
     Close,
+    InstallCodeRun,
 }
 
 /// Draw the settings dialog over a draft copy of the settings.
@@ -588,6 +590,7 @@ pub fn settings_modal(
     draft: &mut Settings,
     theme_names: &[String],
     theme: &Theme,
+    code_run: &CodeRunState,
 ) -> Option<SettingsAction> {
     let mut action = None;
     let modal = Modal::new(Id::new("settings-dialog")).show(ctx, |ui| {
@@ -843,11 +846,59 @@ pub fn settings_modal(
                         &mut draft.tools.coderun.auto_detect,
                         "Find CodeRun on PATH automatically",
                     );
+                    ui.checkbox(
+                        &mut draft.tools.coderun.auto_install,
+                        "Install CodeRun automatically when it is missing",
+                    );
                     ui.checkbox(&mut draft.tools.coderun.quiet, "Run quietly");
                     ui.checkbox(&mut draft.tools.coderun.time, "Report execution time");
                     ui.checkbox(
                         &mut draft.tools.formatter.external,
                         "Allow external formatters (rustfmt, clang-format, …)",
+                    );
+                });
+
+                section(ui, "CodeRun", |ui| {
+                    ui.label(RichText::new(code_run.label()).size(11.5).color(color32(
+                        if code_run.install.is_some() {
+                            theme.colors.success
+                        } else {
+                            theme.colors.muted
+                        },
+                    )));
+                    if let Some(install) = &code_run.install {
+                        ui.label(
+                            RichText::new(install.executable().display().to_string())
+                                .size(10.5)
+                                .color(color32(theme.colors.muted)),
+                        );
+                    }
+                    if let Some(error) = &code_run.last_error {
+                        ui.label(
+                            RichText::new(error)
+                                .size(10.5)
+                                .color(color32(theme.colors.error)),
+                        );
+                    }
+                    if ui
+                        .add_enabled(
+                            !code_run.installing,
+                            egui::Button::new(if code_run.installing {
+                                "Installing…"
+                            } else {
+                                "Install or Update CodeRun…"
+                            }),
+                        )
+                        .clicked()
+                    {
+                        action = Some(SettingsAction::InstallCodeRun);
+                    }
+                    ui.label(
+                        RichText::new(
+                            "Downloads the latest verified CodeRun release for this platform.",
+                        )
+                        .size(10.0)
+                        .color(color32(theme.colors.muted)),
                     );
                 });
 

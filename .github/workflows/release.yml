@@ -32,6 +32,19 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run tests
         run: cargo test --workspace
+      - name: Test the CodeRun installer
+        run: ./scripts/test-coderun-installer.sh
+      - name: Parse the Windows CodeRun installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path "packaging/coderun/install-coderun.ps1").Path,
+              [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
+          $asset = & ./packaging/coderun/install-coderun.ps1 -PrintAsset
+          if (-not $asset) { throw "-PrintAsset returned nothing" }
 
   linux:
     name: Linux packages
@@ -71,11 +84,17 @@ jobs:
           dpkg-deb --contents "$deb" | grep './usr/bin/tavryne' >/dev/null
           dpkg-deb --contents "$deb" | grep './usr/bin/tavrynecode' >/dev/null
           dpkg-deb --contents "$deb" | grep './usr/share/applications/com.tavryne.tavrynecode.desktop' >/dev/null
+          dpkg-deb --contents "$deb" | grep './usr/lib/tavryne-code/install-coderun.sh' >/dev/null
+          dpkg-deb --contents "$deb" | grep './usr/lib/tavryne-code/release.env' >/dev/null
+          dpkg-deb --info "$deb" | grep -E '\* +postinst' >/dev/null
+          dpkg-deb --info "$deb" | grep -E '\* +prerm' >/dev/null
 
           debdir="$(mktemp -d)"
           dpkg-deb -x "$deb" "$debdir"
           test -L "$debdir/usr/bin/tavrynecode"
           test "$(readlink "$debdir/usr/bin/tavrynecode")" = "tavryne"
+          test -x "$debdir/usr/lib/tavryne-code/install-coderun.sh"
+          test -f "$debdir/usr/lib/tavryne-code/release.env"
           rm -rf "$debdir"
 
           tardir="$(mktemp -d)"
@@ -84,6 +103,8 @@ jobs:
           test -L "$tardir/TavryneCode-${version}-Linux-x64/tavrynecode"
           test "$(readlink "$tardir/TavryneCode-${version}-Linux-x64/tavrynecode")" = "tavryne"
           test -d "$tardir/TavryneCode-${version}-Linux-x64/themes"
+          test -x "$tardir/TavryneCode-${version}-Linux-x64/install-coderun.sh"
+          test -f "$tardir/TavryneCode-${version}-Linux-x64/release.env"
           rm -rf "$tardir"
 
           appdir="$(mktemp -d)"
@@ -92,6 +113,9 @@ jobs:
           test -L "$appdir/squashfs-root/usr/bin/tavrynecode"
           test "$(readlink "$appdir/squashfs-root/usr/bin/tavrynecode")" = "tavryne"
           test -f "$appdir/squashfs-root/com.tavryne.tavrynecode.desktop"
+          test -x "$appdir/squashfs-root/usr/lib/tavryne-code/install-coderun.sh"
+          test -f "$appdir/squashfs-root/usr/lib/tavryne-code/release.env"
+          grep -q 'HOME/.local/bin' "$appdir/squashfs-root/AppRun"
           rm -rf "$appdir"
       - uses: actions/upload-artifact@v4
         with:
@@ -127,6 +151,16 @@ jobs:
           if (-not (Select-String -Path "packaging/windows/installer/tavryne.iss" -Pattern 'tavrynecode\.cmd')) {
               throw "the installer does not reference tavrynecode.cmd"
           }
+          foreach ($name in "install-coderun.ps1", "install-coderun.cmd", "release.env") {
+              if (-not (Select-String -Path "packaging/windows/installer/tavryne.iss" -Pattern ([regex]::Escape($name)))) {
+                  throw "the installer does not reference $name"
+              }
+          }
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path "packaging/coderun/install-coderun.ps1").Path,
+              [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
@@ -134,6 +168,11 @@ jobs:
               $launcher = $archive.Entries |
                   Where-Object { $_.FullName -match '/tavrynecode\.cmd$' }
               if (-not $launcher) { throw "missing tavrynecode.cmd in $zip" }
+              foreach ($name in "install-coderun.ps1", "install-coderun.cmd", "release.env") {
+                  $entry = $archive.Entries |
+                      Where-Object { $_.FullName -match "/$([regex]::Escape($name))$" }
+                  if (-not $entry) { throw "missing $name in $zip" }
+              }
           }
           finally {
               $archive.Dispose()
@@ -196,9 +235,14 @@ jobs:
           hdiutil verify "$dmg"
           unzip -l "$zip" | grep "Tavryne Code.app/Contents/MacOS/tavryne" >/dev/null
           unzip -l "$zip" | grep "Tavryne Code.app/Contents/Resources/install-cli.command" >/dev/null
+          unzip -l "$zip" | grep "Tavryne Code.app/Contents/Resources/install-coderun.sh" >/dev/null
+          unzip -l "$zip" | grep "Tavryne Code.app/Contents/Resources/release.env" >/dev/null
           test -x "dist/Tavryne Code.app/Contents/Resources/install-cli.command"
+          test -x "dist/Tavryne Code.app/Contents/Resources/install-coderun.sh"
+          test -f "dist/Tavryne Code.app/Contents/Resources/release.env"
           test -f "dist/Tavryne Code.app/Contents/Resources/README-DMG.txt"
           bash -n packaging/macos/install-cli.command
+          bash -n packaging/coderun/install-coderun.sh
           lipo_info="$(lipo -info "dist/Tavryne Code.app/Contents/MacOS/tavryne")"
           grep -q "x86_64" <<< "$lipo_info"
           grep -q "arm64" <<< "$lipo_info"

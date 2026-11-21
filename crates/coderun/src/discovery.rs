@@ -14,6 +14,10 @@ pub const PROGRAM_NAME: &str = "coderun";
 pub enum DiscoverySource {
     /// Found by searching PATH.
     Path,
+    /// Installed into a Tavryne Code-managed directory by the bundled installer.
+    Managed,
+    /// Found beside the application executable.
+    Bundled,
     /// Configured by the user (an absolute path or a PATH lookup).
     Manual,
 }
@@ -108,9 +112,130 @@ pub fn candidate_names(name: &str, platform: Platform) -> Vec<String> {
     names
 }
 
-/// Find a CodeRun executable by searching PATH.
+/// Find a CodeRun executable on PATH, then a managed installation, then a
+/// copy placed beside the application.
 pub fn discover() -> Option<CodeRunInstall> {
     discover_in(env::var_os("PATH").as_deref())
+        .or_else(discover_managed)
+        .or_else(discover_bundled)
+}
+
+/// Follow the pointer written by the bundled CodeRun installer.
+///
+/// The pointer keeps the Run button working immediately after installation,
+/// before the user opens a new terminal and before a PATH change reaches the
+/// running editor process.
+pub fn discover_managed() -> Option<CodeRunInstall> {
+    managed_pointer_paths()
+        .into_iter()
+        .find_map(|pointer| discover_managed_from(&pointer))
+}
+
+/// Read a managed-install pointer file and validate its target.
+pub fn discover_managed_from(pointer: &Path) -> Option<CodeRunInstall> {
+    let contents = fs::read_to_string(pointer).ok()?;
+    let executable = PathBuf::from(contents.trim());
+    if executable.as_os_str().is_empty() || !is_executable(&executable) {
+        log::debug!("ignoring stale CodeRun pointer at {}", pointer.display());
+        return None;
+    }
+    log::debug!("found managed CodeRun at {}", executable.display());
+    Some(CodeRunInstall {
+        executable: fs::canonicalize(&executable).unwrap_or(executable),
+        source: DiscoverySource::Managed,
+    })
+}
+
+/// Pointer files written by the CodeRun installers, in lookup order.
+pub fn managed_pointer_paths() -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    if cfg!(windows) {
+        if let Some(local) = env::var_os("LOCALAPPDATA") {
+            paths.push(
+                PathBuf::from(local)
+                    .join("TavryneCode")
+                    .join("coderun.path"),
+            );
+        }
+        if let Some(program_data) = env::var_os("ProgramData") {
+            paths.push(
+                PathBuf::from(program_data)
+                    .join("TavryneCode")
+                    .join("coderun.path"),
+            );
+        }
+    } else {
+        if let Some(data) = env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty()) {
+            paths.push(
+                PathBuf::from(data)
+                    .join("tavryne-code")
+                    .join("coderun.path"),
+            );
+        }
+        if let Some(home) = env::var_os("HOME") {
+            let home = PathBuf::from(home);
+            paths.push(
+                home.join(".local")
+                    .join("share")
+                    .join("tavryne-code")
+                    .join("coderun.path"),
+            );
+            if cfg!(target_os = "macos") {
+                paths.push(
+                    home.join("Library")
+                        .join("Application Support")
+                        .join("TavryneCode")
+                        .join("coderun.path"),
+                );
+            }
+        }
+        paths.push(PathBuf::from("/usr/lib/tavryne-code/coderun.path"));
+    }
+    paths
+}
+
+/// Find a CodeRun copy placed beside the application.
+///
+/// This supports portable layouts and manual installs. The bundled installer
+/// normally uses [`discover_managed`] instead.
+pub fn discover_bundled() -> Option<CodeRunInstall> {
+    let executable = env::current_exe().ok()?;
+    discover_bundled_from(&executable)
+}
+
+/// Locate a bundled CodeRun relative to a known application executable.
+pub fn discover_bundled_from(executable: &Path) -> Option<CodeRunInstall> {
+    let directory = executable.parent()?;
+    for candidate in bundled_candidates(directory) {
+        if is_executable(&candidate) {
+            log::debug!("found bundled CodeRun at {}", candidate.display());
+            return Some(CodeRunInstall {
+                executable: fs::canonicalize(&candidate).unwrap_or(candidate),
+                source: DiscoverySource::Bundled,
+            });
+        }
+    }
+    None
+}
+
+/// Candidate locations for the bundled runner, relative to the application
+/// executable's directory.
+pub fn bundled_candidates(executable_directory: &Path) -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if cfg!(windows) {
+        candidates.push(executable_directory.join("bin").join("coderun.cmd"));
+        candidates.push(executable_directory.join("coderun.cmd"));
+        candidates.push(executable_directory.join("bin").join("coderun.ps1"));
+        candidates.push(executable_directory.join("coderun.ps1"));
+    } else {
+        candidates.push(executable_directory.join("coderun"));
+        if cfg!(target_os = "macos") {
+            if let Some(contents) = executable_directory.parent() {
+                candidates.push(contents.join("Resources").join("coderun"));
+            }
+        }
+    }
+    candidates
 }
 
 /// Find a CodeRun executable in an explicit PATH value.
@@ -346,5 +471,82 @@ mod tests {
             install.version(),
             Err(CodeRunError::CommandFailed { .. })
         ));
+    }
+
+    #[test]
+    fn bundled_candidates_are_platform_specific() {
+        let directory = Path::new("/opt/tavryne");
+        let candidates = bundled_candidates(directory);
+
+        #[cfg(windows)]
+        {
+            assert_eq!(candidates[0], directory.join("bin").join("coderun.cmd"));
+            assert!(candidates.contains(&directory.join("coderun.cmd")));
+        }
+
+        #[cfg(not(windows))]
+        {
+            assert_eq!(candidates[0], directory.join("coderun"));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn finds_a_bundled_runner_beside_the_executable() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("tavryne");
+        fs::write(&executable, "").unwrap();
+        let bundled = fake_coderun(&directory);
+
+        let install = discover_bundled_from(&executable).expect("bundled coderun should be found");
+        assert_eq!(install.source(), DiscoverySource::Bundled);
+        assert_eq!(install.executable(), fs::canonicalize(bundled).unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reports_no_bundled_runner_when_missing() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("tavryne");
+        fs::write(&executable, "").unwrap();
+
+        assert!(discover_bundled_from(&executable).is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn follows_a_managed_install_pointer() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = fake_coderun(&directory);
+        let pointer = directory.path().join("coderun.path");
+        fs::write(&pointer, format!("{}\n", path.display())).unwrap();
+
+        let install = discover_managed_from(&pointer).expect("managed coderun should be found");
+        assert_eq!(install.source(), DiscoverySource::Managed);
+        assert_eq!(install.executable(), fs::canonicalize(path).unwrap());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn ignores_a_stale_managed_pointer() {
+        let directory = tempfile::tempdir().unwrap();
+        let pointer = directory.path().join("coderun.path");
+        fs::write(
+            &pointer,
+            directory.path().join("missing").display().to_string(),
+        )
+        .unwrap();
+
+        assert!(discover_managed_from(&pointer).is_none());
+    }
+
+    #[test]
+    fn ignores_a_missing_or_empty_managed_pointer() {
+        let directory = tempfile::tempdir().unwrap();
+        assert!(discover_managed_from(&directory.path().join("missing.path")).is_none());
+
+        let pointer = directory.path().join("empty.path");
+        fs::write(&pointer, "\n").unwrap();
+        assert!(discover_managed_from(&pointer).is_none());
     }
 }

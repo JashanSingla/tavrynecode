@@ -1,6 +1,6 @@
 # Installing Tavryne Code
 
-Tavryne Code 1.0.1 is distributed as a native installer on Windows and macOS
+Tavryne Code 1.1.0 is distributed as a native installer on Windows and macOS
 and as a Debian package on Linux. Portable archives and AppImage are available
 as secondary options.
 
@@ -11,16 +11,16 @@ notes.
 
 | Platform | Primary download | Secondary |
 | --- | --- | --- |
-| Windows 10/11 x64 | `TavryneCode-Setup-1.0.1-x64.exe` | `TavryneCode-1.0.1-Windows-x64.zip` |
-| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.0.1-universal.dmg` | `TavryneCode-1.0.1-universal.zip` |
-| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.0.1_amd64.deb` | AppImage, `.tar.gz` |
+| Windows 10/11 x64 | `TavryneCode-Setup-1.1.0-x64.exe` | `TavryneCode-1.1.0-Windows-x64.zip` |
+| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.1.0-universal.dmg` | `TavryneCode-1.1.0-universal.zip` |
+| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.1.0_amd64.deb` | AppImage, `.tar.gz` |
 
-ARM64 Linux and Windows builds are not published for 1.0.1. Build from source
+ARM64 Linux and Windows builds are not published for 1.1.0. Build from source
 if you need them, and treat them as untested until a release ships them.
 
 ## Windows
 
-1. Download `TavryneCode-Setup-1.0.1-x64.exe`.
+1. Download `TavryneCode-Setup-1.1.0-x64.exe`.
 2. Run the installer.
 3. Choose the current-user install (default) or an all-users install.
 4. Optionally enable the desktop shortcut, the `tavrynecode` command-line
@@ -31,6 +31,11 @@ if you need them, and treat them as untested until a release ships them.
 The installer writes an uninstaller and preserves your settings in
 `%APPDATA%` when you uninstall. It does not change file associations without
 your consent.
+
+**CodeRun:** on first launch Tavryne Code downloads the latest verified CodeRun
+release into `<install>\bin` and registers `coderun` on PATH. Use **Run →
+Install or Update CodeRun…** to retry or update. An independent `coderun`
+earlier on PATH is left untouched.
 
 **SmartScreen:** builds are not code-signed until the release signing
 credentials are configured. Windows may show "Unknown publisher". Verify the
@@ -47,14 +52,14 @@ tavrynecode src\main.rs
 
 Uncheck the task to skip the launcher and the PATH change.
 
-**Portable:** download `TavryneCode-1.0.1-Windows-x64.zip`, extract it and run
+**Portable:** download `TavryneCode-1.1.0-Windows-x64.zip`, extract it and run
 `tavryne.exe`. The archive also contains `tavrynecode.cmd`. The included
 `portable` folder keeps settings, sessions, themes and logs beside the
 executable.
 
 ## macOS
 
-1. Download `TavryneCode-1.0.1-universal.dmg`.
+1. Download `TavryneCode-1.1.0-universal.dmg`.
 2. Open the DMG.
 3. Drag **Tavryne Code** into **Applications**.
 4. Optional: double-click **Install Command Line Tool.command**.
@@ -76,6 +81,10 @@ at `/Applications/Tavryne Code.app/Contents/Resources/install-cli.command`.
 export PATH="/usr/local/bin:$PATH"
 ```
 
+**CodeRun:** the command-line installer and the editor's first launch install
+the latest verified CodeRun release in user mode and register `coderun` in
+`~/.local/bin`. Retry or update from **Run → Install or Update CodeRun…**.
+
 **Gatekeeper:** builds are signed with a Developer ID and notarized only when
 the release signing credentials are configured. If macOS reports an
 unidentified developer, verify the checksum and use **System Settings →
@@ -87,12 +96,17 @@ globally.
 Install the package with `apt` so runtime dependencies are resolved:
 
 ```bash
-sudo apt install ./tavryne-code_1.0.1_amd64.deb
+sudo apt install ./tavryne-code_1.1.0_amd64.deb
 tavrynecode .
 ```
 
 The package installs `/usr/bin/tavryne`, the `/usr/bin/tavrynecode` launcher,
 the desktop entry, AppStream metadata, hicolor icons, themes and assets.
+`postinst` also downloads the latest verified CodeRun release to
+`/usr/lib/tavryne-code` and registers `/usr/bin/coderun`. A failed download
+does not fail the package installation; retry from **Run → Install or Update
+CodeRun…**. Removing the package deletes only the managed CodeRun copy, never
+an independent installation.
 Remove it with:
 
 ```bash
@@ -104,15 +118,15 @@ User settings in the platform configuration directory are left in place.
 ### AppImage
 
 ```bash
-chmod +x TavryneCode-1.0.1-Linux-x64.AppImage
-./TavryneCode-1.0.1-Linux-x64.AppImage
+chmod +x TavryneCode-1.1.0-Linux-x64.AppImage
+./TavryneCode-1.1.0-Linux-x64.AppImage
 ```
 
 AppImage needs FUSE 2. On Ubuntu 22.04 install `libfuse2`; on Ubuntu 24.04
 install `libfuse2t64`. Without FUSE, run:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.0.1-Linux-x64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.1.0-Linux-x64.AppImage
 ```
 
 The AppImage is a single self-contained file and does not install a
@@ -121,8 +135,8 @@ The AppImage is a single self-contained file and does not install a
 ### Portable tarball
 
 ```bash
-tar -xzf TavryneCode-1.0.1-Linux-x64.tar.gz
-./TavryneCode-1.0.1-Linux-x64/tavrynecode .
+tar -xzf TavryneCode-1.1.0-Linux-x64.tar.gz
+./TavryneCode-1.1.0-Linux-x64/tavrynecode .
 ```
 
 The tarball contains a `tavrynecode` symlink beside `tavryne`. Add the
@@ -141,7 +155,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 # Windows PowerShell
-Get-FileHash .\TavryneCode-Setup-1.0.1-x64.exe -Algorithm SHA256
+Get-FileHash .\TavryneCode-Setup-1.1.0-x64.exe -Algorithm SHA256
 ```
 
 When a release key is configured, the checksum file also has a detached GPG
@@ -187,6 +201,8 @@ See the [README](README.md#build-from-source). Rust 1.85 or newer is required.
 - **Settings are in the wrong place.** Pass `--portable` to force a `portable`
   directory beside the executable, or `--no-portable` to force the platform
   configuration directory.
-- **CodeRun or an external formatter is missing.** Tavryne Code never installs
-  external tools. Put `coderun`, `rustfmt`, `clang-format`, `black` or
-  `prettier` on `PATH`, or configure their paths in settings.
+- **CodeRun or an external formatter is missing.** Tavryne Code installs
+  CodeRun from its latest verified release; use **Run → Install or Update
+  CodeRun…** if the download failed. External formatters such as `rustfmt`,
+  `clang-format`, `black` and `prettier` are never bundled: put them on `PATH`
+  or configure their paths in settings.

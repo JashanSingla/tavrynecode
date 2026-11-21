@@ -354,6 +354,7 @@ mod tests {
             (vec![primary('/')], Command::ToggleComment),
             (vec![chord("Shift+Alt+F")], Command::FormatDocument),
             (vec![chord("Ctrl+`")], Command::ToggleTerminal),
+            (vec![chord("Ctrl+J")], Command::ToggleTerminal),
             (vec![chord("Ctrl+F5")], Command::RunFile),
             (vec![primary(',')], Command::OpenSettings),
             (vec![primary('B')], Command::ToggleSidebar),

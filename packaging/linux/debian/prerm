@@ -1,0 +1,20 @@
+#!/bin/sh
+# Remove the CodeRun copy managed by the Debian package.
+#
+# Only a symlink that points at the Tavryne-managed runner is removed. An
+# independently installed /usr/bin/coderun is left untouched.
+set -e
+
+case "${1:-}" in
+    remove | purge)
+        link=/usr/bin/coderun
+        target=/usr/lib/tavryne-code/coderun
+        if [ -L "$link" ] && [ "$(readlink "$link")" = "$target" ]; then
+            rm -f "$link"
+        fi
+        rm -f "$target" /usr/lib/tavryne-code/coderun.path
+        rmdir /usr/lib/tavryne-code 2>/dev/null || true
+        ;;
+esac
+
+exit 0

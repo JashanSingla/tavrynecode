@@ -70,6 +70,10 @@ pub enum BackgroundEvent {
         version: Option<String>,
         error: Option<String>,
     },
+    CodeRunInstalled {
+        success: bool,
+        message: String,
+    },
     GitStatusReady {
         root: PathBuf,
         statuses: GitStatuses,
@@ -235,6 +239,26 @@ impl BackgroundTasks {
                     install: None,
                     version: None,
                     error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Download and install CodeRun with the bundled installer.
+    pub fn install_coderun(&self, script: PathBuf) {
+        self.spawn(move |sender| {
+            let event = match crate::coderun_install::install(
+                &script,
+                crate::coderun_install::InstallMode::User,
+            ) {
+                Ok(outcome) => BackgroundEvent::CodeRunInstalled {
+                    success: true,
+                    message: outcome.summary(),
+                },
+                Err(error) => BackgroundEvent::CodeRunInstalled {
+                    success: false,
+                    message: error.to_string(),
                 },
             };
             let _ = sender.send(event);

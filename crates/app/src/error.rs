@@ -66,6 +66,9 @@ pub enum AppError {
 
     #[error("a workspace search is already running")]
     SearchInProgress,
+
+    #[error("CodeRun installation failed: {0}")]
+    CodeRunInstall(String),
 }
 
 impl AppError {
