@@ -68,9 +68,9 @@ jobs:
           appimage="$(realpath dist/TavryneCode-${version}-Linux-x64.AppImage)"
 
           dpkg-deb --info "$deb"
-          dpkg-deb --contents "$deb" | grep -q './usr/bin/tavryne'
-          dpkg-deb --contents "$deb" | grep -q './usr/bin/tavrynecode'
-          dpkg-deb --contents "$deb" | grep -q './usr/share/applications/com.tavryne.tavrynecode.desktop'
+          dpkg-deb --contents "$deb" | grep './usr/bin/tavryne' >/dev/null
+          dpkg-deb --contents "$deb" | grep './usr/bin/tavrynecode' >/dev/null
+          dpkg-deb --contents "$deb" | grep './usr/share/applications/com.tavryne.tavrynecode.desktop' >/dev/null
 
           debdir="$(mktemp -d)"
           dpkg-deb -x "$deb" "$debdir"
@@ -194,8 +194,8 @@ jobs:
           dmg="dist/TavryneCode-${version}-universal.dmg"
           zip="dist/TavryneCode-${version}-universal.zip"
           hdiutil verify "$dmg"
-          unzip -l "$zip" | grep -q "Tavryne Code.app/Contents/MacOS/tavryne"
-          unzip -l "$zip" | grep -q "Tavryne Code.app/Contents/Resources/install-cli.command"
+          unzip -l "$zip" | grep "Tavryne Code.app/Contents/MacOS/tavryne" >/dev/null
+          unzip -l "$zip" | grep "Tavryne Code.app/Contents/Resources/install-cli.command" >/dev/null
           test -x "dist/Tavryne Code.app/Contents/Resources/install-cli.command"
           test -f "dist/Tavryne Code.app/Contents/Resources/README-DMG.txt"
           bash -n packaging/macos/install-cli.command
