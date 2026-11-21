@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.tavryne.tavrynecode</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Tavryne Code</name>
+  <summary>A lightweight, native, Rust-first code editor</summary>
+  <description>
+    <p>
+      Tavryne Code is a native desktop code editor written in Rust. It provides
+      a rope-backed editor with multiple cursors, embedded syntax highlighting
+      for 16 languages, workspace search, a native formatting engine, an
+      integrated terminal and first-class CodeRun integration.
+    </p>
+    <p>
+      The application is Rust-first: there is no Electron, Chromium, Node.js or
+      Python runtime requirement. Settings can live in the platform
+      configuration directory or in a portable folder beside the executable.
+    </p>
+    <ul>
+      <li>Rope-backed editing with multiple cursors and undo/redo</li>
+      <li>Embedded syntax highlighting for 16 languages</li>
+      <li>Workspace-wide find and replace</li>
+      <li>Native formatters and optional external adapters</li>
+      <li>Integrated terminal and CodeRun integration</li>
+      <li>Portable mode and TOML configuration</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.tavryne.tavrynecode.desktop</launchable>
+  <url type="homepage">https://github.com/pjprogrammers/tavrynecode</url>
+  <url type="bugtracker">https://github.com/pjprogrammers/tavrynecode/issues</url>
+  <url type="vcs-browser">https://github.com/pjprogrammers/tavrynecode</url>
+  <url type="help">https://github.com/pjprogrammers/tavrynecode/blob/main/README.md</url>
+  <developer id="com.tavryne">
+    <name>Tavryne contributors</name>
+  </developer>
+  <categories>
+    <category>Development</category>
+    <category>TextEditor</category>
+  </categories>
+  <keywords>
+    <keyword>code</keyword>
+    <keyword>editor</keyword>
+    <keyword>rust</keyword>
+    <keyword>programming</keyword>
+    <keyword>development</keyword>
+  </keywords>
+  <provides>
+    <binary>tavryne</binary>
+    <binary>tavrynecode</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.1" date="2026-11-21">
+      <description>
+        <p>
+          Distribution release: native Windows and macOS installers, a complete
+          Debian package, the tavrynecode command-line launcher and installed
+          resource support.
+        </p>
+      </description>
+    </release>
+    <release version="1.0.0" date="2026-11-21">
+      <description>
+        <p>First stable release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

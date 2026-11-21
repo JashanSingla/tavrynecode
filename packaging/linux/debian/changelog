@@ -1,0 +1,19 @@
+tavryne-code (1.0.1) unstable; urgency=medium
+
+  * Distribution release: native Windows and macOS installers, a complete
+    Debian package and installed resource support.
+  * Install the /usr/bin/tavrynecode command-line launcher.
+  * Load bundled themes from installed locations.
+  * Add AppStream metadata, hicolor icons and complete runtime dependencies.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sat, 21 Nov 2026 00:00:00 +0000
+
+tavryne-code (1.0.0) unstable; urgency=medium
+
+  * First stable release.
+  * Rope-backed editor with multiple cursors and undo/redo.
+  * Embedded syntax highlighting for 16 languages.
+  * Workspace search, native formatters and integrated terminal.
+  * CodeRun discovery, run and stop.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sat, 21 Nov 2026 00:00:00 +0000

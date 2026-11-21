@@ -7,8 +7,40 @@ editor engine, the terminal, the theme system, the formatter and the
 configuration layer are all first-party Rust. There is no Electron, no
 Chromium, no JavaScript frontend, and no Node.js or Python runtime requirement.
 
-> **Status:** `1.0.0`. The first stable release: native editing, search,
-> formatting, themes, terminal and CodeRun integration.
+> **Status:** `1.0.1`. Native installers for Windows, macOS and
+> Debian/Ubuntu, with portable archives as secondary options.
+
+## Install
+
+| Platform | Primary download |
+| --- | --- |
+| Windows 10/11 x64 | `TavryneCode-Setup-1.0.1-x64.exe` |
+| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.0.1-universal.dmg` |
+| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.0.1_amd64.deb` |
+
+Download these from the
+[latest GitHub release](https://github.com/pjprogrammers/tavrynecode/releases/latest).
+The portable Windows ZIP, universal macOS ZIP, Linux AppImage and Linux tarball
+are available as secondary downloads. [INSTALL.md](INSTALL.md) covers each
+installation path, checksum verification and troubleshooting.
+
+Windows Authenticode signing and macOS Developer ID signing plus notarization
+are enabled when the release credentials are configured. Unsigned builds say so
+in their release notes. ARM64 Windows and Linux packages are not published
+until they are built and tested. See
+[docs/distribution.md](docs/distribution.md) for the artifact matrix and
+release process.
+
+The Windows installer and macOS disk image can install a `tavrynecode`
+terminal launcher, enabled by default on Windows and optional on macOS. The
+Debian package installs `/usr/bin/tavrynecode` automatically. The launcher
+forwards files, folders and flags to the editor, so this works from any
+terminal:
+
+```bash
+tavrynecode .
+tavrynecode src/main.rs
+```
 
 ## Features
 
@@ -113,19 +145,34 @@ cargo bench -p tavryne-app --bench startup
 
 ## Command line
 
+Installed builds provide a `tavrynecode` launcher:
+
 ```
-tavryne [PATH...]
-tavryne .
-tavryne main.cpp
+tavrynecode [PATH...]
+tavrynecode .
+tavrynecode main.cpp
+tavrynecode folder/
+tavrynecode --new-window
+tavrynecode --version
+tavrynecode --help
+```
+
+The launcher forwards every argument to the real `tavryne` executable; it does
+not put the whole application directory on PATH. `PATH` may be a file or a
+folder. `--new-window` is accepted for compatibility, although each invocation
+already starts a new process.
+
+Builds run directly from `target/` use the executable name:
+
+```
 tavryne --portable
 tavryne --no-portable
 tavryne --run-with coderun main.cpp
 tavryne --log-level debug
 ```
 
-`PATH` may be a file or a folder. `--run-with` opens a file and hands it to
-CodeRun once the window is ready. `--log-level` accepts the same filter syntax
-as `RUST_LOG`.
+`--run-with` opens a file and hands it to CodeRun once the window is ready.
+`--log-level` accepts the same filter syntax as `RUST_LOG`.
 
 ## Configuration
 
@@ -196,6 +243,8 @@ integrated terminal. See [`docs/coderun.md`](docs/coderun.md).
 
 ## Documentation
 
+- [Installation](INSTALL.md)
+- [Distribution and releases](docs/distribution.md)
 - [Architecture](docs/architecture.md)
 - [Dependencies](docs/dependencies.md)
 - [Formatting](docs/formatting.md)

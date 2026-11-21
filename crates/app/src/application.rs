@@ -87,6 +87,46 @@ pub struct Application {
     last_revision_signature: u64,
 }
 
+/// Theme directories shipped beside an installed executable.
+///
+/// Portable archives keep `themes/` next to the binary, macOS bundles keep it
+/// in `Contents/Resources`, and Linux packages install it under
+/// `share/tavryne-code`. All three layouts are checked; the user configuration
+/// directory remains the first search path.
+fn bundled_theme_dirs(executable: &Path) -> Vec<PathBuf> {
+    let Some(bin_dir) = executable.parent() else {
+        return Vec::new();
+    };
+    vec![
+        bin_dir.join("themes"),
+        bin_dir.join("../Resources/themes"),
+        bin_dir.join("../share/tavryne-code/themes"),
+    ]
+}
+
+/// Every directory that may contain a theme, in priority order.
+fn theme_search_dirs(config_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    push_theme_dir(&mut dirs, config_dir.to_path_buf());
+    if let Ok(executable) = std::env::current_exe() {
+        for directory in bundled_theme_dirs(&executable) {
+            push_theme_dir(&mut dirs, directory);
+        }
+    }
+    push_theme_dir(&mut dirs, PathBuf::from("/usr/share/tavryne-code/themes"));
+    dirs
+}
+
+fn push_theme_dir(dirs: &mut Vec<PathBuf>, directory: PathBuf) {
+    if !directory.is_dir() {
+        return;
+    }
+    let directory = directory.canonicalize().unwrap_or(directory);
+    if !dirs.contains(&directory) {
+        dirs.push(directory);
+    }
+}
+
 impl Application {
     /// Build the core from loaded configuration.
     ///
@@ -95,9 +135,10 @@ impl Application {
     /// affects the run commands.
     pub fn new(config: Config) -> Self {
         let mut themes = ThemeManager::new();
-        let errors = themes.load_dir(config.paths.themes_dir());
-        for error in errors {
-            log::warn!("theme not loaded: {error}");
+        for directory in theme_search_dirs(config.paths.themes_dir()) {
+            for error in themes.load_dir(directory) {
+                log::warn!("theme not loaded: {error}");
+            }
         }
         if let Some(name) = resolve_theme_name(&themes, &config.settings.appearance.theme) {
             if let Err(error) = themes.set_active(&name) {
@@ -2790,5 +2831,24 @@ mod tests {
         let app = application(directory.path());
         assert!(app.config().paths.is_portable());
         let _ = PortableMode::Auto;
+    }
+
+    #[test]
+    fn bundled_theme_dirs_cover_installed_layouts() {
+        let linux = bundled_theme_dirs(Path::new("/usr/bin/tavryne"));
+        assert_eq!(linux[0], PathBuf::from("/usr/bin/themes"));
+        assert_eq!(linux[1], PathBuf::from("/usr/bin/../Resources/themes"));
+        assert_eq!(
+            linux[2],
+            PathBuf::from("/usr/bin/../share/tavryne-code/themes")
+        );
+
+        let macos = bundled_theme_dirs(Path::new(
+            "/Applications/Tavryne Code.app/Contents/MacOS/tavryne",
+        ));
+        assert_eq!(
+            macos[1],
+            PathBuf::from("/Applications/Tavryne Code.app/Contents/MacOS/../Resources/themes")
+        );
     }
 }

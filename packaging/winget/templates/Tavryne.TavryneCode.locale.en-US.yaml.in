@@ -1,0 +1,22 @@
+PackageIdentifier: Tavryne.TavryneCode
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: Tavryne contributors
+PublisherUrl: https://github.com/pjprogrammers/tavrynecode
+PublisherSupportUrl: https://github.com/pjprogrammers/tavrynecode/issues
+PackageName: Tavryne Code
+PackageUrl: https://github.com/pjprogrammers/tavrynecode
+License: MIT
+LicenseUrl: https://github.com/pjprogrammers/tavrynecode/blob/main/LICENSE
+Copyright: Copyright (c) 2026 Tavryne contributors
+ShortDescription: A lightweight, native, Rust-first code editor
+Description: Tavryne Code is a native desktop code editor built with Rust and egui. It has a rope-backed editor, embedded syntax highlighting for 16 languages, workspace search, native formatters, an integrated terminal and CodeRun integration. There is no Electron, Chromium, Node.js or Python runtime requirement.
+Moniker: tavryne
+Tags:
+  - code-editor
+  - text-editor
+  - rust
+  - developer-tools
+  - terminal
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

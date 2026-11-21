@@ -25,6 +25,10 @@ pub struct Cli {
     #[arg(long, value_name = "FILE")]
     pub run_with: Option<PathBuf>,
 
+    /// Open a new window. Each invocation already starts a new process.
+    #[arg(long)]
+    pub new_window: bool,
+
     /// Log filter, overriding `RUST_LOG` (for example `debug` or `tavryne=debug`).
     #[arg(long, value_name = "FILTER")]
     pub log_level: Option<String>,
@@ -40,5 +44,28 @@ impl Cli {
         } else {
             PortableMode::Auto
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_paths_and_new_window() {
+        let cli = Cli::try_parse_from(["tavryne", "--new-window", ".", "src/main.rs"])
+            .expect("the documented CLI should parse");
+        assert!(cli.new_window);
+        assert_eq!(
+            cli.paths,
+            vec![PathBuf::from("."), PathBuf::from("src/main.rs")]
+        );
+    }
+
+    #[test]
+    fn new_window_defaults_to_false() {
+        let cli = Cli::try_parse_from(["tavryne"]).expect("no arguments is valid");
+        assert!(!cli.new_window);
+        assert!(cli.paths.is_empty());
     }
 }

@@ -1,9 +1,0 @@
-tavryne-code (1.0.0) unstable; urgency=medium
-
-  * First stable release.
-  * Rope-backed editor with multiple cursors and undo/redo.
-  * Embedded syntax highlighting for 16 languages.
-  * Workspace search, native formatters and integrated terminal.
-  * CodeRun discovery, run and stop.
-
- -- Tavryne contributors <maintainers@tavryne.dev>  Sat, 21 Nov 2026 00:00:00 +0000

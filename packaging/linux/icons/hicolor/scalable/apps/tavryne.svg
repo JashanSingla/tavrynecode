@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Tavryne Code">
+  <defs>
+    <linearGradient id="tavryne-accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9875FF"/>
+      <stop offset="1" stop-color="#6D8DFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#101114"/>
+  <rect x="1" y="1" width="126" height="126" rx="27" fill="none" stroke="#282B32" stroke-width="2"/>
+  <path d="M30 36h68v14H72v46H56V50H30z" fill="url(#tavryne-accent)"/>
+  <path d="M84 68h14v28H84z" fill="#6D8DFF" opacity="0.75"/>
+  <circle cx="96" cy="96" r="7" fill="#65C995"/>
+</svg>

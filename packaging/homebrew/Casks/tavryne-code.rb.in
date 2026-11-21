@@ -1,0 +1,19 @@
+cask "tavryne-code" do
+  version "__VERSION__"
+  sha256 "__SHA256__"
+
+  url "https://github.com/pjprogrammers/tavrynecode/releases/download/v#{version}/TavryneCode-#{version}-universal.dmg",
+      verified: "github.com/pjprogrammers/tavrynecode/"
+  name "Tavryne Code"
+  desc "A lightweight, native, Rust-first code editor"
+  homepage "https://github.com/pjprogrammers/tavrynecode"
+
+  depends_on macos: ">= :big_sur"
+
+  app "Tavryne Code.app"
+
+  zap trash: [
+    "~/Library/Application Support/com.Tavryne.TavryneCode",
+    "~/Library/Caches/com.Tavryne.TavryneCode",
+  ]
+end

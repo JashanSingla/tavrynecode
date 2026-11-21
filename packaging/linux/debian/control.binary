@@ -3,8 +3,8 @@ Version: @VERSION@
 Section: editors
 Priority: optional
 Architecture: @ARCH@
-Depends: libxkbcommon0, libwayland-client0, libgl1
-Recommends: xdg-utils
+Depends: libx11-6, libxcursor1, libxrandr2, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwayland-cursor0, libwayland-egl1, libegl1, libgl1
+Recommends: git, xdg-utils
 Maintainer: Tavryne contributors <maintainers@tavryne.dev>
 Homepage: https://github.com/pjprogrammers/tavrynecode
 Description: A lightweight, native, Rust-first code editor
