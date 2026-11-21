@@ -465,8 +465,8 @@ mod tests {
     fn parses_sequences() {
         let sequence = parse_sequence("Ctrl+K Ctrl+O").unwrap();
         assert_eq!(sequence.len(), 2);
-        assert_eq!(sequence[0], primary('K'));
-        assert_eq!(sequence[1], primary('O'));
+        assert_eq!(sequence[0], "Ctrl+K".parse::<KeyChord>().unwrap());
+        assert_eq!(sequence[1], "Ctrl+O".parse::<KeyChord>().unwrap());
     }
 
     #[test]

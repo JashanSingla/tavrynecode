@@ -632,9 +632,10 @@ mod tests {
                 .with_output("build/app"),
         );
         let arguments = output_plan.arguments();
+        let relative_source = Path::new("src").join("main.rs");
         let source_index = arguments
             .iter()
-            .position(|argument| argument == "src/main.rs")
+            .position(|argument| argument == &relative_source.to_string_lossy())
             .unwrap();
         let output = output_plan.working_directory().join("build/app");
         let output_index = arguments
@@ -661,7 +662,13 @@ mod tests {
             plan.working_directory(),
             fs::canonicalize(project.path()).unwrap()
         );
-        assert_eq!(plan.arguments(), &["src/main.rs".to_string()]);
+        assert_eq!(
+            plan.arguments(),
+            &[Path::new("src")
+                .join("main.rs")
+                .to_string_lossy()
+                .into_owned()]
+        );
     }
 
     #[test]

@@ -479,7 +479,10 @@ mod tests {
     #[test]
     fn display_for_uses_first_binding() {
         let keymap = Keymap::defaults();
-        assert_eq!(keymap.display_for(Command::Save).as_deref(), Some("Ctrl+S"));
+        assert_eq!(
+            keymap.display_for(Command::Save),
+            Some(primary('S').to_string())
+        );
         assert_eq!(keymap.display_for(Command::FormatSelection), None);
     }
 }
