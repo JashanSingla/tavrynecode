@@ -114,6 +114,22 @@ fn with_exit_status(style: ShellStyle, command: String) -> String {
     }
 }
 
+/// Canonicalize a path whose final component may already have been renamed.
+///
+/// The parent is canonicalized when the file itself no longer exists, which
+/// matters on macOS where `/var` is a symlink to `/private/var`.
+fn canonicalize_allow_missing(path: &Path) -> PathBuf {
+    if let Ok(canonical) = fs::canonicalize(path) {
+        return canonical;
+    }
+    if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+        if let Ok(parent) = fs::canonicalize(parent) {
+            return parent.join(name);
+        }
+    }
+    path.to_path_buf()
+}
+
 /// What the keymap decided for a key chord.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyHandling {
@@ -743,8 +759,14 @@ impl Application {
 
     /// Keep an open tab pointed at a file that was renamed on disk.
     pub fn update_tab_path(&mut self, from: &Path, to: &Path) {
-        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.path() == Some(from)) {
-            tab.editor_mut().document_mut().set_path(to.to_path_buf());
+        let from = canonicalize_allow_missing(from);
+        let to = canonicalize_allow_missing(to);
+        if let Some(tab) = self
+            .tabs
+            .iter_mut()
+            .find(|tab| tab.path() == Some(from.as_path()))
+        {
+            tab.editor_mut().document_mut().set_path(to);
         }
     }
 
@@ -2813,6 +2835,22 @@ mod tests {
             output.status.success(),
             "git {arguments:?} failed: {}",
             String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn canonicalizes_missing_paths_through_their_parent() {
+        let directory = tempfile::tempdir().unwrap();
+        let real = directory.path().join("real");
+        fs::create_dir(&real).unwrap();
+        let link = directory.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        let missing = link.join("renamed.rs");
+        assert_eq!(
+            canonicalize_allow_missing(&missing),
+            fs::canonicalize(&real).unwrap().join("renamed.rs")
         );
     }
 
