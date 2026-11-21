@@ -1,0 +1,22 @@
+[package]
+name = "tavryne-config"
+description = "TOML settings, portable mode and platform configuration paths"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+directories.workspace = true
+serde.workspace = true
+tavryne-coderun.workspace = true
+tavryne-editor.workspace = true
+tavryne-filesystem.workspace = true
+tavryne-formatter.workspace = true
+tavryne-indent.workspace = true
+tavryne-terminal.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+toml.workspace = true
