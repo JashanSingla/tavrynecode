@@ -8,9 +8,9 @@ cd "$root"
 version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 machine="$(uname -m)"
 case "$machine" in
-  x86_64 | amd64) arch="x64" ;;
-  aarch64 | arm64) arch="arm64" ;;
-  *) arch="$machine" ;;
+  x86_64 | amd64) arch="x64"; deb_arch="amd64" ;;
+  aarch64 | arm64) arch="arm64"; deb_arch="arm64" ;;
+  *) arch="$machine"; deb_arch="$machine" ;;
 esac
 
 dist="$root/dist"
@@ -35,6 +35,9 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   echo "==> building Debian package"
   deb="$dist/deb"
   rm -rf "$deb"
+  mkdir -p "$deb/DEBIAN"
+  sed -e "s/@VERSION@/$version/" -e "s/@ARCH@/$deb_arch/" \
+    packaging/debian/control.binary > "$deb/DEBIAN/control"
   install -Dm755 target/release/tavryne "$deb/usr/bin/tavryne"
   install -Dm644 packaging/linux/tavryne.desktop \
     "$deb/usr/share/applications/tavryne.desktop"
@@ -48,8 +51,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
     "$deb/usr/share/doc/tavryne-code/changelog"
 
   dpkg-deb --build --root-owner-group "$deb" \
-    "$dist/tavryne-code_${version}_${arch}.deb"
-  echo "==> wrote dist/tavryne-code_${version}_${arch}.deb"
+    "$dist/tavryne-code_${version}_${deb_arch}.deb"
+  echo "==> wrote dist/tavryne-code_${version}_${deb_arch}.deb"
 else
   echo "note: dpkg-deb not found; skipping .deb"
 fi
