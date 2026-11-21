@@ -1,0 +1,29 @@
+[package]
+name = "tavryne"
+description = "Tavryne Code — a lightweight, native, Rust-first code editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "tavryne"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+tavryne-app.workspace = true
+tavryne-config.workspace = true
+tavryne-ui.workspace = true
+thiserror.workspace = true
+log.workspace = true
+env_logger.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "../../tests/integration/end_to_end.rs"
