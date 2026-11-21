@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Tavryne Code
+GenericName=Text Editor
+Comment=A lightweight, native, Rust-first code editor
+Exec=tavryne %F
+Icon=tavryne
+Terminal=false
+Categories=Development;IDE;TextEditor;
+MimeType=text/plain;text/x-rust;text/x-c;text/x-python;inode/directory;
+Keywords=code;editor;rust;programming;
+StartupNotify=true
+StartupWMClass=tavryne-code

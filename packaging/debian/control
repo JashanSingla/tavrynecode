@@ -1,0 +1,23 @@
+Source: tavryne-code
+Section: editors
+Priority: optional
+Maintainer: Tavryne contributors <maintainers@tavryne.dev>
+Build-Depends: debhelper-compat (= 13), cargo, rustc (>= 1.85)
+Standards-Version: 4.7.0
+Homepage: https://github.com/pjprogrammers/tavrynecode
+Rules-Requires-Root: no
+
+Package: tavryne-code
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+ libxkbcommon0, libwayland-client0, libgl1
+Recommends: xdg-utils
+Description: A lightweight, native, Rust-first code editor
+ Tavryne Code is a native desktop code editor written in Rust. It provides a
+ rope-backed editor with multiple cursors, embedded syntax highlighting for 16
+ languages, workspace search, a native formatting engine, an integrated
+ terminal, and first-class CodeRun integration.
+ .
+ The application is Rust-first: there is no Electron, Chromium, Node.js or
+ Python runtime requirement. Settings can live in the platform configuration
+ directory or in a portable folder beside the executable.
