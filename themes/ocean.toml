@@ -1,0 +1,79 @@
+# Tavryne Code theme: ocean
+# Drop this file in <config>/themes/ or the portable themes/ directory.
+
+[meta]
+name = "Tavryne Ocean"
+author = "Tavryne"
+
+[colors]
+background = "#071018"
+sidebar = "#0B1722"
+editor = "#071018"
+panel = "#0E1D2A"
+border = "#1D3345"
+foreground = "#DCEAF5"
+muted = "#7F9BB0"
+accent = "#4CC9F0"
+accent_secondary = "#4895EF"
+success = "#64D9A6"
+error = "#F27A88"
+warning = "#F5C96B"
+info = "#4895EF"
+selection = "#12354A"
+selection_inactive = "#0E2736"
+cursor = "#4CC9F0"
+line_highlight = "#0A161F"
+active_line_number = "#DCEAF5"
+scrollbar = "#182C3C"
+scrollbar_hover = "#244054"
+tab_active = "#071018"
+tab_inactive = "#0B1722"
+input_background = "#0D1D2A"
+menu_background = "#0E1D2A"
+menu_hover = "#132F42"
+overlay = "#00060CAA"
+terminal_background = "#0E1D2A"
+terminal_foreground = "#DCEAF5"
+terminal_cursor = "#4CC9F0"
+terminal_selection = "#12354A"
+terminal_ansi = [
+    "#1A1C22",
+    "#F07178",
+    "#65C995",
+    "#FFCB6B",
+    "#6D8DFF",
+    "#C792EA",
+    "#89DDEB",
+    "#E5E7EB",
+    "#4A4E59",
+    "#FF9CA1",
+    "#9BE8BD",
+    "#FFE099",
+    "#9DB2FF",
+    "#E0B8FF",
+    "#B8F0F8",
+    "#FFFFFF",
+]
+
+[syntax]
+keyword = "#7FB8FF"
+string = "#9BE3B8"
+function = "#6CD9F5"
+number = "#F5B07A"
+comment = "#5C7A8E"
+type = "#F5D08A"
+constant = "#F5B07A"
+variable = "#DCEAF5"
+operator = "#8AE0E8"
+punctuation = "#8AA5B8"
+attribute = "#7FB8FF"
+tag = "#F27A88"
+macro_ = "#6CD9F5"
+lifetime = "#F5D08A"
+plain = "#DCEAF5"
+
+[font]
+family = "JetBrains Mono, Fira Code, Source Code Pro, monospace"
+size = 13.5
+line_height = 1.5499999523162842
+ligatures = false

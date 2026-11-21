@@ -1,0 +1,79 @@
+# Tavryne Code theme: midnight
+# Drop this file in <config>/themes/ or the portable themes/ directory.
+
+[meta]
+name = "Tavryne Midnight"
+author = "Tavryne"
+
+[colors]
+background = "#101114"
+sidebar = "#15171B"
+editor = "#101114"
+panel = "#17191F"
+border = "#282B32"
+foreground = "#E5E7EB"
+muted = "#858B98"
+accent = "#9875FF"
+accent_secondary = "#6D8DFF"
+success = "#65C995"
+error = "#F07178"
+warning = "#FFCB6B"
+info = "#6D8DFF"
+selection = "#2C2648"
+selection_inactive = "#222032"
+cursor = "#9875FF"
+line_highlight = "#15161B"
+active_line_number = "#E5E7EB"
+scrollbar = "#2E3139"
+scrollbar_hover = "#3C404A"
+tab_active = "#101114"
+tab_inactive = "#15171B"
+input_background = "#1B1E24"
+menu_background = "#1A1C22"
+menu_hover = "#252236"
+overlay = "#000000A0"
+terminal_background = "#17191F"
+terminal_foreground = "#E5E7EB"
+terminal_cursor = "#9875FF"
+terminal_selection = "#2C2648"
+terminal_ansi = [
+    "#1A1C22",
+    "#F07178",
+    "#65C995",
+    "#FFCB6B",
+    "#6D8DFF",
+    "#C792EA",
+    "#89DDEB",
+    "#E5E7EB",
+    "#4A4E59",
+    "#FF9CA1",
+    "#9BE8BD",
+    "#FFE099",
+    "#9DB2FF",
+    "#E0B8FF",
+    "#B8F0F8",
+    "#FFFFFF",
+]
+
+[syntax]
+keyword = "#C792EA"
+string = "#C3E88D"
+function = "#82AAFF"
+number = "#F78C6C"
+comment = "#697080"
+type = "#FFCB6B"
+constant = "#F78C6C"
+variable = "#E5E7EB"
+operator = "#89DDEB"
+punctuation = "#9AA0AD"
+attribute = "#C792EA"
+tag = "#F07178"
+macro_ = "#82AAFF"
+lifetime = "#FFCB6B"
+plain = "#E5E7EB"
+
+[font]
+family = "JetBrains Mono, Fira Code, Source Code Pro, monospace"
+size = 13.5
+line_height = 1.5499999523162842
+ligatures = false

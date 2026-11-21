@@ -1,0 +1,79 @@
+# Tavryne Code theme: obsidian
+# Drop this file in <config>/themes/ or the portable themes/ directory.
+
+[meta]
+name = "Tavryne Obsidian"
+author = "Tavryne"
+
+[colors]
+background = "#0D0E12"
+sidebar = "#111318"
+editor = "#0D0E12"
+panel = "#14161C"
+border = "#23262E"
+foreground = "#D8DAE0"
+muted = "#767C8A"
+accent = "#7C8CFF"
+accent_secondary = "#9A7CFF"
+success = "#7AC9A4"
+error = "#E07B83"
+warning = "#E6C07C"
+info = "#7C8CFF"
+selection = "#25283D"
+selection_inactive = "#1C1E28"
+cursor = "#9A7CFF"
+line_highlight = "#121319"
+active_line_number = "#D8DAE0"
+scrollbar = "#2A2D36"
+scrollbar_hover = "#383C48"
+tab_active = "#0D0E12"
+tab_inactive = "#111318"
+input_background = "#181A21"
+menu_background = "#171920"
+menu_hover = "#242635"
+overlay = "#000000A8"
+terminal_background = "#14161C"
+terminal_foreground = "#D8DAE0"
+terminal_cursor = "#9A7CFF"
+terminal_selection = "#25283D"
+terminal_ansi = [
+    "#1A1C22",
+    "#F07178",
+    "#65C995",
+    "#FFCB6B",
+    "#6D8DFF",
+    "#C792EA",
+    "#89DDEB",
+    "#E5E7EB",
+    "#4A4E59",
+    "#FF9CA1",
+    "#9BE8BD",
+    "#FFE099",
+    "#9DB2FF",
+    "#E0B8FF",
+    "#B8F0F8",
+    "#FFFFFF",
+]
+
+[syntax]
+keyword = "#B89BE8"
+string = "#A8D8A0"
+function = "#8AA9E8"
+number = "#E0A080"
+comment = "#5E6573"
+type = "#E8C48A"
+constant = "#E0A080"
+variable = "#D8DAE0"
+operator = "#9EC8D8"
+punctuation = "#8A909D"
+attribute = "#B89BE8"
+tag = "#E07B83"
+macro_ = "#8AA9E8"
+lifetime = "#E8C48A"
+plain = "#D8DAE0"
+
+[font]
+family = "JetBrains Mono, Fira Code, Source Code Pro, monospace"
+size = 13.5
+line_height = 1.5499999523162842
+ligatures = false

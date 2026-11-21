@@ -1,0 +1,79 @@
+# Tavryne Code theme: light
+# Drop this file in <config>/themes/ or the portable themes/ directory.
+
+[meta]
+name = "Tavryne Light"
+author = "Tavryne"
+
+[colors]
+background = "#FAFAFB"
+sidebar = "#F0F1F4"
+editor = "#FFFFFF"
+panel = "#F5F6F8"
+border = "#D9DCE3"
+foreground = "#1F2430"
+muted = "#6B7280"
+accent = "#6D5BD0"
+accent_secondary = "#3B6EF5"
+success = "#1F9A62"
+error = "#D03A4A"
+warning = "#A86A00"
+info = "#3B6EF5"
+selection = "#DDD6FB"
+selection_inactive = "#ECE8FA"
+cursor = "#6D5BD0"
+line_highlight = "#F6F5FC"
+active_line_number = "#1F2430"
+scrollbar = "#D2D6DE"
+scrollbar_hover = "#B8BECA"
+tab_active = "#FFFFFF"
+tab_inactive = "#F0F1F4"
+input_background = "#FFFFFF"
+menu_background = "#FFFFFF"
+menu_hover = "#EFECFC"
+overlay = "#0F141E5A"
+terminal_background = "#F5F6F8"
+terminal_foreground = "#1F2430"
+terminal_cursor = "#6D5BD0"
+terminal_selection = "#DDD6FB"
+terminal_ansi = [
+    "#1F2430",
+    "#C02A3A",
+    "#1F8A55",
+    "#9A6200",
+    "#2F5ED8",
+    "#8A4FC8",
+    "#1C7A8A",
+    "#6B7280",
+    "#4A515E",
+    "#D03A4A",
+    "#24A066",
+    "#B07600",
+    "#3B6EF5",
+    "#9A5EDB",
+    "#228A9A",
+    "#8A909D",
+]
+
+[syntax]
+keyword = "#8A3FC1"
+string = "#2E7D32"
+function = "#1F5FB8"
+number = "#B05A1A"
+comment = "#8A909D"
+type = "#9A6200"
+constant = "#B05A1A"
+variable = "#1F2430"
+operator = "#1C7A8A"
+punctuation = "#6B7280"
+attribute = "#8A3FC1"
+tag = "#C02A3A"
+macro_ = "#1F5FB8"
+lifetime = "#9A6200"
+plain = "#1F2430"
+
+[font]
+family = "JetBrains Mono, Fira Code, Source Code Pro, monospace"
+size = 13.5
+line_height = 1.5499999523162842
+ligatures = false
