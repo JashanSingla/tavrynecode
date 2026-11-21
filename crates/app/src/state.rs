@@ -309,6 +309,8 @@ pub struct Status {
     pub code_run_detail: String,
     /// Git state of the active file, when the workspace is a repository.
     pub git: Option<GitStatus>,
+    /// Current git branch for the workspace, when known.
+    pub branch: Option<String>,
 }
 
 /// Outcome of asking the application to close a tab.

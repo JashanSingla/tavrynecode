@@ -12,7 +12,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use egui::{Align, Context, Frame, Key, Layout, Modifiers, RichText, Sense, Ui, ViewportCommand};
+use egui::{
+    Align, Align2, Color32, Context, CornerRadius, Frame, Key, Layout, Margin, Modifiers, Order,
+    Pos2, Rect, RichText, Sense, Stroke, Ui, UiBuilder, Vec2, ViewportCommand,
+};
 use tavryne_app::{AppRequest, Application, Focus, KeyHandling, Overlay, Pane, TabId};
 use tavryne_commands::{Command, KeyChord, KeyName};
 use tavryne_config::{Config, EditorSettings as EditorOptions, Settings};
@@ -20,15 +23,19 @@ use tavryne_editor::Motion;
 use tavryne_terminal::{KeyModifiers, TerminalKey};
 use tavryne_theme::Theme;
 
+use crate::activity::{self, ActivityAction};
 use crate::command_palette::{self, PaletteAction, PaletteState};
+use crate::design;
 use crate::dialogs::{self, FindUiState, PromptAction, PromptKind, PromptState, SettingsAction};
 use crate::editor_widget::{self, EditorUiState};
 use crate::keymap;
+use crate::minimap;
 use crate::sidebar::{self, SidebarAction};
 use crate::statusbar::{self, StatusAction};
 use crate::style;
 use crate::tabs::{self, TabAction};
 use crate::terminal_view::{self, TerminalUiState};
+use crate::titlebar::{self, TitleAction};
 use crate::util::{color32, open_external, relative_display};
 
 /// Transient view state that is not owned by the application core.
@@ -46,6 +53,8 @@ struct UiState {
     applied_font_size: f32,
     last_overlay: Overlay,
     last_title: String,
+    /// Screen rectangle of the active code pane, used to place the find bar.
+    find_anchor: Rect,
 }
 
 /// The Tavryne Code window.
@@ -55,12 +64,18 @@ pub struct TavryneApp {
     /// Set once the window may actually close.
     quitting: bool,
     last_tick: Instant,
+    /// Command-line paths that have not been opened yet.
+    startup_paths: Vec<PathBuf>,
+    startup_run_file: Option<PathBuf>,
+    startup_focus_pending: bool,
+    /// The first frame is painted before any startup work begins.
+    startup_started: bool,
 }
 
 impl TavryneApp {
     /// Build the shell around a loaded configuration.
     pub fn new(config: Config) -> Self {
-        let app = Application::new(config);
+        let app = Application::new_deferred(config);
         let theme = app.themes().active().clone();
         let editor_options = app.settings().editor.clone();
         let last_overlay = app.overlay();
@@ -80,9 +95,14 @@ impl TavryneApp {
                 applied_font_size: f32::NAN,
                 last_overlay,
                 last_title: String::new(),
+                find_anchor: Rect::NOTHING,
             },
             quitting: false,
             last_tick: Instant::now(),
+            startup_paths: Vec::new(),
+            startup_run_file: None,
+            startup_focus_pending: false,
+            startup_started: false,
         }
     }
 
@@ -98,17 +118,52 @@ impl TavryneApp {
 
     /// Open the files and folders passed on the command line.
     ///
-    /// `run_file`, when set, is opened and then handed to CodeRun. Startup
-    /// errors become notifications rather than preventing the window from
-    /// opening, so a single bad path never makes the editor unusable.
+    /// `run_file`, when set, is opened and then handed to CodeRun after the
+    /// queued session and paths have been applied. Nothing is opened here: the
+    /// shell applies one item per frame so the window paints before any disk
+    /// work begins.
     pub fn open_startup(&mut self, paths: &[PathBuf], run_file: Option<PathBuf>) {
-        for path in paths {
-            if let Err(error) = self.app.open_path(path) {
+        self.startup_paths.extend(paths.iter().cloned());
+        self.startup_run_file = run_file;
+        self.startup_focus_pending = !self.startup_paths.is_empty();
+    }
+
+    // Frame plumbing ------------------------------------------------------
+
+    /// Apply one startup item after the first frame has been painted.
+    ///
+    /// Session restore and command-line paths are deliberately incremental:
+    /// opening a folder with hundreds of files used to run before the window
+    /// was mapped, which made desktop environments report the app as "not
+    /// responding" during launch.
+    fn advance_startup(&mut self, ctx: &Context) {
+        if !self.startup_started {
+            self.startup_started = true;
+            if self.app.session_restore_pending()
+                || !self.startup_paths.is_empty()
+                || self.startup_run_file.is_some()
+            {
+                ctx.request_repaint();
+            }
+            return;
+        }
+
+        let mut worked = false;
+        if self.app.session_restore_pending() {
+            self.app.restore_session_step();
+            worked = true;
+        } else if !self.startup_paths.is_empty() {
+            let path = self.startup_paths.remove(0);
+            if let Err(error) = self.app.open_path(&path) {
                 self.app
                     .notify_error(format!("Could not open {}: {error}", path.display()));
             }
-        }
-        if let Some(file) = run_file {
+            worked = true;
+        } else if self.startup_focus_pending {
+            self.app.set_focus(Focus::Editor);
+            self.startup_focus_pending = false;
+            worked = true;
+        } else if let Some(file) = self.startup_run_file.take() {
             if let Err(error) = self.app.open_file(&file) {
                 self.app
                     .notify_error(format!("Could not open {}: {error}", file.display()));
@@ -116,13 +171,12 @@ impl TavryneApp {
                 self.app
                     .notify_error(format!("Could not run {}: {error}", file.display()));
             }
+            worked = true;
         }
-        if !paths.is_empty() {
-            self.app.set_focus(Focus::Editor);
+        if worked {
+            ctx.request_repaint();
         }
     }
-
-    // Frame plumbing ------------------------------------------------------
 
     fn pump(&mut self, ctx: &Context) {
         let interval = if self.app.terminal_visible() {
@@ -634,9 +688,6 @@ impl TavryneApp {
             SidebarAction::CopyPath(path) => {
                 set_clipboard(path.display().to_string());
             }
-            SidebarAction::ShowExplorer => self.app.set_sidebar(tavryne_app::SidebarView::Explorer),
-            SidebarAction::ShowSearch => self.app.set_sidebar(tavryne_app::SidebarView::Search),
-            SidebarAction::ShowGit => self.app.set_sidebar(tavryne_app::SidebarView::Git),
             SidebarAction::ReplaceAll => {
                 let results = self.app.search_state().results.clone();
                 let matches = results.as_ref().map(|results| results.len()).unwrap_or(0);
@@ -686,9 +737,6 @@ impl TavryneApp {
     fn apply_status_action(&mut self, action: StatusAction) {
         match action {
             StatusAction::GoToLine => self.app.set_overlay(Overlay::GoToLine),
-            StatusAction::ToggleTerminal => self.app.toggle_terminal(),
-            StatusAction::CycleTheme => self.app.next_theme(),
-            StatusAction::RefreshCodeRun => self.app.discover_coderun(),
         }
     }
 
@@ -841,77 +889,146 @@ impl TavryneApp {
 
     // Panels --------------------------------------------------------------
 
-    fn menu_bar(&mut self, ctx: &Context) {
-        let fill = color32(self.ui.theme.colors.menu_background);
-        let muted = color32(self.ui.theme.colors.muted);
-        let accent = color32(self.ui.theme.colors.accent);
-        egui::TopBottomPanel::top("menu-bar")
-            .frame(
-                Frame::new()
-                    .fill(fill)
-                    .inner_margin(egui::Margin::symmetric(6, 2)),
-            )
-            .show(ctx, |ui| {
-                egui::MenuBar::new().ui(ui, |ui| {
-                    let app = &mut self.app;
-                    ui.menu_button("File", |ui| file_menu(ui, &mut *app));
-                    ui.menu_button("Edit", |ui| edit_menu(ui, &mut *app));
-                    ui.menu_button("Selection", |ui| selection_menu(ui, &mut *app));
-                    ui.menu_button("View", |ui| view_menu(ui, &mut *app));
-                    ui.menu_button("Run", |ui| run_menu(ui, &mut *app));
-                    ui.menu_button("Terminal", |ui| terminal_menu(ui, &mut *app));
-                    ui.menu_button("Help", |ui| help_menu(ui, &mut *app));
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        let status = app.status();
-                        ui.label(RichText::new(status.theme).size(10.5).color(muted));
-                        let pending = app.pending_chords();
-                        if !pending.is_empty() {
-                            ui.label(
-                                RichText::new(format!(
-                                    "{} \u{2026}",
-                                    keymap::format_sequence(pending)
-                                ))
-                                .size(10.5)
-                                .color(accent),
-                            );
-                        }
-                    });
-                });
-            });
-    }
-
-    fn tab_strip(&mut self, ctx: &Context) {
-        let theme = &self.ui.theme;
-        let mut action = None;
-        egui::TopBottomPanel::top("tab-strip")
-            .frame(
-                Frame::new()
-                    .fill(color32(theme.colors.background))
-                    .inner_margin(egui::Margin::symmetric(6, 3)),
-            )
-            .show(ctx, |ui| {
-                action = tabs::show(ui, &self.app, theme);
-            });
-        if let Some(action) = action {
-            self.apply_tab_action(action);
+    fn edge_resize(&mut self, ctx: &Context) {
+        let Some(pointer) = ctx.input(|input| input.pointer.hover_pos()) else {
+            return;
+        };
+        let rect = ctx.screen_rect();
+        let edge = 5.0;
+        let west = pointer.x <= rect.left() + edge;
+        let east = pointer.x >= rect.right() - edge;
+        let north = pointer.y <= rect.top() + edge;
+        let south = pointer.y >= rect.bottom() - edge;
+        let direction = match (north, south, west, east) {
+            (true, _, true, _) => Some(egui::ResizeDirection::NorthWest),
+            (true, _, _, true) => Some(egui::ResizeDirection::NorthEast),
+            (_, true, true, _) => Some(egui::ResizeDirection::SouthWest),
+            (_, true, _, true) => Some(egui::ResizeDirection::SouthEast),
+            (true, _, _, _) => Some(egui::ResizeDirection::North),
+            (_, true, _, _) => Some(egui::ResizeDirection::South),
+            (_, _, true, _) => Some(egui::ResizeDirection::West),
+            (_, _, _, true) => Some(egui::ResizeDirection::East),
+            _ => None,
+        };
+        let Some(direction) = direction else {
+            return;
+        };
+        ctx.set_cursor_icon(match direction {
+            egui::ResizeDirection::North | egui::ResizeDirection::South => {
+                egui::CursorIcon::ResizeVertical
+            }
+            egui::ResizeDirection::East | egui::ResizeDirection::West => {
+                egui::CursorIcon::ResizeHorizontal
+            }
+            egui::ResizeDirection::NorthEast | egui::ResizeDirection::SouthWest => {
+                egui::CursorIcon::ResizeNeSw
+            }
+            egui::ResizeDirection::NorthWest | egui::ResizeDirection::SouthEast => {
+                egui::CursorIcon::ResizeNwSe
+            }
+        });
+        if ctx.input(|input| input.pointer.primary_pressed()) {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(direction));
         }
     }
 
-    fn find_bar(&mut self, ctx: &Context) {
+    fn title_text(&self) -> String {
+        let Some(tab) = self.app.active_tab() else {
+            return "Tavryne Code".to_string();
+        };
+        let name = tab
+            .path()
+            .and_then(Path::file_name)
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| tab.title());
+        format!("{name} \u{2014} Tavryne Code")
+    }
+
+    fn title_bar(&mut self, ctx: &Context) {
+        let title = self.title_text();
+        let theme = &self.ui.theme;
+        let mut action = None;
+        egui::TopBottomPanel::top("title-bar")
+            .exact_height(design::TITLEBAR_HEIGHT)
+            .frame(Frame::new().fill(color32(theme.colors.panel)))
+            .show(ctx, |ui| {
+                action = titlebar::show(ui, ctx, theme, &title);
+            });
+        match action {
+            Some(TitleAction::Minimize) => {
+                ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+            }
+            Some(TitleAction::ToggleMaximize) => {
+                let maximized = ctx.input(|input| input.viewport().maximized.unwrap_or(false));
+                ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
+            }
+            Some(TitleAction::Close) => self.app.execute(Command::Exit),
+            Some(TitleAction::About) => self.app.set_overlay(Overlay::About),
+            None => {}
+        }
+    }
+
+    fn find_overlay(&mut self, ctx: &Context) {
         if !matches!(self.app.overlay(), Overlay::Find | Overlay::Replace) {
             return;
         }
-        let theme = &self.ui.theme;
+        let anchor = self.ui.find_anchor;
+        if anchor.width() <= 1.0 || anchor.height() <= 1.0 {
+            return;
+        }
+        let position = Pos2::new(
+            anchor.right() - design::FIND_RIGHT,
+            anchor.top() + design::FIND_TOP,
+        );
+        let app = &mut self.app;
         let state = &mut self.ui.find;
-        egui::TopBottomPanel::top("find-bar")
-            .frame(
-                Frame::new()
-                    .fill(color32(theme.colors.panel))
-                    .inner_margin(egui::Margin::symmetric(8, 4)),
-            )
+        let theme = &self.ui.theme;
+        egui::Area::new(egui::Id::new("find-overlay"))
+            .order(Order::Foreground)
+            .fixed_pos(position)
+            .pivot(Align2::RIGHT_TOP)
             .show(ctx, |ui| {
-                dialogs::find_bar(ui, &mut self.app, theme, state);
+                Frame::new()
+                    .fill(color32(theme.colors.panel2))
+                    .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
+                    .corner_radius(CornerRadius::same(3))
+                    .inner_margin(Margin::symmetric(7, 5))
+                    .shadow(egui::epaint::Shadow {
+                        offset: [0, 8],
+                        blur: 24,
+                        spread: 0,
+                        color: Color32::from_black_alpha(90),
+                    })
+                    .show(ui, |ui| {
+                        dialogs::find_bar(ui, app, theme, state);
+                    });
             });
+    }
+
+    fn activity_rail(&mut self, ctx: &Context) {
+        let theme = &self.ui.theme;
+        let mut action = None;
+        egui::SidePanel::left("activity-rail")
+            .exact_width(design::RAIL_WIDTH)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(color32(theme.colors.panel)))
+            .show(ctx, |ui| {
+                action = activity::show(ui, &self.app, theme);
+            });
+        match action {
+            Some(ActivityAction::ShowView(view)) => {
+                self.app.set_sidebar_visible(true);
+                self.app.set_sidebar(view);
+            }
+            Some(ActivityAction::Run) => {
+                if let Err(error) = self.app.run_active_file() {
+                    log::debug!("run request was not started: {error}");
+                }
+            }
+            Some(ActivityAction::Settings) => self.app.set_overlay(Overlay::Settings),
+            None => {}
+        }
     }
 
     fn sidebar_panel(&mut self, ctx: &Context) {
@@ -920,15 +1037,11 @@ impl TavryneApp {
         }
         let theme = &self.ui.theme;
         let mut action = None;
-        egui::SidePanel::left("sidebar")
-            .resizable(true)
-            .default_width(248.0)
-            .width_range(160.0..=560.0)
-            .frame(
-                Frame::new()
-                    .fill(color32(theme.colors.sidebar))
-                    .inner_margin(egui::Margin::symmetric(6, 4)),
-            )
+        egui::SidePanel::left("explorer-panel")
+            .exact_width(design::EXPLORER_WIDTH)
+            .resizable(false)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
                 action = sidebar::show(ui, &mut self.app, theme);
             });
@@ -944,12 +1057,8 @@ impl TavryneApp {
         let theme = &self.ui.theme;
         let mut action = None;
         egui::TopBottomPanel::bottom("status-bar")
-            .exact_height(24.0)
-            .frame(
-                Frame::new()
-                    .fill(color32(theme.colors.panel))
-                    .inner_margin(egui::Margin::symmetric(8, 2)),
-            )
+            .exact_height(design::STATUS_HEIGHT)
+            .frame(Frame::new().fill(color32(theme.colors.background)))
             .show(ctx, |ui| {
                 action = statusbar::show(ui, &self.app, theme);
             });
@@ -958,37 +1067,29 @@ impl TavryneApp {
         }
     }
 
-    fn terminal_panel(&mut self, ctx: &Context) {
+    fn terminal_panel(&mut self, ui: &mut Ui) {
         if !self.app.terminal_visible() {
             return;
         }
         let focused = self.app.focus() == Focus::Terminal;
         let font_size = self.app.settings().terminal.font_size;
+        let app = &mut self.app;
         let theme = &self.ui.theme;
         let state = &mut self.ui.terminal;
         let mut response = None;
         egui::TopBottomPanel::bottom("terminal-panel")
             .resizable(true)
-            .default_height(240.0)
-            .height_range(80.0..=900.0)
-            .frame(
-                Frame::new()
-                    .fill(color32(theme.colors.terminal_background))
-                    .inner_margin(egui::Margin::symmetric(4, 4)),
-            )
-            .show(ctx, |ui| {
+            .default_height(180.0)
+            .height_range(80.0..=520.0)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(color32(theme.colors.panel)))
+            .show_inside(ui, |ui| {
                 response = Some(terminal_view::show(
-                    ui,
-                    &mut self.app,
-                    theme,
-                    font_size,
-                    state,
-                    focused,
-                    true,
+                    ui, app, theme, font_size, state, focused, true,
                 ));
             });
         if response.is_some_and(|response| response.focus_requested) {
-            self.app.set_focus(Focus::Terminal);
+            app.set_focus(Focus::Terminal);
         }
     }
 
@@ -997,51 +1098,109 @@ impl TavryneApp {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(fill))
             .show(ctx, |ui| {
+                self.terminal_panel(ui);
+
+                let tabs_rect = {
+                    let available = ui.available_rect_before_wrap();
+                    Rect::from_min_size(
+                        available.min,
+                        Vec2::new(available.width(), design::TABS_HEIGHT),
+                    )
+                };
+                ui.allocate_rect(tabs_rect, Sense::hover());
+                let mut tabs_ui = ui.new_child(
+                    UiBuilder::new()
+                        .id_salt("tab-strip")
+                        .max_rect(tabs_rect)
+                        .layout(Layout::top_down(Align::Min)),
+                );
+                if let Some(action) = tabs::show(&mut tabs_ui, &self.app, &self.ui.theme) {
+                    self.apply_tab_action(action);
+                }
+
+                let content = ui.available_rect_before_wrap();
+                if content.width() <= 1.0 || content.height() <= 1.0 {
+                    return;
+                }
                 if self.app.is_split() {
-                    let height = ui.available_height();
-                    let total = ui.available_width();
                     let gap = 1.0;
-                    let width = ((total - gap) * 0.5).max(80.0);
-                    ui.horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 0.0;
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(width, height),
-                            Layout::top_down(Align::Min),
-                            |ui| self.show_pane(ui, Pane::Primary),
-                        );
-                        let (rect, _) =
-                            ui.allocate_exact_size(egui::vec2(gap, height), Sense::hover());
-                        ui.painter()
-                            .rect_filled(rect, 0.0, color32(self.ui.theme.colors.border));
-                        let remaining = ui.available_width();
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(remaining, height),
-                            Layout::top_down(Align::Min),
-                            |ui| self.show_pane(ui, Pane::Secondary),
-                        );
-                    });
+                    let half = ((content.width() - gap) * 0.5).max(80.0);
+                    let left = Rect::from_min_size(content.min, Vec2::new(half, content.height()));
+                    let divider = Rect::from_min_size(
+                        Pos2::new(content.left() + half, content.top()),
+                        Vec2::new(gap, content.height()),
+                    );
+                    let right =
+                        Rect::from_min_max(Pos2::new(divider.right(), content.top()), content.max);
+                    self.show_pane(ui, left, Pane::Primary);
+                    ui.painter()
+                        .rect_filled(divider, 0.0, color32(self.ui.theme.colors.border));
+                    self.show_pane(ui, right, Pane::Secondary);
                 } else {
-                    self.show_pane(ui, Pane::Primary);
+                    self.show_pane(ui, content, Pane::Primary);
                 }
             });
     }
 
-    fn show_pane(&mut self, ui: &mut Ui, pane: Pane) {
+    fn show_pane(&mut self, parent: &mut Ui, rect: Rect, pane: Pane) {
         let id = match pane {
             Pane::Primary => self.app.primary_tab_id(),
             Pane::Secondary => self.app.secondary_tab_id(),
         };
         let Some(id) = id else {
-            self.empty_pane(ui, pane);
+            let mut empty = parent.new_child(
+                UiBuilder::new()
+                    .id_salt(("empty-pane", pane as u8))
+                    .max_rect(rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            self.empty_pane(&mut empty, pane);
             return;
         };
-        crate::breadcrumbs::show(ui, &mut self.app, &self.ui.theme, pane);
+
+        // Breadcrumbs.
+        let crumbs_rect =
+            Rect::from_min_size(rect.min, Vec2::new(rect.width(), design::CRUMBS_HEIGHT));
+        let mut crumbs_ui = parent.new_child(
+            UiBuilder::new()
+                .id_salt(("crumbs", pane as u8))
+                .max_rect(crumbs_rect)
+                .layout(Layout::top_down(Align::Min)),
+        );
+        crate::breadcrumbs::show(&mut crumbs_ui, &mut self.app, &self.ui.theme, pane);
+
+        // Code and minimap.
+        let code_rect = Rect::from_min_max(Pos2::new(rect.left(), crumbs_rect.bottom()), rect.max);
+        if code_rect.width() <= 1.0 || code_rect.height() <= 1.0 {
+            return;
+        }
+        let minimap_width = if code_rect.width() > 360.0 {
+            design::MINIMAP_WIDTH
+        } else {
+            0.0
+        };
+        let editor_rect = Rect::from_min_max(
+            code_rect.min,
+            Pos2::new(code_rect.right() - minimap_width, code_rect.bottom()),
+        );
         let focused = self.app.focused_pane() == pane && self.app.focus() == Focus::Editor;
+        if focused || !self.app.is_split() {
+            self.ui.find_anchor = code_rect;
+        }
+
         let theme = &self.ui.theme;
         let options = &self.ui.editor_options;
         let state = self.ui.editors.entry(id).or_default();
+        let mut editor_ui = parent.new_child(
+            UiBuilder::new()
+                .id_salt(("editor-pane", pane as u8))
+                .max_rect(editor_rect)
+                .layout(Layout::top_down(Align::Min)),
+        );
         let response = match self.app.tab_mut(id) {
-            Some(tab) => editor_widget::show(ui, tab, theme, options, state, focused, true),
+            Some(tab) => {
+                editor_widget::show(&mut editor_ui, tab, theme, options, state, focused, true)
+            }
             None => return,
         };
         if response.clicked {
@@ -1050,6 +1209,20 @@ impl TavryneApp {
         }
         if let Some(offset) = response.add_cursor {
             self.app.add_cursor_at(offset);
+        }
+
+        if minimap_width > 0.0 {
+            let minimap_rect = Rect::from_min_max(
+                Pos2::new(code_rect.right() - minimap_width, code_rect.top()),
+                code_rect.max,
+            );
+            let mut minimap_ui = parent.new_child(
+                UiBuilder::new()
+                    .id_salt(("minimap", pane as u8))
+                    .max_rect(minimap_rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            minimap::show(&mut minimap_ui, &self.app, &self.ui.theme);
         }
     }
 
@@ -1206,19 +1379,20 @@ impl eframe::App for TavryneApp {
         self.handle_input(ctx);
         self.sync_overlay(ctx);
 
-        self.menu_bar(ctx);
-        self.tab_strip(ctx);
-        self.find_bar(ctx);
+        self.edge_resize(ctx);
+        self.title_bar(ctx);
         self.status_bar(ctx);
-        self.terminal_panel(ctx);
+        self.activity_rail(ctx);
         self.sidebar_panel(ctx);
         self.central_panel(ctx);
+        self.find_overlay(ctx);
 
         // A panel action may have opened an overlay after the first sync.
         self.sync_overlay(ctx);
         self.overlays(ctx);
         self.update_title(ctx);
         self.schedule_repaint(ctx);
+        self.advance_startup(ctx);
     }
 
     #[cfg(feature = "glow")]
@@ -1234,146 +1408,6 @@ impl eframe::App for TavryneApp {
             log::warn!("shutdown was incomplete: {error}");
         }
     }
-}
-
-// Menus -------------------------------------------------------------------
-
-fn menu_item(ui: &mut Ui, app: &mut Application, label: &str, command: Command) {
-    let shortcut = app.keybinding_display(command);
-    let mut button = egui::Button::new(label);
-    if let Some(shortcut) = shortcut {
-        button = button.shortcut_text(shortcut);
-    }
-    if ui.add(button).clicked() {
-        app.execute(command);
-        ui.close();
-    }
-}
-
-fn file_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "New File", Command::NewFile);
-    menu_item(ui, app, "Open File\u{2026}", Command::OpenFile);
-    menu_item(ui, app, "Open Folder\u{2026}", Command::OpenFolder);
-    ui.separator();
-    menu_item(ui, app, "Save", Command::Save);
-    menu_item(ui, app, "Save As\u{2026}", Command::SaveAs);
-    menu_item(ui, app, "Save All", Command::SaveAll);
-    ui.separator();
-    menu_item(ui, app, "Close Tab", Command::CloseTab);
-    menu_item(ui, app, "Reopen Closed Tab", Command::ReopenClosedTab);
-    ui.separator();
-    menu_item(ui, app, "Settings\u{2026}", Command::OpenSettings);
-    if ui.button("Edit settings.toml").clicked() {
-        if let Err(error) = app.open_settings_file() {
-            app.notify_error(error.to_string());
-        }
-        ui.close();
-    }
-    menu_item(ui, app, "Edit Keybindings", Command::OpenKeybindings);
-    ui.separator();
-    menu_item(ui, app, "Exit", Command::Exit);
-}
-
-fn edit_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "Undo", Command::Undo);
-    menu_item(ui, app, "Redo", Command::Redo);
-    ui.separator();
-    menu_item(ui, app, "Cut", Command::Cut);
-    menu_item(ui, app, "Copy", Command::Copy);
-    menu_item(ui, app, "Paste", Command::Paste);
-    ui.separator();
-    menu_item(ui, app, "Find", Command::Find);
-    menu_item(ui, app, "Replace", Command::Replace);
-    menu_item(ui, app, "Find in Files", Command::FindInFiles);
-    menu_item(ui, app, "Go to Line\u{2026}", Command::GoToLine);
-    ui.separator();
-    menu_item(ui, app, "Toggle Comment", Command::ToggleComment);
-    menu_item(ui, app, "Duplicate Line", Command::DuplicateLine);
-    menu_item(ui, app, "Delete Line", Command::DeleteLine);
-    menu_item(ui, app, "Move Line Up", Command::MoveLineUp);
-    menu_item(ui, app, "Move Line Down", Command::MoveLineDown);
-    menu_item(ui, app, "Indent", Command::Indent);
-    menu_item(ui, app, "Outdent", Command::Outdent);
-    ui.separator();
-    menu_item(ui, app, "Format Document", Command::FormatDocument);
-    menu_item(ui, app, "Format Selection", Command::FormatSelection);
-    menu_item(ui, app, "Preview Formatting…", Command::PreviewFormat);
-}
-
-fn selection_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "Select All", Command::SelectAll);
-    menu_item(ui, app, "Select Line", Command::SelectLine);
-    menu_item(ui, app, "Select Word", Command::SelectWord);
-    ui.separator();
-    menu_item(ui, app, "Add Cursor Above", Command::AddCursorAbove);
-    menu_item(ui, app, "Add Cursor Below", Command::AddCursorBelow);
-}
-
-fn view_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "Command Palette\u{2026}", Command::CommandPalette);
-    menu_item(ui, app, "Quick Open\u{2026}", Command::QuickOpen);
-    ui.separator();
-    menu_item(ui, app, "Toggle Sidebar", Command::ToggleSidebar);
-    menu_item(ui, app, "Toggle Terminal", Command::ToggleTerminal);
-    menu_item(ui, app, "Split Editor", Command::SplitEditor);
-    menu_item(ui, app, "Toggle Word Wrap", Command::ToggleWordWrap);
-    menu_item(ui, app, "Toggle Line Numbers", Command::ToggleLineNumbers);
-    ui.separator();
-    menu_item(ui, app, "Zoom In", Command::ZoomIn);
-    menu_item(ui, app, "Zoom Out", Command::ZoomOut);
-    menu_item(ui, app, "Reset Zoom", Command::ZoomReset);
-    ui.separator();
-    menu_item(ui, app, "Next Theme", Command::NextTheme);
-    menu_item(ui, app, "Previous Theme", Command::PreviousTheme);
-    ui.separator();
-    menu_item(ui, app, "Keyboard Shortcuts", Command::KeyboardShortcuts);
-}
-
-fn run_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "Run File", Command::RunFile);
-    menu_item(ui, app, "Run with Arguments\u{2026}", Command::RunWithArgs);
-    menu_item(ui, app, "Stop", Command::StopRun);
-    ui.separator();
-    let installing = app.coderun_state().installing;
-    if ui
-        .add_enabled(
-            !installing,
-            egui::Button::new(if installing {
-                "Installing CodeRun\u{2026}"
-            } else {
-                "Install or Update CodeRun\u{2026}"
-            }),
-        )
-        .clicked()
-    {
-        app.install_coderun();
-        ui.close();
-    }
-    ui.separator();
-    let status = match app.run_plan() {
-        Some(plan) => plan.command_line(),
-        None => "No run yet".to_string(),
-    };
-    ui.label(RichText::new(status).size(10.5).weak());
-    if let Some(error) = &app.coderun_state().last_error {
-        ui.label(RichText::new(error).size(10.5).weak());
-    }
-}
-
-fn terminal_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "New Terminal", Command::NewTerminal);
-    menu_item(ui, app, "Kill Terminal", Command::KillTerminal);
-    menu_item(ui, app, "Clear Terminal", Command::ClearTerminal);
-    ui.separator();
-    menu_item(ui, app, "Next Terminal", Command::NextTerminal);
-    menu_item(ui, app, "Previous Terminal", Command::PreviousTerminal);
-}
-
-fn help_menu(ui: &mut Ui, app: &mut Application) {
-    menu_item(ui, app, "Documentation", Command::Documentation);
-    menu_item(ui, app, "Keyboard Shortcuts", Command::KeyboardShortcuts);
-    ui.separator();
-    menu_item(ui, app, "About Tavryne Code", Command::About);
 }
 
 // Clipboard ---------------------------------------------------------------

@@ -6,74 +6,75 @@ name = "Tavryne Obsidian"
 author = "Tavryne"
 
 [colors]
-background = "#0D0E12"
-sidebar = "#111318"
-editor = "#0D0E12"
-panel = "#14161C"
-border = "#23262E"
-foreground = "#D8DAE0"
-muted = "#767C8A"
-accent = "#7C8CFF"
-accent_secondary = "#9A7CFF"
-success = "#7AC9A4"
-error = "#E07B83"
-warning = "#E6C07C"
-info = "#7C8CFF"
-selection = "#25283D"
-selection_inactive = "#1C1E28"
-cursor = "#9A7CFF"
-line_highlight = "#121319"
-active_line_number = "#D8DAE0"
-scrollbar = "#2A2D36"
-scrollbar_hover = "#383C48"
-tab_active = "#0D0E12"
-tab_inactive = "#111318"
-input_background = "#181A21"
-menu_background = "#171920"
-menu_hover = "#242635"
-overlay = "#000000A8"
-terminal_background = "#14161C"
-terminal_foreground = "#D8DAE0"
-terminal_cursor = "#9A7CFF"
-terminal_selection = "#25283D"
+background = "#0B0B0C"
+sidebar = "#111113"
+editor = "#0B0B0C"
+panel = "#111113"
+panel2 = "#17171A"
+border = "#26262B"
+foreground = "#ECE9E2"
+muted = "#85827A"
+accent = "#FFB86B"
+accent_secondary = "#FFB86B"
+success = "#A8D08D"
+error = "#FF7A7A"
+warning = "#FFB86B"
+info = "#D8C3A5"
+selection = "#FFB86B29"
+selection_inactive = "#FFB86B18"
+cursor = "#FFB86B"
+line_highlight = "#0F0F11"
+active_line_number = "#ECE9E2"
+scrollbar = "#26262B"
+scrollbar_hover = "#3A3A41"
+tab_active = "#0B0B0C"
+tab_inactive = "#111113"
+input_background = "#17171A"
+menu_background = "#17171A"
+menu_hover = "#26262B"
+overlay = "#000000A0"
+terminal_background = "#111113"
+terminal_foreground = "#ECE9E2"
+terminal_cursor = "#FFB86B"
+terminal_selection = "#FFB86B29"
 terminal_ansi = [
-    "#1A1C22",
-    "#F07178",
-    "#65C995",
-    "#FFCB6B",
-    "#6D8DFF",
-    "#C792EA",
-    "#89DDEB",
-    "#E5E7EB",
-    "#4A4E59",
-    "#FF9CA1",
-    "#9BE8BD",
-    "#FFE099",
-    "#9DB2FF",
-    "#E0B8FF",
-    "#B8F0F8",
+    "#17171A",
+    "#FF7A7A",
+    "#A8D08D",
+    "#FFB86B",
+    "#9DB4D0",
+    "#D8C3A5",
+    "#A8D08D",
+    "#ECE9E2",
+    "#66635C",
+    "#FF9C9C",
+    "#C4E3B3",
+    "#FFD0A0",
+    "#BDD0E6",
+    "#E8D8C0",
+    "#C4E3B3",
     "#FFFFFF",
 ]
 
 [syntax]
-keyword = "#B89BE8"
-string = "#A8D8A0"
-function = "#8AA9E8"
-number = "#E0A080"
-comment = "#5E6573"
-type = "#E8C48A"
-constant = "#E0A080"
-variable = "#D8DAE0"
-operator = "#9EC8D8"
-punctuation = "#8A909D"
-attribute = "#B89BE8"
-tag = "#E07B83"
-macro_ = "#8AA9E8"
-lifetime = "#E8C48A"
-plain = "#D8DAE0"
+keyword = "#FFB86B"
+string = "#A8D08D"
+function = "#ECE9E2"
+number = "#FF9F6B"
+comment = "#66635C"
+type = "#D8C3A5"
+constant = "#FF9F6B"
+variable = "#ECE9E2"
+operator = "#85827A"
+punctuation = "#85827A"
+attribute = "#D8C3A5"
+tag = "#FF7A7A"
+macro_ = "#ECE9E2"
+lifetime = "#FFB86B"
+plain = "#ECE9E2"
 
 [font]
-family = "JetBrains Mono, Fira Code, Source Code Pro, monospace"
-size = 13.5
-line_height = 1.5499999523162842
+family = "JetBrains Mono, monospace"
+size = 11.5
+line_height = 1.7
 ligatures = false

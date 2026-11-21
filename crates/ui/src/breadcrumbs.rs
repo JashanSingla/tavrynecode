@@ -1,17 +1,19 @@
 //! Path breadcrumbs above an editor pane.
 //!
 //! Breadcrumbs are a projection of the active tab: the file path split into
-//! clickable directory segments plus the language and git state on the right.
+//! clickable directory segments plus the CodeRun affordance on the right.
 //! Clicking a directory reveals it in the explorer; the file itself is not a
 //! navigation target.
 
 use std::path::{Path, PathBuf};
 
-use egui::{FontFamily, FontId, RichText, Sense, Ui};
+use egui::{Align2, Pos2, Rect, Sense, Ui, Vec2};
 use tavryne_app::{Application, Pane, SidebarView};
 use tavryne_theme::Theme;
 
-use crate::util::{color32, git_status_color, truncate_middle};
+use crate::design;
+use crate::icons;
+use crate::util::{color32, truncate_middle};
 
 struct Segment {
     name: String,
@@ -32,11 +34,9 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
     };
     let path = tab.path().map(Path::to_path_buf);
     let title = tab.title();
-    let language = tab.language().label();
     let root = app
         .workspace()
         .map(|workspace| workspace.root().to_path_buf());
-    let git = path.as_deref().and_then(|path| app.git_status_for(path));
 
     let segments = match &path {
         Some(path) => segments(path, root.as_deref()),
@@ -46,10 +46,116 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
         }],
     };
 
-    let mut reveal = None;
+    let rect = ui.max_rect();
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 0.0, color32(theme.colors.panel));
+    design::panel_line(
+        &painter,
+        rect,
+        design::Edge::Bottom,
+        color32(theme.colors.border),
+    );
+
     let muted = color32(theme.colors.muted);
+    let comment = color32(theme.syntax.comment);
     let foreground = color32(theme.colors.foreground);
+    let font = design::mono(design::CRUMB_FONT);
+    let strong = design::mono_medium(design::CRUMB_FONT);
+    let separator = " / ";
+    let separator_width = design::text_width(&painter, &font, separator);
+
+    let mut x = rect.left() + design::CRUMBS_PADDING;
+    let mut reveal = None;
+    let last = segments.len().saturating_sub(1);
+    for (index, segment) in segments.iter().enumerate() {
+        let is_last = index == last;
+        let name = truncate_middle(&segment.name, 36);
+        let width = design::text_width(&painter, &font, &name);
+        let hit = Rect::from_min_max(
+            Pos2::new(x - 2.0, rect.top()),
+            Pos2::new(x + width + 2.0, rect.bottom()),
+        );
+        let response = segment
+            .target
+            .as_ref()
+            .filter(|_| !is_last)
+            .map(|directory| {
+                ui.interact(hit, ui.id().with(("crumb", index)), Sense::click())
+                    .on_hover_cursor(egui::CursorIcon::PointingHand)
+                    .on_hover_text(directory.display().to_string())
+            });
+        let hovered = response.as_ref().is_some_and(|response| response.hovered());
+        painter.text(
+            Pos2::new(x, rect.center().y),
+            Align2::LEFT_CENTER,
+            &name,
+            if is_last {
+                strong.clone()
+            } else {
+                font.clone()
+            },
+            if is_last {
+                foreground
+            } else if hovered {
+                foreground
+            } else {
+                muted
+            },
+        );
+        if response.is_some_and(|response| response.clicked()) {
+            reveal = segment.target.clone();
+        }
+        x += width;
+        if !is_last {
+            painter.text(
+                Pos2::new(x, rect.center().y),
+                Align2::LEFT_CENTER,
+                separator,
+                font.clone(),
+                comment,
+            );
+            x += separator_width;
+        }
+    }
+
+    // Run affordance, right aligned.
     let runnable = app.can_run_active();
+    let run_color = if runnable {
+        color32(theme.colors.accent)
+    } else {
+        muted
+    };
+    let run_font = design::mono(design::CRUMB_FONT);
+    let label = "Run";
+    let label_width = design::text_width(&painter, &run_font, label);
+    let run_width = design::CRUMB_ICON + 4.0 + label_width;
+    let run_left = rect.right() - design::CRUMBS_PADDING - run_width;
+    let run_rect = Rect::from_min_max(
+        Pos2::new(run_left - 4.0, rect.top()),
+        Pos2::new(rect.right() - design::CRUMBS_PADDING + 4.0, rect.bottom()),
+    );
+    let response = ui
+        .interact(run_rect, ui.id().with("crumb-run"), Sense::click())
+        .on_hover_cursor(if runnable {
+            egui::CursorIcon::PointingHand
+        } else {
+            egui::CursorIcon::Default
+        });
+    icons::play(
+        &painter,
+        Rect::from_center_size(
+            Pos2::new(run_left + design::CRUMB_ICON * 0.5, rect.center().y),
+            Vec2::splat(design::CRUMB_ICON),
+        ),
+        run_color,
+    );
+    painter.text(
+        Pos2::new(run_left + design::CRUMB_ICON + 4.0, rect.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        run_font,
+        run_color,
+    );
     let run_hint = if !app.settings().tools.coderun.enabled {
         "CodeRun is disabled in Settings".to_string()
     } else if app.coderun_state().install.is_none() {
@@ -59,78 +165,16 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
     } else {
         "CodeRun does not support this file type".to_string()
     };
-    egui::Frame::new()
-        .fill(color32(theme.colors.panel))
-        .inner_margin(egui::Margin::symmetric(8, 2))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 3.0;
-                for (index, segment) in segments.iter().enumerate() {
-                    if index > 0 {
-                        ui.label(
-                            RichText::new("\u{203A}")
-                                .size(10.0)
-                                .color(color32(theme.colors.border)),
-                        );
-                    }
-                    let last = index + 1 == segments.len();
-                    let text = RichText::new(truncate_middle(&segment.name, 36))
-                        .size(10.5)
-                        .color(if last { foreground } else { muted });
-                    match &segment.target {
-                        Some(directory) if !last => {
-                            let response = ui
-                                .add(egui::Label::new(text).sense(Sense::click()))
-                                .on_hover_cursor(egui::CursorIcon::PointingHand)
-                                .on_hover_text(directory.display().to_string());
-                            if response.clicked() {
-                                reveal = Some(directory.clone());
-                            }
-                        }
-                        _ => {
-                            ui.label(text);
-                        }
-                    }
-                }
-
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let run = ui.add_enabled(
-                        runnable,
-                        egui::Button::new(RichText::new("\u{25B6}").size(11.0).color(
-                            if runnable {
-                                color32(theme.colors.success)
-                            } else {
-                                muted
-                            },
-                        ))
-                        .frame(false),
-                    );
-                    let run = if runnable {
-                        run.on_hover_text(format!("Run {title} with CodeRun (Ctrl+F5)"))
-                    } else {
-                        run.on_hover_text(run_hint)
-                    };
-                    if run.clicked() {
-                        if let Err(error) = app.run_active_file() {
-                            log::debug!("run request was not started: {error}");
-                        }
-                    }
-                    ui.label(
-                        RichText::new(language)
-                            .size(10.0)
-                            .color(color32(theme.colors.muted)),
-                    );
-                    if let Some(status) = git {
-                        ui.label(
-                            RichText::new(status.letter().to_string())
-                                .font(FontId::new(10.0, FontFamily::Monospace))
-                                .color(git_status_color(status, theme)),
-                        )
-                        .on_hover_text(status.label());
-                    }
-                });
-            });
-        });
+    let response = if runnable {
+        response.on_hover_text(format!("Run {title} with CodeRun (Ctrl+F5)"))
+    } else {
+        response.on_hover_text(run_hint)
+    };
+    if response.clicked() && runnable {
+        if let Err(error) = app.run_active_file() {
+            log::debug!("run request was not started: {error}");
+        }
+    }
 
     if let Some(directory) = reveal {
         app.set_sidebar(SidebarView::Explorer);

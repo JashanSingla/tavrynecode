@@ -226,12 +226,3 @@ pub fn terminal_modifiers(modifiers: egui::Modifiers) -> KeyModifiers {
         alt: modifiers.alt,
     }
 }
-
-/// Render a chord sequence for the pending-shortcut indicator.
-pub fn format_sequence(chords: &[KeyChord]) -> String {
-    chords
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(", ")
-}

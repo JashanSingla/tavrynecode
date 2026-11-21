@@ -55,6 +55,8 @@ impl GitStatus {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct GitStatuses {
     pub root: Option<PathBuf>,
+    /// Current branch name, when the repository has one.
+    pub branch: Option<String>,
     pub files: BTreeMap<PathBuf, GitStatus>,
 }
 
@@ -112,6 +114,7 @@ pub fn status(root: impl AsRef<Path>) -> Result<GitStatuses, GitError> {
 
     let mut statuses = GitStatuses {
         root: Some(repository.clone()),
+        branch: branch_name(root),
         files: BTreeMap::new(),
     };
 
@@ -135,6 +138,16 @@ pub fn status(root: impl AsRef<Path>) -> Result<GitStatuses, GitError> {
     }
 
     Ok(statuses)
+}
+
+fn branch_name(root: &Path) -> Option<String> {
+    let output = run_git(root, &["rev-parse", "--abbrev-ref", "HEAD"]).ok()?;
+    let name = String::from_utf8_lossy(&output);
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    Some(name.to_string())
 }
 
 fn run_git(root: &Path, arguments: &[&str]) -> Result<Vec<u8>, GitError> {

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::color::Color;
 
-pub const DEFAULT_THEME_NAME: &str = "Tavryne Midnight";
+pub const DEFAULT_THEME_NAME: &str = "Tavryne Obsidian";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -14,7 +14,7 @@ pub struct ThemeMeta {
 impl Default for ThemeMeta {
     fn default() -> Self {
         Self {
-            name: DEFAULT_THEME_NAME.to_string(),
+            name: "Tavryne Midnight".to_string(),
             author: "Tavryne".to_string(),
         }
     }
@@ -27,6 +27,7 @@ pub struct UiColors {
     pub sidebar: Color,
     pub editor: Color,
     pub panel: Color,
+    pub panel2: Color,
     pub border: Color,
     pub foreground: Color,
     pub muted: Color,
@@ -63,6 +64,7 @@ impl Default for UiColors {
             sidebar: Color::rgb(0x15, 0x17, 0x1B),
             editor: Color::rgb(0x10, 0x11, 0x14),
             panel: Color::rgb(0x17, 0x19, 0x1F),
+            panel2: Color::rgb(0x1B, 0x1E, 0x24),
             border: Color::rgb(0x28, 0x2B, 0x32),
             foreground: Color::rgb(0xE5, 0xE7, 0xEB),
             muted: Color::rgb(0x85, 0x8B, 0x98),

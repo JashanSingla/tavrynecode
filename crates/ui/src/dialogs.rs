@@ -19,6 +19,8 @@ use tavryne_commands::Category;
 use tavryne_config::{LineEndingSetting, Settings};
 use tavryne_theme::Theme;
 
+use crate::design;
+use crate::icons;
 use crate::util::{color32, color32_alpha, split_arguments, truncate_middle};
 
 /// Focus bookkeeping for the non-modal find bar.
@@ -72,15 +74,24 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
 
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
+    let accent = color32(theme.colors.accent);
+
+    // The reference keeps every chrome label on the 9.5px monospace grid.
+    ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
+    ui.spacing_mut().button_padding = egui::vec2(4.0, 1.0);
+    ui.spacing_mut().interact_size.y = 18.0;
 
     ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 5.0;
-        ui.label(RichText::new("Find").size(11.5).color(muted));
+        let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(11.0, 11.0), egui::Sense::hover());
+        icons::search(ui.painter(), icon_rect, muted);
+
         let response = ui.add(
             TextEdit::singleline(&mut query)
                 .hint_text("Find")
-                .desired_width(230.0)
-                .font(egui::TextStyle::Monospace),
+                .desired_width(190.0)
+                .font(design::mono(design::FIND_FONT))
+                .frame(false)
+                .margin(egui::Margin::symmetric(2, 1)),
         );
         if response.changed() {
             query_changed = true;
@@ -97,28 +108,6 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
             }
         }
 
-        if ui
-            .toggle_value(&mut case_sensitive, RichText::new("Aa").size(11.0))
-            .on_hover_text("Match case")
-            .changed()
-        {
-            options_changed = true;
-        }
-        if ui
-            .toggle_value(&mut whole_word, RichText::new("ab").size(11.0))
-            .on_hover_text("Whole word")
-            .changed()
-        {
-            options_changed = true;
-        }
-        if ui
-            .toggle_value(&mut regex, RichText::new(".*").size(11.0))
-            .on_hover_text("Regular expression")
-            .changed()
-        {
-            options_changed = true;
-        }
-
         let counter = if error.is_some() {
             "Invalid pattern".to_string()
         } else if match_count == 0 {
@@ -130,54 +119,110 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
                 match_count
             )
         };
-        ui.label(RichText::new(counter).size(10.5).color(if error.is_some() {
-            color32(theme.colors.error)
-        } else {
-            muted
-        }));
+        ui.add_sized(
+            egui::vec2(58.0, 16.0),
+            egui::Label::new(
+                RichText::new(counter)
+                    .size(design::FIND_FONT)
+                    .monospace()
+                    .color(if error.is_some() {
+                        color32(theme.colors.error)
+                    } else {
+                        muted
+                    }),
+            )
+            .selectable(false)
+            .halign(egui::Align::RIGHT),
+        );
 
-        if ui
-            .add(Button::new(RichText::new("\u{2191}").size(12.0)).frame(false))
-            .on_hover_text("Previous match (Shift+Enter)")
-            .clicked()
-        {
+        let toggle = |ui: &mut Ui, value: &mut bool, label: &str, hint: &str| {
+            let changed = ui
+                .toggle_value(
+                    value,
+                    RichText::new(label)
+                        .size(design::FIND_FONT)
+                        .monospace()
+                        .color(if *value { accent } else { muted }),
+                )
+                .on_hover_text(hint)
+                .changed();
+            changed
+        };
+        if toggle(ui, &mut case_sensitive, "Aa", "Match case") {
+            options_changed = true;
+        }
+        if toggle(ui, &mut whole_word, "ab", "Whole word") {
+            options_changed = true;
+        }
+        if toggle(ui, &mut regex, ".*", "Regular expression") {
+            options_changed = true;
+        }
+
+        let arrow = |ui: &mut Ui, glyph: &str, hint: &str| -> bool {
+            let (rect, response) =
+                ui.allocate_exact_size(egui::vec2(16.0, 18.0), egui::Sense::click());
+            ui.painter().text(
+                rect.center(),
+                Align2::CENTER_CENTER,
+                glyph,
+                design::mono(10.5),
+                if response.hovered() {
+                    foreground
+                } else {
+                    muted
+                },
+            );
+            response.on_hover_text(hint).clicked()
+        };
+        if arrow(ui, "\u{2191}", "Previous match (Shift+Enter)") {
             previous = true;
         }
-        if ui
-            .add(Button::new(RichText::new("\u{2193}").size(12.0)).frame(false))
-            .on_hover_text("Next match (Enter)")
-            .clicked()
-        {
+        if arrow(ui, "\u{2193}", "Next match (Enter)") {
             next = true;
         }
-        if ui
-            .add(Button::new(RichText::new("\u{00D7}").size(12.0)).frame(false))
-            .on_hover_text("Close find")
-            .clicked()
-        {
+        if arrow(ui, "\u{00D7}", "Close find") {
             close = true;
         }
     });
 
     if replace {
         ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 5.0;
-            ui.label(RichText::new("Replace").size(11.5).color(muted));
+            let (icon_rect, _) =
+                ui.allocate_exact_size(egui::vec2(11.0, 11.0), egui::Sense::hover());
+            ui.painter().text(
+                icon_rect.center(),
+                Align2::CENTER_CENTER,
+                "\u{21B3}",
+                design::mono(9.5),
+                muted,
+            );
             ui.add(
                 TextEdit::singleline(&mut replacement)
                     .hint_text("Replace with")
-                    .desired_width(230.0)
-                    .font(egui::TextStyle::Monospace),
+                    .desired_width(190.0)
+                    .font(design::mono(design::FIND_FONT))
+                    .frame(false)
+                    .margin(egui::Margin::symmetric(2, 1)),
             );
+            let enabled = match_count > 0;
+            let text = |label: &str| {
+                RichText::new(label)
+                    .size(design::FIND_FONT)
+                    .monospace()
+                    .color(if enabled { foreground } else { muted })
+            };
             if ui
-                .add_enabled(match_count > 0, Button::new("Replace"))
+                .add_enabled(enabled, Button::new(text("Replace")).frame(false).small())
                 .on_hover_text("Replace the current match")
                 .clicked()
             {
                 replace_one = true;
             }
             if ui
-                .add_enabled(match_count > 0, Button::new("Replace All"))
+                .add_enabled(
+                    enabled,
+                    Button::new(text("Replace All")).frame(false).small(),
+                )
                 .on_hover_text("Replace every match in this document")
                 .clicked()
             {
@@ -189,11 +234,11 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
     if let Some(message) = &error {
         ui.label(
             RichText::new(message)
-                .size(10.5)
+                .size(9.0)
+                .monospace()
                 .color(color32(theme.colors.error)),
         );
     }
-    let _ = foreground;
 
     if query_changed || options_changed {
         let search = app.search_state_mut();

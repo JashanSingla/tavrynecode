@@ -6,6 +6,25 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The desktop window now matches the Obsidian hero reference: borderless
+  titlebar with traffic lights, a fixed activity rail, a 172px explorer, the
+  reference tab strip, breadcrumbs, minimap, status bar and icon set.
+- JetBrains Mono is embedded for all editor chrome. Obsidian is the default
+  theme for fresh configurations, with 11.5px editor text, 1.7 line height,
+  current-line highlighting off and 10px terminal text.
+- Session restore and command-line paths open incrementally after the first
+  frame is painted instead of blocking window creation.
+
+### Fixed
+
+- Large documents no longer stall the UI thread: syntax highlighting is
+  skipped above 1.5M characters, autosave above 1.5M characters, and automatic
+  watcher reloads above 2 MB. Explicit save and manual reopen still work.
+- The window can be moved, double-click maximized, and resized from every edge
+  and corner without a native titlebar.
+
 ## [1.1.1] - 2026-11-21
 
 ### Fixed

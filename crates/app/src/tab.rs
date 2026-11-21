@@ -8,6 +8,13 @@ use tavryne_syntax::{Language, SyntaxHighlighter, TokenSpan};
 
 use crate::state::TabId;
 
+/// Documents larger than this are rendered without syntax highlighting.
+///
+/// Syntect walks the whole document, so highlighting a multi-megabyte file
+/// can block the UI thread for seconds. Plain text is a better trade-off than
+/// a window the desktop marks as "not responding".
+const MAX_HIGHLIGHT_CHARS: usize = 1_500_000;
+
 /// One open document plus its syntax state.
 ///
 /// The tab owns the only [`Editor`] for the document. The UI renders snapshots
@@ -169,6 +176,10 @@ impl Tab {
     pub fn refresh_highlighting(&mut self) -> bool {
         let revision = self.editor.revision();
         if revision == self.highlighted_revision {
+            return false;
+        }
+        if self.editor.document().len_chars() > MAX_HIGHLIGHT_CHARS {
+            self.highlighted_revision = revision;
             return false;
         }
         let dirty_from = self.editor.document_mut().take_dirty_from().unwrap_or(0);

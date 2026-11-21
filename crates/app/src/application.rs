@@ -33,6 +33,14 @@ const CLOSED_TAB_LIMIT: usize = 20;
 /// Maximum number of quick-open entries returned to the UI at once.
 pub const QUICK_OPEN_RESULT_LIMIT: usize = 200;
 
+/// Autosave skips documents above this size.
+///
+/// Autosave writes on the UI thread. Capping it keeps a huge buffer from
+/// freezing typing every time the idle timer fires; explicit save still works.
+const MAX_AUTOSAVE_CHARS: usize = 1_500_000;
+/// External file changes above this size are not reloaded automatically.
+const MAX_SYNC_RELOAD_BYTES: u64 = 2 * 1024 * 1024;
+
 /// The shell family used by the integrated terminal.
 ///
 /// Quoting and exit-status reporting differ between POSIX shells, fish,
@@ -186,6 +194,24 @@ pub struct Application {
     last_tick: Instant,
     last_edit_at: Instant,
     last_revision_signature: u64,
+    /// Session restore work that has not been applied yet.
+    ///
+    /// The UI restores the workspace and one file per frame so a large
+    /// session can never hold the event loop long enough for the desktop to
+    /// mark the window as "not responding".
+    session_restore: Option<SessionRestore>,
+}
+
+/// Incremental session restore state.
+#[derive(Debug, Clone, Default)]
+struct SessionRestore {
+    workspace: Option<PathBuf>,
+    expanded: Vec<PathBuf>,
+    files: Vec<PathBuf>,
+    primary: Option<PathBuf>,
+    secondary: Option<PathBuf>,
+    workspace_done: bool,
+    next_file: usize,
 }
 
 /// Theme directories shipped beside an installed executable.
@@ -234,7 +260,23 @@ impl Application {
     /// Startup never blocks on the network or on external tools: CodeRun
     /// discovery runs on a background thread and a missing `coderun` only
     /// affects the run commands.
+    ///
+    /// This restores the previous session synchronously. The window shell uses
+    /// [`Application::new_deferred`] instead so the first frame can be painted
+    /// before any session files are opened.
     pub fn new(config: Config) -> Self {
+        Self::new_inner(config, true)
+    }
+
+    /// Build the core without touching the previous session.
+    ///
+    /// The session is queued and applied by [`Application::restore_session_step`]
+    /// one file at a time. This keeps the window responsive during startup.
+    pub fn new_deferred(config: Config) -> Self {
+        Self::new_inner(config, false)
+    }
+
+    fn new_inner(config: Config, restore_now: bool) -> Self {
         let mut themes = ThemeManager::new();
         for directory in theme_search_dirs(config.paths.themes_dir()) {
             for error in themes.load_dir(directory) {
@@ -311,12 +353,17 @@ impl Application {
             last_tick: Instant::now(),
             last_edit_at: Instant::now(),
             last_revision_signature: 0,
+            session_restore: None,
         };
 
         if app.coderun.availability != CodeRunAvailability::Disabled {
             app.discover_coderun();
         }
-        app.restore_session();
+        if restore_now {
+            app.restore_session();
+        } else {
+            app.queue_session_restore();
+        }
         app.last_revision_signature = app.revision_signature();
         app
     }
@@ -1857,7 +1904,11 @@ impl Application {
         let dirty: Vec<TabId> = self
             .tabs
             .iter()
-            .filter(|tab| tab.is_dirty() && tab.path().is_some())
+            .filter(|tab| {
+                tab.is_dirty()
+                    && tab.path().is_some()
+                    && tab.editor().document().len_chars() <= MAX_AUTOSAVE_CHARS
+            })
             .map(Tab::id)
             .collect();
         for id in dirty {
@@ -2088,6 +2139,13 @@ impl Application {
                 continue;
             };
             if self.tab(id).map(Tab::is_dirty).unwrap_or(true) {
+                continue;
+            }
+            let too_large = fs::metadata(path)
+                .map(|metadata| metadata.len() > MAX_SYNC_RELOAD_BYTES)
+                .unwrap_or(false);
+            if too_large {
+                log::debug!("skipping automatic reload of large file {}", path.display());
                 continue;
             }
             let Ok(text) = fs::read_to_string(path) else {
@@ -2601,6 +2659,7 @@ impl Application {
             git: tab
                 .and_then(Tab::path)
                 .and_then(|path| self.git.status_for(path)),
+            branch: self.git.branch.clone(),
             workspace: self.workspace.as_ref().map(|w| w.root().to_path_buf()),
             theme: self.themes.active_name().to_string(),
             terminal_sessions: self.terminals.len(),
@@ -2644,38 +2703,100 @@ impl Application {
         Ok(())
     }
 
-    fn restore_session(&mut self) {
+    /// Load the session file and queue its work without opening anything.
+    fn queue_session_restore(&mut self) {
         let session = self.storage.load_session();
-        if self.config.settings.session.restore_workspace {
-            if let Some(root) = &session.workspace {
+        let restore_workspace = self.config.settings.session.restore_workspace;
+        let restore_files = self.config.settings.session.restore_open_files;
+        self.session_restore = Some(SessionRestore {
+            workspace: if restore_workspace {
+                session.workspace
+            } else {
+                None
+            },
+            expanded: if restore_workspace {
+                session.expanded_dirs
+            } else {
+                Vec::new()
+            },
+            files: if restore_files {
+                session.open_files
+            } else {
+                Vec::new()
+            },
+            primary: if restore_files {
+                session.primary_file
+            } else {
+                None
+            },
+            secondary: if restore_files {
+                session.secondary_file
+            } else {
+                None
+            },
+            workspace_done: false,
+            next_file: 0,
+        });
+    }
+
+    /// Restore the previous session synchronously.
+    fn restore_session(&mut self) {
+        self.queue_session_restore();
+        while self.restore_session_step() {}
+    }
+
+    /// Apply one small piece of the queued session.
+    ///
+    /// Returns `true` while more work remains. The window shell calls this
+    /// once per frame, so restoring dozens of files cannot stall the UI.
+    pub fn restore_session_step(&mut self) -> bool {
+        let Some(mut state) = self.session_restore.take() else {
+            return false;
+        };
+
+        if !state.workspace_done {
+            state.workspace_done = true;
+            if let Some(root) = state.workspace.clone() {
                 if root.is_dir() {
                     if let Err(error) =
-                        self.open_workspace_inner(root, session.expanded_dirs.clone(), false)
+                        self.open_workspace_inner(&root, state.expanded.clone(), false)
                     {
                         log::warn!("could not restore workspace {}: {error}", root.display());
                     }
                 }
             }
+            self.session_restore = Some(state);
+            return true;
         }
-        if self.config.settings.session.restore_open_files {
-            for path in &session.open_files {
-                if path.is_file() {
-                    if let Err(error) = self.open_file(path) {
-                        log::warn!("could not restore {}: {error}", path.display());
-                    }
+
+        if state.next_file < state.files.len() {
+            let path = state.files[state.next_file].clone();
+            state.next_file += 1;
+            if path.is_file() {
+                if let Err(error) = self.open_file(&path) {
+                    log::warn!("could not restore {}: {error}", path.display());
                 }
             }
-            if let Some(path) = &session.primary_file {
-                if let Some(id) = self.tab_id_for_path(path) {
-                    self.set_primary_tab(id);
-                }
-            }
-            if let Some(path) = &session.secondary_file {
-                if let Some(id) = self.tab_id_for_path(path) {
-                    self.set_secondary_tab(id);
-                }
+            self.session_restore = Some(state);
+            return true;
+        }
+
+        if let Some(path) = state.primary {
+            if let Some(id) = self.tab_id_for_path(&path) {
+                self.set_primary_tab(id);
             }
         }
+        if let Some(path) = state.secondary {
+            if let Some(id) = self.tab_id_for_path(&path) {
+                self.set_secondary_tab(id);
+            }
+        }
+        false
+    }
+
+    /// Whether the queued session still has work to apply.
+    pub fn session_restore_pending(&self) -> bool {
+        self.session_restore.is_some()
     }
 
     fn request_exit(&mut self) -> Result<()> {
@@ -2858,7 +2979,7 @@ mod tests {
     fn starts_with_defaults_and_a_working_keymap() {
         let directory = tempfile::tempdir().unwrap();
         let app = application(directory.path());
-        assert_eq!(app.themes().active_name(), "Tavryne Midnight");
+        assert_eq!(app.themes().active_name(), "Tavryne Obsidian");
         assert!(!app.keymap().is_empty());
         assert!(app.tabs().is_empty());
         assert!(app.workspace().is_none());

@@ -1,51 +1,100 @@
 //! Translation of a Tavryne theme into egui visuals and text styles.
 //!
 //! The theme crate is deliberately independent of egui; this module is the
-//! only place where the two vocabularies meet.
+//! only place where the two vocabularies meet. JetBrains Mono is embedded so
+//! the editor and every chrome label use the same face as the reference.
 
-use egui::{Color32, CornerRadius, FontFamily, FontId, Stroke, Style, TextStyle, Visuals};
+use egui::{
+    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, Style, TextStyle,
+    Visuals,
+};
 use tavryne_theme::Theme;
 
-use crate::util::{color32, color32_alpha, shade};
+use crate::util::{color32, color32_alpha};
+
+const JETBRAINS_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf");
+const JETBRAINS_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Medium.ttf");
+const JETBRAINS_BOLD: &[u8] = include_bytes!("../../../assets/fonts/JetBrainsMono-Bold.ttf");
 
 /// The monospace font used by the editor and terminal.
 pub fn editor_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Monospace)
 }
 
+/// Register the embedded JetBrains Mono cuts with the context.
+pub fn install_fonts(ctx: &egui::Context) {
+    let mut fonts = FontDefinitions::default();
+    fonts.font_data.insert(
+        "jetbrains-mono".to_owned(),
+        FontData::from_static(JETBRAINS_REGULAR).into(),
+    );
+    fonts.font_data.insert(
+        "jetbrains-mono-medium".to_owned(),
+        FontData::from_static(JETBRAINS_MEDIUM).into(),
+    );
+    fonts.font_data.insert(
+        "jetbrains-mono-bold".to_owned(),
+        FontData::from_static(JETBRAINS_BOLD).into(),
+    );
+
+    // The reference uses the mono face for every label inside the window.
+    // Keep the built-in families as fallbacks for emoji and missing glyphs.
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        let list = fonts.families.entry(family).or_default();
+        if !list.iter().any(|name| name == "jetbrains-mono") {
+            list.insert(0, "jetbrains-mono".to_owned());
+        }
+    }
+    fonts.families.insert(
+        FontFamily::Name("jetbrains-mono-medium".into()),
+        vec![
+            "jetbrains-mono-medium".to_owned(),
+            "jetbrains-mono".to_owned(),
+        ],
+    );
+    fonts.families.insert(
+        FontFamily::Name("jetbrains-mono-bold".into()),
+        vec![
+            "jetbrains-mono-bold".to_owned(),
+            "jetbrains-mono".to_owned(),
+        ],
+    );
+
+    ctx.set_fonts(fonts);
+}
+
 /// Apply a theme to the whole context.
 pub fn apply(ctx: &egui::Context, theme: &Theme, ui_scale: f32, editor_font_size: f32) {
+    install_fonts(ctx);
+
     let colors = &theme.colors;
     let background = color32(colors.background);
     let panel = color32(colors.panel);
+    let panel2 = color32(colors.panel2);
     let border = color32(colors.border);
     let foreground = color32(colors.foreground);
     let muted = color32(colors.muted);
     let accent = color32(colors.accent);
-    let menu = color32(colors.menu_background);
     let input = color32(colors.input_background);
+    let menu = color32(colors.menu_background);
 
     let mut style = Style::default();
-    let mut visuals = if is_light(background) {
-        Visuals::light()
-    } else {
-        Visuals::dark()
-    };
-    visuals.dark_mode = !is_light(background);
+    let mut visuals = Visuals::dark();
+    visuals.dark_mode = true;
     visuals.override_text_color = Some(foreground);
     visuals.panel_fill = background;
-    visuals.window_fill = menu;
+    visuals.window_fill = panel;
     visuals.extreme_bg_color = input;
-    visuals.faint_bg_color = panel;
+    visuals.faint_bg_color = panel2;
     visuals.code_bg_color = input;
-    visuals.hyperlink_color = color32(colors.accent_secondary);
+    visuals.hyperlink_color = accent;
     visuals.warn_fg_color = color32(colors.warning);
     visuals.error_fg_color = color32(colors.error);
-    visuals.selection.bg_fill = color32_alpha(colors.selection, 170);
+    visuals.selection.bg_fill = color32(colors.selection);
     visuals.selection.stroke = Stroke::new(1.0_f32, color32(colors.cursor));
     visuals.window_stroke = Stroke::new(1.0_f32, border);
-    visuals.window_corner_radius = CornerRadius::same(8);
-    visuals.menu_corner_radius = CornerRadius::same(6);
+    visuals.window_corner_radius = CornerRadius::same(4);
+    visuals.menu_corner_radius = CornerRadius::same(4);
     visuals.window_shadow = egui::epaint::Shadow {
         offset: [0, 8],
         blur: 24,
@@ -59,71 +108,60 @@ pub fn apply(ctx: &egui::Context, theme: &Theme, ui_scale: f32, editor_font_size
         color: Color32::from_black_alpha(100),
     };
     visuals.text_cursor.stroke = Stroke::new(1.5_f32, color32(colors.cursor));
+
     visuals.widgets.noninteractive.bg_fill = panel;
     visuals.widgets.noninteractive.weak_bg_fill = panel;
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, border);
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, muted);
-    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(4);
-    visuals.widgets.inactive.bg_fill = shade(panel, 1.08);
-    visuals.widgets.inactive.weak_bg_fill = shade(panel, 1.08);
+    visuals.widgets.noninteractive.corner_radius = CornerRadius::same(3);
+
+    visuals.widgets.inactive.bg_fill = panel;
+    visuals.widgets.inactive.weak_bg_fill = panel;
     visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, border);
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, foreground);
-    visuals.widgets.inactive.corner_radius = CornerRadius::same(4);
-    visuals.widgets.hovered.bg_fill = color32(colors.menu_hover);
-    visuals.widgets.hovered.weak_bg_fill = color32(colors.menu_hover);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, accent);
+    visuals.widgets.inactive.corner_radius = CornerRadius::same(3);
+
+    visuals.widgets.hovered.bg_fill = panel2;
+    visuals.widgets.hovered.weak_bg_fill = panel2;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, border);
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, foreground);
-    visuals.widgets.hovered.corner_radius = CornerRadius::same(4);
-    visuals.widgets.active.bg_fill = color32_alpha(colors.accent, 90);
-    visuals.widgets.active.weak_bg_fill = color32_alpha(colors.accent, 90);
+    visuals.widgets.hovered.corner_radius = CornerRadius::same(3);
+
+    visuals.widgets.active.bg_fill = color32_alpha(colors.accent, 36);
+    visuals.widgets.active.weak_bg_fill = color32_alpha(colors.accent, 36);
     visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, accent);
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, foreground);
-    visuals.widgets.active.corner_radius = CornerRadius::same(4);
-    visuals.widgets.open.bg_fill = color32(colors.menu_hover);
-    visuals.widgets.open.weak_bg_fill = color32(colors.menu_hover);
+    visuals.widgets.active.corner_radius = CornerRadius::same(3);
+
+    visuals.widgets.open.bg_fill = menu;
+    visuals.widgets.open.weak_bg_fill = menu;
     visuals.widgets.open.bg_stroke = Stroke::new(1.0_f32, border);
     visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, foreground);
-    visuals.widgets.open.corner_radius = CornerRadius::same(4);
+    visuals.widgets.open.corner_radius = CornerRadius::same(3);
     style.visuals = visuals;
 
-    let body_size = 13.5;
     style.text_styles = [
+        (TextStyle::Heading, FontId::new(16.0, FontFamily::Monospace)),
+        (TextStyle::Body, FontId::new(12.0, FontFamily::Monospace)),
         (
-            TextStyle::Heading,
-            FontId::new(20.0, FontFamily::Proportional),
+            TextStyle::Monospace,
+            FontId::new(editor_font_size.max(6.0), FontFamily::Monospace),
         ),
-        (
-            TextStyle::Body,
-            FontId::new(body_size, FontFamily::Proportional),
-        ),
-        (TextStyle::Monospace, editor_font(editor_font_size)),
-        (
-            TextStyle::Button,
-            FontId::new(body_size, FontFamily::Proportional),
-        ),
-        (
-            TextStyle::Small,
-            FontId::new(11.5, FontFamily::Proportional),
-        ),
+        (TextStyle::Button, FontId::new(11.0, FontFamily::Monospace)),
+        (TextStyle::Small, FontId::new(9.5, FontFamily::Monospace)),
     ]
     .into();
 
     style.spacing.item_spacing = egui::vec2(6.0, 4.0);
     style.spacing.button_padding = egui::vec2(8.0, 4.0);
     style.spacing.menu_margin = egui::Margin::same(6);
-    style.spacing.indent = 16.0;
-    style.spacing.scroll.bar_width = 8.0;
-    style.spacing.scroll.floating = false;
-    style.spacing.interact_size.y = 22.0;
-    style.animation_time = 0.12;
+    style.spacing.indent = 12.0;
+    style.spacing.scroll.bar_width = 4.0;
+    style.spacing.scroll.floating = true;
+    style.spacing.interact_size.y = 20.0;
+    style.animation_time = 0.08;
     style.visuals.button_frame = true;
 
     ctx.set_style(style);
     ctx.set_zoom_factor(ui_scale.clamp(0.5, 3.0));
-}
-
-fn is_light(color: Color32) -> bool {
-    let luminance =
-        0.299 * f32::from(color.r()) + 0.587 * f32::from(color.g()) + 0.114 * f32::from(color.b());
-    luminance > 140.0
 }

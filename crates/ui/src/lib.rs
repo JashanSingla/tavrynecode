@@ -4,17 +4,22 @@
 //! Filesystem mutations, editing, search, formatting and CodeRun all live in
 //! the application core; this crate only draws state and forwards user intent.
 
+mod activity;
 mod app;
 mod breadcrumbs;
 mod command_palette;
+mod design;
 mod dialogs;
 mod editor_widget;
+mod icons;
 mod keymap;
+mod minimap;
 mod sidebar;
 mod statusbar;
 mod style;
 mod tabs;
 mod terminal_view;
+mod titlebar;
 mod util;
 
 pub use app::TavryneApp;
@@ -41,8 +46,9 @@ pub fn run_with_paths(
         viewport: egui::ViewportBuilder::default()
             .with_title("Tavryne Code")
             .with_app_id("tavryne-code")
-            .with_inner_size([1280.0, 820.0])
-            .with_min_inner_size([640.0, 420.0]),
+            .with_decorations(false)
+            .with_inner_size([1180.0, 600.0])
+            .with_min_inner_size([680.0, 420.0]),
         ..Default::default()
     };
 
@@ -51,6 +57,10 @@ pub fn run_with_paths(
         options,
         Box::new(move |cc| {
             cc.egui_ctx.set_visuals(egui::Visuals::dark());
+            // Bind the embedded faces before the first pass: `set_fonts` takes
+            // effect on the next frame, and the chrome uses the medium family
+            // during that first pass.
+            style::install_fonts(&cc.egui_ctx);
             let mut app = TavryneApp::new(config);
             app.open_startup(&paths, run_file);
             Ok(Box::new(app))

@@ -1,150 +1,141 @@
 //! The status bar.
+//!
+//! The reference keeps the bar deliberately sparse: the dirty document name,
+//! the git branch, a problem count on the left, and cursor/position/encoding
+//! readouts on the right. Everything is 8.5px monospace on a 25px strip.
 
-use egui::{Align, Layout, RichText, Ui};
+use egui::{Align2, Pos2, Rect, Sense, Ui, Vec2};
 use tavryne_app::Application;
 use tavryne_theme::Theme;
 
-use crate::util::{color32, git_status_color, truncate_middle};
+use crate::design;
+use crate::icons;
+use crate::util::color32;
 
 /// A clickable status-bar affordance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusAction {
     GoToLine,
-    ToggleTerminal,
-    CycleTheme,
-    RefreshCodeRun,
 }
 
 /// Draw the status bar.
 pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusAction> {
     let status = app.status();
-    let mut action = None;
+    let rect = ui.max_rect();
+    let painter = ui.painter_at(rect);
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
+    let accent = color32(theme.colors.accent);
+    let success = color32(theme.colors.success);
 
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        if let Some(workspace) = &status.workspace {
-            let name = workspace
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| workspace.display().to_string());
-            ui.label(
-                RichText::new(truncate_middle(&name, 28))
-                    .size(11.5)
-                    .color(muted),
-            )
-            .on_hover_text(workspace.display().to_string());
-            ui.separator();
-        }
-        if let Some(path) = &status.path {
-            let label = path
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| path.display().to_string());
-            ui.label(RichText::new(label).size(11.5).color(foreground))
-                .on_hover_text(path.display().to_string());
-            if status.dirty {
-                ui.label(
-                    RichText::new("\u{25CF}")
-                        .size(10.0)
-                        .color(color32(theme.colors.warning)),
-                );
-            }
-            if let Some(git) = status.git {
-                ui.label(
-                    RichText::new(format!("{} {}", git.letter(), git.label()))
-                        .size(10.5)
-                        .color(git_status_color(git, theme)),
-                );
-            }
-        } else if status.dirty {
-            ui.label(
-                RichText::new("Unsaved")
-                    .size(11.5)
-                    .color(color32(theme.colors.warning)),
+    painter.rect_filled(rect, 0.0, color32(theme.colors.background));
+    design::panel_line(
+        &painter,
+        rect,
+        design::Edge::Top,
+        color32(theme.colors.border),
+    );
+
+    let font = design::mono(design::STATUS_FONT);
+    let y = rect.center().y;
+    let left = rect.left() + design::STATUS_PADDING;
+    let right = rect.right() - design::STATUS_PADDING;
+    let gap = 12.0;
+    let mut x = left;
+    let mut action = None;
+
+    // Dirty document name.
+    if let Some(tab) = app.active_tab() {
+        let name = status
+            .path
+            .as_ref()
+            .and_then(|path| path.file_stem())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| tab.title());
+        let label = if status.dirty {
+            format!("{name}*")
+        } else {
+            name
+        };
+        let label = crate::util::truncate_middle(&label, 28);
+        painter.text(
+            Pos2::new(x, y),
+            Align2::LEFT_CENTER,
+            &label,
+            font.clone(),
+            if status.dirty { accent } else { muted },
+        );
+        x += design::text_width(&painter, &font, &label) + gap;
+    }
+
+    // Git branch.
+    if let Some(branch) = &status.branch {
+        let branch = crate::util::truncate_middle(branch, 24);
+        icons::git(
+            &painter,
+            Rect::from_center_size(Pos2::new(x + 5.5, y), Vec2::splat(design::CRUMB_ICON)),
+            muted,
+        );
+        x += design::CRUMB_ICON + 4.0;
+        painter.text(
+            Pos2::new(x, y),
+            Align2::LEFT_CENTER,
+            &branch,
+            font.clone(),
+            muted,
+        );
+        x += design::text_width(&painter, &font, &branch) + gap;
+    }
+
+    // Problem count. The editor has no diagnostics yet, so it stays at zero.
+    let problems = "0 problems";
+    painter.text(
+        Pos2::new(x, y),
+        Align2::LEFT_CENTER,
+        problems,
+        font.clone(),
+        success,
+    );
+
+    // Right-aligned readouts.
+    let mut items: Vec<(String, egui::Color32)> = Vec::new();
+    if status.cursors > 1 {
+        items.push((format!("{} cursors", status.cursors), muted));
+    }
+    let position = format!("Ln {}, Col {}", status.line, status.column);
+    items.push((position.clone(), muted));
+    items.push(("UTF-8".to_string(), muted));
+    if !status.language.is_empty() {
+        items.push((status.language.clone(), muted));
+    }
+
+    let widths: Vec<f32> = items
+        .iter()
+        .map(|(text, _)| design::text_width(&painter, &font, text))
+        .collect();
+    let total: f32 = widths.iter().sum::<f32>() + gap * items.len().saturating_sub(1) as f32;
+    let mut item_x = right - total;
+    for ((text, color), width) in items.iter().zip(&widths) {
+        painter.text(
+            Pos2::new(item_x, y),
+            Align2::LEFT_CENTER,
+            text,
+            font.clone(),
+            *color,
+        );
+        if text == &position {
+            let hit = Rect::from_min_max(
+                Pos2::new(item_x - 2.0, rect.top()),
+                Pos2::new(item_x + width + 2.0, rect.bottom()),
             );
-        }
-
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let theme_button = ui.add(
-                egui::Button::new(
-                    RichText::new(truncate_middle(&status.theme, 26))
-                        .size(11.0)
-                        .color(muted),
-                )
-                .frame(false),
-            );
-            if theme_button.on_hover_text("Next theme").clicked() {
-                action = Some(StatusAction::CycleTheme);
-            }
-
-            let terminal = ui.add(
-                egui::Button::new(
-                    RichText::new(format!("\u{25A2} {}", status.terminal_sessions))
-                        .size(11.0)
-                        .color(muted),
-                )
-                .frame(false),
-            );
-            if terminal.on_hover_text("Toggle terminal").clicked() {
-                action = Some(StatusAction::ToggleTerminal);
-            }
-
-            let code_run_color = if status.code_run_ready {
-                color32(theme.colors.success)
-            } else {
-                muted
-            };
-            let code_run = ui.add(
-                egui::Button::new(
-                    RichText::new(&status.code_run)
-                        .size(11.0)
-                        .color(code_run_color),
-                )
-                .frame(false),
-            );
-            if code_run
-                .on_hover_text(status.code_run_detail.as_str())
-                .clicked()
-            {
-                action = Some(StatusAction::RefreshCodeRun);
-            }
-
-            if !status.language.is_empty() {
-                ui.label(RichText::new(&status.language).size(11.0).color(muted));
-            }
-            if !status.line_ending.is_empty() {
-                ui.label(RichText::new(&status.line_ending).size(11.0).color(muted));
-            }
-            if status.cursors > 1 {
-                ui.label(
-                    RichText::new(format!("{} cursors", status.cursors))
-                        .size(11.0)
-                        .color(color32(theme.colors.accent)),
-                );
-            }
-            if status.selected > 0 {
-                ui.label(
-                    RichText::new(format!("{} selected", status.selected))
-                        .size(11.0)
-                        .color(muted),
-                );
-            }
-
-            let position = ui.add(
-                egui::Button::new(
-                    RichText::new(format!("Ln {}, Col {}", status.line, status.column))
-                        .size(11.0)
-                        .color(foreground),
-                )
-                .frame(false),
-            );
-            if position.on_hover_text("Go to line").clicked() {
+            let response = ui.interact(hit, ui.id().with("status-position"), Sense::click());
+            if response.on_hover_text("Go to line").clicked() {
                 action = Some(StatusAction::GoToLine);
             }
-        });
-    });
+        }
+        item_x += width + gap;
+    }
 
+    let _ = foreground;
     action
 }

@@ -1,12 +1,15 @@
 //! The global tab strip.
 //!
-//! Tabs are global; each pane shows one of them. The strip therefore lists
-//! every open document and marks which pane currently owns the tab.
+//! Tabs are global; each pane shows one of them. The strip lists every open
+//! document and marks which pane currently owns the tab. Geometry follows the
+//! reference: 36px tall, 12px inline padding, a 2px top marker on the active
+//! tab, a 5px dirty dot and a dimmed close glyph.
 
-use egui::{Align, Color32, Layout, RichText, Stroke, Ui};
+use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use tavryne_app::{Application, TabId};
 use tavryne_theme::Theme;
 
+use crate::design;
 use crate::util::{color32, color32_alpha, truncate_middle};
 
 /// A tab-strip action for the application shell to apply.
@@ -20,6 +23,15 @@ pub enum TabAction {
     CloseSplit,
 }
 
+struct TabGeometry {
+    id: TabId,
+    title: String,
+    dirty: bool,
+    selected: bool,
+    width: f32,
+    left: f32,
+}
+
 /// Draw the tab strip.
 pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> {
     let tabs = app.tabs();
@@ -27,131 +39,255 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
     let primary = app.primary_tab_id();
     let secondary = app.secondary_tab_id();
     let mut action = None;
-    let height = 32.0;
 
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        let available = (ui.available_width() - 70.0).max(80.0);
-        ui.allocate_ui_with_layout(
-            egui::vec2(available, height),
-            Layout::left_to_right(Align::Center),
-            |ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                egui::ScrollArea::horizontal()
-                    .id_salt("tab-strip")
-                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            for tab in tabs {
-                                let id = tab.id();
-                                let selected = Some(id) == active;
-                                let in_secondary = Some(id) == secondary;
-                                let in_primary = Some(id) == primary;
-                                let fill = if selected {
-                                    color32(theme.colors.tab_active)
-                                } else {
-                                    color32(theme.colors.tab_inactive)
-                                };
-                                let stroke = if selected {
-                                    Stroke::new(1.0_f32, color32_alpha(theme.colors.accent, 160))
-                                } else {
-                                    Stroke::new(1.0_f32, color32(theme.colors.border))
-                                };
-                                let mut title = tab.title();
-                                if tab.is_dirty() {
-                                    title.insert_str(0, "\u{25CF} ");
-                                }
-                                if in_secondary {
-                                    title.push_str("  \u{25E7}");
-                                } else if in_primary && app.is_split() {
-                                    title.push_str("  \u{25E8}");
-                                }
-                                let label = truncate_middle(&title, 28);
-                                let response = ui.add(
-                                    egui::Button::new(RichText::new(label).size(12.5).color(
-                                        if selected {
-                                            color32(theme.colors.foreground)
-                                        } else {
-                                            color32(theme.colors.muted)
-                                        },
-                                    ))
-                                    .fill(fill)
-                                    .stroke(stroke)
-                                    .corner_radius(4.0)
-                                    .min_size(egui::vec2(0.0, 26.0)),
-                                );
-                                let response = response.on_hover_text(tab.display_path());
-                                if response.clicked() {
-                                    action = Some(TabAction::Select(id));
-                                }
-                                if response.middle_clicked() {
-                                    action = Some(TabAction::Close(id));
-                                }
-                                response.context_menu(|ui| {
-                                    if ui.button("Close").clicked() {
-                                        action = Some(TabAction::Close(id));
-                                        ui.close();
-                                    }
-                                    if ui.button("Close Other Tabs").clicked() {
-                                        action = Some(TabAction::CloseOthers(id));
-                                        ui.close();
-                                    }
-                                    if ui.button("Open in Other Pane").clicked() {
-                                        action = Some(TabAction::OpenInOtherPane(id));
-                                        ui.close();
-                                    }
-                                    if let Some(path) = tab.path() {
-                                        if ui.button("Copy Path").clicked() {
-                                            ui.ctx().copy_text(path.display().to_string());
-                                            ui.close();
-                                        }
-                                    }
-                                });
+    let rect = ui.max_rect();
+    let painter = ui.painter().with_clip_rect(rect);
+    painter.rect_filled(rect, 0.0, color32(theme.colors.panel));
+    design::panel_line(
+        &painter,
+        rect,
+        design::Edge::Bottom,
+        color32(theme.colors.border),
+    );
 
-                                let close = ui.add(
-                                    egui::Button::new(
-                                        RichText::new("\u{00D7}")
-                                            .size(12.0)
-                                            .color(color32(theme.colors.muted)),
-                                    )
-                                    .frame(false)
-                                    .fill(Color32::TRANSPARENT)
-                                    .min_size(egui::vec2(16.0, 20.0)),
-                                );
-                                if close.clicked() {
-                                    action = Some(TabAction::Close(id));
-                                }
-                                ui.add_space(2.0);
-                            }
-                        });
-                    });
-            },
+    let line = color32(theme.colors.border);
+    let text = color32(theme.colors.foreground);
+    let muted = color32(theme.colors.muted);
+    let accent = color32(theme.colors.accent);
+    let bg = color32(theme.colors.background);
+    let panel = color32(theme.colors.panel);
+    let font = design::mono(design::TAB_FONT);
+
+    let split_width = if app.is_split() { 26.0 } else { 0.0 };
+    let viewport_right = rect.right() - 34.0 - split_width;
+
+    // Measure first so the active tab can be scrolled into view.
+    let mut geometries = Vec::new();
+    let mut x = 0.0;
+    for tab in tabs {
+        let id = tab.id();
+        let selected = Some(id) == active;
+        let dirty = tab.is_dirty();
+        let title = truncate_middle(tab.title().as_str(), 28);
+        let text_w = design::text_width(&painter, &font, &title);
+        let width = design::TAB_PADDING * 2.0
+            + if dirty {
+                design::TAB_DIRTY_DOT + 6.0
+            } else {
+                0.0
+            }
+            + text_w
+            + if selected { 6.0 + 5.0 } else { 0.0 };
+        geometries.push(TabGeometry {
+            id,
+            title,
+            dirty,
+            selected,
+            width,
+            left: x,
+        });
+        x += width;
+    }
+    let total = x;
+
+    let offset_id = ui.id().with("tab-strip-offset");
+    let mut offset = ui
+        .data_mut(|data| data.get_temp::<f32>(offset_id))
+        .unwrap_or(0.0);
+    let viewport_width = (viewport_right - rect.left()).max(40.0);
+    if let Some(active) = geometries.iter().find(|tab| tab.selected) {
+        if active.left < offset {
+            offset = active.left;
+        } else if active.left + active.width > offset + viewport_width {
+            offset = active.left + active.width - viewport_width;
+        }
+    }
+    let max_offset = (total - viewport_width).max(0.0);
+    offset = offset.clamp(0.0, max_offset);
+
+    // Horizontal wheel / shift-wheel scrolling, matching the reference note
+    // that overflow should scroll rather than wrap.
+    let hovered = ui
+        .input(|input| input.pointer.hover_pos())
+        .is_some_and(|pointer| rect.contains(pointer));
+    if hovered {
+        let (scroll, shift) = ui.input(|input| (input.smooth_scroll_delta, input.modifiers.shift));
+        let delta = if scroll.x.abs() > 0.01 {
+            scroll.x
+        } else if shift {
+            scroll.y
+        } else {
+            0.0
+        };
+        if delta.abs() > 0.01 {
+            offset = (offset - delta).clamp(0.0, max_offset);
+        }
+    }
+    ui.data_mut(|data| data.insert_temp(offset_id, offset));
+
+    for tab in &geometries {
+        let tab_rect = Rect::from_min_size(
+            Pos2::new(rect.left() + tab.left - offset, rect.top()),
+            Vec2::new(tab.width, rect.height()),
+        );
+        if tab_rect.right() < rect.left() || tab_rect.left() > viewport_right {
+            continue;
+        }
+        let response = ui.interact(
+            tab_rect,
+            ui.id().with(("tab", tab.id.get())),
+            Sense::click(),
+        );
+        painter.rect_filled(
+            tab_rect,
+            CornerRadius::ZERO,
+            if tab.selected { bg } else { panel },
+        );
+        if tab.selected {
+            painter.rect_filled(
+                Rect::from_min_size(tab_rect.min, Vec2::new(tab_rect.width(), 2.0)),
+                CornerRadius::ZERO,
+                accent,
+            );
+        }
+        painter.vline(
+            tab_rect.right() - 0.5,
+            tab_rect.y_range(),
+            Stroke::new(1.0_f32, line),
         );
 
-        if ui
-            .add(
-                egui::Button::new(RichText::new("+").size(15.0))
-                    .frame(false)
-                    .min_size(egui::vec2(22.0, 22.0)),
-            )
-            .on_hover_text("New file")
-            .clicked()
-        {
-            action = Some(TabAction::NewFile);
+        let mut cursor = tab_rect.left() + design::TAB_PADDING;
+        if tab.dirty {
+            painter.circle_filled(
+                Pos2::new(cursor + design::TAB_DIRTY_DOT * 0.5, tab_rect.center().y),
+                design::TAB_DIRTY_DOT * 0.5,
+                accent,
+            );
+            cursor += design::TAB_DIRTY_DOT + 6.0;
         }
-        if app.is_split()
-            && ui
-                .add(
-                    egui::Button::new(RichText::new("\u{25EB}").size(14.0))
-                        .frame(false)
-                        .min_size(egui::vec2(22.0, 22.0)),
-                )
-                .on_hover_text("Close split")
-                .clicked()
-        {
+        painter.text(
+            Pos2::new(cursor, tab_rect.center().y),
+            Align2::LEFT_CENTER,
+            &tab.title,
+            font.clone(),
+            if tab.selected { text } else { muted },
+        );
+
+        let mut close_clicked = false;
+        if tab.selected {
+            let close_rect = Rect::from_center_size(
+                Pos2::new(tab_rect.right() - design::TAB_PADDING, tab_rect.center().y),
+                Vec2::new(14.0, 20.0),
+            );
+            let close_response = ui.interact(
+                close_rect,
+                ui.id().with(("tab-close", tab.id.get())),
+                Sense::click(),
+            );
+            let close_color = if close_response.hovered() {
+                text
+            } else {
+                color32_alpha(theme.colors.muted, 128)
+            };
+            painter.text(
+                close_rect.center(),
+                Align2::CENTER_CENTER,
+                "\u{00D7}",
+                design::mono(10.5),
+                close_color,
+            );
+            close_clicked = close_response.clicked();
+            if close_clicked {
+                action = Some(TabAction::Close(tab.id));
+            }
+        }
+
+        if response.clicked() && !close_clicked {
+            action = Some(TabAction::Select(tab.id));
+        }
+        if response.middle_clicked() {
+            action = Some(TabAction::Close(tab.id));
+        }
+        let id = tab.id;
+        response.context_menu(|ui| {
+            if ui.button("Close").clicked() {
+                action = Some(TabAction::Close(id));
+                ui.close();
+            }
+            if ui.button("Close Other Tabs").clicked() {
+                action = Some(TabAction::CloseOthers(id));
+                ui.close();
+            }
+            if ui.button("Open in Other Pane").clicked() {
+                action = Some(TabAction::OpenInOtherPane(id));
+                ui.close();
+            }
+            if let Some(path) = app.tab(id).and_then(|tab| tab.path()) {
+                if ui.button("Copy Path").clicked() {
+                    ui.ctx().copy_text(path.display().to_string());
+                    ui.close();
+                }
+            }
+        });
+
+        // A quiet marker when a tab lives in a split pane.
+        if app.is_split() {
+            if Some(id) == secondary {
+                painter.text(
+                    Pos2::new(tab_rect.right() - 6.0, tab_rect.center().y),
+                    Align2::RIGHT_CENTER,
+                    "\u{25E7}",
+                    design::mono(8.0),
+                    color32_alpha(theme.colors.muted, 150),
+                );
+            } else if Some(id) == primary {
+                painter.text(
+                    Pos2::new(tab_rect.right() - 6.0, tab_rect.center().y),
+                    Align2::RIGHT_CENTER,
+                    "\u{25E8}",
+                    design::mono(8.0),
+                    color32_alpha(theme.colors.muted, 150),
+                );
+            }
+        }
+    }
+
+    // Add button after the last tab.
+    let add_rect = Rect::from_min_size(
+        Pos2::new(rect.left() + total - offset, rect.top()),
+        Vec2::new(34.0, rect.height()),
+    );
+    let add_response = ui.interact(add_rect, ui.id().with("tab-add"), Sense::click());
+    painter.text(
+        add_rect.center(),
+        Align2::CENTER_CENTER,
+        "+",
+        design::mono(design::TAB_ADD_FONT),
+        if add_response.hovered() { text } else { muted },
+    );
+    if add_response.clicked() {
+        action = Some(TabAction::NewFile);
+    }
+    add_response.on_hover_text("New file");
+
+    if app.is_split() {
+        let close_rect = Rect::from_min_size(
+            Pos2::new(rect.right() - 26.0, rect.top()),
+            Vec2::new(26.0, rect.height()),
+        );
+        let response = ui.interact(close_rect, ui.id().with("tab-close-split"), Sense::click());
+        painter.text(
+            close_rect.center(),
+            Align2::CENTER_CENTER,
+            "\u{25EB}",
+            design::mono(13.0),
+            if response.hovered() { text } else { muted },
+        );
+        if response.clicked() {
             action = Some(TabAction::CloseSplit);
         }
-    });
+        response.on_hover_text("Close split");
+    }
 
     action
 }

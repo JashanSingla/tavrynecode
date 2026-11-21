@@ -3,23 +3,11 @@
 use std::path::Path;
 use std::process::Command;
 
-use tavryne_filesystem::GitStatus;
-use tavryne_theme::{Color, Theme};
+use tavryne_theme::Color;
 
 /// Convert a theme colour to an egui colour.
 pub fn color32(color: Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)
-}
-
-/// Colour for a git status letter.
-pub fn git_status_color(status: GitStatus, theme: &Theme) -> egui::Color32 {
-    let color = match status {
-        GitStatus::Added | GitStatus::Untracked => theme.colors.success,
-        GitStatus::Deleted | GitStatus::Conflicted => theme.colors.error,
-        GitStatus::Modified => theme.colors.warning,
-        GitStatus::Renamed => theme.colors.info,
-    };
-    color32(color)
 }
 
 /// A translucent version of a theme colour.
@@ -36,60 +24,6 @@ pub fn shade(color: egui::Color32, factor: f32) -> egui::Color32 {
         scale(color.b()),
         color.a(),
     )
-}
-
-/// A short icon for a file or directory in the explorer.
-pub fn entry_icon(name: &str, is_dir: bool) -> &'static str {
-    if is_dir {
-        return "\u{25B8}";
-    }
-    let extension = Path::new(name)
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    match extension.as_str() {
-        "rs" => "R",
-        "py" => "Py",
-        "js" | "mjs" | "cjs" => "Js",
-        "ts" | "tsx" => "Ts",
-        "jsx" => "Jx",
-        "c" | "h" => "C",
-        "cc" | "cpp" | "cxx" | "hpp" => "C+",
-        "java" => "Jv",
-        "html" | "htm" => "<>",
-        "css" | "scss" => "#",
-        "json" => "{}",
-        "toml" => "Tm",
-        "yaml" | "yml" => "Y",
-        "md" | "markdown" => "M",
-        "sh" | "bash" | "zsh" => "$",
-        "sql" => "Db",
-        "r" => "R",
-        _ => "\u{00B7}",
-    }
-}
-
-/// A colour used for the little file-type badge.
-pub fn entry_icon_color(name: &str, is_dir: bool, theme: &tavryne_theme::Theme) -> egui::Color32 {
-    if is_dir {
-        return color32(theme.colors.accent);
-    }
-    let extension = Path::new(name)
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let color = match extension.as_str() {
-        "rs" | "toml" => theme.syntax.number,
-        "py" | "js" | "mjs" | "cjs" | "ts" | "tsx" | "jsx" => theme.syntax.keyword,
-        "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" | "java" => theme.syntax.type_,
-        "html" | "htm" | "css" | "scss" => theme.syntax.tag,
-        "json" | "yaml" | "yml" => theme.syntax.string,
-        "md" | "markdown" => theme.syntax.function,
-        _ => theme.colors.muted,
-    };
-    color32(color)
 }
 
 /// Format a path relative to a root, falling back to the file name.

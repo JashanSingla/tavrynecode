@@ -144,10 +144,10 @@ impl Default for EditorSettings {
             insert_final_newline: true,
             word_wrap: false,
             line_numbers: true,
-            highlight_current_line: true,
+            highlight_current_line: false,
             bracket_matching: true,
             cursor_blink: true,
-            font_size: 14.0,
+            font_size: 11.5,
             font_family: "monospace".to_string(),
             max_width: 100,
             line_ending: LineEndingSetting::Auto,
@@ -159,7 +159,7 @@ impl EditorSettings {
     fn normalize(&mut self) {
         self.tab_size = self.tab_size.clamp(1, 16);
         self.max_width = self.max_width.clamp(20, 500);
-        self.font_size = finite(self.font_size, 14.0).clamp(6.0, 72.0);
+        self.font_size = finite(self.font_size, 11.5).clamp(6.0, 72.0);
         self.font_family = non_empty(&self.font_family, "monospace");
     }
 
@@ -219,7 +219,7 @@ pub struct AppearanceSettings {
 impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
-            theme: "midnight".to_string(),
+            theme: "obsidian".to_string(),
             ui_scale: 1.0,
             show_status_bar: true,
             show_sidebar: true,
@@ -229,7 +229,7 @@ impl Default for AppearanceSettings {
 
 impl AppearanceSettings {
     fn normalize(&mut self) {
-        self.theme = non_empty(&self.theme, "midnight");
+        self.theme = non_empty(&self.theme, "obsidian");
         self.ui_scale = finite(self.ui_scale, 1.0).clamp(0.5, 3.0);
     }
 }
@@ -349,7 +349,7 @@ impl Default for TerminalSettings {
             shell: None,
             args: Vec::new(),
             environment: BTreeMap::new(),
-            font_size: 13.0,
+            font_size: 10.0,
             scrollback: 10_000,
             cursor_blink: true,
         }
@@ -358,7 +358,7 @@ impl Default for TerminalSettings {
 
 impl TerminalSettings {
     fn normalize(&mut self) {
-        self.font_size = finite(self.font_size, 13.0).clamp(6.0, 72.0);
+        self.font_size = finite(self.font_size, 10.0).clamp(6.0, 72.0);
         self.scrollback = self.scrollback.clamp(100, 1_000_000);
         self.shell = self
             .shell
@@ -615,7 +615,7 @@ mod tests {
         assert!(!settings.editor.format_on_save);
         assert!(!settings.editor.word_wrap);
         assert!(settings.editor.line_numbers);
-        assert_eq!(settings.appearance.theme, "midnight");
+        assert_eq!(settings.appearance.theme, "obsidian");
         assert!(settings.tools.coderun.enabled);
         assert!(settings.files.auto_save);
         assert_eq!(settings.tools.coderun.executable, "coderun");
@@ -744,9 +744,9 @@ recent_limit = 0
 
         assert_eq!(settings.editor.tab_size, 1);
         assert_eq!(settings.editor.max_width, 20);
-        assert_eq!(settings.editor.font_size, 14.0);
+        assert_eq!(settings.editor.font_size, 11.5);
         assert_eq!(settings.editor.font_family, "monospace");
-        assert_eq!(settings.appearance.theme, "midnight");
+        assert_eq!(settings.appearance.theme, "obsidian");
         assert_eq!(settings.appearance.ui_scale, 3.0);
         assert_eq!(settings.files.auto_save_delay_ms, 100);
         assert_eq!(settings.files.excludes, vec!["target".to_string()]);

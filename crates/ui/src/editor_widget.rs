@@ -10,8 +10,7 @@ use std::time::Duration;
 
 use egui::text::LayoutJob;
 use egui::{
-    Align, Align2, Color32, CursorIcon, FontFamily, FontId, Galley, Pos2, Rect, Sense, Stroke,
-    TextFormat, Ui, Vec2,
+    Align, Align2, Color32, CursorIcon, FontId, Galley, Pos2, Rect, Sense, TextFormat, Ui, Vec2,
 };
 use tavryne_app::Tab;
 use tavryne_config::EditorSettings as EditorOptions;
@@ -19,6 +18,7 @@ use tavryne_editor::{FindMatch, visual_column};
 use tavryne_syntax::{TokenKind, TokenSpan};
 use tavryne_theme::Theme;
 
+use crate::design;
 use crate::style;
 use crate::util::{color32, color32_alpha};
 
@@ -104,23 +104,23 @@ pub fn show(
 
     let font = style::editor_font(options.font_size.max(6.0));
     let row_height = ui.fonts(|fonts| fonts.row_height(&font));
-    let line_height = (row_height * 1.45).max(row_height + 2.0);
+    let line_height =
+        (options.font_size * (design::CODE_LINE_HEIGHT / design::CODE_FONT)).max(row_height);
     let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
     let tab_size = options.tab_size.max(1);
 
-    let padding = 8.0;
+    let padding = design::CODE_PADDING_BLOCK;
     let line_count = tab.line_count().max(1);
-    let digits = line_count.to_string().len().max(2);
     let gutter = if options.line_numbers {
-        digits as f32 * char_width + 18.0
+        design::GUTTER_WIDTH
     } else {
         0.0
     };
-    let scrollbar = 10.0;
-    let text_left = rect.left() + gutter + padding;
-    let text_right = rect.right() - scrollbar - padding;
+    let scrollbar = 8.0;
+    let text_left = rect.left() + gutter;
+    let text_right = rect.right() - scrollbar;
     let text_width = (text_right - text_left).max(40.0);
-    let text_bottom = rect.bottom() - padding - if options.word_wrap { 0.0 } else { scrollbar };
+    let text_bottom = rect.bottom() - padding;
 
     let visible_lines =
         (((text_bottom - (rect.top() + padding)) / line_height).floor() as usize).max(1);
@@ -242,25 +242,10 @@ pub fn show(
     let colors = &theme.colors;
     painter.rect_filled(rect, 0.0, color32(colors.editor));
 
-    if gutter > 0.0 {
-        let gutter_rect = Rect::from_min_max(
-            rect.left_top(),
-            Pos2::new(rect.left() + gutter, rect.bottom()),
-        );
-        painter.rect_filled(gutter_rect, 0.0, color32(colors.sidebar));
-        painter.line_segment(
-            [
-                Pos2::new(rect.left() + gutter, rect.top()),
-                Pos2::new(rect.left() + gutter, rect.bottom()),
-            ],
-            Stroke::new(1.0_f32, color32(colors.border)),
-        );
-    }
-
     let selection_color = if focused {
-        color32_alpha(colors.selection, 150)
+        color32(colors.selection)
     } else {
-        color32_alpha(colors.selection_inactive, 110)
+        color32(colors.selection_inactive)
     };
     let find_color = color32_alpha(colors.warning, 55);
     let current_find_color = color32_alpha(colors.warning, 120);
@@ -400,23 +385,19 @@ pub fn show(
 
     // Line numbers.
     if options.line_numbers {
-        let number_font = FontId::new((options.font_size - 1.0).max(6.0), FontFamily::Monospace);
-        let active_line = tab
-            .editor()
-            .document()
-            .char_to_line(tab.editor().primary_cursor().position());
+        let number_font = design::mono(design::GUTTER_FONT);
+        let number_height = ui.fonts(|fonts| fonts.row_height(&number_font));
         for line in &rendered {
-            let color = if line.line == active_line {
-                color32(colors.active_line_number)
-            } else {
-                color32(colors.muted)
-            };
+            let y = line.top + (line.height - number_height).max(0.0) * 0.5;
             painter.text(
-                Pos2::new(rect.left() + gutter - 8.0, line.top),
+                Pos2::new(
+                    rect.left() + design::GUTTER_WIDTH - design::GUTTER_PADDING_RIGHT,
+                    y,
+                ),
                 Align2::RIGHT_TOP,
                 (line.line + 1).to_string(),
                 number_font.clone(),
-                color,
+                color32(theme.syntax.comment),
             );
         }
     }
@@ -473,7 +454,7 @@ pub fn show(
 
     // Scrollbars.
     if interactive {
-        vertical_scrollbar(ui, tab, rect, scrollbar, padding);
+        vertical_scrollbar(ui, tab, rect, scrollbar, padding, theme);
         if !options.word_wrap {
             let max_width = rendered
                 .iter()
@@ -484,18 +465,17 @@ pub fn show(
                     Pos2::new(rect.left() + padding, rect.bottom() - scrollbar),
                     Pos2::new(rect.right() - scrollbar, rect.bottom() - 2.0),
                 );
-                horizontal_scrollbar(ui, state, track, text_width, max_width, tab.id().get());
+                horizontal_scrollbar(
+                    ui,
+                    state,
+                    track,
+                    text_width,
+                    max_width,
+                    tab.id().get(),
+                    theme,
+                );
             }
         }
-    }
-
-    if focused {
-        painter.rect_stroke(
-            rect.shrink(0.5),
-            0.0,
-            Stroke::new(1.0_f32, color32(colors.accent)),
-            egui::StrokeKind::Inside,
-        );
     }
 
     result
@@ -635,6 +615,7 @@ fn format_for(kind: TokenKind, theme: &Theme, font: &FontId, line_height: f32) -
         font_id: font.clone(),
         color: color32(kind.color(theme)),
         line_height: Some(line_height),
+        valign: Align::Center,
         ..Default::default()
     }
 }
@@ -678,7 +659,14 @@ impl LineBuilder {
     }
 }
 
-fn vertical_scrollbar(ui: &mut Ui, tab: &mut Tab, rect: Rect, width: f32, padding: f32) {
+fn vertical_scrollbar(
+    ui: &mut Ui,
+    tab: &mut Tab,
+    rect: Rect,
+    width: f32,
+    padding: f32,
+    theme: &Theme,
+) {
     let line_count = tab.line_count().max(1);
     let visible = tab.editor().viewport().visible_lines().max(1);
     if line_count <= visible {
@@ -707,9 +695,9 @@ fn vertical_scrollbar(ui: &mut Ui, tab: &mut Tab, rect: Rect, width: f32, paddin
         Sense::click_and_drag(),
     );
     let color = if response.hovered() || response.dragged() {
-        ui.visuals().widgets.hovered.bg_fill
+        color32(theme.colors.scrollbar_hover)
     } else {
-        ui.visuals().widgets.inactive.bg_fill
+        color32(theme.colors.scrollbar)
     };
     ui.painter().rect_filled(track, 4.0, Color32::TRANSPARENT);
     ui.painter().rect_filled(thumb, 4.0, color);
@@ -731,6 +719,7 @@ fn horizontal_scrollbar(
     text_width: f32,
     max_width: f32,
     tab_id: u64,
+    theme: &Theme,
 ) {
     let max_scroll = (max_width - text_width + 16.0).max(1.0);
     let thumb_width = (track.width() * text_width / max_width)
@@ -750,9 +739,9 @@ fn horizontal_scrollbar(
         Sense::click_and_drag(),
     );
     let color = if response.hovered() || response.dragged() {
-        ui.visuals().widgets.hovered.bg_fill
+        color32(theme.colors.scrollbar_hover)
     } else {
-        ui.visuals().widgets.inactive.bg_fill
+        color32(theme.colors.scrollbar)
     };
     ui.painter().rect_filled(thumb, 4.0, color);
     if response.dragged() || response.clicked() {

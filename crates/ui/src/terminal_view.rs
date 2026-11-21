@@ -14,6 +14,7 @@ use tavryne_terminal::{
 };
 use tavryne_theme::Theme;
 
+use crate::design;
 use crate::style;
 use crate::util::{color32, color32_alpha, shade};
 
@@ -54,7 +55,7 @@ pub fn show(
     theme: &Theme,
     font_size: f32,
     state: &mut TerminalUiState,
-    focused: bool,
+    _focused: bool,
     interactive: bool,
 ) -> TerminalResponse {
     let mut result = TerminalResponse::default();
@@ -69,10 +70,15 @@ pub fn show(
 
     let font = style::editor_font(font_size.max(6.0));
     let cell_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
-    let cell_height = ui.fonts(|fonts| fonts.row_height(&font)).max(1.0);
-    let padding = 6.0;
-    let columns = (((body.width() - padding * 2.0) / cell_width).floor() as usize).max(2);
-    let rows = (((body.height() - padding * 2.0) / cell_height).floor() as usize).max(2);
+    // The reference sets line-height 1.7 on the 10px terminal face.
+    let cell_height = (font_size.max(6.0) * 1.7).max(1.0);
+    // Padding: 8px top, 12px sides, 10px bottom.
+    let padding_x = 12.0;
+    let padding_top = 8.0;
+    let padding_bottom = 10.0;
+    let columns = (((body.width() - padding_x * 2.0) / cell_width).floor() as usize).max(2);
+    let rows =
+        (((body.height() - padding_top - padding_bottom) / cell_height).floor() as usize).max(2);
 
     if interactive && app.active_terminal_id().is_some() {
         let wanted =
@@ -105,7 +111,7 @@ pub fn show(
         return result;
     };
 
-    let origin = Pos2::new(body.left() + padding, body.top() + padding);
+    let origin = Pos2::new(body.left() + padding_x, body.top() + padding_top);
     let cell_rect = |row: usize, column: usize| -> Rect {
         Rect::from_min_size(
             Pos2::new(
@@ -160,7 +166,7 @@ pub fn show(
     // Selection above cell backgrounds but below text.
     if let Some(selection) = state.selection {
         let ((start_row, start_col), (end_row, end_col)) = selection.normalized();
-        let selection_color = color32_alpha(theme.colors.terminal_selection, 140);
+        let selection_color = color32(theme.colors.terminal_selection);
         for row in start_row..=end_row.min(snapshot.rows.saturating_sub(1)) {
             let first = if row == start_row { start_col } else { 0 };
             let last = if row == end_row {
@@ -195,15 +201,16 @@ pub fn show(
                 return;
             }
             let x = origin.x + run_start as f32 * cell_width;
-            let y = origin.y + row as f32 * cell_height;
+            let top = origin.y + row as f32 * cell_height;
             let galley = painter.layout_no_wrap(run.clone(), font.clone(), run_color);
+            let y = top + (cell_height - galley.size().y).max(0.0) * 0.5;
             let rect = Rect::from_min_size(Pos2::new(x, y), galley.size());
             painter.galley(rect.min, galley, run_color);
             if underline {
                 painter.line_segment(
                     [
-                        Pos2::new(x, y + cell_height - 2.0),
-                        Pos2::new(x + rect.width(), y + cell_height - 2.0),
+                        Pos2::new(x, top + cell_height - 2.0),
+                        Pos2::new(x + rect.width(), top + cell_height - 2.0),
                     ],
                     Stroke::new(1.0_f32, run_color),
                 );
@@ -211,8 +218,8 @@ pub fn show(
             if strike {
                 painter.line_segment(
                     [
-                        Pos2::new(x, y + cell_height * 0.5),
-                        Pos2::new(x + rect.width(), y + cell_height * 0.5),
+                        Pos2::new(x, top + cell_height * 0.5),
+                        Pos2::new(x + rect.width(), top + cell_height * 0.5),
                     ],
                     Stroke::new(1.0_f32, run_color),
                 );
@@ -242,8 +249,8 @@ pub fn show(
                 let y = origin.y + row as f32 * cell_height;
                 if !cell.style.hidden {
                     ui.painter().text(
-                        Pos2::new(x, y),
-                        Align2::LEFT_TOP,
+                        Pos2::new(x, y + cell_height * 0.5),
+                        Align2::LEFT_CENTER,
                         &cell.text,
                         font.clone(),
                         color,
@@ -383,93 +390,146 @@ pub fn show(
         }
     }
 
-    if focused {
-        ui.painter().rect_stroke(
-            body.shrink(0.5),
-            0.0,
-            Stroke::new(1.0_f32, color32(theme.colors.accent)),
-            egui::StrokeKind::Inside,
-        );
-    }
-
     result
 }
 
 fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut TerminalResponse) {
     let tabs = app.terminal_tabs();
     let active = app.active_terminal_id();
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(width, design::TERMINAL_HEAD_HEIGHT),
+        Sense::hover(),
+    );
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 0.0, color32(theme.colors.panel));
+    design::panel_line(
+        &painter,
+        rect,
+        design::Edge::Bottom,
+        color32(theme.colors.border),
+    );
+
+    let muted = color32(theme.colors.muted);
+    let foreground = color32(theme.colors.foreground);
+    let accent = color32(theme.colors.accent);
+    let font = design::mono(9.0);
+    let mut x = rect.left() + 12.0;
     let mut select = None;
     let mut close = None;
     let mut new_tab = false;
     let mut next = false;
     let mut previous = false;
 
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        for (id, title) in &tabs {
-            let selected = Some(*id) == active;
-            let label = crate::util::truncate_middle(title, 28);
-            let fill = if selected {
-                color32_alpha(theme.colors.accent, 45)
-            } else {
-                color32(theme.colors.panel)
-            };
-            let stroke = if selected {
-                Stroke::new(1.0_f32, color32(theme.colors.accent))
-            } else {
-                Stroke::new(1.0_f32, color32(theme.colors.border))
-            };
-            let button = egui::Button::new(egui::RichText::new(label).size(12.0))
-                .fill(fill)
-                .stroke(stroke)
-                .corner_radius(4.0);
-            if ui.add(button).clicked() {
-                select = Some(*id);
-            }
-            if ui
-                .add(
-                    egui::Button::new(egui::RichText::new("\u{00D7}").size(12.0))
-                        .frame(false)
-                        .fill(Color32::TRANSPARENT),
-                )
-                .on_hover_text("Close terminal")
-                .clicked()
-            {
+    for (id, title) in &tabs {
+        let selected = Some(*id) == active;
+        let label = crate::util::truncate_middle(title, 18);
+        let text_w = design::text_width(&painter, &font, &label);
+        let tab_width = text_w + if selected { 28.0 } else { 16.0 };
+        let tab_rect = Rect::from_min_size(
+            Pos2::new(x - 4.0, rect.top()),
+            Vec2::new(tab_width, rect.height()),
+        );
+        let response = ui.interact(
+            tab_rect,
+            ui.id().with(("terminal-tab", *id)),
+            Sense::click(),
+        );
+        painter.text(
+            Pos2::new(x, rect.center().y),
+            Align2::LEFT_CENTER,
+            &label,
+            font.clone(),
+            if selected { foreground } else { muted },
+        );
+        if selected {
+            painter.hline(
+                x..=(x + text_w),
+                rect.bottom() - 0.5,
+                Stroke::new(1.0_f32, accent),
+            );
+            let close_rect = Rect::from_center_size(
+                Pos2::new(x + text_w + 8.0, rect.center().y),
+                Vec2::new(12.0, 18.0),
+            );
+            let close_response = ui.interact(
+                close_rect,
+                ui.id().with(("terminal-close", *id)),
+                Sense::click(),
+            );
+            painter.text(
+                close_rect.center(),
+                Align2::CENTER_CENTER,
+                "\u{00D7}",
+                design::mono(9.5),
+                if close_response.hovered() {
+                    foreground
+                } else {
+                    muted
+                },
+            );
+            if close_response.clicked() {
                 close = Some(*id);
             }
-            ui.add_space(4.0);
         }
-        if ui.button("+").on_hover_text("New terminal").clicked() {
-            new_tab = true;
+        if response.clicked() {
+            select = Some(*id);
         }
-        if tabs.len() > 1 {
-            if ui
-                .button("\u{2039}")
-                .on_hover_text("Previous terminal")
-                .clicked()
-            {
-                previous = true;
+        response.context_menu(|ui| {
+            if ui.button("Close Terminal").clicked() {
+                close = Some(*id);
+                ui.close();
             }
-            if ui
-                .button("\u{203A}")
-                .on_hover_text("Next terminal")
-                .clicked()
-            {
-                next = true;
+            if ui.button("New Terminal").clicked() {
+                new_tab = true;
+                ui.close();
             }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if let Some(snapshot) = app.terminal_snapshot() {
-                if snapshot.display_offset > 0 {
-                    ui.label(
-                        egui::RichText::new(format!("scrollback +{}", snapshot.display_offset))
-                            .small()
-                            .color(color32(theme.colors.muted)),
-                    );
+            if tabs.len() > 1 {
+                if ui.button("Next Terminal").clicked() {
+                    next = true;
+                    ui.close();
+                }
+                if ui.button("Previous Terminal").clicked() {
+                    previous = true;
+                    ui.close();
                 }
             }
         });
-    });
+        x += tab_width + 12.0;
+    }
+
+    let add_rect = Rect::from_min_size(
+        Pos2::new(x - 8.0, rect.top()),
+        Vec2::new(22.0, rect.height()),
+    );
+    let add_response = ui.interact(add_rect, ui.id().with("terminal-add"), Sense::click());
+    painter.text(
+        add_rect.center(),
+        Align2::CENTER_CENTER,
+        "+",
+        design::mono(12.0),
+        if add_response.hovered() {
+            foreground
+        } else {
+            muted
+        },
+    );
+    if add_response.clicked() {
+        new_tab = true;
+    }
+    add_response.on_hover_text("New terminal");
+
+    if let Some(snapshot) = app.terminal_snapshot() {
+        if snapshot.display_offset > 0 {
+            painter.text(
+                Pos2::new(rect.right() - 12.0, rect.center().y),
+                Align2::RIGHT_CENTER,
+                format!("scrollback +{}", snapshot.display_offset),
+                design::mono(8.5),
+                muted,
+            );
+        }
+    }
 
     if let Some(id) = select {
         app.set_active_terminal(id);
