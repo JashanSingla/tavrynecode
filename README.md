@@ -7,8 +7,8 @@ editor engine, the terminal, the theme system, the formatter and the
 configuration layer are all first-party Rust. There is no Electron, no
 Chromium, no JavaScript frontend, and no Node.js or Python runtime requirement.
 
-> **Status:** `0.1.0-alpha.1`. The editor is usable for everyday editing, but
-> interfaces may still change between alpha releases.
+> **Status:** `1.0.0`. The first stable release: native editing, search,
+> formatting, themes, terminal and CodeRun integration.
 
 ## Features
 

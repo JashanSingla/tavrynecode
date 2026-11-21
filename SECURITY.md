@@ -4,11 +4,11 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.1.x` (alpha) | Yes, with best effort |
-| Older snapshots | No |
+| `1.0.x` | Yes |
+| Older releases | No |
 
-Alpha releases receive fixes on a best-effort basis. Once `0.1.0` is stable,
-the latest minor release will receive security fixes.
+The latest 1.0 release receives security fixes. Critical fixes are backported
+to the most recent patch release when practical.
 
 ## Reporting a vulnerability
 

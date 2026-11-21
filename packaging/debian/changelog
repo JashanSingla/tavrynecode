@@ -1,6 +1,6 @@
-tavryne-code (0.1.0) unstable; urgency=medium
+tavryne-code (1.0.0) unstable; urgency=medium
 
-  * Initial alpha release.
+  * First stable release.
   * Rope-backed editor with multiple cursors and undo/redo.
   * Embedded syntax highlighting for 16 languages.
   * Workspace search, native formatters and integrated terminal.
