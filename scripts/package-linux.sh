@@ -62,7 +62,8 @@ if command -v appimagetool >/dev/null 2>&1; then
   appdir="$dist/TavryneCode.AppDir"
   rm -rf "$appdir"
   mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" \
-    "$appdir/usr/share/icons/hicolor/scalable/apps"
+    "$appdir/usr/share/icons/hicolor/scalable/apps" \
+    "$appdir/usr/share/tavryne-code"
   install -Dm755 target/release/tavryne "$appdir/usr/bin/tavryne"
   install -Dm644 packaging/linux/tavryne.desktop \
     "$appdir/tavryne.desktop"
