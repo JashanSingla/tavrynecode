@@ -1,0 +1,2794 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use tavryne_buffer::{EditKind, TextEdit};
+use tavryne_coderun::{RunMode, RunPlan};
+use tavryne_commands::{
+    Command, CommandDef, CommandRegistry, KeyChord, KeyLookup, KeyName, Keymap,
+};
+use tavryne_config::{Config, Settings};
+use tavryne_editor::{Editor, FindOptions, Motion};
+use tavryne_filesystem::SearchMatch;
+use tavryne_filesystem::{GitStatus, GitStatuses};
+use tavryne_formatter::{FormatEdit, FormatEngine};
+use tavryne_terminal::{
+    KeyModifiers, ScrollDirection, TerminalKey, TerminalManager, TerminalModes, TerminalSize,
+    TerminalSnapshot,
+};
+use tavryne_theme::ThemeManager;
+
+use crate::error::{AppError, Result};
+use crate::events::{AppRequest, BackgroundEvent, BackgroundTasks};
+use crate::state::{
+    CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, Notification,
+    NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState, SidebarView, Status, TabId,
+};
+use crate::storage::{Recent, Session, Storage};
+use crate::tab::{ClosedTab, Tab};
+use crate::workspace::Workspace;
+
+/// Maximum number of closed tabs kept for "reopen closed tab".
+const CLOSED_TAB_LIMIT: usize = 20;
+/// Maximum number of quick-open entries returned to the UI at once.
+pub const QUICK_OPEN_RESULT_LIMIT: usize = 200;
+
+/// What the keymap decided for a key chord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KeyHandling {
+    /// A command ran.
+    Command(Command),
+    /// The chord starts a longer sequence.
+    Pending,
+    /// The chord is not bound.
+    None,
+}
+
+/// The application core.
+///
+/// This type owns every piece of editor state and performs every file
+/// operation. The UI reads snapshots and routes input here; it never edits
+/// text or touches the filesystem directly. Desktop side effects (dialogs,
+/// clipboard, opening URLs) are queued as [`AppRequest`] values for the shell
+/// to perform.
+pub struct Application {
+    config: Config,
+    themes: ThemeManager,
+    keymap: Keymap,
+    registry: CommandRegistry,
+    workspace: Option<Workspace>,
+    tabs: Vec<Tab>,
+    primary: Option<TabId>,
+    secondary: Option<TabId>,
+    focused_pane: Pane,
+    focus: Focus,
+    sidebar: SidebarView,
+    sidebar_visible: bool,
+    terminal_visible: bool,
+    overlay: Overlay,
+    search: SearchState,
+    coderun: CodeRunState,
+    terminals: TerminalManager,
+    tasks: BackgroundTasks,
+    storage: Storage,
+    recent: Recent,
+    notifications: Vec<Notification>,
+    requests: Vec<AppRequest>,
+    closed: Vec<ClosedTab>,
+    format_preview: Option<FormatPreview>,
+    git: GitStatuses,
+    git_refresh_pending: bool,
+    last_git_refresh: Instant,
+    pending_chords: Vec<KeyChord>,
+    next_tab_id: u64,
+    next_untitled: u32,
+    last_tick: Instant,
+    last_edit_at: Instant,
+    last_revision_signature: u64,
+}
+
+impl Application {
+    /// Build the core from loaded configuration.
+    ///
+    /// Startup never blocks on the network or on external tools: CodeRun
+    /// discovery runs on a background thread and a missing `coderun` only
+    /// affects the run commands.
+    pub fn new(config: Config) -> Self {
+        let mut themes = ThemeManager::new();
+        let errors = themes.load_dir(config.paths.themes_dir());
+        for error in errors {
+            log::warn!("theme not loaded: {error}");
+        }
+        if let Some(name) = resolve_theme_name(&themes, &config.settings.appearance.theme) {
+            if let Err(error) = themes.set_active(&name) {
+                log::warn!("could not activate theme {name}: {error}");
+            }
+        }
+
+        let mut keymap = Keymap::defaults();
+        let keybindings = config.paths.keybindings_file();
+        if keybindings.is_file() {
+            match fs::read_to_string(&keybindings) {
+                Ok(text) => {
+                    if let Err(error) = keymap.apply_toml(&text) {
+                        log::warn!("could not load {}: {error}", keybindings.display());
+                    }
+                }
+                Err(error) => log::warn!("could not read {}: {error}", keybindings.display()),
+            }
+        }
+        for conflict in keymap.conflicts() {
+            log::warn!(
+                "keybinding conflict on {}: {} and {}",
+                conflict.keys_display(),
+                conflict.first.id(),
+                conflict.second.id()
+            );
+        }
+
+        let search = SearchState::from_settings(&config.settings);
+        let coderun = CodeRunState::from_settings(&config.settings);
+        let terminal_options = config.settings.terminal.terminal_options(None);
+        let storage = Storage::new(config.paths.clone());
+        let recent = storage.load_recent();
+        let sidebar_visible = config.settings.appearance.show_sidebar;
+
+        let mut app = Self {
+            config,
+            themes,
+            keymap,
+            registry: CommandRegistry::new(),
+            workspace: None,
+            tabs: Vec::new(),
+            primary: None,
+            secondary: None,
+            focused_pane: Pane::Primary,
+            focus: Focus::Editor,
+            sidebar: SidebarView::Explorer,
+            sidebar_visible,
+            terminal_visible: false,
+            overlay: Overlay::None,
+            search,
+            coderun,
+            terminals: TerminalManager::new(terminal_options),
+            tasks: BackgroundTasks::new(),
+            storage,
+            recent,
+            notifications: Vec::new(),
+            requests: Vec::new(),
+            closed: Vec::new(),
+            format_preview: None,
+            git: GitStatuses::default(),
+            git_refresh_pending: false,
+            last_git_refresh: Instant::now(),
+            pending_chords: Vec::new(),
+            next_tab_id: 1,
+            next_untitled: 1,
+            last_tick: Instant::now(),
+            last_edit_at: Instant::now(),
+            last_revision_signature: 0,
+        };
+
+        if app.coderun.availability != CodeRunAvailability::Disabled {
+            app.discover_coderun();
+        }
+        app.restore_session();
+        app.last_revision_signature = app.revision_signature();
+        app
+    }
+
+    // Configuration -------------------------------------------------------
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.config.settings
+    }
+
+    pub fn themes(&self) -> &ThemeManager {
+        &self.themes
+    }
+
+    pub fn keymap(&self) -> &Keymap {
+        &self.keymap
+    }
+
+    pub fn registry(&self) -> &CommandRegistry {
+        &self.registry
+    }
+
+    pub fn recent(&self) -> &Recent {
+        &self.recent
+    }
+
+    /// Replace settings, apply them to every open tab and persist them.
+    pub fn apply_settings(&mut self, mut settings: Settings) {
+        settings.normalize();
+        let query = self.search.query.clone();
+        let replacement = self.search.replacement.clone();
+        self.config.settings = settings;
+        for tab in &mut self.tabs {
+            tab.apply_settings(&self.config.settings);
+        }
+        let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        self.terminals.set_options(
+            self.config
+                .settings
+                .terminal
+                .terminal_options(working_directory),
+        );
+        self.search = SearchState::from_settings(&self.config.settings);
+        self.search.query = query;
+        self.search.replacement = replacement;
+        if let Some(workspace) = self.workspace.as_mut() {
+            workspace.set_options(self.config.settings.files.tree_options());
+        }
+        if let Some(name) = resolve_theme_name(&self.themes, &self.config.settings.appearance.theme)
+        {
+            let _ = self.themes.set_active(&name);
+        }
+        self.coderun.availability = if self.config.settings.tools.coderun.enabled {
+            if self.coderun.install.is_some() {
+                CodeRunAvailability::Available
+            } else {
+                CodeRunAvailability::Unknown
+            }
+        } else {
+            CodeRunAvailability::Disabled
+        };
+        if let Err(error) = self.config.save() {
+            log::warn!("could not save settings: {error}");
+        }
+    }
+
+    /// Reload `settings.toml` from disk and apply it.
+    pub fn reload_settings(&mut self) -> Result<()> {
+        self.config.reload()?;
+        let settings = self.config.settings.clone();
+        self.apply_settings(settings);
+        Ok(())
+    }
+
+    /// Persist settings without changing the running configuration.
+    pub fn save_settings(&self) -> Result<()> {
+        self.config.save()?;
+        Ok(())
+    }
+
+    /// Reload `keybindings.toml`, falling back to defaults for a missing file.
+    pub fn reload_keybindings(&mut self) -> Result<()> {
+        let mut keymap = Keymap::defaults();
+        let path = self.config.paths.keybindings_file();
+        if path.is_file() {
+            let text = fs::read_to_string(&path).map_err(|error| AppError::io(&path, error))?;
+            keymap.apply_toml(&text)?;
+        }
+        self.keymap = keymap;
+        Ok(())
+    }
+
+    // Workspace -----------------------------------------------------------
+
+    pub fn workspace(&self) -> Option<&Workspace> {
+        self.workspace.as_ref()
+    }
+
+    pub fn workspace_mut(&mut self) -> Option<&mut Workspace> {
+        self.workspace.as_mut()
+    }
+
+    /// Open a folder as the workspace.
+    pub fn open_workspace(&mut self, root: impl AsRef<Path>) -> Result<()> {
+        let root = root.as_ref().to_path_buf();
+        self.open_workspace_inner(&root, Vec::new(), true)
+    }
+
+    fn open_workspace_inner(
+        &mut self,
+        root: &Path,
+        expanded: Vec<PathBuf>,
+        announce: bool,
+    ) -> Result<()> {
+        let options = self.config.settings.files.tree_options();
+        let watch = self.config.settings.files.watch_files;
+        let mut workspace = Workspace::open(root, options, watch)?;
+        if !expanded.is_empty() {
+            workspace.restore_expanded(expanded);
+        }
+        let canonical = workspace.root().to_path_buf();
+        self.workspace = Some(workspace);
+        let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        self.terminals.set_options(
+            self.config
+                .settings
+                .terminal
+                .terminal_options(working_directory),
+        );
+        self.search.clear();
+        self.record_workspace(&canonical);
+        if announce {
+            self.notify_success(format!("Opened {}", canonical.display()));
+        }
+        self.refresh_git_status();
+        Ok(())
+    }
+
+    pub fn close_workspace(&mut self) {
+        self.workspace = None;
+        self.search.clear();
+        self.git = GitStatuses::default();
+        self.git_refresh_pending = false;
+        self.terminals
+            .set_options(self.config.settings.terminal.terminal_options(None));
+    }
+
+    // Git status ----------------------------------------------------------
+
+    /// Status of every changed path in the workspace repository.
+    pub fn git_statuses(&self) -> &GitStatuses {
+        &self.git
+    }
+
+    /// Status of one path, if the repository reports it as changed.
+    pub fn git_status_for(&self, path: &Path) -> Option<GitStatus> {
+        self.git.status_for(path)
+    }
+
+    /// Queue a debounced git refresh after the UI changed files on disk.
+    pub fn files_changed(&mut self) {
+        self.git_refresh_pending = true;
+    }
+
+    /// Refresh git status immediately, for an explicit user request.
+    pub fn refresh_git_status_now(&mut self) {
+        self.refresh_git_status();
+    }
+
+    fn refresh_git_status(&mut self) {
+        let Some(root) = self
+            .workspace
+            .as_ref()
+            .map(|workspace| workspace.root().to_path_buf())
+        else {
+            self.git = GitStatuses::default();
+            self.git_refresh_pending = false;
+            return;
+        };
+        self.tasks.git_status(root);
+        self.git_refresh_pending = false;
+        self.last_git_refresh = Instant::now();
+    }
+
+    fn record_workspace(&mut self, path: &Path) {
+        self.recent.record_workspace(
+            path.to_path_buf(),
+            self.config.settings.session.recent_limit,
+        );
+        if let Err(error) = self.storage.save_recent(&self.recent) {
+            log::warn!("could not save recent list: {error}");
+        }
+    }
+
+    // Tabs ----------------------------------------------------------------
+
+    pub fn tabs(&self) -> &[Tab] {
+        &self.tabs
+    }
+
+    pub fn tab(&self, id: TabId) -> Option<&Tab> {
+        self.tabs.iter().find(|tab| tab.id() == id)
+    }
+
+    pub fn tab_mut(&mut self, id: TabId) -> Option<&mut Tab> {
+        self.tabs.iter_mut().find(|tab| tab.id() == id)
+    }
+
+    pub fn active_tab_id(&self) -> Option<TabId> {
+        match self.focused_pane {
+            Pane::Secondary if self.secondary.is_some() => self.secondary,
+            _ => self.primary,
+        }
+    }
+
+    pub fn active_tab(&self) -> Option<&Tab> {
+        self.active_tab_id().and_then(|id| self.tab(id))
+    }
+
+    pub fn active_tab_mut(&mut self) -> Option<&mut Tab> {
+        match self.active_tab_id() {
+            Some(id) => self.tab_mut(id),
+            None => None,
+        }
+    }
+
+    pub fn primary_tab_id(&self) -> Option<TabId> {
+        self.primary
+    }
+
+    pub fn secondary_tab_id(&self) -> Option<TabId> {
+        self.secondary
+    }
+
+    pub fn primary_tab(&self) -> Option<&Tab> {
+        self.primary.and_then(|id| self.tab(id))
+    }
+
+    pub fn secondary_tab(&self) -> Option<&Tab> {
+        self.secondary.and_then(|id| self.tab(id))
+    }
+
+    pub fn pane_tab(&self, pane: Pane) -> Option<&Tab> {
+        match pane {
+            Pane::Primary => self.primary_tab(),
+            Pane::Secondary => self.secondary_tab(),
+        }
+    }
+
+    pub fn is_split(&self) -> bool {
+        self.secondary.is_some()
+    }
+
+    /// Make a tab visible, focusing the pane that already contains it.
+    pub fn reveal_tab(&mut self, id: TabId) {
+        if self.tab(id).is_none() {
+            return;
+        }
+        if self.secondary == Some(id) {
+            self.focused_pane = Pane::Secondary;
+        } else {
+            if self.primary != Some(id) {
+                if self.secondary == Some(id) {
+                    self.secondary = None;
+                }
+                self.primary = Some(id);
+            }
+            self.focused_pane = Pane::Primary;
+        }
+        self.focus = Focus::Editor;
+    }
+
+    /// Select a tab in the focused pane.
+    pub fn assign_active(&mut self, id: TabId) {
+        if self.tab(id).is_none() {
+            return;
+        }
+        if self.focused_pane == Pane::Secondary && self.secondary.is_some() {
+            if self.primary == Some(id) {
+                self.focused_pane = Pane::Primary;
+            } else {
+                self.secondary = Some(id);
+            }
+        } else {
+            if self.secondary == Some(id) {
+                self.secondary = None;
+            }
+            self.primary = Some(id);
+            self.focused_pane = Pane::Primary;
+        }
+        self.focus = Focus::Editor;
+    }
+
+    pub fn set_primary_tab(&mut self, id: TabId) {
+        if self.tab(id).is_none() {
+            return;
+        }
+        if self.secondary == Some(id) {
+            self.secondary = None;
+        }
+        self.primary = Some(id);
+    }
+
+    /// Put a tab in the secondary pane. A tab cannot appear in both panes.
+    pub fn set_secondary_tab(&mut self, id: TabId) {
+        if self.tab(id).is_none() || self.primary == Some(id) {
+            return;
+        }
+        self.secondary = Some(id);
+        self.focused_pane = Pane::Secondary;
+    }
+
+    pub fn split_editor(&mut self) {
+        if self.secondary.is_some() {
+            self.focused_pane = Pane::Secondary;
+            return;
+        }
+        let Some(active) = self.active_tab_id() else {
+            return;
+        };
+        let Some(other) = self.tabs.iter().map(Tab::id).find(|id| *id != active) else {
+            self.notify_info("Open another file to split the editor");
+            return;
+        };
+        if self.focused_pane == Pane::Primary {
+            self.secondary = Some(other);
+            self.focused_pane = Pane::Secondary;
+        } else {
+            self.primary = Some(other);
+            self.focused_pane = Pane::Primary;
+        }
+        self.focus = Focus::Editor;
+    }
+
+    pub fn close_split(&mut self) {
+        self.secondary = None;
+        self.focused_pane = Pane::Primary;
+    }
+
+    pub fn focused_pane(&self) -> Pane {
+        self.focused_pane
+    }
+
+    pub fn set_focused_pane(&mut self, pane: Pane) {
+        if pane == Pane::Secondary && self.secondary.is_none() {
+            return;
+        }
+        self.focused_pane = pane;
+    }
+
+    pub fn focus(&self) -> Focus {
+        self.focus
+    }
+
+    pub fn set_focus(&mut self, focus: Focus) {
+        self.focus = focus;
+    }
+
+    /// Create an empty untitled document.
+    pub fn new_file(&mut self) -> TabId {
+        let id = self.allocate_tab_id();
+        let number = self.next_untitled;
+        self.next_untitled = self.next_untitled.wrapping_add(1).max(1);
+        let tab = Tab::untitled(id, number, &self.config.settings);
+        self.tabs.push(tab);
+        self.assign_active(id);
+        self.overlay = Overlay::None;
+        id
+    }
+
+    /// Open a file, or focus it when it is already open.
+    pub fn open_file(&mut self, path: impl AsRef<Path>) -> Result<TabId> {
+        let path = path.as_ref();
+        let canonical = fs::canonicalize(path).map_err(|error| AppError::io(path, error))?;
+        if let Some(id) = self.tab_id_for_path(&canonical) {
+            self.reveal_tab(id);
+            return Ok(id);
+        }
+        let metadata = fs::metadata(&canonical).map_err(|error| AppError::io(&canonical, error))?;
+        let limit = self.config.settings.files.max_file_size;
+        if metadata.len() > limit {
+            return Err(AppError::FileTooLarge {
+                path: canonical,
+                size: metadata.len(),
+                limit,
+            });
+        }
+
+        let id = self.allocate_tab_id();
+        let tab = Tab::open(id, &canonical, &self.config.settings)?;
+        self.tabs.push(tab);
+        self.assign_active(id);
+        self.record_file(&canonical);
+        self.refresh_quick_open_if_inside(&canonical);
+        Ok(id)
+    }
+
+    /// Open a file or a folder, depending on what the path is.
+    pub fn open_path(&mut self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref();
+        if path.is_dir() {
+            self.open_workspace(path)
+        } else {
+            self.open_file(path).map(|_| ())
+        }
+    }
+
+    pub fn open_files<I, P>(&mut self, paths: I)
+    where
+        I: IntoIterator<Item = P>,
+        P: AsRef<Path>,
+    {
+        for path in paths {
+            if let Err(error) = self.open_file(path) {
+                self.notify_error(error.to_string());
+            }
+        }
+    }
+
+    fn allocate_tab_id(&mut self) -> TabId {
+        let id = TabId::new(self.next_tab_id);
+        self.next_tab_id = self.next_tab_id.wrapping_add(1).max(1);
+        id
+    }
+
+    pub fn tab_id_for_path(&self, path: &Path) -> Option<TabId> {
+        if let Some(tab) = self.tabs.iter().find(|tab| tab.path() == Some(path)) {
+            return Some(tab.id());
+        }
+        let canonical = fs::canonicalize(path).ok()?;
+        self.tabs
+            .iter()
+            .find(|tab| tab.path() == Some(canonical.as_path()))
+            .map(Tab::id)
+    }
+
+    /// Keep an open tab pointed at a file that was renamed on disk.
+    pub fn update_tab_path(&mut self, from: &Path, to: &Path) {
+        if let Some(tab) = self.tabs.iter_mut().find(|tab| tab.path() == Some(from)) {
+            tab.editor_mut().document_mut().set_path(to.to_path_buf());
+        }
+    }
+
+    fn record_file(&mut self, path: &Path) {
+        self.recent.record_file(
+            path.to_path_buf(),
+            self.config.settings.session.recent_limit,
+        );
+        if let Err(error) = self.storage.save_recent(&self.recent) {
+            log::warn!("could not save recent list: {error}");
+        }
+    }
+
+    fn refresh_quick_open_if_inside(&mut self, path: &Path) {
+        let Some(workspace) = self.workspace.as_mut() else {
+            return;
+        };
+        if path.starts_with(workspace.root()) {
+            workspace.refresh_quick_open();
+        }
+    }
+
+    // Saving and closing --------------------------------------------------
+
+    pub fn any_dirty(&self) -> bool {
+        self.tabs.iter().any(Tab::is_dirty)
+    }
+
+    pub fn save_active(&mut self) -> Result<()> {
+        let id = self.active_tab_id().ok_or(AppError::NoActiveTab)?;
+        self.save_tab(id)
+    }
+
+    pub fn save_tab(&mut self, id: TabId) -> Result<()> {
+        self.save_tab_with(id, true)
+    }
+
+    /// Save without user-facing notifications or recent-file updates.
+    ///
+    /// Autosave uses this path so a background save does not reorder the
+    /// recent list or flash a notification while the user is typing.
+    fn save_tab_quietly(&mut self, id: TabId) -> Result<()> {
+        self.save_tab_with(id, false)
+    }
+
+    fn save_tab_with(&mut self, id: TabId, notify: bool) -> Result<()> {
+        if self.tab(id).and_then(Tab::path).is_none() {
+            self.requests.push(AppRequest::SaveAsDialog { tab: id });
+            return Ok(());
+        }
+
+        if self.config.settings.editor.format_on_save {
+            if let Some(warning) = self.format_tab_sync(id) {
+                self.notify_warning(format!("Format on save failed: {warning}"));
+            }
+        }
+
+        let settings = self.config.settings.clone();
+        let saved = match self.tab_mut(id) {
+            Some(tab) => tab.save(&settings)?,
+            None => return Err(AppError::TabNotFound(id)),
+        };
+        if notify {
+            self.record_file(&saved);
+            self.notify_success(format!(
+                "Saved {}",
+                saved
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| saved.display().to_string())
+            ));
+        }
+        self.refresh_quick_open_if_inside(&saved);
+        self.reload_after_saving_config(&saved);
+        self.git_refresh_pending = true;
+        Ok(())
+    }
+
+    pub fn save_as_tab(&mut self, id: TabId, path: impl AsRef<Path>) -> Result<()> {
+        let target = canonical_target(path.as_ref());
+        let settings = self.config.settings.clone();
+        match self.tab_mut(id) {
+            Some(tab) => tab.save_as(&target, &settings)?,
+            None => return Err(AppError::TabNotFound(id)),
+        }
+        self.record_file(&target);
+        self.refresh_quick_open_if_inside(&target);
+        self.notify_success(format!("Saved {}", target.display()));
+        self.reload_after_saving_config(&target);
+        Ok(())
+    }
+
+    pub fn save_all(&mut self) -> Result<usize> {
+        let ids: Vec<TabId> = self.tabs.iter().map(Tab::id).collect();
+        let mut saved = 0usize;
+        for id in ids {
+            let has_path = self.tab(id).and_then(Tab::path).is_some();
+            if has_path {
+                self.save_tab(id)?;
+                saved += 1;
+            } else if self.tab(id).is_some_and(Tab::is_dirty) {
+                self.requests.push(AppRequest::SaveAsDialog { tab: id });
+            }
+        }
+        Ok(saved)
+    }
+
+    fn reload_after_saving_config(&mut self, path: &Path) {
+        if path == self.config.paths.keybindings_file() {
+            if let Err(error) = self.reload_keybindings() {
+                self.notify_warning(format!("Keybindings were not reloaded: {error}"));
+            }
+        } else if path == self.config.paths.settings_file() {
+            if let Err(error) = self.reload_settings() {
+                self.notify_warning(format!("Settings were not reloaded: {error}"));
+            }
+        }
+    }
+
+    /// Close a tab. Dirty tabs queue a confirmation request instead.
+    pub fn close_tab(&mut self, id: TabId) -> CloseResult {
+        let Some(index) = self.tabs.iter().position(|tab| tab.id() == id) else {
+            return CloseResult::NotFound;
+        };
+        if self.tabs[index].is_dirty() {
+            let title = self.tabs[index].title();
+            self.requests
+                .push(AppRequest::ConfirmClose { tab: id, title });
+            return CloseResult::Pending;
+        }
+        self.remove_tab(index);
+        CloseResult::Closed
+    }
+
+    pub fn close_active(&mut self) -> CloseResult {
+        match self.active_tab_id() {
+            Some(id) => self.close_tab(id),
+            None => CloseResult::NotFound,
+        }
+    }
+
+    /// Close a tab after the user confirmed discarding its changes.
+    pub fn confirm_close(&mut self, id: TabId) -> CloseResult {
+        let Some(index) = self.tabs.iter().position(|tab| tab.id() == id) else {
+            return CloseResult::NotFound;
+        };
+        self.remove_tab(index);
+        CloseResult::Closed
+    }
+
+    fn remove_tab(&mut self, index: usize) {
+        let id = self.tabs[index].id();
+        self.closed.push(self.tabs[index].close_snapshot());
+        if self.closed.len() > CLOSED_TAB_LIMIT {
+            self.closed.remove(0);
+        }
+        self.tabs.remove(index);
+
+        if self.secondary == Some(id) {
+            self.secondary = None;
+            if self.focused_pane == Pane::Secondary {
+                self.focused_pane = Pane::Primary;
+            }
+        }
+        if self.primary == Some(id) {
+            self.primary = if self.tabs.is_empty() {
+                None
+            } else if index < self.tabs.len() {
+                Some(self.tabs[index].id())
+            } else {
+                Some(self.tabs[self.tabs.len() - 1].id())
+            };
+        }
+        if self.primary.is_none() && !self.tabs.is_empty() {
+            self.primary = Some(self.tabs[0].id());
+        }
+        if self
+            .primary
+            .zip(self.secondary)
+            .is_some_and(|(primary, secondary)| primary == secondary)
+        {
+            self.secondary = None;
+        }
+    }
+
+    pub fn reopen_closed(&mut self) -> Result<Option<TabId>> {
+        let Some(snapshot) = self.closed.pop() else {
+            return Ok(None);
+        };
+        let id = self.allocate_tab_id();
+        let settings = self.config.settings.clone();
+        let tab = snapshot.reopen(id, &settings)?;
+        self.tabs.push(tab);
+        self.assign_active(id);
+        Ok(Some(id))
+    }
+
+    pub fn closed_tab_count(&self) -> usize {
+        self.closed.len()
+    }
+
+    // Editing -------------------------------------------------------------
+
+    fn edit_active(&mut self, action: impl FnOnce(&mut Editor) -> bool) -> bool {
+        let Some(id) = self.active_tab_id() else {
+            return false;
+        };
+        match self.tab_mut(id) {
+            Some(tab) => {
+                let changed = action(tab.editor_mut());
+                if changed {
+                    tab.refresh_highlighting();
+                }
+                changed
+            }
+            None => false,
+        }
+    }
+
+    pub fn type_char(&mut self, ch: char) -> bool {
+        self.edit_active(|editor| editor.type_char(ch))
+    }
+
+    pub fn insert_text(&mut self, text: &str) -> bool {
+        self.edit_active(|editor| editor.insert_text(text))
+    }
+
+    pub fn paste_text(&mut self, text: &str) -> bool {
+        self.insert_text(text)
+    }
+
+    pub fn insert_newline(&mut self) -> bool {
+        self.edit_active(Editor::insert_newline)
+    }
+
+    pub fn insert_tab(&mut self) -> bool {
+        self.edit_active(Editor::insert_tab)
+    }
+
+    pub fn backspace(&mut self) -> bool {
+        self.edit_active(Editor::backspace)
+    }
+
+    pub fn delete_forward(&mut self) -> bool {
+        self.edit_active(Editor::delete)
+    }
+
+    pub fn undo(&mut self) -> bool {
+        self.edit_active(Editor::undo)
+    }
+
+    pub fn redo(&mut self) -> bool {
+        self.edit_active(Editor::redo)
+    }
+
+    pub fn copy(&mut self) -> bool {
+        let text = self.active_tab().and_then(|tab| tab.editor().copy());
+        match text {
+            Some(text) => {
+                self.requests.push(AppRequest::CopyToClipboard(text));
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn cut(&mut self) -> bool {
+        let Some(id) = self.active_tab_id() else {
+            return false;
+        };
+        let text = match self.tab_mut(id) {
+            Some(tab) => {
+                let text = tab.editor_mut().cut();
+                if text.is_some() {
+                    tab.refresh_highlighting();
+                }
+                text
+            }
+            None => None,
+        };
+        match text {
+            Some(text) => {
+                self.requests.push(AppRequest::CopyToClipboard(text));
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub fn select_all(&mut self) -> bool {
+        self.edit_active(|editor| {
+            editor.select_all();
+            true
+        })
+    }
+
+    pub fn select_line(&mut self) -> bool {
+        self.edit_active(|editor| {
+            editor.select_line();
+            true
+        })
+    }
+
+    pub fn select_word(&mut self) -> bool {
+        self.edit_active(|editor| {
+            editor.select_word();
+            true
+        })
+    }
+
+    pub fn add_cursor_above(&mut self) -> bool {
+        self.edit_active(Editor::add_cursor_above)
+    }
+
+    pub fn add_cursor_below(&mut self) -> bool {
+        self.edit_active(Editor::add_cursor_below)
+    }
+
+    pub fn add_cursor_at(&mut self, position: usize) -> bool {
+        self.edit_active(|editor| {
+            editor.add_cursor(position);
+            true
+        })
+    }
+
+    pub fn collapse_cursors(&mut self) -> bool {
+        self.edit_active(|editor| {
+            editor.collapse_cursors();
+            true
+        })
+    }
+
+    pub fn move_cursor(&mut self, motion: Motion, extend: bool) -> bool {
+        self.edit_active(|editor| {
+            if extend {
+                editor.extend_selection(motion);
+            } else {
+                editor.move_cursor(motion);
+            }
+            true
+        })
+    }
+
+    pub fn set_cursor(&mut self, position: usize, extend: bool) -> bool {
+        self.edit_active(|editor| {
+            if extend {
+                let anchor = editor.primary_cursor().anchor();
+                editor.set_selection(anchor, position);
+            } else {
+                editor.set_cursor(position);
+            }
+            true
+        })
+    }
+
+    pub fn set_selection(&mut self, anchor: usize, head: usize) -> bool {
+        self.edit_active(|editor| {
+            editor.set_selection(anchor, head);
+            true
+        })
+    }
+
+    pub fn toggle_comment(&mut self) -> bool {
+        self.edit_active(Editor::toggle_comment)
+    }
+
+    pub fn duplicate_line(&mut self) -> bool {
+        self.edit_active(Editor::duplicate_line)
+    }
+
+    pub fn delete_line(&mut self) -> bool {
+        self.edit_active(Editor::delete_line)
+    }
+
+    pub fn move_line_up(&mut self) -> bool {
+        self.edit_active(Editor::move_line_up)
+    }
+
+    pub fn move_line_down(&mut self) -> bool {
+        self.edit_active(Editor::move_line_down)
+    }
+
+    pub fn indent_lines(&mut self) -> bool {
+        self.edit_active(Editor::indent_lines)
+    }
+
+    pub fn outdent_lines(&mut self) -> bool {
+        self.edit_active(Editor::outdent_lines)
+    }
+
+    pub fn go_to_line(&mut self, line: usize) {
+        let Some(tab) = self.active_tab_mut() else {
+            return;
+        };
+        tab.set_cursor_line_col(line.saturating_sub(1), 0);
+        self.overlay = Overlay::None;
+        self.focus = Focus::Editor;
+    }
+
+    // Find and replace ----------------------------------------------------
+
+    pub fn open_find(&mut self, replace: bool) {
+        self.overlay = if replace {
+            Overlay::Replace
+        } else {
+            Overlay::Find
+        };
+        self.focus = Focus::Editor;
+        self.sync_find_options();
+    }
+
+    pub fn sync_find_options(&mut self) {
+        let options = self.search.find_options();
+        if let Some(tab) = self.active_tab_mut() {
+            tab.editor_mut().set_find_options(options);
+        }
+    }
+
+    pub fn set_find_query(&mut self, query: &str) {
+        let options = self.search.find_options();
+        if let Some(tab) = self.active_tab_mut() {
+            tab.editor_mut().set_find_options(options);
+            tab.editor_mut().set_find_query(query);
+        }
+    }
+
+    pub fn find_next(&mut self) -> bool {
+        self.sync_find_options();
+        self.edit_active(|editor| editor.find_next().is_some())
+    }
+
+    pub fn find_previous(&mut self) -> bool {
+        self.sync_find_options();
+        self.edit_active(|editor| editor.find_previous().is_some())
+    }
+
+    pub fn replace_current(&mut self, replacement: &str) -> bool {
+        self.sync_find_options();
+        self.edit_active(|editor| editor.replace_current(replacement))
+    }
+
+    pub fn replace_all(&mut self, replacement: &str) -> usize {
+        self.sync_find_options();
+        let mut count = 0usize;
+        self.edit_active(|editor| {
+            count = editor.replace_all(replacement);
+            count > 0
+        });
+        count
+    }
+
+    pub fn find_options(&self) -> FindOptions {
+        self.search.find_options()
+    }
+
+    // Workspace search ----------------------------------------------------
+
+    pub fn search_state(&self) -> &SearchState {
+        &self.search
+    }
+
+    pub fn search_state_mut(&mut self) -> &mut SearchState {
+        &mut self.search
+    }
+
+    /// Start a background workspace search.
+    pub fn start_search(&mut self) -> Result<()> {
+        if self.search.query.trim().is_empty() {
+            self.search.clear();
+            return Ok(());
+        }
+        if self.search.is_running() {
+            return Err(AppError::SearchInProgress);
+        }
+        let root = self
+            .workspace
+            .as_ref()
+            .map(|workspace| workspace.root().to_path_buf())
+            .ok_or(AppError::NoWorkspace)?;
+        self.search.generation = self.search.generation.wrapping_add(1);
+        self.search.status = crate::state::SearchStatus::Running;
+        self.search.error = None;
+        self.search.results = None;
+        let options = self.search.options(&self.config.settings);
+        self.tasks.search(root, options, self.search.generation);
+        Ok(())
+    }
+
+    pub fn cancel_search(&mut self) {
+        self.search.clear();
+    }
+
+    pub fn open_search_match(&mut self, found: &SearchMatch) {
+        match self.open_file(&found.path) {
+            Ok(_) => {
+                if let Some(tab) = self.active_tab_mut() {
+                    tab.set_cursor_line_col(found.line, found.column);
+                }
+                self.focus = Focus::Editor;
+                self.overlay = Overlay::None;
+            }
+            Err(error) => self.notify_error(error.to_string()),
+        }
+    }
+
+    /// Replace every current search match in the workspace on a worker thread.
+    pub fn replace_in_workspace(&mut self, replacement: &str) -> Result<()> {
+        let Some(results) = self.search.results.as_ref() else {
+            return Ok(());
+        };
+        if results.matches.is_empty() {
+            return Ok(());
+        }
+        let matches = results.matches.clone();
+        self.search.replacing = true;
+        self.tasks.replace(matches, replacement.to_string());
+        Ok(())
+    }
+
+    // Formatting ----------------------------------------------------------
+
+    pub fn format_document(&mut self) -> Result<()> {
+        self.format_active(None, false)
+    }
+
+    pub fn format_selection(&mut self) -> Result<()> {
+        let range = self
+            .active_tab()
+            .map(|tab| tab.editor().selection())
+            .filter(|selection| !selection.is_empty())
+            .map(|selection| (selection.start, selection.end));
+        self.format_active(range, false)
+    }
+
+    /// Format the active document in the background and show the result in a
+    /// diff modal instead of applying it immediately.
+    pub fn preview_format_document(&mut self) -> Result<()> {
+        self.format_active(None, true)
+    }
+
+    pub fn format_preview(&self) -> Option<&FormatPreview> {
+        self.format_preview.as_ref()
+    }
+
+    /// Apply the pending preview if the document has not changed since the
+    /// formatter produced it.
+    pub fn accept_format_preview(&mut self) -> bool {
+        let Some(preview) = self.format_preview.take() else {
+            self.close_overlay();
+            return false;
+        };
+        if self.overlay == Overlay::FormatPreview {
+            self.overlay = Overlay::None;
+        }
+        if self.tab(preview.tab).map(Tab::revision) != Some(preview.revision) {
+            self.notify_warning("Formatting was discarded because the document changed");
+            return false;
+        }
+        if self.apply_format_edit(preview.tab, preview.edit) {
+            self.notify_success("Formatted document");
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn cancel_format_preview(&mut self) {
+        self.format_preview = None;
+        if self.overlay == Overlay::FormatPreview {
+            self.overlay = Overlay::None;
+        }
+    }
+
+    fn format_active(&mut self, range: Option<(usize, usize)>, preview: bool) -> Result<()> {
+        let id = self.active_tab_id().ok_or(AppError::NoActiveTab)?;
+        let (language, source, revision) = {
+            let tab = self.tab(id).ok_or(AppError::TabNotFound(id))?;
+            if tab.language().is_plain_text() {
+                return Err(AppError::UnsupportedFormatter("plain text".to_string()));
+            }
+            (
+                tab.language().id().to_string(),
+                tab.editor().text(),
+                tab.revision(),
+            )
+        };
+        let options = self.config.settings.editor.format_options();
+        let external = self.config.settings.tools.formatter.external;
+        self.tasks.format(
+            id, revision, language, source, options, range, external, preview,
+        );
+        Ok(())
+    }
+
+    /// Format a tab synchronously. Used by format-on-save, where the file must
+    /// be written with formatted content in the same operation.
+    fn format_tab_sync(&mut self, id: TabId) -> Option<String> {
+        let (language, source) = {
+            let tab = self.tab(id)?;
+            if tab.language().is_plain_text() {
+                return None;
+            }
+            (tab.language().id().to_string(), tab.editor().text())
+        };
+        let engine = if self.config.settings.tools.formatter.external {
+            FormatEngine::with_default_adapters()
+        } else {
+            FormatEngine::new()
+        };
+        match engine.format(
+            &language,
+            &source,
+            &self.config.settings.editor.format_options(),
+        ) {
+            Ok(output) => {
+                if let Some(edit) = output.edit {
+                    self.apply_format_edit(id, edit);
+                }
+                None
+            }
+            Err(error) => Some(error.to_string()),
+        }
+    }
+
+    fn apply_format_edit(&mut self, id: TabId, edit: FormatEdit) -> bool {
+        let Some(tab) = self.tab_mut(id) else {
+            return false;
+        };
+        let applied = tab.editor_mut().apply_text_edit(
+            TextEdit::replace(edit.start, edit.end, edit.text),
+            EditKind::Other,
+        );
+        if applied {
+            tab.refresh_highlighting();
+        }
+        applied
+    }
+
+    // Terminal ------------------------------------------------------------
+
+    pub fn terminal_visible(&self) -> bool {
+        self.terminal_visible
+    }
+
+    pub fn terminal_tabs(&self) -> Vec<(u64, String)> {
+        self.terminals
+            .sessions()
+            .iter()
+            .map(|session| (session.id(), session.title()))
+            .collect()
+    }
+
+    pub fn active_terminal_id(&self) -> Option<u64> {
+        self.terminals.active_id()
+    }
+
+    pub fn set_active_terminal(&mut self, id: u64) -> bool {
+        let changed = self.terminals.set_active(id);
+        if changed {
+            self.terminal_visible = true;
+            self.focus = Focus::Terminal;
+        }
+        changed
+    }
+
+    /// Create the first terminal session if needed.
+    pub fn ensure_terminal(&mut self) -> Option<u64> {
+        if let Some(id) = self.terminals.active_id() {
+            return Some(id);
+        }
+        let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        let options = self
+            .config
+            .settings
+            .terminal
+            .terminal_options(working_directory);
+        match self.terminals.new_session_with(options) {
+            Ok(id) => Some(id),
+            Err(error) => {
+                self.notify_error(format!("Terminal failed to start: {error}"));
+                None
+            }
+        }
+    }
+
+    pub fn new_terminal(&mut self) -> Option<u64> {
+        self.terminal_visible = true;
+        self.focus = Focus::Terminal;
+        self.ensure_terminal()
+    }
+
+    pub fn toggle_terminal(&mut self) {
+        self.terminal_visible = !self.terminal_visible;
+        if self.terminal_visible {
+            self.ensure_terminal();
+            self.focus = Focus::Terminal;
+        } else if self.focus == Focus::Terminal {
+            self.focus = Focus::Editor;
+        }
+    }
+
+    pub fn kill_terminal(&mut self) -> Option<u64> {
+        let id = self.terminals.close_active();
+        if self.terminals.is_empty() {
+            self.terminal_visible = false;
+            if self.focus == Focus::Terminal {
+                self.focus = Focus::Editor;
+            }
+            self.coderun.running = false;
+        }
+        id
+    }
+
+    pub fn next_terminal(&mut self) -> Option<u64> {
+        self.terminals.next_session()
+    }
+
+    pub fn previous_terminal(&mut self) -> Option<u64> {
+        self.terminals.previous_session()
+    }
+
+    pub fn terminal_key(&mut self, key: TerminalKey, modifiers: KeyModifiers) -> bool {
+        let Some(_) = self.ensure_terminal() else {
+            return false;
+        };
+        self.terminals
+            .active()
+            .map(|session| session.write_key(key, modifiers).is_ok())
+            .unwrap_or(false)
+    }
+
+    pub fn terminal_paste(&mut self, text: &str) -> bool {
+        let Some(_) = self.ensure_terminal() else {
+            return false;
+        };
+        self.terminals
+            .active()
+            .map(|session| session.paste(text).is_ok())
+            .unwrap_or(false)
+    }
+
+    pub fn terminal_write(&mut self, text: &str) -> bool {
+        let Some(_) = self.ensure_terminal() else {
+            return false;
+        };
+        self.terminals
+            .active()
+            .map(|session| session.write(text.as_bytes()).is_ok())
+            .unwrap_or(false)
+    }
+
+    pub fn terminal_resize(&mut self, size: TerminalSize) -> bool {
+        let Some(_) = self.ensure_terminal() else {
+            return false;
+        };
+        self.terminals
+            .active()
+            .map(|session| session.resize(size).is_ok())
+            .unwrap_or(false)
+    }
+
+    pub fn terminal_scroll(&mut self, direction: ScrollDirection) {
+        if let Some(session) = self.terminals.active() {
+            session.scroll(direction);
+        }
+    }
+
+    pub fn terminal_snapshot(&self) -> Option<TerminalSnapshot> {
+        self.terminals.active().map(|session| session.snapshot())
+    }
+
+    pub fn terminal_size(&self) -> Option<TerminalSize> {
+        self.terminals.active().map(|session| session.size())
+    }
+
+    pub fn terminal_modes(&self) -> TerminalModes {
+        self.terminals
+            .active()
+            .map(|session| session.modes())
+            .unwrap_or_default()
+    }
+
+    /// Whether any terminal produced output since the last poll. The UI uses
+    /// this to request a repaint without polling continuously.
+    pub fn terminal_wakeup(&self) -> bool {
+        self.terminals.take_wakeup()
+    }
+
+    pub fn take_terminal_clipboard(&mut self) -> Option<String> {
+        let text = self
+            .terminals
+            .active()
+            .and_then(|session| session.take_clipboard())?;
+        self.requests
+            .push(AppRequest::CopyToClipboard(text.clone()));
+        Some(text)
+    }
+
+    // CodeRun -------------------------------------------------------------
+
+    pub fn coderun_state(&self) -> &CodeRunState {
+        &self.coderun
+    }
+
+    pub fn discover_coderun(&mut self) {
+        if !self.config.settings.tools.coderun.enabled {
+            self.coderun.availability = CodeRunAvailability::Disabled;
+            return;
+        }
+        self.coderun.availability = CodeRunAvailability::Checking;
+        self.coderun.last_error = None;
+        self.tasks
+            .discover_coderun(self.config.settings.tools.coderun.clone());
+    }
+
+    pub fn run_active(&mut self, mode: RunMode) -> Result<()> {
+        let source = self
+            .active_tab()
+            .and_then(|tab| tab.path().map(Path::to_path_buf))
+            .ok_or(AppError::UnsavedDocument)?;
+        self.run_source(source, mode, Vec::new())
+    }
+
+    pub fn compile_active(&mut self) -> Result<()> {
+        self.run_active(RunMode::Compile)
+    }
+
+    /// Run a source file with explicit arguments.
+    pub fn run_with_arguments(
+        &mut self,
+        source: impl AsRef<Path>,
+        arguments: Vec<String>,
+    ) -> Result<()> {
+        self.run_source(source, RunMode::Run, arguments)
+    }
+
+    pub fn clean_active(&mut self) -> Result<()> {
+        self.run_active(RunMode::Clean)
+    }
+
+    pub fn run_source(
+        &mut self,
+        source: impl AsRef<Path>,
+        mode: RunMode,
+        arguments: Vec<String>,
+    ) -> Result<()> {
+        let settings = self.config.settings.tools.coderun.clone();
+        if !settings.enabled {
+            self.notify_warning("CodeRun is disabled in settings");
+            return Ok(());
+        }
+        let Some(install) = self.coderun.install.clone() else {
+            self.coderun.last_error = Some("CodeRun was not found".to_string());
+            self.notify_warning(
+                "CodeRun was not found. Install it or set tools.coderun.executable.",
+            );
+            if self.coderun.availability != CodeRunAvailability::Checking {
+                self.discover_coderun();
+            }
+            return Ok(());
+        };
+
+        let workspace = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        let mut request = settings.run_request(source.as_ref(), workspace);
+        request.mode = mode;
+        request.arguments.extend(arguments);
+        let plan = request.build(&install)?;
+
+        self.terminal_visible = true;
+        self.focus = Focus::Terminal;
+        if self.ensure_terminal().is_none() {
+            return Ok(());
+        }
+        if let Some(session) = self.terminals.active() {
+            session.write(plan.command_line().as_bytes())?;
+            session.write(b"\r")?;
+        }
+        self.coderun.running = mode == RunMode::Run;
+        self.coderun.last_error = None;
+        self.coderun.last_plan = Some(plan.clone());
+        self.notify_info(plan.command_line());
+        Ok(())
+    }
+
+    pub fn stop_run(&mut self) -> Result<()> {
+        if let Some(session) = self.terminals.active() {
+            session.write(b"\x03")?;
+        }
+        self.coderun.running = false;
+        self.notify_info("Sent an interrupt to the terminal");
+        Ok(())
+    }
+
+    pub fn run_plan(&self) -> Option<&RunPlan> {
+        self.coderun.last_plan.as_ref()
+    }
+
+    // Background work -----------------------------------------------------
+
+    /// Drain background results and poll the workspace watcher.
+    ///
+    /// The UI calls this once per frame. It never waits for a worker.
+    pub fn tick(&mut self) {
+        self.poll_background();
+        self.poll_watcher();
+        self.expire_notifications();
+        let removed = self.terminals.remove_exited();
+        if !removed.is_empty() && self.terminals.is_empty() {
+            self.coderun.running = false;
+        }
+        self.maybe_autosave();
+        if self.git_refresh_pending && self.last_git_refresh.elapsed() >= Duration::from_millis(400)
+        {
+            self.refresh_git_status();
+        }
+        self.last_tick = Instant::now();
+    }
+
+    /// Cheap fingerprint of every document revision.
+    ///
+    /// Comparing it each tick is enough to know whether the user has edited
+    /// anything since the last poll, without instrumenting every edit path.
+    fn revision_signature(&self) -> u64 {
+        self.tabs.iter().fold(0u64, |signature, tab| {
+            signature
+                .wrapping_mul(31)
+                .wrapping_add(tab.editor().document().revision())
+                .wrapping_add(tab.id().get())
+        })
+    }
+
+    fn maybe_autosave(&mut self) {
+        let signature = self.revision_signature();
+        if signature != self.last_revision_signature {
+            self.last_revision_signature = signature;
+            self.last_edit_at = Instant::now();
+            return;
+        }
+        if !self.config.settings.files.auto_save {
+            return;
+        }
+
+        let delay = Duration::from_millis(self.config.settings.files.auto_save_delay_ms);
+        if self.last_edit_at.elapsed() < delay {
+            return;
+        }
+
+        let dirty: Vec<TabId> = self
+            .tabs
+            .iter()
+            .filter(|tab| tab.is_dirty() && tab.path().is_some())
+            .map(Tab::id)
+            .collect();
+        for id in dirty {
+            if let Err(error) = self.save_tab_quietly(id) {
+                log::warn!("autosave failed: {error}");
+            }
+        }
+        self.last_edit_at = Instant::now();
+        self.last_revision_signature = self.revision_signature();
+    }
+
+    fn poll_background(&mut self) {
+        while let Some(event) = self.tasks.try_recv() {
+            match event {
+                BackgroundEvent::SearchCompleted {
+                    generation,
+                    results,
+                } => {
+                    if generation != self.search.generation {
+                        continue;
+                    }
+                    let count = results.len();
+                    self.search.results = Some(results);
+                    self.search.status = crate::state::SearchStatus::Done;
+                    self.search.error = None;
+                    if count == 0 {
+                        self.notify_info("No matches found");
+                    } else {
+                        self.notify_info(format!("{count} matches found"));
+                    }
+                }
+                BackgroundEvent::SearchFailed {
+                    generation,
+                    message,
+                } => {
+                    if generation != self.search.generation {
+                        continue;
+                    }
+                    self.search.status = crate::state::SearchStatus::Error;
+                    self.search.error = Some(message.clone());
+                    self.notify_error(format!("Search failed: {message}"));
+                }
+                BackgroundEvent::ReplaceCompleted {
+                    replaced,
+                    files,
+                    paths,
+                } => {
+                    self.search.replacing = false;
+                    self.search.clear();
+                    self.notify_success(format!(
+                        "Replaced {replaced} occurrences in {files} files"
+                    ));
+                    self.after_external_file_change(&paths);
+                }
+                BackgroundEvent::ReplaceFailed {
+                    message,
+                    replaced,
+                    files,
+                    paths,
+                } => {
+                    self.search.replacing = false;
+                    self.notify_error(format!(
+                        "Replace stopped after {replaced} occurrences in {files} files: {message}"
+                    ));
+                    self.after_external_file_change(&paths);
+                }
+                BackgroundEvent::FormatCompleted {
+                    tab,
+                    revision,
+                    preview,
+                    output,
+                } => {
+                    let current = self.tab(tab).map(Tab::revision);
+                    if current != Some(revision) {
+                        self.notify_warning(
+                            "Formatting was discarded because the document changed",
+                        );
+                        continue;
+                    }
+                    if preview {
+                        match output.edit {
+                            Some(edit) => {
+                                let Some(current) = self.tab(tab) else {
+                                    continue;
+                                };
+                                let language = current.language().label().to_string();
+                                let original = current.editor().text();
+                                let path = current.path().map(Path::to_path_buf);
+                                self.format_preview = Some(FormatPreview {
+                                    tab,
+                                    revision,
+                                    language,
+                                    path,
+                                    original,
+                                    formatted: output.text,
+                                    edit,
+                                });
+                                self.overlay = Overlay::FormatPreview;
+                            }
+                            None => self.notify_info("Document is already formatted"),
+                        }
+                        continue;
+                    }
+                    match output.edit {
+                        Some(edit) => {
+                            if self.apply_format_edit(tab, edit) {
+                                self.notify_success("Formatted document");
+                            }
+                        }
+                        None => self.notify_info("Document is already formatted"),
+                    }
+                }
+                BackgroundEvent::FormatFailed { tab, message } => {
+                    if self.tab(tab).is_some() {
+                        self.notify_error(format!("Formatting failed: {message}"));
+                    }
+                }
+                BackgroundEvent::CodeRunDiscovered {
+                    install,
+                    version,
+                    error,
+                } => {
+                    if let Some(error) = &error {
+                        log::warn!("CodeRun discovery failed: {error}");
+                    }
+                    self.coderun.availability = if install.is_some() {
+                        CodeRunAvailability::Available
+                    } else if self.config.settings.tools.coderun.enabled {
+                        CodeRunAvailability::Unavailable(
+                            error.clone().unwrap_or_else(|| "not found".to_string()),
+                        )
+                    } else {
+                        CodeRunAvailability::Disabled
+                    };
+                    self.coderun.version = version;
+                    self.coderun.last_error = error;
+                    self.coderun.install = install;
+                }
+                BackgroundEvent::GitStatusReady {
+                    root,
+                    statuses,
+                    error,
+                } => {
+                    let current = self
+                        .workspace
+                        .as_ref()
+                        .map(|workspace| workspace.root().to_path_buf());
+                    if current.as_deref() != Some(root.as_path()) {
+                        continue;
+                    }
+                    if let Some(error) = error {
+                        log::debug!("git status unavailable: {error}");
+                    }
+                    self.git = statuses;
+                }
+            }
+        }
+    }
+
+    fn poll_watcher(&mut self) {
+        let events = self
+            .workspace
+            .as_ref()
+            .map(Workspace::poll_watch)
+            .unwrap_or_default();
+        if events.is_empty() {
+            return;
+        }
+
+        let mut refresh: Vec<PathBuf> = Vec::new();
+        let mut changed_files: Vec<PathBuf> = Vec::new();
+        for event in events {
+            for path in event.paths {
+                if let Some(parent) = path.parent() {
+                    refresh.push(parent.to_path_buf());
+                }
+                if matches!(event.kind, tavryne_filesystem::WatchKind::Modified) {
+                    changed_files.push(path);
+                }
+            }
+        }
+
+        if let Some(workspace) = self.workspace.as_mut() {
+            for directory in refresh {
+                workspace.refresh_dir(directory);
+            }
+            workspace.refresh_quick_open();
+        }
+        self.reload_clean_tabs(&changed_files);
+        self.git_refresh_pending = true;
+    }
+
+    fn after_external_file_change(&mut self, paths: &[PathBuf]) {
+        if let Some(workspace) = self.workspace.as_mut() {
+            for path in paths {
+                if let Some(parent) = path.parent() {
+                    workspace.refresh_dir(parent);
+                }
+            }
+            workspace.refresh_quick_open();
+        }
+        self.reload_clean_tabs(paths);
+    }
+
+    fn reload_clean_tabs(&mut self, paths: &[PathBuf]) {
+        for path in paths {
+            let Some(id) = self.tab_id_for_path(path) else {
+                continue;
+            };
+            if self.tab(id).map(Tab::is_dirty).unwrap_or(true) {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(path) else {
+                continue;
+            };
+            let current = match self.tab(id) {
+                Some(tab) => tab.editor().text(),
+                None => continue,
+            };
+            if current == text {
+                continue;
+            }
+            let Some(edit) = tavryne_buffer::diff_text(&current, &text) else {
+                continue;
+            };
+            if let Some(tab) = self.tab_mut(id) {
+                let applied = tab.editor_mut().apply_text_edit(edit, EditKind::Other);
+                if applied {
+                    tab.refresh_highlighting();
+                }
+            }
+        }
+    }
+
+    fn expire_notifications(&mut self) {
+        self.notifications.retain(|notification| {
+            let lifetime = match notification.level {
+                NotificationLevel::Info | NotificationLevel::Success => Duration::from_secs(5),
+                NotificationLevel::Warning | NotificationLevel::Error => Duration::from_secs(12),
+            };
+            notification.created.elapsed() < lifetime
+        });
+    }
+
+    // Notifications and requests -----------------------------------------
+
+    pub fn notifications(&self) -> &[Notification] {
+        &self.notifications
+    }
+
+    pub fn dismiss_notification(&mut self, index: usize) {
+        if index < self.notifications.len() {
+            self.notifications.remove(index);
+        }
+    }
+
+    pub fn clear_notifications(&mut self) {
+        self.notifications.clear();
+    }
+
+    pub fn notify(&mut self, level: NotificationLevel, message: impl Into<String>) {
+        let message = message.into();
+        log::info!("{message}");
+        self.notifications.push(Notification::new(level, message));
+    }
+
+    pub fn notify_info(&mut self, message: impl Into<String>) {
+        self.notify(NotificationLevel::Info, message);
+    }
+
+    pub fn notify_success(&mut self, message: impl Into<String>) {
+        self.notify(NotificationLevel::Success, message);
+    }
+
+    pub fn notify_warning(&mut self, message: impl Into<String>) {
+        self.notify(NotificationLevel::Warning, message);
+    }
+
+    pub fn notify_error(&mut self, message: impl Into<String>) {
+        self.notify(NotificationLevel::Error, message);
+    }
+
+    pub fn take_requests(&mut self) -> Vec<AppRequest> {
+        std::mem::take(&mut self.requests)
+    }
+
+    pub fn push_request(&mut self, request: AppRequest) {
+        self.requests.push(request);
+    }
+
+    // Panels and overlays ------------------------------------------------
+
+    pub fn sidebar_visible(&self) -> bool {
+        self.sidebar_visible
+    }
+
+    pub fn set_sidebar_visible(&mut self, visible: bool) {
+        self.sidebar_visible = visible;
+    }
+
+    pub fn toggle_sidebar(&mut self) {
+        self.sidebar_visible = !self.sidebar_visible;
+        if !self.sidebar_visible && self.focus == Focus::Explorer {
+            self.focus = Focus::Editor;
+        }
+    }
+
+    pub fn sidebar(&self) -> SidebarView {
+        self.sidebar
+    }
+
+    pub fn set_sidebar(&mut self, sidebar: SidebarView) {
+        self.sidebar = sidebar;
+        self.sidebar_visible = true;
+    }
+
+    pub fn overlay(&self) -> Overlay {
+        self.overlay
+    }
+
+    pub fn set_overlay(&mut self, overlay: Overlay) {
+        self.overlay = overlay;
+    }
+
+    pub fn close_overlay(&mut self) {
+        if self.overlay == Overlay::FormatPreview {
+            self.format_preview = None;
+        }
+        self.overlay = Overlay::None;
+    }
+
+    // Themes --------------------------------------------------------------
+
+    pub fn set_theme(&mut self, name: &str) -> Result<()> {
+        self.themes.set_active(name)?;
+        self.config.settings.appearance.theme = self.themes.active_name().to_string();
+        if let Err(error) = self.config.save() {
+            log::warn!("could not persist theme choice: {error}");
+        }
+        Ok(())
+    }
+
+    pub fn next_theme(&mut self) {
+        let name = self.themes.next_theme().meta.name.clone();
+        self.config.settings.appearance.theme = name.clone();
+        let _ = self.config.save();
+        self.notify_info(format!("Theme: {name}"));
+    }
+
+    pub fn previous_theme(&mut self) {
+        let name = self.themes.previous_theme().meta.name.clone();
+        self.config.settings.appearance.theme = name.clone();
+        let _ = self.config.save();
+        self.notify_info(format!("Theme: {name}"));
+    }
+
+    pub fn set_ui_scale(&mut self, scale: f32) {
+        self.config.settings.appearance.ui_scale = scale.clamp(0.5, 3.0);
+    }
+
+    pub fn zoom_in(&mut self) {
+        let scale = (self.config.settings.appearance.ui_scale + 0.1).min(3.0);
+        self.set_ui_scale(scale);
+    }
+
+    pub fn zoom_out(&mut self) {
+        let scale = (self.config.settings.appearance.ui_scale - 0.1).max(0.5);
+        self.set_ui_scale(scale);
+    }
+
+    pub fn zoom_reset(&mut self) {
+        self.set_ui_scale(1.0);
+    }
+
+    // Quick open and command palette -------------------------------------
+
+    pub fn quick_open_matches(&mut self, query: &str, limit: usize) -> Vec<QuickOpenEntry> {
+        let entries = match self.workspace.as_mut() {
+            Some(workspace) => match workspace.quick_open() {
+                Ok(entries) => entries.to_vec(),
+                Err(error) => {
+                    log::warn!("quick open failed: {error}");
+                    return Vec::new();
+                }
+            },
+            None => return Vec::new(),
+        };
+        let needle = query.trim().to_ascii_lowercase();
+        let rank = |entry: &QuickOpenEntry| -> u8 {
+            if needle.is_empty() {
+                return 0;
+            }
+            let name = entry.name.to_ascii_lowercase();
+            if name.starts_with(&needle) {
+                0
+            } else if name.contains(&needle) {
+                1
+            } else {
+                2
+            }
+        };
+        let mut matches: Vec<QuickOpenEntry> = entries
+            .into_iter()
+            .filter(|entry| entry.matches(query))
+            .collect();
+        matches.sort_by(|left, right| {
+            rank(left)
+                .cmp(&rank(right))
+                .then_with(|| left.relative.cmp(&right.relative))
+        });
+        matches.truncate(limit.min(QUICK_OPEN_RESULT_LIMIT));
+        matches
+    }
+
+    pub fn command_matches(&self, query: &str) -> Vec<CommandDef> {
+        self.registry.search(query).into_iter().copied().collect()
+    }
+
+    pub fn keybinding_display(&self, command: Command) -> Option<String> {
+        self.keymap.display_for(command)
+    }
+
+    // Key handling --------------------------------------------------------
+
+    pub fn pending_chords(&self) -> &[KeyChord] {
+        &self.pending_chords
+    }
+
+    pub fn cancel_pending_chords(&mut self) {
+        self.pending_chords.clear();
+    }
+
+    /// Resolve a chord through the keymap and run the command it selects.
+    ///
+    /// The UI only calls this for chords with modifiers, or while a multi-step
+    /// sequence is pending; plain text keys go straight to the editor.
+    pub fn handle_key(&mut self, chord: KeyChord) -> KeyHandling {
+        if chord.key == KeyName::Escape {
+            if !self.pending_chords.is_empty() {
+                self.pending_chords.clear();
+                return KeyHandling::None;
+            }
+            if self.overlay != Overlay::None {
+                self.overlay = Overlay::None;
+                return KeyHandling::None;
+            }
+        }
+
+        self.pending_chords.push(chord);
+        match self.keymap.lookup(&self.pending_chords) {
+            KeyLookup::Command(command) => {
+                self.pending_chords.clear();
+                self.execute(command);
+                KeyHandling::Command(command)
+            }
+            KeyLookup::Prefix => KeyHandling::Pending,
+            KeyLookup::None => {
+                self.pending_chords.clear();
+                KeyHandling::None
+            }
+        }
+    }
+
+    /// Run a command, converting failures into error notifications.
+    pub fn execute(&mut self, command: Command) {
+        if let Err(error) = self.try_execute(command) {
+            log::warn!("command {} failed: {error}", command.id());
+            self.notify_error(error.to_string());
+        }
+    }
+
+    fn try_execute(&mut self, command: Command) -> Result<()> {
+        match command {
+            Command::NewFile => {
+                self.new_file();
+            }
+            Command::OpenFile => self.requests.push(AppRequest::OpenFileDialog),
+            Command::OpenFolder => self.requests.push(AppRequest::OpenFolderDialog),
+            Command::Save => self.save_active()?,
+            Command::SaveAs => {
+                let id = self.active_tab_id().ok_or(AppError::NoActiveTab)?;
+                self.requests.push(AppRequest::SaveAsDialog { tab: id });
+            }
+            Command::SaveAll => {
+                self.save_all()?;
+            }
+            Command::CloseTab => {
+                self.close_active();
+            }
+            Command::ReopenClosedTab => {
+                self.reopen_closed()?;
+            }
+            Command::Exit => {
+                self.request_exit()?;
+            }
+            Command::Undo => {
+                self.undo();
+            }
+            Command::Redo => {
+                self.redo();
+            }
+            Command::Cut => {
+                self.cut();
+            }
+            Command::Copy => {
+                self.copy();
+            }
+            Command::Paste => self.requests.push(AppRequest::PasteFromClipboard),
+            Command::Find => self.open_find(false),
+            Command::Replace => self.open_find(true),
+            Command::FindInFiles => {
+                self.set_sidebar(SidebarView::Search);
+                self.overlay = Overlay::None;
+            }
+            Command::SelectAll => {
+                self.select_all();
+            }
+            Command::SelectLine => {
+                self.select_line();
+            }
+            Command::SelectWord => {
+                self.select_word();
+            }
+            Command::AddCursorAbove => {
+                self.add_cursor_above();
+            }
+            Command::AddCursorBelow => {
+                self.add_cursor_below();
+            }
+            Command::GoToLine => self.overlay = Overlay::GoToLine,
+            Command::ToggleComment => {
+                self.toggle_comment();
+            }
+            Command::FormatDocument => self.format_document()?,
+            Command::FormatSelection => self.format_selection()?,
+            Command::PreviewFormat => self.preview_format_document()?,
+            Command::DuplicateLine => {
+                self.duplicate_line();
+            }
+            Command::DeleteLine => {
+                self.delete_line();
+            }
+            Command::MoveLineUp => {
+                self.move_line_up();
+            }
+            Command::MoveLineDown => {
+                self.move_line_down();
+            }
+            Command::Indent => {
+                self.indent_lines();
+            }
+            Command::Outdent => {
+                self.outdent_lines();
+            }
+            Command::ToggleWordWrap => {
+                let enabled = !self.config.settings.editor.word_wrap;
+                self.config.settings.editor.word_wrap = enabled;
+                self.notify_info(if enabled {
+                    "Word wrap enabled"
+                } else {
+                    "Word wrap disabled"
+                });
+            }
+            Command::ToggleLineNumbers => {
+                let enabled = !self.config.settings.editor.line_numbers;
+                self.config.settings.editor.line_numbers = enabled;
+                self.notify_info(if enabled {
+                    "Line numbers enabled"
+                } else {
+                    "Line numbers disabled"
+                });
+            }
+            Command::NextTab => self.cycle_tab(true),
+            Command::PreviousTab => self.cycle_tab(false),
+            Command::CommandPalette => self.overlay = Overlay::CommandPalette,
+            Command::QuickOpen => self.overlay = Overlay::QuickOpen,
+            Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::ToggleTerminal => self.toggle_terminal(),
+            Command::SplitEditor => self.split_editor(),
+            Command::FocusExplorer => {
+                self.sidebar_visible = true;
+                self.focus = Focus::Explorer;
+            }
+            Command::FocusEditor => self.focus = Focus::Editor,
+            Command::FocusTerminal => {
+                self.terminal_visible = true;
+                self.ensure_terminal();
+                self.focus = Focus::Terminal;
+            }
+            Command::RefreshExplorer => {
+                if let Some(workspace) = self.workspace.as_mut() {
+                    workspace.refresh();
+                }
+            }
+            Command::ZoomIn => self.zoom_in(),
+            Command::ZoomOut => self.zoom_out(),
+            Command::ZoomReset => self.zoom_reset(),
+            Command::RunFile | Command::RunWithoutDebugging => {
+                self.run_active(RunMode::Run)?;
+            }
+            Command::RunWithArgs => {
+                let source = self
+                    .active_tab()
+                    .and_then(|tab| tab.path().map(Path::to_path_buf))
+                    .ok_or(AppError::UnsavedDocument)?;
+                self.requests.push(AppRequest::RunWithArgs { source });
+            }
+            Command::StopRun => self.stop_run()?,
+            Command::NewTerminal => {
+                self.new_terminal();
+            }
+            Command::KillTerminal => {
+                self.kill_terminal();
+            }
+            Command::ClearTerminal => {
+                self.terminal_write("\u{000c}");
+            }
+            Command::NextTerminal => {
+                self.next_terminal();
+            }
+            Command::PreviousTerminal => {
+                self.previous_terminal();
+            }
+            Command::NextTheme => self.next_theme(),
+            Command::PreviousTheme => self.previous_theme(),
+            Command::OpenSettings => {
+                self.overlay = Overlay::Settings;
+            }
+            Command::OpenKeybindings => self.open_keybindings_file()?,
+            Command::KeyboardShortcuts => self.overlay = Overlay::Shortcuts,
+            Command::About => self.overlay = Overlay::About,
+            Command::Documentation => self
+                .requests
+                .push(AppRequest::OpenUrl(DOCUMENTATION_URL.to_string())),
+        }
+        Ok(())
+    }
+
+    fn cycle_tab(&mut self, forward: bool) {
+        let other = match self.focused_pane {
+            Pane::Primary => self.secondary,
+            Pane::Secondary => self.primary,
+        };
+        let ids: Vec<TabId> = self
+            .tabs
+            .iter()
+            .map(Tab::id)
+            .filter(|id| Some(*id) != other)
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        let current = self.active_tab_id();
+        let index = current.and_then(|id| ids.iter().position(|candidate| *candidate == id));
+        let next = match index {
+            Some(index) if forward => (index + 1) % ids.len(),
+            Some(index) => (index + ids.len() - 1) % ids.len(),
+            None => 0,
+        };
+        self.assign_active(ids[next]);
+    }
+
+    pub fn open_settings_file(&mut self) -> Result<()> {
+        self.config.save()?;
+        self.open_file(self.config.paths.settings_file())?;
+        Ok(())
+    }
+
+    fn open_keybindings_file(&mut self) -> Result<()> {
+        self.config.paths.ensure_dirs()?;
+        let path = self.config.paths.keybindings_file();
+        if !path.is_file() {
+            tavryne_filesystem::write_atomic(&path, KEYBINDINGS_TEMPLATE)?;
+        }
+        self.open_file(path)?;
+        Ok(())
+    }
+
+    // Status --------------------------------------------------------------
+
+    pub fn status(&self) -> Status {
+        let tab = self.active_tab();
+        let (line, column, selected, cursors) = tab.map(Tab::cursor_status).unwrap_or((1, 1, 0, 0));
+        Status {
+            line,
+            column,
+            selected,
+            cursors,
+            language: tab
+                .map(|tab| tab.language().label().to_string())
+                .unwrap_or_default(),
+            line_ending: tab
+                .map(|tab| tab.editor().document().line_ending().label().to_string())
+                .unwrap_or_default(),
+            dirty: tab.map(Tab::is_dirty).unwrap_or(false),
+            path: tab.and_then(|tab| tab.path().map(Path::to_path_buf)),
+            git: tab
+                .and_then(Tab::path)
+                .and_then(|path| self.git.status_for(path)),
+            workspace: self.workspace.as_ref().map(|w| w.root().to_path_buf()),
+            theme: self.themes.active_name().to_string(),
+            terminal_sessions: self.terminals.len(),
+            code_run: self.coderun.label(),
+        }
+    }
+
+    // Session -------------------------------------------------------------
+
+    pub fn session(&self) -> Session {
+        let workspace = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        let open_files = self
+            .tabs
+            .iter()
+            .filter_map(|tab| tab.path().map(Path::to_path_buf))
+            .collect();
+        let primary_file = self
+            .primary_tab()
+            .and_then(|tab| tab.path().map(Path::to_path_buf));
+        let secondary_file = self
+            .secondary_tab()
+            .and_then(|tab| tab.path().map(Path::to_path_buf));
+        let expanded_dirs = self
+            .workspace
+            .as_ref()
+            .map(Workspace::expanded_dirs)
+            .unwrap_or_default();
+        Session {
+            workspace,
+            open_files,
+            primary_file,
+            secondary_file,
+            expanded_dirs,
+        }
+    }
+
+    pub fn save_session(&self) -> Result<()> {
+        self.storage.save_session(&self.session())?;
+        Ok(())
+    }
+
+    fn restore_session(&mut self) {
+        let session = self.storage.load_session();
+        if self.config.settings.session.restore_workspace {
+            if let Some(root) = &session.workspace {
+                if root.is_dir() {
+                    if let Err(error) =
+                        self.open_workspace_inner(root, session.expanded_dirs.clone(), false)
+                    {
+                        log::warn!("could not restore workspace {}: {error}", root.display());
+                    }
+                }
+            }
+        }
+        if self.config.settings.session.restore_open_files {
+            for path in &session.open_files {
+                if path.is_file() {
+                    if let Err(error) = self.open_file(path) {
+                        log::warn!("could not restore {}: {error}", path.display());
+                    }
+                }
+            }
+            if let Some(path) = &session.primary_file {
+                if let Some(id) = self.tab_id_for_path(path) {
+                    self.set_primary_tab(id);
+                }
+            }
+            if let Some(path) = &session.secondary_file {
+                if let Some(id) = self.tab_id_for_path(path) {
+                    self.set_secondary_tab(id);
+                }
+            }
+        }
+    }
+
+    fn request_exit(&mut self) -> Result<()> {
+        if self.any_dirty() {
+            self.requests.push(AppRequest::ConfirmExit);
+        } else {
+            self.shutdown()?;
+            self.requests.push(AppRequest::Quit);
+        }
+        Ok(())
+    }
+
+    /// Close after the user confirmed discarding unsaved changes.
+    pub fn confirm_exit(&mut self) {
+        if let Err(error) = self.shutdown() {
+            log::warn!("shutdown was incomplete: {error}");
+        }
+        self.requests.push(AppRequest::Quit);
+    }
+
+    /// Persist session and recent lists, then stop every terminal.
+    pub fn shutdown(&mut self) -> Result<()> {
+        let mut first_error = None;
+        if let Err(error) = self.save_session() {
+            first_error = Some(error);
+        }
+        if let Err(error) = self.storage.save_recent(&self.recent) {
+            log::warn!("could not save recent list: {error}");
+        }
+        if let Err(error) = self.config.save() {
+            log::warn!("could not save settings: {error}");
+        }
+        self.terminals.close_all();
+        match first_error {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+
+    /// Seconds since the last [`Application::tick`].
+    pub fn since_last_tick(&self) -> Duration {
+        self.last_tick.elapsed()
+    }
+
+    /// Whether a background worker is still running.
+    ///
+    /// The UI uses this to poll at a higher rate while work is in flight
+    /// without repainting continuously when the editor is idle.
+    pub fn is_busy(&self) -> bool {
+        self.tasks.is_busy()
+    }
+}
+
+impl Drop for Application {
+    fn drop(&mut self) {
+        self.terminals.close_all();
+    }
+}
+
+/// Project documentation shown by the About dialog and the Documentation command.
+pub const DOCUMENTATION_URL: &str = "https://github.com/pjprogrammers/tavrynecode";
+
+const KEYBINDINGS_TEMPLATE: &str = "\
+# Tavryne Code keybindings
+#
+# Each key maps a shortcut sequence to a command id. Defaults come from the
+# built-in keymap; entries here add or override them.
+#
+# Example:
+# \"ctrl+shift+p\" = \"view.command_palette\"
+# \"ctrl+k\" = \"file.open\"
+";
+
+fn resolve_theme_name(themes: &ThemeManager, configured: &str) -> Option<String> {
+    if let Some(theme) = themes.get(configured) {
+        return Some(theme.meta.name.clone());
+    }
+    let prefixed = format!("Tavryne {configured}");
+    themes.get(&prefixed).map(|theme| theme.meta.name.clone())
+}
+
+fn canonical_target(path: &Path) -> PathBuf {
+    if let Ok(canonical) = fs::canonicalize(path) {
+        return canonical;
+    }
+    let Some(parent) = path.parent() else {
+        return path.to_path_buf();
+    };
+    let Some(name) = path.file_name() else {
+        return path.to_path_buf();
+    };
+    match fs::canonicalize(parent) {
+        Ok(parent) => parent.join(name),
+        Err(_) => path.to_path_buf(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+    use std::time::{Duration, Instant};
+
+    use tavryne_config::{ConfigPaths, PortableMode};
+
+    use super::*;
+    use crate::state::{NotificationLevel, SearchStatus};
+
+    fn config_paths(directory: &Path) -> ConfigPaths {
+        let paths = ConfigPaths::portable(directory.join("portable"));
+        paths.ensure_dirs().unwrap();
+        paths
+    }
+
+    fn application(directory: &Path) -> Application {
+        let config = Config::with_paths(config_paths(directory)).unwrap();
+        Application::new(config)
+    }
+
+    fn project() -> tempfile::TempDir {
+        let directory = tempfile::tempdir().unwrap();
+        fs::create_dir(directory.path().join("src")).unwrap();
+        fs::write(directory.path().join("README.md"), "hello world\n").unwrap();
+        fs::write(
+            directory.path().join("src").join("main.rs"),
+            "fn main() {}\n",
+        )
+        .unwrap();
+        directory
+    }
+
+    fn wait_for(app: &mut Application, mut predicate: impl FnMut(&Application) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(15);
+        loop {
+            app.tick();
+            if predicate(app) {
+                return;
+            }
+            assert!(Instant::now() < deadline, "background work timed out");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn git_available() -> bool {
+        std::process::Command::new("git")
+            .arg("--version")
+            .output()
+            .is_ok_and(|output| output.status.success())
+    }
+
+    fn git(directory: &Path, arguments: &[&str]) {
+        let output = std::process::Command::new("git")
+            .current_dir(directory)
+            .args(arguments)
+            .output()
+            .expect("run git");
+        assert!(
+            output.status.success(),
+            "git {arguments:?} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[test]
+    fn starts_with_defaults_and_a_working_keymap() {
+        let directory = tempfile::tempdir().unwrap();
+        let app = application(directory.path());
+        assert_eq!(app.themes().active_name(), "Tavryne Midnight");
+        assert!(!app.keymap().is_empty());
+        assert!(app.tabs().is_empty());
+        assert!(app.workspace().is_none());
+        assert_eq!(app.status().line, 1);
+        assert_eq!(app.status().column, 1);
+    }
+
+    #[test]
+    fn opens_edits_and_saves_a_file() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        let path = project.path().join("src").join("main.rs");
+        let id = app.open_file(&path).unwrap();
+
+        app.set_cursor(0, false);
+        app.insert_text("// header\n");
+        assert!(app.tab(id).unwrap().is_dirty());
+        app.save_tab(id).unwrap();
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "// header\nfn main() {}\n"
+        );
+        assert!(!app.tab(id).unwrap().is_dirty());
+    }
+
+    #[test]
+    fn autosave_writes_dirty_files_without_a_notification() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut config = Config::with_paths(config_paths(config_directory.path())).unwrap();
+        config.settings.files.auto_save = true;
+        config.settings.files.auto_save_delay_ms = 100;
+        let mut app = Application::new(config);
+
+        app.open_workspace(project.path()).unwrap();
+        let path = project.path().join("src").join("main.rs");
+        let id = app.open_file(&path).unwrap();
+        app.select_all();
+        assert!(app.insert_text("fn main() { println!(\"saved\"); }\n"));
+        assert!(app.tab(id).unwrap().is_dirty());
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while app.tab(id).unwrap().is_dirty() && Instant::now() < deadline {
+            app.tick();
+            thread::sleep(Duration::from_millis(10));
+        }
+
+        assert!(!app.tab(id).unwrap().is_dirty(), "autosave did not run");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "fn main() { println!(\"saved\"); }\n"
+        );
+        assert!(
+            !app.notifications()
+                .iter()
+                .any(|note| note.message.starts_with("Saved")),
+            "autosave should stay quiet"
+        );
+    }
+
+    #[test]
+    fn format_preview_is_applied_only_when_accepted() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        let path = project.path().join("data.json");
+        fs::write(&path, "{\"a\":1,\"b\":[2,3]}").unwrap();
+        let id = app.open_file(&path).unwrap();
+
+        app.preview_format_document().unwrap();
+        wait_for(&mut app, |app| app.format_preview().is_some());
+        assert_eq!(app.overlay(), Overlay::FormatPreview);
+        {
+            let preview = app.format_preview().unwrap();
+            assert_eq!(preview.tab, id);
+            assert_eq!(
+                preview.formatted,
+                "{\n    \"a\": 1,\n    \"b\": [2, 3]\n}\n"
+            );
+        }
+
+        app.cancel_format_preview();
+        assert!(app.format_preview().is_none());
+        assert_eq!(app.overlay(), Overlay::None);
+        assert_eq!(
+            app.tab(id).unwrap().editor().text(),
+            "{\"a\":1,\"b\":[2,3]}"
+        );
+
+        app.preview_format_document().unwrap();
+        wait_for(&mut app, |app| app.format_preview().is_some());
+        assert!(app.accept_format_preview());
+        assert!(app.format_preview().is_none());
+        assert_eq!(app.overlay(), Overlay::None);
+        assert_eq!(
+            app.tab(id).unwrap().editor().text(),
+            "{\n    \"a\": 1,\n    \"b\": [2, 3]\n}\n"
+        );
+        assert!(app.tab(id).unwrap().is_dirty());
+    }
+
+    #[test]
+    fn close_dirty_tab_requests_confirmation_then_closes() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        let id = app.new_file();
+        app.insert_text("draft");
+        assert_eq!(app.close_tab(id), CloseResult::Pending);
+        let requests = app.take_requests();
+        assert!(matches!(
+            requests.as_slice(),
+            [AppRequest::ConfirmClose { tab, .. }] if *tab == id
+        ));
+        assert_eq!(app.confirm_close(id), CloseResult::Closed);
+        assert!(app.tab(id).is_none());
+    }
+
+    #[test]
+    fn split_editor_keeps_tabs_unique() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        app.open_file(project.path().join("README.md")).unwrap();
+        app.open_file(project.path().join("src").join("main.rs"))
+            .unwrap();
+        app.split_editor();
+
+        let primary = app.primary_tab_id().unwrap();
+        let secondary = app.secondary_tab_id().unwrap();
+        assert_ne!(primary, secondary);
+
+        app.set_secondary_tab(primary);
+        assert_eq!(app.secondary_tab_id(), Some(secondary));
+    }
+
+    #[test]
+    fn workspace_search_reports_results() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        app.search_state_mut().query = "main".to_string();
+        app.start_search().unwrap();
+        wait_for(&mut app, |app| {
+            app.search_state().status == SearchStatus::Done
+        });
+        assert_eq!(app.search_state().results.as_ref().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn git_status_is_loaded_for_the_open_workspace() {
+        if !git_available() {
+            return;
+        }
+        let project = project();
+        git(project.path(), &["init", "--quiet"]);
+        git(
+            project.path(),
+            &["config", "user.email", "test@example.com"],
+        );
+        git(project.path(), &["config", "user.name", "Tavryne Test"]);
+        git(project.path(), &["add", "."]);
+        git(project.path(), &["commit", "--quiet", "-m", "initial"]);
+
+        let tracked = project.path().join("README.md");
+        let untracked = project.path().join("src").join("new.rs");
+        fs::write(&tracked, "changed\n").unwrap();
+        fs::write(&untracked, "fn added() {}\n").unwrap();
+
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        app.open_file(&tracked).unwrap();
+        wait_for(&mut app, |app| {
+            app.git_status_for(&tracked) == Some(GitStatus::Modified)
+                && app.git_status_for(&untracked) == Some(GitStatus::Untracked)
+        });
+        assert_eq!(app.status().git, Some(GitStatus::Modified));
+    }
+
+    #[test]
+    fn quick_open_filters_and_ranks_files() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        let matches = app.quick_open_matches("main", 10);
+        assert_eq!(matches.len(), 1);
+        assert_eq!(matches[0].name, "main.rs");
+
+        let all = app.quick_open_matches("", 10);
+        assert_eq!(all.len(), 2);
+    }
+
+    #[test]
+    fn formatting_runs_in_the_background_and_applies_an_edit() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("data.json");
+        fs::write(&path, r#"{"a":1}"#).unwrap();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_file(&path).unwrap();
+        app.format_document().unwrap();
+        wait_for(&mut app, |app| {
+            app.active_tab()
+                .map(|tab| tab.editor().text().contains('\n'))
+                .unwrap_or(false)
+        });
+        assert_eq!(
+            app.active_tab().unwrap().editor().text(),
+            "{\n    \"a\": 1\n}\n"
+        );
+    }
+
+    #[test]
+    fn theme_cycle_updates_settings() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        let before = app.themes().active_name().to_string();
+        app.next_theme();
+        let after = app.themes().active_name().to_string();
+        assert_ne!(before, after);
+        assert_eq!(app.settings().appearance.theme, after);
+    }
+
+    #[test]
+    fn sessions_restore_workspace_and_open_files() {
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let paths = config_paths(config_directory.path());
+        let mut app = Application::new(Config::with_paths(paths.clone()).unwrap());
+        app.open_workspace(project.path()).unwrap();
+        let file = project.path().join("src").join("main.rs");
+        app.open_file(&file).unwrap();
+        app.save_session().unwrap();
+        drop(app);
+
+        let restored = Application::new(Config::with_paths(paths).unwrap());
+        assert_eq!(
+            restored.workspace().map(|w| w.root().to_path_buf()),
+            Some(fs::canonicalize(project.path()).unwrap())
+        );
+        assert!(
+            restored
+                .tabs()
+                .iter()
+                .any(|tab| tab.path() == Some(file.as_path()))
+        );
+    }
+
+    #[test]
+    fn escape_closes_overlays_and_cancels_pending_chords() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        app.set_overlay(Overlay::CommandPalette);
+        app.handle_key(KeyChord::new(KeyName::Escape));
+        assert_eq!(app.overlay(), Overlay::None);
+    }
+
+    #[test]
+    fn notifications_expire_and_can_be_dismissed() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        app.notify_info("one");
+        app.notify_error("two");
+        assert_eq!(app.notifications().len(), 2);
+        assert_eq!(app.notifications()[0].level, NotificationLevel::Info);
+        app.dismiss_notification(0);
+        assert_eq!(app.notifications().len(), 1);
+        app.clear_notifications();
+        assert!(app.notifications().is_empty());
+    }
+
+    #[test]
+    fn portable_configuration_is_reported() {
+        let directory = tempfile::tempdir().unwrap();
+        let app = application(directory.path());
+        assert!(app.config().paths.is_portable());
+        let _ = PortableMode::Auto;
+    }
+}

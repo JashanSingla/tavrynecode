@@ -1,0 +1,36 @@
+[package]
+name = "tavryne-app"
+description = "Application state, workspace, tabs and command orchestration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+crossbeam-channel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tavryne-buffer.workspace = true
+tavryne-coderun.workspace = true
+tavryne-commands.workspace = true
+tavryne-config.workspace = true
+tavryne-editor.workspace = true
+tavryne-filesystem.workspace = true
+tavryne-formatter.workspace = true
+tavryne-indent.workspace = true
+tavryne-syntax.workspace = true
+tavryne-terminal.workspace = true
+tavryne-theme.workspace = true
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+tempfile.workspace = true
+
+[[bench]]
+name = "startup"
+path = "../../benches/startup.rs"
+harness = false

@@ -1,0 +1,30 @@
+//! Application core for Tavryne Code.
+//!
+//! The core owns editor tabs, the workspace, background work, terminal
+//! sessions and CodeRun state. It has no dependency on egui, eframe or any
+//! other windowing system, and it never performs desktop side effects such as
+//! opening a file dialog or touching the clipboard directly. Those are queued
+//! as [`AppRequest`] values for the UI shell to execute.
+//!
+//! This separation is what keeps editing behaviour testable headlessly and
+//! makes the UI a rendering layer rather than a second source of truth.
+
+mod application;
+mod error;
+mod events;
+mod state;
+mod storage;
+mod tab;
+mod workspace;
+
+pub use application::{Application, DOCUMENTATION_URL, KeyHandling, QUICK_OPEN_RESULT_LIMIT};
+pub use error::{AppError, Result};
+pub use events::{AppRequest, BackgroundEvent, BackgroundTasks};
+pub use state::{
+    CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, Notification,
+    NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState, SearchStatus, SidebarView,
+    Status, TabId,
+};
+pub use storage::{Recent, Session, Storage, StorageError};
+pub use tab::{ClosedTab, Tab};
+pub use workspace::{QUICK_OPEN_LIMIT, Workspace};

@@ -1,0 +1,399 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
+use crossbeam_channel::{Receiver, Sender, unbounded};
+
+use tavryne_coderun::CodeRunInstall;
+use tavryne_config::CodeRunSettings;
+use tavryne_filesystem::{
+    GitStatuses, SearchMatch, SearchOptions, SearchResults, replace_in_file, search_workspace,
+};
+use tavryne_formatter::{FormatEngine, FormatOptions, FormatOutput};
+
+use crate::state::TabId;
+
+/// A side effect the UI must perform because the core cannot touch the desktop.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AppRequest {
+    OpenFileDialog,
+    OpenFolderDialog,
+    SaveAsDialog { tab: TabId },
+    CopyToClipboard(String),
+    PasteFromClipboard,
+    ConfirmClose { tab: TabId, title: String },
+    ConfirmExit,
+    RunWithArgs { source: PathBuf },
+    OpenUrl(String),
+    Quit,
+}
+
+/// Work finished on a background thread.
+///
+/// The application core is the only consumer. Results carry a generation or
+/// revision so stale work can never overwrite newer text.
+#[derive(Debug, Clone)]
+pub enum BackgroundEvent {
+    SearchCompleted {
+        generation: u64,
+        results: SearchResults,
+    },
+    SearchFailed {
+        generation: u64,
+        message: String,
+    },
+    ReplaceCompleted {
+        replaced: usize,
+        files: usize,
+        paths: Vec<PathBuf>,
+    },
+    ReplaceFailed {
+        message: String,
+        replaced: usize,
+        files: usize,
+        paths: Vec<PathBuf>,
+    },
+    FormatCompleted {
+        tab: TabId,
+        revision: u64,
+        preview: bool,
+        output: FormatOutput,
+    },
+    FormatFailed {
+        tab: TabId,
+        message: String,
+    },
+    CodeRunDiscovered {
+        install: Option<CodeRunInstall>,
+        version: Option<String>,
+        error: Option<String>,
+    },
+    GitStatusReady {
+        root: PathBuf,
+        statuses: GitStatuses,
+        error: Option<String>,
+    },
+}
+
+/// Background workers and their result channel.
+///
+/// Workers never touch application state. They send a [`BackgroundEvent`] and
+/// finish; the UI thread drains the channel once per frame. A slow workspace
+/// search, formatter process or CodeRun probe therefore cannot block typing.
+pub struct BackgroundTasks {
+    sender: Sender<BackgroundEvent>,
+    receiver: Receiver<BackgroundEvent>,
+    active: Arc<AtomicUsize>,
+}
+
+impl Default for BackgroundTasks {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl BackgroundTasks {
+    pub fn new() -> Self {
+        let (sender, receiver) = unbounded();
+        Self {
+            sender,
+            receiver,
+            active: Arc::new(AtomicUsize::new(0)),
+        }
+    }
+
+    fn spawn(&self, task: impl FnOnce(Sender<BackgroundEvent>) + Send + 'static) {
+        let sender = self.sender.clone();
+        let active = Arc::clone(&self.active);
+        active.fetch_add(1, Ordering::SeqCst);
+        thread::spawn(move || {
+            let _guard = ActiveGuard(active);
+            task(sender);
+        });
+    }
+
+    /// Search a workspace on a worker thread.
+    pub fn search(&self, root: PathBuf, options: SearchOptions, generation: u64) {
+        self.spawn(move |sender| {
+            let event = match search_workspace(&root, &options) {
+                Ok(results) => BackgroundEvent::SearchCompleted {
+                    generation,
+                    results,
+                },
+                Err(error) => BackgroundEvent::SearchFailed {
+                    generation,
+                    message: error.to_string(),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Replace every match in a set of files on a worker thread.
+    pub fn replace(&self, matches: Vec<SearchMatch>, replacement: String) {
+        self.spawn(move |sender| {
+            let mut grouped: BTreeMap<PathBuf, Vec<SearchMatch>> = BTreeMap::new();
+            for found in matches {
+                grouped.entry(found.path.clone()).or_default().push(found);
+            }
+
+            let mut replaced = 0usize;
+            let mut files = 0usize;
+            let mut failure = None;
+            let mut paths = Vec::new();
+            for (path, found) in grouped {
+                paths.push(path.clone());
+                match replace_in_file(&path, &found, &replacement) {
+                    Ok(count) => {
+                        replaced += count;
+                        if count > 0 {
+                            files += 1;
+                        }
+                    }
+                    Err(error) => {
+                        failure = Some(error.to_string());
+                        break;
+                    }
+                }
+            }
+
+            let event = match failure {
+                Some(message) => BackgroundEvent::ReplaceFailed {
+                    message,
+                    replaced,
+                    files,
+                    paths,
+                },
+                None => BackgroundEvent::ReplaceCompleted {
+                    replaced,
+                    files,
+                    paths,
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Format a document or range on a worker thread.
+    ///
+    /// `external` decides whether optional adapters such as `rustfmt` are
+    /// registered. Registering them is cheap; the executable is only launched
+    /// when a matching document is formatted.
+    #[allow(clippy::too_many_arguments)]
+    pub fn format(
+        &self,
+        tab: TabId,
+        revision: u64,
+        language: String,
+        source: String,
+        options: FormatOptions,
+        range: Option<(usize, usize)>,
+        external: bool,
+        preview: bool,
+    ) {
+        self.spawn(move |sender| {
+            let engine = if external {
+                FormatEngine::with_default_adapters()
+            } else {
+                FormatEngine::new()
+            };
+            let result = match range {
+                Some((start, end)) => engine.format_range(&language, &source, start, end, &options),
+                None => engine.format(&language, &source, &options),
+            };
+            let event = match result {
+                Ok(output) => BackgroundEvent::FormatCompleted {
+                    tab,
+                    revision,
+                    preview,
+                    output,
+                },
+                Err(error) => BackgroundEvent::FormatFailed {
+                    tab,
+                    message: error.to_string(),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Locate CodeRun and probe its version without blocking startup.
+    pub fn discover_coderun(&self, settings: CodeRunSettings) {
+        self.spawn(move |sender| {
+            let event = match settings.install() {
+                Ok(install) => {
+                    let version = install.version().ok();
+                    BackgroundEvent::CodeRunDiscovered {
+                        install: Some(install),
+                        version,
+                        error: None,
+                    }
+                }
+                Err(error) => BackgroundEvent::CodeRunDiscovered {
+                    install: None,
+                    version: None,
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Read git porcelain status for a workspace without blocking the UI.
+    ///
+    /// A missing `git` or a folder that is not a repository is reported as a
+    /// normal event with an empty status map; callers log it at debug level.
+    pub fn git_status(&self, root: PathBuf) {
+        self.spawn(move |sender| {
+            let event = match tavryne_filesystem::git_status(&root) {
+                Ok(statuses) => BackgroundEvent::GitStatusReady {
+                    root,
+                    statuses,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GitStatusReady {
+                    root,
+                    statuses: GitStatuses::default(),
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Non-blocking receive of one finished task.
+    pub fn try_recv(&self) -> Option<BackgroundEvent> {
+        self.receiver.try_recv().ok()
+    }
+
+    /// Number of results waiting to be drained. Used by tests and diagnostics.
+    pub fn pending(&self) -> usize {
+        self.receiver.len()
+    }
+
+    /// Whether a worker is still running.
+    pub fn is_busy(&self) -> bool {
+        self.active.load(Ordering::SeqCst) > 0
+    }
+}
+
+/// Decrements the active-worker count even if a worker panics.
+struct ActiveGuard(Arc<AtomicUsize>);
+
+impl Drop for ActiveGuard {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    fn wait_for(tasks: &BackgroundTasks) -> BackgroundEvent {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            if let Some(event) = tasks.try_recv() {
+                return event;
+            }
+            assert!(Instant::now() < deadline, "background task timed out");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    #[test]
+    fn background_search_reports_results() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("main.rs"), "fn main() {}\n").unwrap();
+        let tasks = BackgroundTasks::new();
+        tasks.search(
+            directory.path().to_path_buf(),
+            SearchOptions::new("main"),
+            7,
+        );
+        match wait_for(&tasks) {
+            BackgroundEvent::SearchCompleted {
+                generation,
+                results,
+            } => {
+                assert_eq!(generation, 7);
+                assert_eq!(results.len(), 1);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn background_replace_writes_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("notes.txt");
+        fs::write(&path, "one two one\n").unwrap();
+        let results = search_workspace(directory.path(), &SearchOptions::new("one")).unwrap();
+        let tasks = BackgroundTasks::new();
+        tasks.replace(results.matches, "three".to_string());
+        match wait_for(&tasks) {
+            BackgroundEvent::ReplaceCompleted {
+                replaced,
+                files,
+                paths,
+            } => {
+                assert_eq!(replaced, 2);
+                assert_eq!(files, 1);
+                assert_eq!(paths, vec![path.clone()]);
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+        assert_eq!(fs::read_to_string(path).unwrap(), "three two three\n");
+    }
+
+    #[test]
+    fn background_format_produces_an_edit() {
+        let tasks = BackgroundTasks::new();
+        tasks.format(
+            TabId::new(1),
+            0,
+            "json".to_string(),
+            "{\"a\":1}".to_string(),
+            FormatOptions::default(),
+            None,
+            false,
+            false,
+        );
+        match wait_for(&tasks) {
+            BackgroundEvent::FormatCompleted {
+                tab,
+                preview,
+                output,
+                ..
+            } => {
+                assert_eq!(tab, TabId::new(1));
+                assert!(!preview);
+                assert!(output.edit.is_some());
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn background_coderun_failure_is_reported() {
+        let tasks = BackgroundTasks::new();
+        let settings = CodeRunSettings {
+            auto_detect: false,
+            executable: "/definitely/missing/coderun".to_string(),
+            ..CodeRunSettings::default()
+        };
+        tasks.discover_coderun(settings);
+        match wait_for(&tasks) {
+            BackgroundEvent::CodeRunDiscovered { install, error, .. } => {
+                assert!(install.is_none());
+                assert!(error.is_some());
+            }
+            other => panic!("unexpected event: {other:?}"),
+        }
+    }
+}
