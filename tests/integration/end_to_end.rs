@@ -94,8 +94,11 @@ fn workspace_search_runs_on_a_background_worker() {
     app.search_state_mut().query = "needle".to_string();
     app.start_search().expect("start search");
 
+    // A worker reports its result just before it exits, so wait for the app
+    // to become idle as well as for the search to finish. Opening the
+    // workspace also queues a git-status worker.
     let deadline = Instant::now() + Duration::from_secs(5);
-    while app.search_state().is_running() && Instant::now() < deadline {
+    while (app.search_state().is_running() || app.is_busy()) && Instant::now() < deadline {
         app.tick();
         std::thread::sleep(Duration::from_millis(5));
     }

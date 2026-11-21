@@ -242,7 +242,7 @@ impl RunRequest {
         let output = self
             .output
             .as_ref()
-            .map(|output| absolute_from(&working_directory, output));
+            .map(|output| canonicalize_allow_missing(&absolute_from(&working_directory, output)));
         if let Some(output) = &output {
             if output == &source {
                 return Err(CodeRunError::InvalidRequest(
@@ -500,6 +500,24 @@ fn absolute_from(base: &Path, path: &Path) -> PathBuf {
     }
 }
 
+/// Resolve symlinks in a path whose final component may not exist yet.
+///
+/// The output file is usually created by CodeRun, so it cannot be
+/// canonicalized directly. Canonicalizing the parent keeps the comparison
+/// with the (already canonical) source path accurate on macOS, where `/var`
+/// is a symlink to `/private/var`.
+fn canonicalize_allow_missing(path: &Path) -> PathBuf {
+    if let Ok(canonical) = fs::canonicalize(path) {
+        return canonical;
+    }
+    if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+        if let Ok(parent) = fs::canonicalize(parent) {
+            return parent.join(name);
+        }
+    }
+    path.to_path_buf()
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -671,7 +689,13 @@ mod tests {
             plan.working_directory(),
             fs::canonicalize(project.path().join("src")).unwrap()
         );
-        assert_eq!(plan.arguments(), &[source.to_string_lossy().into_owned()]);
+        assert_eq!(
+            plan.arguments(),
+            &[fs::canonicalize(&source)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()]
+        );
     }
 
     #[test]
@@ -785,6 +809,22 @@ mod tests {
         assert!(matches!(
             RunRequest::new(&cpp)
                 .with_output(project.path().join("main.cpp"))
+                .build(&install()),
+            Err(CodeRunError::InvalidRequest(_))
+        ));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn output_reached_through_a_symlink_cannot_be_the_source() {
+        let project = project();
+        let source = project.path().join("main.cpp");
+        let link = project.path().join("link");
+        std::os::unix::fs::symlink(project.path(), &link).unwrap();
+
+        assert!(matches!(
+            RunRequest::new(&source)
+                .with_output(link.join("main.cpp"))
                 .build(&install()),
             Err(CodeRunError::InvalidRequest(_))
         ));
