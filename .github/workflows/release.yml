@@ -64,6 +64,7 @@ jobs:
     needs: [linux, windows, macos]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
@@ -75,6 +76,7 @@ jobs:
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
+          name: Tavryne Code ${{ github.ref_name }}
+          body_path: CHANGELOG.md
+          draft: false
           files: artifacts/*
-          generate_release_notes: true
-          draft: true
