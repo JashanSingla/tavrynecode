@@ -1,0 +1,25 @@
+[package]
+name = "tavryne-editor"
+description = "Cursor, selection, movement and editing engine for Tavryne Code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+tavryne-buffer.workspace = true
+tavryne-indent.workspace = true
+regex.workspace = true
+smallvec.workspace = true
+thiserror.workspace = true
+unicode-segmentation.workspace = true
+unicode-width.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[test]]
+name = "editor_integration"
+path = "../../tests/editor/editing.rs"
