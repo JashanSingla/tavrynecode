@@ -1,0 +1,15 @@
+[package]
+name = "tavryne-indent"
+description = "Indentation engine, language profiles and .editorconfig support"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
