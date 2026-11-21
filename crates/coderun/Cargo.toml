@@ -1,0 +1,16 @@
+[package]
+name = "tavryne-coderun"
+description = "First-class CodeRun discovery and run-command integration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+log.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
