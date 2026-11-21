@@ -2,44 +2,246 @@
 
 **Code without the weight. Built in Rust. Designed for developers.**
 
-Tavryne Code is a lightweight, native, Rust-first code editor. The window, the
-editor engine, the terminal, the theme system, the formatter and the
-configuration layer are all first-party Rust. There is no Electron, no
-Chromium, no JavaScript frontend, and no Node.js or Python runtime requirement.
+[![Latest release](https://img.shields.io/github/v/release/pjprogrammers/tavrynecode?label=release)](https://github.com/pjprogrammers/tavrynecode/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status:** `1.0.1`. Native installers for Windows, macOS and
-> Debian/Ubuntu, with portable archives as secondary options.
+Tavryne Code is a native, Rust-first code editor for Windows, macOS and Linux.
+The window, editor engine, terminal, theme system, formatter and configuration
+layer are all first-party Rust. There is no Electron, no Chromium, no JavaScript
+frontend, and no Node.js or Python runtime.
+
+## What it is
+
+A complete desktop code editor in a single native binary:
+
+- rope-backed editing with multiple cursors, column selection and undo/redo;
+- find and replace in the document and across the workspace;
+- an integrated terminal, a project explorer and split editing;
+- 16 embedded languages with semantic syntax highlighting;
+- native and external formatters with a diff preview;
+- Git status indicators, portable mode and TOML configuration;
+- first-class [CodeRun](docs/coderun.md) discovery, run and stop.
+
+## What it solves
+
+Most modern editors ship a browser engine, a JavaScript runtime and a large
+dependency tree with every install. Tavryne Code takes the opposite approach.
+
+| Problem | Tavryne Code |
+| --- | --- |
+| Editors that bundle a browser engine | Native egui/eframe rendering, no web runtime |
+| Hundreds of megabytes of installers | 4.1–9.5 MB downloads for the entire editor |
+| Slow startup and high memory use | Rope-backed buffers and a native binary, no JS heap |
+| Node.js or Python prerequisites | None — the executable is the editor |
+| Scattered tooling | Editor, terminal, search, formatters and run integration in one app |
+| Settings locked to one machine layout | Portable mode keeps settings, themes and logs beside the executable |
+| Opaque configuration | Plain TOML settings and keybindings with live reload |
+
+Tavryne Code is built for developers who want a capable editor without the
+weight of a web stack.
+
+## Download
+
+Everything is published on GitHub Releases. The latest release is
+**[v1.0.1](https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.1)**.
+
+### Primary installers
+
+| Platform | Download | Size | Type |
+| --- | --- | --- | --- |
+| Windows 10/11 x64 | **[TavryneCode-Setup-1.0.1-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-Setup-1.0.1-x64.exe)** | 5.1 MB | Installer |
+| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.0.1-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.dmg)** | 9.5 MB | Disk image |
+| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code_1.0.1_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/tavryne-code_1.0.1_amd64.deb)** | 4.5 MB | Debian package |
+
+### Portable and standalone downloads
+
+| Platform | Download | Size | Type |
+| --- | --- | --- | --- |
+| Windows 10/11 x64 | **[TavryneCode-1.0.1-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
+| macOS 11+ | **[TavryneCode-1.0.1-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.zip)** | 8.8 MB | Application ZIP |
+| Linux x64 | **[TavryneCode-1.0.1-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.AppImage)** | 6.1 MB | Standalone AppImage |
+| Linux x64 | **[TavryneCode-1.0.1-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.tar.gz)** | 5.6 MB | Portable tarball |
+
+All files, checksums and release notes live at
+[github.com/pjprogrammers/tavrynecode/releases](https://github.com/pjprogrammers/tavrynecode/releases).
+[INSTALL.md](INSTALL.md) covers troubleshooting and manual verification in more
+detail.
 
 ## Install
 
-| Platform | Primary download |
-| --- | --- |
-| Windows 10/11 x64 | `TavryneCode-Setup-1.0.1-x64.exe` |
-| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.0.1-universal.dmg` |
-| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.0.1_amd64.deb` |
+### Windows 10/11 (x64)
 
-Download these from the
-[latest GitHub release](https://github.com/pjprogrammers/tavrynecode/releases/latest).
-The portable Windows ZIP, universal macOS ZIP, Linux AppImage and Linux tarball
-are available as secondary downloads. [INSTALL.md](INSTALL.md) covers each
-installation path, checksum verification and troubleshooting.
+#### Installer — recommended
 
-Windows Authenticode signing and macOS Developer ID signing plus notarization
-are enabled when the release credentials are configured. Unsigned builds say so
-in their release notes. ARM64 Windows and Linux packages are not published
-until they are built and tested. See
-[docs/distribution.md](docs/distribution.md) for the artifact matrix and
-release process.
+**[Download TavryneCode-Setup-1.0.1-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-Setup-1.0.1-x64.exe)** (5.1 MB)
 
-The Windows installer and macOS disk image can install a `tavrynecode`
-terminal launcher, enabled by default on Windows and optional on macOS. The
-Debian package installs `/usr/bin/tavrynecode` automatically. The launcher
-forwards files, folders and flags to the editor, so this works from any
-terminal:
+1. Run the installer.
+2. Choose a current-user install (default) or an all-users install.
+3. Optionally enable the desktop shortcut, the `tavrynecode` command-line
+   launcher (enabled by default) and "Open with" entries for source files.
+4. Launch Tavryne Code from the Start menu or the final installer page.
+
+The installer writes an uninstaller and preserves your settings in `%APPDATA%`
+when you uninstall. It never changes file associations without consent.
+
+The `tavrynecode` task installs `tavrynecode.cmd` in the application's `bin`
+folder and adds that folder to PATH. Open a new terminal, then run:
+
+```powershell
+tavrynecode .
+tavrynecode src\main.rs
+```
+
+#### Portable ZIP
+
+**[Download TavryneCode-1.0.1-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Windows-x64.zip)** (4.1 MB)
+
+1. Extract the archive anywhere.
+2. Run `tavryne.exe`.
+3. Use `tavrynecode.cmd` from that folder for command-line launches, or add
+   the folder to PATH manually.
+
+Pass `--portable` to keep settings, sessions, themes and logs beside the
+executable.
+
+### macOS 11+ (Intel and Apple Silicon)
+
+#### Universal DMG — recommended
+
+**[Download TavryneCode-1.0.1-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.dmg)** (9.5 MB)
+
+1. Open the DMG.
+2. Drag **Tavryne Code** into **Applications**.
+3. Optional: double-click **Install Command Line Tool.command** to install
+   `/usr/local/bin/tavrynecode`.
+4. Launch the app from Launchpad or Spotlight.
+
+The DMG contains both `aarch64-apple-darwin` and `x86_64-apple-darwin`
+binaries. The command-line installer can also be run later from
+`/Applications/Tavryne Code.app/Contents/Resources/install-cli.command`.
+
+#### Universal ZIP
+
+**[Download TavryneCode-1.0.1-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-universal.zip)** (8.8 MB)
+
+1. Unzip the archive.
+2. Drag **Tavryne Code.app** into **Applications**.
+3. Launch it from Launchpad or Spotlight.
+
+### Debian 12 / Ubuntu 22.04+ (x64)
+
+#### Debian package — recommended
+
+**[Download tavryne-code_1.0.1_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/tavryne-code_1.0.1_amd64.deb)** (4.5 MB)
+
+Install with `apt` so runtime dependencies are resolved:
 
 ```bash
+sudo apt install ./tavryne-code_1.0.1_amd64.deb
 tavrynecode .
-tavrynecode src/main.rs
+```
+
+The package installs `/usr/bin/tavryne`, the `/usr/bin/tavrynecode` launcher,
+the desktop entry, AppStream metadata, hicolor icons, themes and assets.
+Remove it with `sudo apt remove tavryne-code`; user settings are left in place.
+
+#### AppImage
+
+**[Download TavryneCode-1.0.1-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.AppImage)** (6.1 MB)
+
+```bash
+chmod +x TavryneCode-1.0.1-Linux-x64.AppImage
+./TavryneCode-1.0.1-Linux-x64.AppImage
+```
+
+AppImage needs FUSE 2. On Ubuntu 22.04 install `libfuse2`; on Ubuntu 24.04
+install `libfuse2t64`. Without FUSE:
+
+```bash
+APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.0.1-Linux-x64.AppImage
+```
+
+The AppImage does not add `tavrynecode` to the host PATH. Use the Debian
+package for a system-wide launcher.
+
+#### Portable tarball
+
+**[Download TavryneCode-1.0.1-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/TavryneCode-1.0.1-Linux-x64.tar.gz)** (5.6 MB)
+
+```bash
+tar -xzf TavryneCode-1.0.1-Linux-x64.tar.gz
+./TavryneCode-1.0.1-Linux-x64/tavrynecode .
+```
+
+The archive contains a `tavrynecode` symlink beside `tavryne`. Add the
+extracted folder to PATH if you want the command available everywhere. Pass
+`--portable` to keep settings beside the executable.
+
+### Verify a download
+
+Every release publishes
+**[SHA256SUMS.txt](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.0.1/SHA256SUMS.txt)**.
+
+```bash
+# Linux
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# macOS
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+
+# Windows PowerShell
+Get-FileHash .\TavryneCode-Setup-1.0.1-x64.exe -Algorithm SHA256
+```
+
+Compare the result with the matching line in `SHA256SUMS.txt`.
+
+### Signing status
+
+The `1.0.1` builds are **not code-signed on Windows and not signed or
+notarized on macOS** because release signing credentials are not configured.
+Windows SmartScreen may show "Unknown publisher"; macOS Gatekeeper may ask you
+to allow the app under **System Settings → Privacy & Security**. Verify the
+SHA-256 checksum before running either build. Do not disable Gatekeeper
+globally.
+
+The checksum file is not GPG-signed for this release.
+
+### Package managers
+
+WinGet, Homebrew and APT packages are planned for a future release, after
+signing and package reliability are established. Use the downloads above today.
+
+## The `tavrynecode` command
+
+Installed builds provide a `tavrynecode` launcher that forwards every argument
+to the real `tavryne` executable. The whole application directory is never
+added to PATH.
+
+| Command | Action |
+| --- | --- |
+| `tavrynecode` | Launch the editor |
+| `tavrynecode .` | Open the current directory |
+| `tavrynecode src/main.rs` | Open a specific file |
+| `tavrynecode folder/` | Open a specific folder |
+| `tavrynecode --new-window` | Accepted for compatibility; each launch is a new process |
+| `tavrynecode --version` | Print the version |
+| `tavrynecode --help` | Print usage |
+
+| Platform | Launcher | Installed by |
+| --- | --- | --- |
+| Windows installer | `<install>\bin\tavrynecode.cmd` | Optional task, enabled by default |
+| Windows portable ZIP | `tavrynecode.cmd` beside `tavryne.exe` | Included; add the folder to PATH manually |
+| macOS | `/usr/local/bin/tavrynecode` | Optional **Install Command Line Tool.command** |
+| Debian package | `/usr/bin/tavrynecode` | Installed automatically |
+| Linux tarball | `tavrynecode` symlink | Included; add the folder to PATH manually |
+
+Builds run directly from `target/` use the executable name:
+
+```bash
+tavryne --portable
+tavryne --no-portable
+tavryne --run-with coderun main.cpp
+tavryne --log-level debug
 ```
 
 ## Features
@@ -76,103 +278,20 @@ tavrynecode src/main.rs
 - **TOML configuration** with live reload for settings and keybindings.
 - **Native file dialogs and clipboard** via `rfd` and `arboard`.
 
-## Workspace layout
+## Requirements
 
-```
-crates/
-  tavryne/     binary, CLI and startup
-  app/         toolkit-independent application core
-  ui/          egui/eframe rendering and input
-  editor/      cursors, selections, editing operations
-  buffer/      rope document, undo/redo, atomic saves
-  syntax/      syntect integration and semantic tokens
-  indent/      indentation profiles and editorconfig
-  formatter/   native formatters and external adapters
-  filesystem/  tree, search, replacement, watcher
-  terminal/    PTY sessions and terminal snapshots
-  theme/       semantic tokens and theme manager
-  config/      settings, paths, portable mode
-  commands/    command registry and keymap
-  coderun/     CodeRun discovery and run plans
-```
+| Platform | Supported |
+| --- | --- |
+| Windows | Windows 10/11 x64 |
+| macOS | macOS 11 or later, Intel and Apple Silicon (universal) |
+| Linux | x64; Debian 12 / Ubuntu 22.04+ for the `.deb`, AppImage or tarball elsewhere |
 
-The UI depends on the application core; the core depends on the engines. The
-editor, buffer, syntax, formatter, filesystem, terminal, theme, config,
-commands and CodeRun crates never import egui or eframe. See
-[`docs/architecture.md`](docs/architecture.md).
+ARM64 Windows and Linux builds are not published for `1.0.1`. Build from
+source if you need them, and treat them as untested until a release ships them.
 
-## Build from source
-
-Requirements:
-
-- Rust 1.85 or newer (edition 2024). `rust-toolchain.toml` pins the stable
-  channel.
-- A C toolchain and `pkg-config`.
-- Linux only: X11/Wayland and OpenGL development headers. On Debian/Ubuntu:
-
-  ```bash
-  sudo apt install build-essential pkg-config libxkbcommon-dev \
-      libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
-      libgl1-mesa-dev
-  ```
-
-Build and run:
-
-```bash
-cargo build --release
-cargo run --release
-```
-
-Run the checks used by CI:
-
-```bash
-cargo fmt --all --check
-cargo check --workspace --all-targets
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
-cargo audit
-cargo deny check
-```
-
-Benchmarks:
-
-```bash
-cargo bench -p tavryne-buffer --bench editing
-cargo bench -p tavryne-filesystem --bench search
-cargo bench -p tavryne-syntax --bench syntax
-cargo bench -p tavryne-app --bench startup
-```
-
-## Command line
-
-Installed builds provide a `tavrynecode` launcher:
-
-```
-tavrynecode [PATH...]
-tavrynecode .
-tavrynecode main.cpp
-tavrynecode folder/
-tavrynecode --new-window
-tavrynecode --version
-tavrynecode --help
-```
-
-The launcher forwards every argument to the real `tavryne` executable; it does
-not put the whole application directory on PATH. `PATH` may be a file or a
-folder. `--new-window` is accepted for compatibility, although each invocation
-already starts a new process.
-
-Builds run directly from `target/` use the executable name:
-
-```
-tavryne --portable
-tavryne --no-portable
-tavryne --run-with coderun main.cpp
-tavryne --log-level debug
-```
-
-`--run-with` opens a file and hands it to CodeRun once the window is ready.
-`--log-level` accepts the same filter syntax as `RUST_LOG`.
+Linux builds load X11, Wayland and OpenGL libraries dynamically. A headless or
+minimal install may need the runtime packages listed in the Debian control
+file.
 
 ## Configuration
 
@@ -240,6 +359,73 @@ coderun <file> [arguments...]
 
 Everything after the file is forwarded unchanged. Output is shown in the
 integrated terminal. See [`docs/coderun.md`](docs/coderun.md).
+
+## Workspace layout
+
+```
+crates/
+  tavryne/     binary, CLI and startup
+  app/         toolkit-independent application core
+  ui/          egui/eframe rendering and input
+  editor/      cursors, selections, editing operations
+  buffer/      rope document, undo/redo, atomic saves
+  syntax/      syntect integration and semantic tokens
+  indent/      indentation profiles and editorconfig
+  formatter/   native formatters and external adapters
+  filesystem/  tree, search, replacement, watcher
+  terminal/    PTY sessions and terminal snapshots
+  theme/       semantic tokens and theme manager
+  config/      settings, paths, portable mode
+  commands/    command registry and keymap
+  coderun/     CodeRun discovery and run plans
+```
+
+The UI depends on the application core; the core depends on the engines. The
+editor, buffer, syntax, formatter, filesystem, terminal, theme, config,
+commands and CodeRun crates never import egui or eframe. See
+[`docs/architecture.md`](docs/architecture.md).
+
+## Build from source
+
+Requirements:
+
+- Rust 1.85 or newer (edition 2024). `rust-toolchain.toml` pins the stable
+  channel.
+- A C toolchain and `pkg-config`.
+- Linux only: X11/Wayland and OpenGL development headers. On Debian/Ubuntu:
+
+  ```bash
+  sudo apt install build-essential pkg-config libxkbcommon-dev \
+      libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+      libgl1-mesa-dev
+  ```
+
+Build and run:
+
+```bash
+cargo build --release
+cargo run --release
+```
+
+Run the checks used by CI:
+
+```bash
+cargo fmt --all --check
+cargo check --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo audit
+cargo deny check
+```
+
+Benchmarks:
+
+```bash
+cargo bench -p tavryne-buffer --bench editing
+cargo bench -p tavryne-filesystem --bench search
+cargo bench -p tavryne-syntax --bench syntax
+cargo bench -p tavryne-app --bench startup
+```
 
 ## Documentation
 
