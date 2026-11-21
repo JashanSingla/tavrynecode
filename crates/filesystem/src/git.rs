@@ -12,6 +12,8 @@ use std::process::Command;
 
 use thiserror::Error;
 
+use crate::path::canonicalize_allow_missing;
+
 /// One file's state relative to `HEAD`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum GitStatus {
@@ -66,7 +68,7 @@ impl GitStatuses {
         if let Some(status) = self.files.get(path) {
             return Some(*status);
         }
-        let canonical = std::fs::canonicalize(path).ok()?;
+        let canonical = canonicalize_allow_missing(path);
         self.files.get(&canonical).copied()
     }
 }

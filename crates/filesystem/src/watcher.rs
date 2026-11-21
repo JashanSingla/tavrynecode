@@ -6,6 +6,7 @@ use notify::event::ModifyKind;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 
 use crate::error::{FileSystemError, Result};
+use crate::path::canonicalize_allow_missing;
 
 /// Coarse classification of a filesystem change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +71,8 @@ impl FileWatcher {
 
         let (sender, receiver) = crossbeam_channel::unbounded();
         let ignored = options.ignored_dirs.clone();
+        let recursive = options.recursive;
+        let watched_root = root.clone();
         let mut watcher = notify::recommended_watcher(
             move |result: std::result::Result<notify::Event, notify::Error>| match result {
                 Ok(event) => {
@@ -77,6 +80,7 @@ impl FileWatcher {
                         .paths
                         .into_iter()
                         .filter(|path| !is_ignored(path, &ignored))
+                        .filter(|path| recursive || is_direct_child(&watched_root, path))
                         .collect();
                     if paths.is_empty() {
                         return;
@@ -158,6 +162,15 @@ fn is_ignored(path: &Path, ignored: &[String]) -> bool {
     })
 }
 
+/// Whether `path` is the watched root or one of its direct children.
+///
+/// Some backends only offer recursive watches, so enforce the requested mode
+/// here as well.
+fn is_direct_child(root: &Path, path: &Path) -> bool {
+    let path = canonicalize_allow_missing(path);
+    path == root || path.parent() == Some(root)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -229,7 +242,20 @@ mod tests {
         )
         .unwrap();
         fs::write(workspace.path().join("src").join("nested.txt"), "x").unwrap();
-        assert!(watcher.recv_timeout(Duration::from_millis(300)).is_none());
+
+        // Some backends report the parent directory instead of the changed
+        // file; the nested file itself must never be reported.
+        let nested = fs::canonicalize(workspace.path().join("src").join("nested.txt")).unwrap();
+        while let Some(event) = watcher.recv_timeout(Duration::from_millis(300)) {
+            assert!(
+                !event
+                    .paths
+                    .iter()
+                    .any(|path| canonicalize_allow_missing(path) == nested),
+                "non-recursive watcher reported {}",
+                nested.display()
+            );
+        }
     }
 
     #[test]

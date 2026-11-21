@@ -8,6 +8,7 @@ use regex::Regex;
 
 use crate::error::{FileSystemError, Result};
 use crate::files::write_atomic;
+use crate::path::canonicalize_allow_missing;
 
 /// Default cap on workspace search results.
 pub const DEFAULT_MAX_RESULTS: usize = 2_000;
@@ -262,8 +263,11 @@ pub fn replace_in_file(
     replacement: &str,
 ) -> Result<usize> {
     let path = path.as_ref();
-    let mut relevant: Vec<&SearchMatch> =
-        matches.iter().filter(|found| found.path == path).collect();
+    let canonical = canonicalize_allow_missing(path);
+    let mut relevant: Vec<&SearchMatch> = matches
+        .iter()
+        .filter(|found| found.path == path || found.path == canonical)
+        .collect();
     if relevant.is_empty() {
         return Ok(0);
     }

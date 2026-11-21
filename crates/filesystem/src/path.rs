@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::{FileSystemError, Result};
@@ -45,13 +46,38 @@ pub fn display_relative(root: &Path, path: &Path) -> String {
 }
 
 /// Ensure a lexically resolved path stays inside the root.
+///
+/// A caller may spell the root differently from the canonical root used by
+/// [`crate::FileTree`] (for example `/var` versus `/private/var` on macOS, or
+/// an 8.3 short name on Windows). When the lexical check fails, compare the
+/// canonical forms as well so those equivalent paths are accepted.
 pub fn ensure_within(root: &Path, path: &Path) -> Result<PathBuf> {
     let path = resolve(root, path);
     if is_within(root, &path) {
-        Ok(path)
-    } else {
-        Err(FileSystemError::outside(path, root))
+        return Ok(path);
     }
+    let canonical_root = canonicalize_allow_missing(root);
+    let canonical_path = canonicalize_allow_missing(&path);
+    if is_within(&canonical_root, &canonical_path) {
+        return Ok(canonical_path);
+    }
+    Err(FileSystemError::outside(path, root))
+}
+
+/// Canonicalize a path whose final component may already have been removed.
+///
+/// The parent is canonicalized when the path itself no longer exists, which
+/// keeps deleted files comparable on macOS and Windows.
+pub(crate) fn canonicalize_allow_missing(path: &Path) -> PathBuf {
+    if let Ok(canonical) = fs::canonicalize(path) {
+        return canonical;
+    }
+    if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+        if let Ok(parent) = fs::canonicalize(parent) {
+            return parent.join(name);
+        }
+    }
+    path.to_path_buf()
 }
 
 #[cfg(test)]

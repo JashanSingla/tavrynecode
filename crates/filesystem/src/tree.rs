@@ -279,7 +279,7 @@ mod tests {
                 path.strip_prefix(fs::canonicalize(workspace.path()).unwrap())
                     .unwrap()
                     .to_string_lossy()
-                    .into_owned()
+                    .replace('\\', "/")
             })
             .collect();
         assert_eq!(names, vec!["README.md", "src/main.rs"]);

@@ -5,7 +5,7 @@
 //! touch files or configuration on their own.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use egui::{
     Align, Align2, Area, Button, Color32, ComboBox, Context, DragValue, Frame, Grid, Id, Key,
@@ -524,7 +524,7 @@ fn validate_name(name: &str) -> Result<(), String> {
     if name == "." || name == ".." {
         return Err("That name is reserved".to_string());
     }
-    if PathBuf::from(name).is_absolute() {
+    if Path::new(name).has_root() {
         return Err("Use a path inside the workspace".to_string());
     }
     Ok(())
