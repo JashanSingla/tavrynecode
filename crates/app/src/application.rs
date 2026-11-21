@@ -3134,7 +3134,7 @@ mod tests {
             restored
                 .tabs()
                 .iter()
-                .any(|tab| tab.path() == Some(file.as_path()))
+                .any(|tab| tab.path() == Some(fs::canonicalize(&file).unwrap().as_path()))
         );
     }
 

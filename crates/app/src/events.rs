@@ -368,7 +368,7 @@ mod tests {
             } => {
                 assert_eq!(replaced, 2);
                 assert_eq!(files, 1);
-                assert_eq!(paths, vec![path.clone()]);
+                assert_eq!(paths, vec![fs::canonicalize(&path).unwrap()]);
             }
             other => panic!("unexpected event: {other:?}"),
         }
