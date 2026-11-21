@@ -1,0 +1,22 @@
+[package]
+name = "tavryne-syntax"
+description = "Embedded Tree-sitter-free syntect syntax highlighting"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+syntect.workspace = true
+two-face.workspace = true
+tavryne-theme.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "syntax"
+path = "../../benches/syntax.rs"
+harness = false
