@@ -193,6 +193,16 @@ impl GitStatuses {
         self.files.get(&canonical)
     }
 
+    /// Original path for a staged rename or copy, tolerating symlinked and
+    /// canonicalised variants.
+    pub fn renamed_from_for(&self, path: &Path) -> Option<&PathBuf> {
+        if let Some(original) = self.renamed_from.get(path) {
+            return Some(original);
+        }
+        let canonical = canonicalize_allow_missing(path);
+        self.renamed_from.get(&canonical)
+    }
+
     /// Status used for a single decoration.
     ///
     /// Files return their own state. Directories inherit the strongest status
@@ -996,7 +1006,7 @@ fn discard_paths(root: &Path, paths: &[PathBuf]) -> Result<String, GitError> {
         if entry.is_some_and(|status| status.worktree == Some(GitStatus::Ignored)) {
             continue;
         }
-        if let Some(original) = statuses.renamed_from.get(path) {
+        if let Some(original) = statuses.renamed_from_for(path) {
             // A staged rename is undone by restoring the original path and
             // removing the new one from both the index and the working tree.
             restore_originals.push(original.clone());
@@ -1403,6 +1413,10 @@ mod tests {
             &["config", "user.email", "test@example.com"],
         );
         git(directory.path(), &["config", "user.name", "Tavryne Test"]);
+        // Keep test files byte-for-byte stable on Windows, where the runner's
+        // global core.autocrlf would otherwise rewrite LF as CRLF.
+        git(directory.path(), &["config", "core.autocrlf", "false"]);
+        git(directory.path(), &["config", "core.eol", "lf"]);
         fs::write(directory.path().join("tracked.txt"), "one\n").expect("tracked");
         fs::write(directory.path().join("removed.txt"), "gone\n").expect("removed");
         git(directory.path(), &["add", "."]);
@@ -1759,6 +1773,30 @@ mod tests {
 
         GitAction::Discard(vec![renamed.clone()])
             .run(directory.path())
+            .expect("discard");
+        assert!(original.is_file());
+        assert_eq!(fs::read_to_string(&original).unwrap(), "one\n");
+        assert!(!renamed.exists());
+        assert!(status(directory.path()).expect("status").is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn discards_a_staged_rename_through_a_symlinked_root() {
+        let Some(directory) = repository() else {
+            return;
+        };
+        let original = directory.path().join("tracked.txt");
+        let renamed = directory.path().join("moved.txt");
+        fs::rename(&original, &renamed).expect("rename");
+        git(directory.path(), &["add", "-A"]);
+
+        let links = tempfile::tempdir().expect("links");
+        let linked = links.path().join("repository");
+        std::os::unix::fs::symlink(directory.path(), &linked).expect("symlink");
+
+        GitAction::Discard(vec![linked.join("moved.txt")])
+            .run(&linked)
             .expect("discard");
         assert!(original.is_file());
         assert_eq!(fs::read_to_string(&original).unwrap(), "one\n");
