@@ -134,8 +134,8 @@ fn header(ui: &mut Ui, theme: &Theme) {
     );
     ui.add_space(3.0);
     ui.label(
-        RichText::new("A native, Rust-first editor")
-            .size(12.0)
+        RichText::new("Editing evolved")
+            .size(13.0)
             .color(color32(theme.colors.muted)),
     );
 }

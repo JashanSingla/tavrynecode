@@ -154,3 +154,160 @@ pub fn file_glyph(painter: &Painter, rect: Rect, color: Color32) {
         StrokeKind::Inside,
     );
 }
+
+/// The Tavryne mark: three orange arcs orbiting a hexagonal core.
+pub fn logo(painter: &Painter, rect: Rect) {
+    let radius = CornerRadius::same((rect.width() * 0.22).round() as u8);
+    painter.rect_filled(rect, radius, Color32::from_rgb(0x18, 0x19, 0x1b));
+    painter.rect_stroke(
+        rect,
+        radius,
+        Stroke::new(1.0_f32, Color32::from_rgb(0x2c, 0x2e, 0x33)),
+        StrokeKind::Inside,
+    );
+
+    let center = rect.center();
+    let orbit = rect.width() * 26.0 / 64.0;
+    let band = (rect.width() * 6.4 / 64.0).max(1.6);
+    arc(
+        painter,
+        center,
+        orbit,
+        -96.0,
+        4.0,
+        band,
+        Color32::from_rgb(0xff, 0xb3, 0x6b),
+    );
+    arc(
+        painter,
+        center,
+        orbit,
+        24.0,
+        124.0,
+        band,
+        Color32::from_rgb(0xf4, 0x76, 0x1f),
+    );
+    arc(
+        painter,
+        center,
+        orbit,
+        144.0,
+        244.0,
+        band,
+        Color32::from_rgb(0xc9, 0x4d, 0x0e),
+    );
+
+    let outer = rect.width() * 7.0 / 64.0;
+    let inner = rect.width() * 3.1 / 64.0;
+    painter.add(Shape::convex_polygon(
+        hexagon(center, outer),
+        Color32::from_rgb(0xff, 0xd9, 0xa8),
+        Stroke::NONE,
+    ));
+    painter.add(Shape::convex_polygon(
+        hexagon(center, inner),
+        Color32::from_rgb(0x18, 0x19, 0x1b),
+        Stroke::NONE,
+    ));
+}
+
+fn arc(
+    painter: &Painter,
+    center: Pos2,
+    radius: f32,
+    start: f32,
+    end: f32,
+    width: f32,
+    color: Color32,
+) {
+    const SEGMENTS: usize = 20;
+    let points = (0..=SEGMENTS)
+        .map(|step| {
+            let t = step as f32 / SEGMENTS as f32;
+            let angle = (start + (end - start) * t).to_radians();
+            Pos2::new(
+                center.x + angle.cos() * radius,
+                center.y + angle.sin() * radius,
+            )
+        })
+        .collect();
+    painter.add(Shape::line(points, Stroke::new(width, color)));
+}
+
+fn hexagon(center: Pos2, radius: f32) -> Vec<Pos2> {
+    (0..6)
+        .map(|step| {
+            let angle = (-90.0 + 60.0 * step as f32).to_radians();
+            Pos2::new(
+                center.x + angle.cos() * radius,
+                center.y + angle.sin() * radius,
+            )
+        })
+        .collect()
+}
+
+/// Layout template: an outer window with a left sidebar and a bottom panel.
+pub fn layout(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
+    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
+    let split = body.left() + body.width() * 0.38;
+    painter.vline(split, body.y_range(), stroke);
+    painter.hline(
+        split..=body.right(),
+        body.top() + body.height() * 0.66,
+        stroke,
+    );
+}
+
+/// Secondary pane: a window with the right column marked.
+pub fn sidebar_right(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
+    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
+    painter.vline(body.left() + body.width() * 0.66, body.y_range(), stroke);
+}
+
+/// Back navigation: a shaft with a left chevron.
+pub fn arrow_left(painter: &Painter, rect: Rect, color: Color32) {
+    painter.line_segment(
+        [p(rect, 20.0, 12.0), p(rect, 6.0, 12.0)],
+        stroke(rect, color),
+    );
+    polyline(
+        painter,
+        rect,
+        &[(11.0, 6.5), (5.0, 12.0), (11.0, 17.5)],
+        color,
+    );
+}
+
+/// Forward navigation: a shaft with a right chevron.
+pub fn arrow_right(painter: &Painter, rect: Rect, color: Color32) {
+    painter.line_segment(
+        [p(rect, 4.0, 12.0), p(rect, 18.0, 12.0)],
+        stroke(rect, color),
+    );
+    polyline(
+        painter,
+        rect,
+        &[(13.0, 6.5), (19.0, 12.0), (13.0, 17.5)],
+        color,
+    );
+}
+
+/// Primary sidebar: a window with the left column marked.
+pub fn sidebar(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
+    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
+    painter.vline(body.left() + body.width() * 0.34, body.y_range(), stroke);
+}
+
+/// Bottom panel: a window with the lower strip marked.
+pub fn panel(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
+    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
+    painter.hline(body.x_range(), body.top() + body.height() * 0.66, stroke);
+}

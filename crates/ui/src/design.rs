@@ -8,9 +8,6 @@ use egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect};
 
 // Window chrome ------------------------------------------------------------
 pub const TITLEBAR_HEIGHT: f32 = 36.0;
-pub const TITLEBAR_PADDING: f32 = 14.0;
-pub const TRAFFIC_LIGHT: f32 = 9.0;
-pub const TRAFFIC_LIGHT_GAP: f32 = 7.0;
 pub const STATUS_HEIGHT: f32 = 25.0;
 pub const STATUS_PADDING: f32 = 12.0;
 pub const STATUS_FONT: f32 = 8.5;

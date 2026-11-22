@@ -742,16 +742,13 @@ impl Application {
         self.walkthrough.reset_current_guide();
     }
 
-    /// Open Welcome after startup only when the window is still empty.
+    /// Open Welcome when a window finishes starting.
     ///
-    /// A restored workspace, restored files or command-line paths all take
-    /// priority over the Welcome page.
+    /// The preference is the only gate. A restored workspace, restored files
+    /// and command-line paths (including "Open with" folders) no longer
+    /// suppress the tab, so every normal launch starts on Welcome.
     pub fn finish_startup(&mut self) {
-        if self.welcome_tab.is_some()
-            || !self.config.settings.workbench.show_welcome_on_startup
-            || self.workspace.is_some()
-            || !self.tabs.is_empty()
-        {
+        if self.welcome_tab.is_some() || !self.config.settings.workbench.show_welcome_on_startup {
             return;
         }
         self.open_welcome();
@@ -3787,7 +3784,7 @@ mod tests {
     }
 
     #[test]
-    fn welcome_opens_at_startup_only_for_an_empty_window() {
+    fn welcome_opens_at_startup_even_with_workspaces_or_documents() {
         let project = project();
         let directory = tempfile::tempdir().unwrap();
 
@@ -3798,14 +3795,18 @@ mod tests {
         let mut workspace = application(directory.path());
         workspace.open_workspace(project.path()).unwrap();
         workspace.finish_startup();
-        assert!(workspace.welcome_tab_id().is_none());
+        let welcome = workspace.welcome_tab_id();
+        assert!(welcome.is_some());
+        assert_eq!(workspace.active_tab_id(), welcome);
 
         let mut document = application(directory.path());
         document
             .open_file(project.path().join("README.md"))
             .unwrap();
         document.finish_startup();
-        assert!(document.welcome_tab_id().is_none());
+        let welcome = document.welcome_tab_id();
+        assert!(welcome.is_some());
+        assert_eq!(document.active_tab_id(), welcome);
     }
 
     #[test]

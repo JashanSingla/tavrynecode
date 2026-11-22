@@ -230,7 +230,8 @@ impl TavryneApp {
         }
         if !self.startup_finished {
             self.startup_finished = true;
-            // A restored workspace or file takes priority over Welcome.
+            // Welcome opens on every launch, including restored sessions and
+            // folders opened from the command line or "Open with".
             self.app.finish_startup();
             ctx.request_repaint();
         }
@@ -1211,37 +1212,14 @@ impl TavryneApp {
         }
     }
 
-    fn title_text(&self) -> String {
-        if self.app.active_tab_id().is_some()
-            && self.app.active_tab_id() == self.app.welcome_tab_id()
-        {
-            return "Welcome \u{2014} Tavryne Code".to_string();
-        }
-        if self.app.active_tab_id().is_some()
-            && self.app.active_tab_id() == self.app.walkthrough_tab_id()
-        {
-            return "Walkthroughs \u{2014} Tavryne Code".to_string();
-        }
-        let Some(tab) = self.app.active_tab() else {
-            return "Tavryne Code".to_string();
-        };
-        let name = tab
-            .path()
-            .and_then(Path::file_name)
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| tab.title());
-        format!("{name} \u{2014} Tavryne Code")
-    }
-
     fn title_bar(&mut self, ctx: &Context) {
-        let title = self.title_text();
         let theme = &self.ui.theme;
         let mut action = None;
         egui::TopBottomPanel::top("title-bar")
             .exact_height(design::TITLEBAR_HEIGHT)
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
-                action = titlebar::show(ui, ctx, theme, &title);
+                action = titlebar::show(ui, ctx, &self.app, theme);
             });
         match action {
             Some(TitleAction::Minimize) => {
@@ -1252,7 +1230,7 @@ impl TavryneApp {
                 ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
             }
             Some(TitleAction::Close) => self.app.execute(Command::Exit),
-            Some(TitleAction::About) => self.app.set_overlay(Overlay::About),
+            Some(TitleAction::Command(command)) => self.app.execute(command),
             None => {}
         }
     }
@@ -1605,7 +1583,6 @@ impl TavryneApp {
 
     fn empty_pane(&mut self, ui: &mut Ui, pane: Pane) {
         let theme = &self.ui.theme;
-        let mut command = None;
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() * 0.32).max(24.0));
             ui.label(
@@ -1620,15 +1597,6 @@ impl TavryneApp {
                     .size(12.0)
                     .color(color32(theme.colors.muted)),
             );
-            ui.add_space(16.0);
-            ui.horizontal(|ui| {
-                if ui.button("New File").clicked() {
-                    command = Some(Command::NewFile);
-                }
-                if ui.button("Command Palette").clicked() {
-                    command = Some(Command::CommandPalette);
-                }
-            });
             if pane == Pane::Secondary {
                 ui.add_space(8.0);
                 ui.label(
@@ -1639,9 +1607,6 @@ impl TavryneApp {
                 );
             }
         });
-        if let Some(command) = command {
-            self.app.execute(command);
-        }
     }
 
     fn overlays(&mut self, ctx: &Context) {
