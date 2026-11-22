@@ -6,6 +6,12 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The primary sidebar is now resizable between its 170px minimum and the
+  editor's 220px minimum width, collapses when dragged below the minimum, and
+  toggles when its activity-bar icon is clicked again, matching VS Code.
+
 ## [1.2.1] - 2026-11-22
 
 ### Added

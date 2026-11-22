@@ -22,6 +22,8 @@ pub const ACTIVE_BAR: f32 = 2.0;
 
 // Explorer ----------------------------------------------------------------
 pub const EXPLORER_WIDTH: f32 = 172.0;
+/// The narrowest the primary sidebar may become before it collapses.
+pub const EXPLORER_MIN_WIDTH: f32 = 170.0;
 pub const EXPLORER_PADDING: f32 = 9.0;
 pub const EXPLORER_HEADER_FONT: f32 = 8.5;
 pub const TREE_ROW_HEIGHT: f32 = 24.0;
@@ -47,6 +49,8 @@ pub const CRUMB_FONT: f32 = 9.5;
 pub const CRUMB_ICON: f32 = 11.0;
 
 // Code --------------------------------------------------------------------
+/// Space the editor keeps when the primary sidebar is dragged wide.
+pub const EDITOR_MIN_WIDTH: f32 = 220.0;
 pub const GUTTER_WIDTH: f32 = 45.0;
 pub const GUTTER_PADDING_RIGHT: f32 = 12.0;
 pub const GUTTER_FONT: f32 = 10.5;

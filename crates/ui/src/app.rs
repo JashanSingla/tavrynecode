@@ -44,6 +44,8 @@ use crate::welcome::{self, WelcomeAction};
 struct UiState {
     editors: HashMap<TabId, EditorUiState>,
     terminal: TerminalUiState,
+    /// Last usable width of the primary sidebar, restored when it reopens.
+    sidebar_width: f32,
     palette: PaletteState,
     prompt: PromptState,
     find: FindUiState,
@@ -137,6 +139,7 @@ impl TavryneApp {
             ui: UiState {
                 editors: HashMap::new(),
                 terminal: TerminalUiState::default(),
+                sidebar_width: design::EXPLORER_WIDTH,
                 palette: PaletteState::default(),
                 prompt: PromptState::default(),
                 find: FindUiState::default(),
@@ -1285,8 +1288,13 @@ impl TavryneApp {
             });
         match action {
             Some(ActivityAction::ShowView(view)) => {
-                self.app.set_sidebar_visible(true);
-                self.app.set_sidebar(view);
+                if self.app.sidebar_visible() && self.app.sidebar() == view {
+                    // VS Code toggles the primary sidebar when its active
+                    // activity icon is clicked again.
+                    self.app.toggle_sidebar();
+                } else {
+                    self.app.set_sidebar(view);
+                }
             }
             Some(ActivityAction::Run) => {
                 if let Err(error) = self.app.run_active_file() {
@@ -1303,15 +1311,59 @@ impl TavryneApp {
             return;
         }
         let theme = &self.ui.theme;
+        let (min_width, max_width) = sidebar_width_bounds(ctx.available_rect().width());
+        let width = self.ui.sidebar_width.clamp(min_width, max_width);
+        let panel_id = egui::Id::new("explorer-panel");
         let mut action = None;
-        egui::SidePanel::left("explorer-panel")
-            .exact_width(design::EXPLORER_WIDTH)
-            .resizable(false)
+        let panel = egui::SidePanel::left("explorer-panel")
+            .default_width(width)
+            .width_range(min_width..=max_width)
+            .resizable(true)
             .show_separator_line(false)
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
                 action = sidebar::show(ui, &mut self.app, theme);
             });
+
+        let rect = panel.response.rect;
+        let resize = ctx.read_response(panel_id.with("__resize"));
+        let dragged_below_min = resize.as_ref().is_some_and(|response| {
+            response.dragged()
+                && response
+                    .interact_pointer_pos()
+                    .is_some_and(|pointer| pointer.x < rect.left() + min_width)
+        });
+        if dragged_below_min {
+            // Dragging the sash past the minimum collapses the sidebar, like
+            // VS Code. Forget the clamped width so reopening restores the
+            // last usable size instead of snapping back to the minimum.
+            ctx.data_mut(|data| {
+                data.remove::<egui::containers::panel::PanelState>(panel_id);
+            });
+            self.app.toggle_sidebar();
+            return;
+        }
+
+        self.ui.sidebar_width = rect.width().clamp(min_width, max_width);
+
+        let hovering = resize
+            .as_ref()
+            .is_some_and(|response| response.hovered() || response.dragged());
+        let line = if hovering {
+            theme.colors.muted
+        } else {
+            theme.colors.border
+        };
+        ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Middle,
+            egui::Id::new("explorer-panel-resize-line"),
+        ))
+        .vline(
+            rect.right() - 0.5,
+            rect.y_range(),
+            Stroke::new(1.0_f32, color32(line)),
+        );
+
         if let Some(action) = action {
             self.apply_sidebar_action(action);
         }
@@ -1746,6 +1798,20 @@ impl eframe::App for TavryneApp {
     }
 }
 
+/// Minimum and maximum width for the primary sidebar.
+///
+/// The sidebar may grow until the editor reaches its own minimum width, so a
+/// wide sidebar can never hide the document entirely. On a window narrower
+/// than the sidebar minimum, the sidebar uses whatever space is available.
+fn sidebar_width_bounds(available: f32) -> (f32, f32) {
+    let available = available.max(1.0);
+    let min = design::EXPLORER_MIN_WIDTH.min(available);
+    let max = (available - design::EDITOR_MIN_WIDTH)
+        .max(min)
+        .min(available);
+    (min, max)
+}
+
 /// Default, minimum and maximum height for the terminal panel.
 ///
 /// The default is half of the editor area. The maximum leaves room for the tab
@@ -1793,6 +1859,28 @@ fn clipboard_text() -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sidebar_keeps_room_for_the_editor() {
+        let (min, max) = sidebar_width_bounds(1_200.0);
+        assert_eq!(min, design::EXPLORER_MIN_WIDTH);
+        assert_eq!(max, 1_200.0 - design::EDITOR_MIN_WIDTH);
+        assert!(min < max);
+    }
+
+    #[test]
+    fn sidebar_max_never_drops_below_its_minimum() {
+        let (min, max) = sidebar_width_bounds(300.0);
+        assert_eq!(min, design::EXPLORER_MIN_WIDTH);
+        assert_eq!(max, design::EXPLORER_MIN_WIDTH);
+    }
+
+    #[test]
+    fn sidebar_uses_the_available_width_when_the_window_is_tiny() {
+        let (min, max) = sidebar_width_bounds(120.0);
+        assert_eq!(min, 120.0);
+        assert_eq!(max, 120.0);
+    }
 
     #[test]
     fn terminal_defaults_to_half_the_editor_area() {
