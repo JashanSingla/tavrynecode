@@ -1,5 +1,8 @@
 /target
 **/*.rs.bk
+
+# Local visual reference, not part of the shipped editor
+/hero-editor/
 .idea/
 .vscode/
 *.log
