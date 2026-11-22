@@ -1,10 +1,10 @@
 # Installing Tavryne Code
 
-Tavryne Code 1.3.1 is distributed as a native installer on Windows and macOS
+Tavryne Code 1.4.0 is distributed as a native installer on Windows and macOS
 and as a Debian package plus portable AppImage and tarball on Linux. Portable
 archives are available for every platform. Linux releases publish five files:
-`tavryne-code_1.3.1_amd64.deb`, `TavryneCode-1.3.1-Linux-x64.AppImage`,
-`TavryneCode-1.3.1-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
+`tavryne-code_1.4.0_amd64.deb`, `TavryneCode-1.4.0-Linux-x64.AppImage`,
+`TavryneCode-1.4.0-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
 `SHA256SUMS.txt.asc`.
 
 Download everything from the
@@ -14,17 +14,17 @@ notes.
 
 | Platform | Primary download | Secondary |
 | --- | --- | --- |
-| Windows 10/11 x64 | `TavryneCode-Setup-1.3.1-x64.exe` | `TavryneCode-1.3.1-Windows-x64.zip` |
-| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.3.1-universal.dmg` | `TavryneCode-1.3.1-universal.zip` |
-| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.3.1_amd64.deb` | `TavryneCode-1.3.1-Linux-x64.AppImage`, `TavryneCode-1.3.1-Linux-x64.tar.gz` |
+| Windows 10/11 x64 | `TavryneCode-Setup-1.4.0-x64.exe` | `TavryneCode-1.4.0-Windows-x64.zip` |
+| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.4.0-universal.dmg` | `TavryneCode-1.4.0-universal.zip` |
+| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.4.0_amd64.deb` | `TavryneCode-1.4.0-Linux-x64.AppImage`, `TavryneCode-1.4.0-Linux-x64.tar.gz` |
 | All platforms | `SHA256SUMS.txt` | `SHA256SUMS.txt.asc` |
 
-ARM64 Linux and Windows builds are not published for 1.3.1. Build from source
+ARM64 Linux and Windows builds are not published for 1.4.0. Build from source
 if you need them, and treat them as untested until a release ships them.
 
 ## Windows
 
-1. Download `TavryneCode-Setup-1.3.1-x64.exe`.
+1. Download `TavryneCode-Setup-1.4.0-x64.exe`.
 2. Run the installer.
 3. Choose the current-user install (default) or an all-users install.
 4. Optionally enable the desktop shortcut, the `tavrynecode` command-line
@@ -56,14 +56,14 @@ tavrynecode src\main.rs
 
 Uncheck the task to skip the launcher and the PATH change.
 
-**Portable:** download `TavryneCode-1.3.1-Windows-x64.zip`, extract it and run
+**Portable:** download `TavryneCode-1.4.0-Windows-x64.zip`, extract it and run
 `tavryne.exe`. The archive also contains `tavrynecode.cmd`. The included
 `portable` folder keeps settings, sessions, themes and logs beside the
 executable.
 
 ## macOS
 
-1. Download `TavryneCode-1.3.1-universal.dmg`.
+1. Download `TavryneCode-1.4.0-universal.dmg`.
 2. Open the DMG.
 3. Drag **Tavryne Code** into **Applications**.
 4. Optional: double-click **Install Command Line Tool.command**.
@@ -100,7 +100,7 @@ globally.
 Install the package with `apt` so runtime dependencies are resolved:
 
 ```bash
-sudo apt install ./tavryne-code_1.3.1_amd64.deb
+sudo apt install ./tavryne-code_1.4.0_amd64.deb
 tavrynecode .
 ```
 
@@ -124,23 +124,23 @@ User settings in the platform configuration directory are left in place.
 The AppImage runs without installation:
 
 ```bash
-chmod +x TavryneCode-1.3.1-Linux-x64.AppImage
-./TavryneCode-1.3.1-Linux-x64.AppImage .
+chmod +x TavryneCode-1.4.0-Linux-x64.AppImage
+./TavryneCode-1.4.0-Linux-x64.AppImage .
 ```
 
-The tarball extracts into `TavryneCode-1.3.1-Linux-x64/`:
+The tarball extracts into `TavryneCode-1.4.0-Linux-x64/`:
 
 ```bash
-tar -xzf TavryneCode-1.3.1-Linux-x64.tar.gz
-cd TavryneCode-1.3.1-Linux-x64
+tar -xzf TavryneCode-1.4.0-Linux-x64.tar.gz
+cd TavryneCode-1.4.0-Linux-x64
 ./tavryne .
 ```
 
 Both portable builds include themes, assets and the CodeRun installer.
 
-Linux releases publish five files: `tavryne-code_1.3.1_amd64.deb`,
-`TavryneCode-1.3.1-Linux-x64.AppImage`,
-`TavryneCode-1.3.1-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
+Linux releases publish five files: `tavryne-code_1.4.0_amd64.deb`,
+`TavryneCode-1.4.0-Linux-x64.AppImage`,
+`TavryneCode-1.4.0-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
 `SHA256SUMS.txt.asc`. The checksum file covers every asset in the release, and
 the detached signature proves it was signed by the Tavryne release key.
 
@@ -161,7 +161,7 @@ On macOS use `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`. On Windows
 PowerShell, compare `Get-FileHash` with the matching line in `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\TavryneCode-Setup-1.3.1-x64.exe -Algorithm SHA256
+Get-FileHash .\TavryneCode-Setup-1.4.0-x64.exe -Algorithm SHA256
 ```
 
 ## Package managers

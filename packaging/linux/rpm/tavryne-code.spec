@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.3.1
+Version:        1.4.0
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,12 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.4.0-1
+- Add file-type icons across the Explorer, tabs, breadcrumbs and status bar.
+- Add a resizable Source Control graph with branch, tag and remote refs.
+- Rebuild Search with inline options, replace and preserve case.
+- Use the shipped application icon in the title bar.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.3.1-1
 - Fix discarding staged renames through symlinked or canonicalized workspace
   paths.

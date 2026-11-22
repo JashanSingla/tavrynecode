@@ -1,3 +1,16 @@
+tavryne-code (1.4.0) unstable; urgency=medium
+
+  * Add lightweight file-type icons across the Explorer, Open Editors, tabs,
+    breadcrumbs, status bar and Source Control.
+  * Add a resizable Source Control graph with branch, remote and tag pills and
+    HEAD/all-branch scopes.
+  * Rebuild Search with inline Aa/ab/.* options, a collapsible Replace field,
+    preserve-case replacement and header refresh/clear actions.
+  * Use the shipped application icon in the title bar and colour Git
+    decorations to match their status badges.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sun, 22 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.3.1) unstable; urgency=medium
 
   * Fix discarding staged renames through symlinked or canonicalized
