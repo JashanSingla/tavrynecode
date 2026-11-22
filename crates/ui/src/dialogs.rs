@@ -136,17 +136,15 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
         );
 
         let toggle = |ui: &mut Ui, value: &mut bool, label: &str, hint: &str| {
-            let changed = ui
-                .toggle_value(
-                    value,
-                    RichText::new(label)
-                        .size(design::FIND_FONT)
-                        .monospace()
-                        .color(if *value { accent } else { muted }),
-                )
-                .on_hover_text(hint)
-                .changed();
-            changed
+            ui.toggle_value(
+                value,
+                RichText::new(label)
+                    .size(design::FIND_FONT)
+                    .monospace()
+                    .color(if *value { accent } else { muted }),
+            )
+            .on_hover_text(hint)
+            .changed()
         };
         if toggle(ui, &mut case_sensitive, "Aa", "Match case") {
             options_changed = true;

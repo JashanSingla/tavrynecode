@@ -94,9 +94,7 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
             } else {
                 font.clone()
             },
-            if is_last {
-                foreground
-            } else if hovered {
+            if is_last || hovered {
                 foreground
             } else {
                 muted
