@@ -51,6 +51,17 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.5" date="2026-11-22">
+      <description>
+        <p>
+          A native Welcome tab opens on an empty launch with New File, Open
+          File, Open Folder, recent projects and walkthrough cards. Recent
+          projects open in the current or a new window, can be removed, and
+          report a missing folder. The startup preference persists, and the
+          page stacks into one column on narrow windows.
+        </p>
+      </description>
+    </release>
     <release version="1.1.4" date="2026-11-22">
       <description>
         <p>

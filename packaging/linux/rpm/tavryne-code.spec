@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.1.4
+Version:        1.1.5
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,11 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.5-1
+- Add a native Welcome tab with start actions and recent projects.
+- Persist the startup preference and open recent projects in a new window.
+- Move Open File and Open Folder from the empty editor pane to Welcome.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.4-1
 - Open the terminal at half height with an easy, visible resize handle.
 - Keep the terminal inside the editor area and stop it collapsing.

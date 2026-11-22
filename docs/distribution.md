@@ -169,9 +169,9 @@ creates a detached armored signature at `SHA256SUMS.txt.sig`.
 5. Commit, tag and push:
 
    ```bash
-   git tag -a v1.1.4 -m "Tavryne Code 1.1.4"
+   git tag -a v1.1.5 -m "Tavryne Code 1.1.5"
    git push origin main
-   git push origin v1.1.4
+   git push origin v1.1.5
    ```
 
 6. Watch the release workflow and verify every asset, the checksum file, the

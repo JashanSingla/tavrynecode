@@ -6,6 +6,28 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-11-22
+
+### Added
+
+- A native Welcome tab opens when a window starts empty. It offers New File,
+  Open File, Open Folder, recent projects and walkthrough cards, and can be
+  reopened from the command palette with "Welcome".
+- Recent projects come from real workspace history, newest first and
+  deduplicated. Open one in the current or a new window, remove it, or see a
+  warning when its folder is missing.
+- The `[workbench] show_welcome_on_startup` setting persists the startup
+  preference, with a checkbox on the Welcome page.
+
+### Changed
+
+- Open File and Open Folder now live on the Welcome page instead of the empty
+  editor pane. New File and Command Palette remain on the empty pane.
+- The Welcome tab stays open when a file or folder is opened, appears first in
+  the tab strip, and has a normal close button.
+- The Welcome page uses two columns on wide windows and stacks into one
+  scrollable column on narrow windows.
+
 ## [1.1.4] - 2026-11-22
 
 ### Changed
@@ -257,6 +279,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.1.5]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.5
 [1.1.4]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.4
 [1.1.3]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.3
 [1.1.2]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.2
