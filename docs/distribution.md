@@ -219,6 +219,29 @@ The manifests and repository builder are already in the tree so a release can
 be submitted without inventing the metadata at the last minute. None of these
 commands should be advertised until the channel is live.
 
+## In-app updates
+
+Settings checks the latest stable release after launch when
+`updates.check_on_startup` is enabled, and whenever the user chooses **Check for
+Updates**. The app compares the release tag with its own version, downloads the
+asset that matches the installed package, verifies it against `SHA256SUMS.txt`
+and hands it to the platform installer. The check runs on a worker thread, so it
+never blocks the editor.
+
+| Package | Asset | Install |
+| --- | --- | --- |
+| macOS `.app` | `TavryneCode-<version>-universal.zip` | Replaces the running bundle and relaunches |
+| Windows installer | `TavryneCode-Setup-<version>-x64.exe` | Runs the setup silently and lets it restart the app |
+| Linux AppImage | `TavryneCode-<version>-Linux-x64.AppImage` | Replaces the AppImage atomically and relaunches |
+| Debian package | `tavryne-code_<version>_amd64.deb` | Runs `pkexec dpkg -i` and relaunches |
+| Linux tarball | `TavryneCode-<version>-Linux-x64.tar.gz` | Verifies the download only; the path is shown for manual replacement |
+
+The only administrator prompt comes from `pkexec` when installing the Debian
+package. If the install folder is not writable, or the copy is a portable
+tarball, the verified file path is shown in Settings instead. The updater trusts
+the HTTPS download and the published checksum; it does not verify the detached
+GPG signature on `SHA256SUMS.txt`.
+
 ## Verification
 
 ```bash
