@@ -91,6 +91,19 @@ impl TerminalManager {
         Ok(id)
     }
 
+    /// Replace the active session with a fresh shell, keeping its tab position.
+    pub fn restart_active_with(&mut self, options: TerminalOptions) -> Result<u64> {
+        if self.sessions.is_empty() {
+            return self.new_session_with(options);
+        }
+        let id = self.next_id;
+        let session = TerminalSession::spawn(id, options)?;
+        self.next_id += 1;
+        let previous = std::mem::replace(&mut self.sessions[self.active], session);
+        drop(previous);
+        Ok(id)
+    }
+
     pub fn set_active(&mut self, id: u64) -> bool {
         if let Some(index) = self.sessions.iter().position(|session| session.id() == id) {
             self.active = index;

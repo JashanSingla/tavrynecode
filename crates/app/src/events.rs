@@ -80,6 +80,10 @@ pub enum BackgroundEvent {
         statuses: GitStatuses,
         error: Option<String>,
     },
+    RecentPathsChecked {
+        generation: u64,
+        entries: Vec<(PathBuf, bool)>,
+    },
 }
 
 /// Background workers and their result channel.
@@ -133,6 +137,23 @@ impl BackgroundTasks {
                 },
             };
             let _ = sender.send(event);
+        });
+    }
+
+    /// Check recent workspace directories without blocking the UI thread.
+    pub fn check_recent_paths(&self, paths: Vec<PathBuf>, generation: u64) {
+        self.spawn(move |sender| {
+            let entries = paths
+                .into_iter()
+                .map(|path| {
+                    let exists = path.is_dir();
+                    (path, exists)
+                })
+                .collect();
+            let _ = sender.send(BackgroundEvent::RecentPathsChecked {
+                generation,
+                entries,
+            });
         });
     }
 

@@ -21,6 +21,11 @@ pub fn editor_font(size: f32) -> FontId {
     FontId::new(size, FontFamily::Monospace)
 }
 
+/// The bold cut of the embedded monospace face.
+pub fn editor_font_bold(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Name("jetbrains-mono-bold".into()))
+}
+
 /// Register the embedded JetBrains Mono cuts with the context.
 pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();

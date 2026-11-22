@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -184,6 +185,13 @@ pub struct Application {
     tasks: BackgroundTasks,
     storage: Storage,
     recent: Recent,
+    /// Recent workspaces that the background existence check found missing.
+    recent_missing: HashMap<PathBuf, bool>,
+    recent_check_generation: u64,
+    recent_check_pending: bool,
+    last_recent_check: Instant,
+    /// Last bell count observed per terminal session.
+    terminal_bell_counts: HashMap<u64, u64>,
     notifications: Vec<Notification>,
     requests: Vec<AppRequest>,
     closed: Vec<ClosedTab>,
@@ -344,6 +352,11 @@ impl Application {
             tasks: BackgroundTasks::new(),
             storage,
             recent,
+            recent_missing: HashMap::new(),
+            recent_check_generation: 0,
+            recent_check_pending: false,
+            last_recent_check: Instant::now(),
+            terminal_bell_counts: HashMap::new(),
             notifications: Vec::new(),
             requests: Vec::new(),
             closed: Vec::new(),
@@ -360,6 +373,7 @@ impl Application {
             session_restore: None,
         };
 
+        app.schedule_recent_check();
         if app.coderun.availability != CodeRunAvailability::Disabled {
             app.discover_coderun();
         }
@@ -403,6 +417,14 @@ impl Application {
         &self.recent.workspaces
     }
 
+    /// Whether the background check found a recent workspace missing.
+    ///
+    /// Unknown paths return `false` so the Welcome page shows a neutral row
+    /// until the worker reports back.
+    pub fn recent_workspace_missing(&self, path: &Path) -> bool {
+        self.recent_missing.contains_key(path)
+    }
+
     /// Remove one workspace from the recent list and persist the change.
     pub fn remove_recent_workspace(&mut self, path: impl AsRef<Path>) {
         let path = path.as_ref();
@@ -413,9 +435,24 @@ impl Application {
         if self.recent.workspaces.len() == before {
             return;
         }
+        self.recent_missing.remove(path);
         if let Err(error) = self.storage.save_recent(&self.recent) {
             log::warn!("could not save recent list: {error}");
         }
+        self.schedule_recent_check();
+    }
+
+    fn schedule_recent_check(&mut self) {
+        if self.recent.workspaces.is_empty() {
+            self.recent_missing.clear();
+            self.recent_check_pending = false;
+            return;
+        }
+        self.recent_check_generation = self.recent_check_generation.wrapping_add(1);
+        self.recent_check_pending = true;
+        self.last_recent_check = Instant::now();
+        self.tasks
+            .check_recent_paths(self.recent.workspaces.clone(), self.recent_check_generation);
     }
 
     /// Ask the shell to open a workspace in a separate window.
@@ -591,6 +628,7 @@ impl Application {
         if let Err(error) = self.storage.save_recent(&self.recent) {
             log::warn!("could not save recent list: {error}");
         }
+        self.schedule_recent_check();
     }
 
     // Tabs ----------------------------------------------------------------
@@ -1602,7 +1640,17 @@ impl Application {
         self.terminals
             .sessions()
             .iter()
-            .map(|session| (session.id(), session.title()))
+            .enumerate()
+            .map(|(index, session)| {
+                let mut title = session.title();
+                if title == "Terminal" {
+                    title = format!("Terminal {}", index + 1);
+                }
+                if !session.is_running() {
+                    title.push_str(" (exited)");
+                }
+                (session.id(), title)
+            })
             .collect()
     }
 
@@ -1624,6 +1672,11 @@ impl Application {
         if let Some(id) = self.terminals.active_id() {
             return Some(id);
         }
+        self.spawn_terminal_session()
+    }
+
+    /// Spawn a fresh terminal session and make it active.
+    fn spawn_terminal_session(&mut self) -> Option<u64> {
         let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
         let options = self
             .config
@@ -1639,10 +1692,12 @@ impl Application {
         }
     }
 
+    /// Always create a new terminal tab. `ensure_terminal` is for toggling the
+    /// panel open, where reusing the active session is the expected behaviour.
     pub fn new_terminal(&mut self) -> Option<u64> {
         self.terminal_visible = true;
         self.focus = Focus::Terminal;
-        self.ensure_terminal()
+        self.spawn_terminal_session()
     }
 
     pub fn toggle_terminal(&mut self) {
@@ -1681,13 +1736,46 @@ impl Application {
     }
 
     pub fn terminal_key(&mut self, key: TerminalKey, modifiers: KeyModifiers) -> bool {
-        let Some(_) = self.ensure_terminal() else {
+        if self.terminals.active().is_none() {
+            return self.ensure_terminal().is_some();
+        }
+        let exited = self
+            .terminals
+            .active()
+            .is_some_and(|session| !session.is_running());
+        if exited {
+            // The tab keeps its final output so it can be read. Enter starts
+            // a fresh shell in the same tab.
+            if key == TerminalKey::Enter && !modifiers.any() {
+                return self.restart_terminal().is_some();
+            }
             return false;
-        };
+        }
         self.terminals
             .active()
             .map(|session| session.write_key(key, modifiers).is_ok())
             .unwrap_or(false)
+    }
+
+    /// Replace an exited active session with a fresh shell in the same tab.
+    fn restart_terminal(&mut self) -> Option<u64> {
+        let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        let options = self
+            .config
+            .settings
+            .terminal
+            .terminal_options(working_directory);
+        match self.terminals.restart_active_with(options) {
+            Ok(id) => {
+                self.terminal_visible = true;
+                self.focus = Focus::Terminal;
+                Some(id)
+            }
+            Err(error) => {
+                self.notify_error(format!("Terminal failed to restart: {error}"));
+                None
+            }
+        }
     }
 
     pub fn terminal_paste(&mut self, text: &str) -> bool {
@@ -1747,14 +1835,37 @@ impl Application {
         self.terminals.take_wakeup()
     }
 
-    pub fn take_terminal_clipboard(&mut self) -> Option<String> {
-        let text = self
-            .terminals
-            .active()
-            .and_then(|session| session.take_clipboard())?;
-        self.requests
-            .push(AppRequest::CopyToClipboard(text.clone()));
-        Some(text)
+    /// Drain OSC 52 clipboard requests from every session into app requests.
+    fn drain_terminal_clipboard(&mut self) {
+        let mut texts = Vec::new();
+        for session in self.terminals.sessions() {
+            if let Some(text) = session.take_clipboard() {
+                texts.push(text);
+            }
+        }
+        for text in texts {
+            self.requests.push(AppRequest::CopyToClipboard(text));
+        }
+    }
+
+    /// Return how many terminal bells are new since the last call.
+    ///
+    /// Bells are counted per session so a background tab can still flash the
+    /// window once, without re-flashing on every frame.
+    pub fn take_terminal_bells(&mut self) -> u64 {
+        let mut total = 0;
+        let mut seen = Vec::new();
+        for session in self.terminals.sessions() {
+            let id = session.id();
+            seen.push(id);
+            let bells = session.bells();
+            let previous = self.terminal_bell_counts.insert(id, bells).unwrap_or(0);
+            if bells > previous {
+                total += bells - previous;
+            }
+        }
+        self.terminal_bell_counts.retain(|id, _| seen.contains(id));
+        total
     }
 
     // CodeRun -------------------------------------------------------------
@@ -1993,16 +2104,21 @@ impl Application {
         self.poll_background();
         self.poll_watcher();
         self.expire_notifications();
-        let removed = self.terminals.remove_exited();
+        // Exited sessions stay visible with their final output. The user
+        // closes the tab explicitly; the CodeRun badge just stops running.
         if let Some(id) = self.coderun_terminal {
-            if removed.contains(&id) {
-                self.coderun_terminal = None;
-                self.coderun_terminal_directory = None;
+            if self
+                .terminals
+                .session(id)
+                .is_some_and(|session| !session.is_running())
+            {
                 self.coderun.running = false;
             }
         }
-        if !removed.is_empty() && self.terminals.is_empty() {
-            self.coderun.running = false;
+        self.drain_terminal_clipboard();
+        if !self.recent_check_pending && self.last_recent_check.elapsed() >= Duration::from_secs(30)
+        {
+            self.schedule_recent_check();
         }
         self.maybe_autosave();
         if self.git_refresh_pending && self.last_git_refresh.elapsed() >= Duration::from_millis(400)
@@ -2223,6 +2339,21 @@ impl Application {
                         log::debug!("git status unavailable: {error}");
                     }
                     self.git = statuses;
+                }
+                BackgroundEvent::RecentPathsChecked {
+                    generation,
+                    entries,
+                } => {
+                    if generation != self.recent_check_generation {
+                        continue;
+                    }
+                    self.recent_check_pending = false;
+                    self.recent_missing.clear();
+                    for (path, exists) in entries {
+                        if !exists {
+                            self.recent_missing.insert(path, true);
+                        }
+                    }
                 }
             }
         }

@@ -36,7 +36,7 @@ use crate::style;
 use crate::tabs::{self, TabAction};
 use crate::terminal_view::{self, TerminalUiState};
 use crate::titlebar::{self, TitleAction};
-use crate::util::{color32, open_external, relative_display};
+use crate::util::{color32, open_external, relative_display, text_edit_focused};
 use crate::welcome::{self, WelcomeAction};
 
 /// Transient view state that is not owned by the application core.
@@ -56,6 +56,55 @@ struct UiState {
     last_title: String,
     /// Screen rectangle of the active code pane, used to place the find bar.
     find_anchor: Rect,
+}
+
+/// Whether an egui key event should be encoded for the terminal.
+///
+/// Printable characters arrive through `Event::Text`; using both paths wrote
+/// every letter twice. Key events are reserved for non-text keys and for
+/// Ctrl/Alt/Meta chords that carry meaning of their own.
+fn terminal_key_event(key: Key, modifiers: Modifiers) -> bool {
+    modifiers.ctrl || modifiers.alt || modifiers.command || keymap::key_char(key).is_none()
+}
+
+/// Whether an `Event::Text` should be written to the terminal.
+///
+/// Modified text is either handled as a key chord or belongs to an application
+/// shortcut; writing it here as well would duplicate input.
+fn terminal_text_event(modifiers: Modifiers) -> bool {
+    !(modifiers.ctrl || modifiers.alt || modifiers.command)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TerminalClipboardAction {
+    CopySelection,
+    SendCtrl(char),
+    Ignore,
+}
+
+/// Decide what a platform copy/cut event means for the terminal.
+///
+/// A selection always wins. With no selection, only the platform's real
+/// Ctrl+C/Ctrl+X shortcut is forwarded as a control byte; Cmd+C on macOS must
+/// not interrupt the shell.
+fn terminal_clipboard_action(
+    has_selection: bool,
+    modifiers: Modifiers,
+    cut: bool,
+) -> TerminalClipboardAction {
+    if has_selection {
+        return TerminalClipboardAction::CopySelection;
+    }
+    let control = if cfg!(target_os = "macos") {
+        modifiers.ctrl && !modifiers.command
+    } else {
+        modifiers.ctrl || modifiers.command
+    };
+    if control && !modifiers.shift {
+        TerminalClipboardAction::SendCtrl(if cut { 'X' } else { 'C' })
+    } else {
+        TerminalClipboardAction::Ignore
+    }
 }
 
 /// The Tavryne Code window.
@@ -188,7 +237,13 @@ impl TavryneApp {
 
     fn pump(&mut self, ctx: &Context) {
         let interval = if self.app.terminal_visible() {
-            Duration::from_millis(16)
+            if self.ui.terminal.recently_active() {
+                Duration::from_millis(16)
+            } else {
+                // Idle terminals do not need 60 fps. Output wakes the shell
+                // through `terminal_wakeup`, which requests an immediate frame.
+                Duration::from_millis(150)
+            }
         } else if self.app.is_busy() {
             Duration::from_millis(40)
         } else {
@@ -199,6 +254,11 @@ impl TavryneApp {
             self.last_tick = Instant::now();
         }
         if self.app.terminal_wakeup() {
+            self.ui.terminal.note_wakeup();
+            ctx.request_repaint();
+        }
+        if self.app.take_terminal_bells() > 0 {
+            self.ui.terminal.ring_bell();
             ctx.request_repaint();
         }
         self.refresh_caches(ctx);
@@ -372,7 +432,11 @@ impl TavryneApp {
 
     fn schedule_repaint(&self, ctx: &Context) {
         let interval = if self.app.terminal_visible() {
-            Duration::from_millis(16)
+            if self.ui.terminal.recently_active() {
+                Duration::from_millis(16)
+            } else {
+                Duration::from_millis(150)
+            }
         } else if self.app.is_busy()
             || self.app.search_state().is_running()
             || !self.app.notifications().is_empty()
@@ -446,12 +510,23 @@ impl TavryneApp {
 
     fn handle_input(&mut self, ctx: &Context) {
         let prompt_open = self.ui.prompt.is_open();
-        let has_text_focus = ctx.wants_keyboard_input();
         let terminal_focused = self.app.focus() == Focus::Terminal;
         let editor_focused = self.app.focus() == Focus::Editor;
         let modal_open = self.app.overlay().is_modal() || prompt_open;
         let modifiers = ctx.input(|input| input.modifiers);
         let events = ctx.input(|input| input.events.clone());
+
+        let focused = ctx.memory(|memory| memory.focused());
+        let text_focused = text_edit_focused(ctx);
+        let terminal_anchor_focused = focused == Some(terminal_view::focus_id());
+        let welcome_row_id = ctx.data(|data| data.get_temp::<egui::Id>(welcome::row_focus_id()));
+        let welcome_row_focused = focused.is_some_and(|id| Some(id) == welcome_row_id);
+        let other_widget_focused = focused.is_some() && !text_focused && !terminal_anchor_focused;
+        let terminal_owns_keyboard = terminal_anchor_focused || focused.is_none();
+        let terminal_selection = self
+            .app
+            .active_terminal_id()
+            .and_then(|id| self.ui.terminal.selection(id));
 
         for event in events {
             match event {
@@ -469,23 +544,52 @@ impl TavryneApp {
                             || !self.app.pending_chords().is_empty()
                         {
                             self.app.handle_key(KeyChord::new(KeyName::Escape));
+                        } else if terminal_focused {
+                            if terminal_owns_keyboard {
+                                self.app
+                                    .terminal_key(TerminalKey::Escape, KeyModifiers::default());
+                            } else {
+                                // Escape first leaves a focused widget, then a
+                                // later Escape returns focus to the editor.
+                                ctx.memory_mut(|memory| memory.stop_text_input());
+                                self.app.set_focus(Focus::Editor);
+                            }
                         } else if self.app.focus() != Focus::Editor {
                             self.app.set_focus(Focus::Editor);
                         }
                         continue;
                     }
-                    if prompt_open {
+                    if prompt_open || modal_open || text_focused {
                         continue;
                     }
-                    if has_text_focus {
+                    if terminal_focused && terminal_owns_keyboard {
+                        // Printable text is delivered through `Event::Text`.
+                        // Key events are only for non-text keys and modified
+                        // chords, so a plain `a` cannot be written twice.
+                        if terminal_key_event(key, modifiers) {
+                            self.terminal_key(key, modifiers);
+                        }
                         continue;
                     }
-                    if terminal_focused {
-                        self.terminal_key(key, modifiers);
+                    if other_widget_focused && matches!(key, Key::Enter | Key::Space | Key::Tab) {
+                        // A focused row or tab strip owns activation and focus
+                        // traversal. Without this, Tab would both move focus
+                        // and insert indentation into the editor.
                         continue;
                     }
-                    if !editor_focused {
+                    if welcome_row_focused {
+                        // Typing or indenting returns keyboard ownership to
+                        // the editor instead of leaving a stale row focus.
+                        ctx.memory_mut(|memory| memory.stop_text_input());
+                    }
+                    if !editor_focused && !terminal_focused {
                         continue;
+                    }
+                    if terminal_focused && !editor_focused {
+                        // The terminal is the visible panel, but a widget
+                        // owns the keyboard. The next editor key takes focus
+                        // back instead of disappearing into the PTY.
+                        self.app.set_focus(Focus::Editor);
                     }
                     if let Some(chord) = keymap::chord(key, modifiers) {
                         if keymap::is_command_chord(chord) || !self.app.pending_chords().is_empty()
@@ -499,49 +603,94 @@ impl TavryneApp {
                     self.editor_key(key, modifiers);
                 }
                 egui::Event::Text(text) => {
-                    if modal_open || has_text_focus {
+                    if modal_open || text_focused {
                         continue;
                     }
                     if terminal_focused {
-                        self.app.terminal_write(&text);
-                    } else if editor_focused {
+                        if terminal_owns_keyboard {
+                            // Alt/Ctrl text is handled as a key chord; winit
+                            // also emits Text for some Alt combinations.
+                            if !terminal_text_event(modifiers) {
+                                continue;
+                            }
+                            self.app.terminal_write(&text);
+                            continue;
+                        }
+                        // Space activates a focused row or button. Do not also
+                        // insert the space into the editor behind it.
+                        if other_widget_focused
+                            && text == " "
+                            && ctx.input(|input| input.key_pressed(Key::Space))
+                        {
+                            continue;
+                        }
+                        ctx.memory_mut(|memory| memory.stop_text_input());
+                        self.app.set_focus(Focus::Editor);
+                        self.app.insert_text(&text);
+                        continue;
+                    }
+                    if editor_focused {
+                        if other_widget_focused {
+                            if text == " " && ctx.input(|input| input.key_pressed(Key::Space)) {
+                                continue;
+                            }
+                            ctx.memory_mut(|memory| memory.stop_text_input());
+                        }
                         self.app.insert_text(&text);
                     }
                 }
                 egui::Event::Copy => {
-                    if modal_open || has_text_focus {
+                    if modal_open || text_focused {
                         continue;
                     }
                     if terminal_focused {
-                        if modifiers.shift {
-                            self.copy_terminal_selection();
-                        } else {
-                            self.terminal_ctrl('C');
+                        if terminal_owns_keyboard {
+                            match terminal_clipboard_action(
+                                terminal_selection.is_some(),
+                                modifiers,
+                                false,
+                            ) {
+                                TerminalClipboardAction::CopySelection => {
+                                    self.copy_terminal_selection();
+                                }
+                                TerminalClipboardAction::SendCtrl(ch) => self.terminal_ctrl(ch),
+                                TerminalClipboardAction::Ignore => {}
+                            }
                         }
                     } else if editor_focused {
                         self.app.copy();
                     }
                 }
                 egui::Event::Cut => {
-                    if modal_open || has_text_focus {
+                    if modal_open || text_focused {
                         continue;
                     }
                     if terminal_focused {
-                        if modifiers.shift {
-                            self.copy_terminal_selection();
-                        } else {
-                            self.terminal_ctrl('X');
+                        if terminal_owns_keyboard {
+                            match terminal_clipboard_action(
+                                terminal_selection.is_some(),
+                                modifiers,
+                                true,
+                            ) {
+                                TerminalClipboardAction::CopySelection => {
+                                    self.copy_terminal_selection();
+                                }
+                                TerminalClipboardAction::SendCtrl(ch) => self.terminal_ctrl(ch),
+                                TerminalClipboardAction::Ignore => {}
+                            }
                         }
                     } else if editor_focused {
                         self.app.cut();
                     }
                 }
                 egui::Event::Paste(text) => {
-                    if modal_open || has_text_focus {
+                    if modal_open || text_focused {
                         continue;
                     }
                     if terminal_focused {
-                        self.app.terminal_paste(&text);
+                        if terminal_owns_keyboard {
+                            self.app.terminal_paste(&text);
+                        }
                     } else if editor_focused {
                         self.app.paste_text(&text);
                     }
@@ -610,11 +759,20 @@ impl TavryneApp {
     fn terminal_key(&mut self, key: Key, modifiers: Modifiers) {
         if let Some(chord) = keymap::chord(key, modifiers) {
             if keymap::terminal_shortcut(chord) {
-                self.app.handle_key(chord);
-                return;
+                match self.app.handle_key(chord) {
+                    KeyHandling::None => {}
+                    _ => return,
+                }
             }
         }
-        if let Some(key) = keymap::terminal_key(key) {
+        if let Some(mut key) = keymap::terminal_key(key) {
+            // egui exposes the unshifted key name. Alt+letter should send
+            // ESC followed by the lower-case character unless Shift is held.
+            if let TerminalKey::Char(ch) = &mut key {
+                if modifiers.alt && !modifiers.shift && ch.is_ascii_uppercase() {
+                    *ch = ch.to_ascii_lowercase();
+                }
+            }
             self.app
                 .terminal_key(key, keymap::terminal_modifiers(modifiers));
         }
@@ -631,10 +789,13 @@ impl TavryneApp {
     }
 
     fn copy_terminal_selection(&mut self) {
-        let Some(snapshot) = self.app.terminal_snapshot() else {
+        let Some(session) = self.app.active_terminal_id() else {
             return;
         };
-        let Some(selection) = self.ui.terminal.selection else {
+        let Some(selection) = self.ui.terminal.selection(session) else {
+            return;
+        };
+        let Some(snapshot) = self.app.terminal_snapshot() else {
             return;
         };
         if let Some(text) = terminal_view::selection_text(&snapshot, selection) {
@@ -1135,6 +1296,7 @@ impl TavryneApp {
         }
         let focused = self.app.focus() == Focus::Terminal;
         let font_size = self.app.settings().terminal.font_size;
+        let cursor_blink = self.app.settings().terminal.cursor_blink;
         // The panel lives inside the central editor area, so it can never
         // overlap the activity rail or the explorer.
         let (default_height, min_height, max_height) =
@@ -1156,7 +1318,14 @@ impl TavryneApp {
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show_inside(ui, |ui| {
                 response = Some(terminal_view::show(
-                    ui, app, theme, font_size, state, focused, true,
+                    ui,
+                    app,
+                    theme,
+                    font_size,
+                    cursor_blink,
+                    state,
+                    focused,
+                    true,
                 ));
             });
         ui.style_mut().interaction.resize_grab_radius_side = previous_grab;
@@ -1201,6 +1370,14 @@ impl TavryneApp {
     }
 
     fn central_panel(&mut self, ctx: &Context) {
+        let welcome_visible = [self.app.primary_tab_id(), self.app.secondary_tab_id()]
+            .into_iter()
+            .flatten()
+            .any(|id| self.app.welcome_tab_id() == Some(id));
+        if !welcome_visible {
+            ctx.data_mut(|data| data.remove::<egui::Id>(welcome::row_focus_id()));
+        }
+
         let fill = color32(self.ui.theme.colors.editor);
         egui::CentralPanel::default()
             .frame(Frame::new().fill(fill))
@@ -1579,6 +1756,105 @@ mod tests {
         assert_eq!(min, design::TERMINAL_MIN_HEIGHT);
         assert_eq!(max, 720.0);
         assert!(default < max);
+    }
+
+    #[test]
+    fn terminal_routes_each_press_through_exactly_one_path() {
+        let none = Modifiers::NONE;
+        let shift = Modifiers {
+            shift: true,
+            ..none
+        };
+        let ctrl = Modifiers { ctrl: true, ..none };
+        let alt = Modifiers { alt: true, ..none };
+
+        // `a`, `A` and Shift+A arrive only through `Event::Text`.
+        assert!(!terminal_key_event(Key::A, none));
+        assert!(terminal_text_event(none));
+        assert!(!terminal_key_event(Key::A, shift));
+        assert!(terminal_text_event(shift));
+        // Ctrl+C and Alt+x arrive only through `Event::Key`.
+        assert!(terminal_key_event(Key::C, ctrl));
+        assert!(!terminal_text_event(ctrl));
+        assert!(terminal_key_event(Key::X, alt));
+        assert!(!terminal_text_event(alt));
+        // Non-text keys are always key events.
+        for key in [Key::Enter, Key::Tab, Key::Escape, Key::ArrowLeft] {
+            assert!(terminal_key_event(key, none));
+        }
+    }
+
+    #[test]
+    fn terminal_copy_always_prefers_a_selection() {
+        let none = Modifiers::NONE;
+        assert_eq!(
+            terminal_clipboard_action(true, none, false),
+            TerminalClipboardAction::CopySelection
+        );
+        assert_eq!(
+            terminal_clipboard_action(
+                true,
+                Modifiers {
+                    shift: true,
+                    ..none
+                },
+                false
+            ),
+            TerminalClipboardAction::CopySelection
+        );
+    }
+
+    #[test]
+    fn terminal_copy_without_a_selection_only_sends_platform_ctrl() {
+        let none = Modifiers::NONE;
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                terminal_clipboard_action(
+                    false,
+                    Modifiers {
+                        command: true,
+                        mac_cmd: true,
+                        ..none
+                    },
+                    false
+                ),
+                TerminalClipboardAction::Ignore
+            );
+            assert_eq!(
+                terminal_clipboard_action(false, Modifiers { ctrl: true, ..none }, false),
+                TerminalClipboardAction::SendCtrl('C')
+            );
+        } else {
+            assert_eq!(
+                terminal_clipboard_action(
+                    false,
+                    Modifiers {
+                        ctrl: true,
+                        command: true,
+                        ..none
+                    },
+                    false
+                ),
+                TerminalClipboardAction::SendCtrl('C')
+            );
+            assert_eq!(
+                terminal_clipboard_action(
+                    false,
+                    Modifiers {
+                        ctrl: true,
+                        command: true,
+                        shift: true,
+                        ..none
+                    },
+                    false
+                ),
+                TerminalClipboardAction::Ignore
+            );
+            assert_eq!(
+                terminal_clipboard_action(false, none, false),
+                TerminalClipboardAction::Ignore
+            );
+        }
     }
 
     #[test]

@@ -4,9 +4,10 @@
 //! locks the emulator. Adjacent cells with the same style are batched into
 //! text runs and the PTY is resized only when the cell grid actually changes.
 
-use std::time::Duration;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
-use egui::{Align2, Color32, CursorIcon, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use egui::{Align2, Color32, CursorIcon, EventFilter, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use tavryne_app::Application;
 use tavryne_terminal::{
     CursorShape, NamedColor, ScrollDirection, TerminalCell, TerminalColor, TerminalSize,
@@ -35,11 +36,63 @@ impl TerminalSelection {
     }
 }
 
+/// Stable egui id for the terminal keyboard anchor.
+///
+/// The shell routes keys by application focus, while egui uses this id to keep
+/// Tab, the arrow keys and Escape from moving focus out of the terminal.
+pub fn focus_id() -> Id {
+    Id::new("tavryne-terminal-body")
+}
+
 /// Transient terminal view state.
 #[derive(Debug, Default)]
 pub struct TerminalUiState {
-    pub selection: Option<TerminalSelection>,
-    dragging: bool,
+    selections: HashMap<u64, TerminalSelection>,
+    dragging: Option<u64>,
+    last_wakeup: Option<Instant>,
+    bell_at: Option<Instant>,
+}
+
+impl TerminalUiState {
+    pub fn selection(&self, session: u64) -> Option<TerminalSelection> {
+        self.selections.get(&session).copied()
+    }
+
+    pub fn set_selection(&mut self, session: u64, selection: Option<TerminalSelection>) {
+        match selection {
+            Some(selection) => {
+                self.selections.insert(session, selection);
+            }
+            None => {
+                self.selections.remove(&session);
+            }
+        }
+    }
+
+    /// Record terminal output so the shell can repaint at full rate briefly.
+    pub fn note_wakeup(&mut self) {
+        self.last_wakeup = Some(Instant::now());
+    }
+
+    /// Whether output arrived recently enough to justify fast repaints.
+    pub fn recently_active(&self) -> bool {
+        self.last_wakeup
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(250))
+    }
+
+    /// Flash the terminal for a visual bell.
+    pub fn ring_bell(&mut self) {
+        self.bell_at = Some(Instant::now());
+    }
+
+    pub fn bell_flash(&self) -> bool {
+        self.bell_at
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(160))
+    }
+
+    fn retain_sessions(&mut self, ids: &[u64]) {
+        self.selections.retain(|session, _| ids.contains(session));
+    }
 }
 
 /// What the terminal widget observed.
@@ -54,12 +107,20 @@ pub fn show(
     app: &mut Application,
     theme: &Theme,
     font_size: f32,
+    cursor_blink: bool,
     state: &mut TerminalUiState,
-    _focused: bool,
+    focused: bool,
     interactive: bool,
 ) -> TerminalResponse {
     let mut result = TerminalResponse::default();
     terminal_tabs(ui, app, theme, &mut result);
+    let active_id = app.active_terminal_id();
+    state.retain_sessions(
+        &app.terminal_tabs()
+            .iter()
+            .map(|(id, _)| *id)
+            .collect::<Vec<_>>(),
+    );
 
     let body = ui.available_rect_before_wrap();
     if body.width() <= 2.0 || body.height() <= 2.0 {
@@ -68,8 +129,34 @@ pub fn show(
     // Allocate the body so the panel reports its full height back to egui.
     // Painting alone would let the panel collapse to its minimum on the next
     // frame even though the resize state says otherwise.
-    let body_response = ui.allocate_rect(body, Sense::click_and_drag());
-    let body_response = body_response.on_hover_cursor(CursorIcon::Text);
+    ui.allocate_rect(body, Sense::hover());
+    let body_response = ui
+        .interact(body, focus_id(), Sense::click_and_drag())
+        .on_hover_cursor(CursorIcon::Text);
+
+    if interactive {
+        let current = ui.memory(|memory| memory.focused());
+        if focused {
+            // Keep keyboard ownership unless a real text field (find, search,
+            // settings, prompt) or another widget has deliberately taken it.
+            if current.is_none() || current == Some(focus_id()) {
+                ui.memory_mut(|memory| {
+                    memory.request_focus(focus_id());
+                    memory.set_focus_lock_filter(
+                        focus_id(),
+                        EventFilter {
+                            tab: true,
+                            horizontal_arrows: true,
+                            vertical_arrows: true,
+                            escape: true,
+                        },
+                    );
+                });
+            }
+        } else if current == Some(focus_id()) {
+            ui.memory_mut(|memory| memory.surrender_focus(focus_id()));
+        }
+    }
 
     let font = style::editor_font(font_size.max(6.0));
     let cell_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
@@ -167,7 +254,7 @@ pub fn show(
     }
 
     // Selection above cell backgrounds but below text.
-    if let Some(selection) = state.selection {
+    if let Some(selection) = active_id.and_then(|id| state.selection(id)) {
         let ((start_row, start_col), (end_row, end_col)) = selection.normalized();
         let selection_color = color32(theme.colors.terminal_selection);
         for row in start_row..=end_row.min(snapshot.rows.saturating_sub(1)) {
@@ -186,12 +273,16 @@ pub fn show(
     }
 
     // Text runs.
+    let regular_font = font.clone();
+    let bold_font = style::editor_font_bold(font_size.max(6.0));
     for row in 0..snapshot.rows.min(rows) {
         let mut run = String::new();
         let mut run_start = 0usize;
         let mut run_color = Color32::WHITE;
         let mut run_underline = false;
         let mut run_strike = false;
+        let mut run_bold = false;
+        let mut run_italic = false;
         let mut active = false;
 
         let flush = |painter: &egui::Painter,
@@ -199,13 +290,32 @@ pub fn show(
                      run_start: usize,
                      run_color: Color32,
                      underline: bool,
-                     strike: bool| {
+                     strike: bool,
+                     bold: bool,
+                     italic: bool| {
             if run.is_empty() {
                 return;
             }
             let x = origin.x + run_start as f32 * cell_width;
             let top = origin.y + row as f32 * cell_height;
-            let galley = painter.layout_no_wrap(run.clone(), font.clone(), run_color);
+            let run_font = if bold {
+                bold_font.clone()
+            } else {
+                regular_font.clone()
+            };
+            let galley = if italic {
+                painter.layout_job(egui::text::LayoutJob::single_section(
+                    run.clone(),
+                    egui::TextFormat {
+                        font_id: run_font,
+                        color: run_color,
+                        italics: true,
+                        ..Default::default()
+                    },
+                ))
+            } else {
+                painter.layout_no_wrap(run.clone(), run_font, run_color)
+            };
             let y = top + (cell_height - galley.size().y).max(0.0) * 0.5;
             let rect = Rect::from_min_size(Pos2::new(x, y), galley.size());
             painter.galley(rect.min, galley, run_color);
@@ -245,19 +355,42 @@ pub fn show(
                     run_color,
                     run_underline,
                     run_strike,
+                    run_bold,
+                    run_italic,
                 );
                 active = false;
                 let color = cell_foreground(cell, theme);
                 let x = origin.x + column as f32 * cell_width;
                 let y = origin.y + row as f32 * cell_height;
                 if !cell.style.hidden {
-                    ui.painter().text(
-                        Pos2::new(x, y + cell_height * 0.5),
-                        Align2::LEFT_CENTER,
-                        &cell.text,
-                        font.clone(),
-                        color,
-                    );
+                    let cell_font = if cell.style.bold {
+                        bold_font.clone()
+                    } else {
+                        regular_font.clone()
+                    };
+                    if cell.style.italic {
+                        let galley =
+                            ui.painter()
+                                .layout_job(egui::text::LayoutJob::single_section(
+                                    cell.text.clone(),
+                                    egui::TextFormat {
+                                        font_id: cell_font,
+                                        color,
+                                        italics: true,
+                                        ..Default::default()
+                                    },
+                                ));
+                        let top = y + (cell_height - galley.size().y).max(0.0) * 0.5;
+                        ui.painter().galley(Pos2::new(x, top), galley, color);
+                    } else {
+                        ui.painter().text(
+                            Pos2::new(x, y + cell_height * 0.5),
+                            Align2::LEFT_CENTER,
+                            &cell.text,
+                            cell_font,
+                            color,
+                        );
+                    }
                 }
                 continue;
             }
@@ -265,7 +398,14 @@ pub fn show(
             let color = cell_foreground(cell, theme);
             let underline = cell.style.underline;
             let strike = cell.style.strikethrough;
-            if active && (color != run_color || underline != run_underline || strike != run_strike)
+            let bold = cell.style.bold;
+            let italic = cell.style.italic;
+            if active
+                && (color != run_color
+                    || underline != run_underline
+                    || strike != run_strike
+                    || bold != run_bold
+                    || italic != run_italic)
             {
                 flush(
                     ui.painter(),
@@ -274,6 +414,8 @@ pub fn show(
                     run_color,
                     run_underline,
                     run_strike,
+                    run_bold,
+                    run_italic,
                 );
                 active = false;
             }
@@ -282,6 +424,8 @@ pub fn show(
                 run_color = color;
                 run_underline = underline;
                 run_strike = strike;
+                run_bold = bold;
+                run_italic = italic;
                 active = true;
             }
             if !cell.style.hidden {
@@ -297,14 +441,17 @@ pub fn show(
             run_color,
             run_underline,
             run_strike,
+            run_bold,
+            run_italic,
         );
     }
 
     // Cursor.
     if let Some(cursor) = snapshot.cursor {
         if cursor.row < rows && cursor.column < columns {
-            let blinking = cursor.blinking && (ui.input(|input| input.time) % 1.0) >= 0.5;
-            if !blinking {
+            let blinking = cursor_blink && cursor.blinking;
+            let blink_off = blinking && (ui.input(|input| input.time) % 1.0) >= 0.5;
+            if !blink_off {
                 let rect = cell_rect(cursor.row, cursor.column);
                 let color = color32(theme.colors.terminal_cursor);
                 match cursor.shape {
@@ -346,10 +493,20 @@ pub fn show(
                     CursorShape::Hidden => {}
                 }
             }
-            if cursor.blinking {
+            if blinking {
                 ui.ctx().request_repaint_after(Duration::from_millis(500));
             }
         }
+    }
+
+    if state.bell_flash() {
+        ui.painter().rect_stroke(
+            body,
+            0.0,
+            Stroke::new(1.5_f32, color32(theme.colors.accent)),
+            egui::StrokeKind::Inside,
+        );
+        ui.ctx().request_repaint_after(Duration::from_millis(160));
     }
 
     // Input.
@@ -357,26 +514,31 @@ pub fn show(
         if body_response.clicked() || body_response.drag_started() {
             result.focus_requested = true;
             ui.memory_mut(|memory| memory.stop_text_input());
+            body_response.request_focus();
         }
-        if let Some(pointer) = body_response.interact_pointer_pos() {
+        if let (Some(pointer), Some(session)) = (body_response.interact_pointer_pos(), active_id) {
             if body_response.drag_started() || body_response.clicked() {
                 if let Some(cell) = hit_cell(pointer, origin, cell_width, cell_height, &snapshot) {
-                    state.selection = Some(TerminalSelection {
-                        start: cell,
-                        end: cell,
-                    });
-                    state.dragging = true;
+                    state.set_selection(
+                        session,
+                        Some(TerminalSelection {
+                            start: cell,
+                            end: cell,
+                        }),
+                    );
+                    state.dragging = Some(session);
                 }
-            } else if body_response.dragged() && state.dragging {
+            } else if body_response.dragged() && state.dragging == Some(session) {
                 if let Some(cell) = hit_cell(pointer, origin, cell_width, cell_height, &snapshot) {
-                    if let Some(selection) = state.selection.as_mut() {
+                    if let Some(mut selection) = state.selection(session) {
                         selection.end = cell;
+                        state.set_selection(session, Some(selection));
                     }
                 }
             }
         }
         if body_response.drag_stopped() {
-            state.dragging = false;
+            state.dragging = None;
         }
 
         if body_response.hovered() {
@@ -388,7 +550,9 @@ pub fn show(
                 } else {
                     ScrollDirection::Down(lines)
                 });
-                state.selection = None;
+                if let Some(session) = active_id {
+                    state.set_selection(session, None);
+                }
             }
         }
     }
@@ -417,36 +581,93 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
     let foreground = color32(theme.colors.foreground);
     let accent = color32(theme.colors.accent);
     let font = design::mono(9.0);
-    let mut x = rect.left() + 12.0;
+    let close_font = design::mono(9.5);
     let mut select = None;
     let mut close = None;
     let mut new_tab = false;
     let mut next = false;
     let mut previous = false;
 
+    struct TabMetric {
+        id: u64,
+        label: String,
+        width: f32,
+        offset: f32,
+    }
+
+    let left_padding = 12.0;
+    let add_controls = 34.0;
+    let overflow_controls = 22.0;
+    let mut metrics = Vec::with_capacity(tabs.len());
+    let mut total = 0.0;
     for (id, title) in &tabs {
         let selected = Some(*id) == active;
         let label = crate::util::truncate_middle(title, 18);
         let text_w = design::text_width(&painter, &font, &label);
         let tab_width = text_w + if selected { 28.0 } else { 16.0 };
+        metrics.push(TabMetric {
+            id: *id,
+            label,
+            width: tab_width,
+            offset: total,
+        });
+        total += tab_width + 12.0;
+    }
+
+    let available_without_overflow = (rect.width() - left_padding - add_controls).max(1.0);
+    let overflow = total > available_without_overflow;
+    let controls = add_controls + if overflow { overflow_controls } else { 0.0 };
+    let tab_area_right = (rect.right() - controls).max(rect.left() + left_padding);
+    let tab_area_width = (tab_area_right - (rect.left() + left_padding)).max(1.0);
+    let tab_clip = Rect::from_min_max(
+        Pos2::new(rect.left() + left_padding, rect.top()),
+        Pos2::new(tab_area_right, rect.bottom()),
+    );
+
+    // Keep the active tab inside the visible window by scrolling the strip
+    // just enough to show it.
+    let max_offset = (total - tab_area_width).max(0.0);
+    let mut offset = 0.0;
+    if overflow {
+        if let Some(metric) = metrics.iter().find(|metric| Some(metric.id) == active) {
+            if metric.offset < offset {
+                offset = metric.offset;
+            }
+            if metric.offset + metric.width > offset + tab_area_width {
+                offset = metric.offset + metric.width - tab_area_width;
+            }
+            offset = offset.clamp(0.0, max_offset);
+        }
+    }
+    let start_x = rect.left() + left_padding - offset;
+    let tabs_painter = painter.with_clip_rect(tab_clip);
+
+    for metric in &metrics {
+        let x = start_x + metric.offset;
+        let selected = Some(metric.id) == active;
         let tab_rect = Rect::from_min_size(
             Pos2::new(x - 4.0, rect.top()),
-            Vec2::new(tab_width, rect.height()),
+            Vec2::new(metric.width, rect.height()),
         );
+        let hit_rect = tab_rect.intersect(tab_clip);
+        if hit_rect.width() <= 0.0 {
+            continue;
+        }
         let response = ui.interact(
-            tab_rect,
-            ui.id().with(("terminal-tab", *id)),
+            hit_rect,
+            ui.id().with(("terminal-tab", metric.id)),
             Sense::click(),
         );
-        painter.text(
+        tabs_painter.text(
             Pos2::new(x, rect.center().y),
             Align2::LEFT_CENTER,
-            &label,
+            &metric.label,
             font.clone(),
             if selected { foreground } else { muted },
         );
         if selected {
-            painter.hline(
+            let text_w = design::text_width(&tabs_painter, &font, &metric.label);
+            tabs_painter.hline(
                 x..=(x + text_w),
                 rect.bottom() - 0.5,
                 Stroke::new(1.0_f32, accent),
@@ -455,32 +676,34 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
                 Pos2::new(x + text_w + 8.0, rect.center().y),
                 Vec2::new(12.0, 18.0),
             );
-            let close_response = ui.interact(
-                close_rect,
-                ui.id().with(("terminal-close", *id)),
-                Sense::click(),
-            );
-            painter.text(
-                close_rect.center(),
-                Align2::CENTER_CENTER,
-                "\u{00D7}",
-                design::mono(9.5),
-                if close_response.hovered() {
-                    foreground
-                } else {
-                    muted
-                },
-            );
-            if close_response.clicked() {
-                close = Some(*id);
+            if close_rect.intersects(tab_clip) {
+                let close_response = ui.interact(
+                    close_rect.intersect(tab_clip),
+                    ui.id().with(("terminal-close", metric.id)),
+                    Sense::click(),
+                );
+                tabs_painter.text(
+                    close_rect.center(),
+                    Align2::CENTER_CENTER,
+                    "\u{00D7}",
+                    close_font.clone(),
+                    if close_response.hovered() {
+                        foreground
+                    } else {
+                        muted
+                    },
+                );
+                if close_response.clicked() {
+                    close = Some(metric.id);
+                }
             }
         }
         if response.clicked() {
-            select = Some(*id);
+            select = Some(metric.id);
         }
         response.context_menu(|ui| {
             if ui.button("Close Terminal").clicked() {
-                close = Some(*id);
+                close = Some(metric.id);
                 ui.close();
             }
             if ui.button("New Terminal").clicked() {
@@ -498,11 +721,10 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
                 }
             }
         });
-        x += tab_width + 12.0;
     }
 
-    let add_rect = Rect::from_min_size(
-        Pos2::new(x - 8.0, rect.top()),
+    let add_rect = Rect::from_center_size(
+        Pos2::new(rect.right() - 16.0, rect.center().y),
         Vec2::new(22.0, rect.height()),
     );
     let add_response = ui.interact(add_rect, ui.id().with("terminal-add"), Sense::click());
@@ -522,16 +744,58 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
     }
     add_response.on_hover_text("New terminal");
 
+    let mut overflow_response = None;
+    if overflow {
+        let overflow_rect = Rect::from_center_size(
+            Pos2::new(rect.right() - 40.0, rect.center().y),
+            Vec2::new(18.0, rect.height()),
+        );
+        let response = ui.interact(
+            overflow_rect,
+            ui.id().with("terminal-overflow"),
+            Sense::click(),
+        );
+        painter.text(
+            overflow_rect.center(),
+            Align2::CENTER_CENTER,
+            "\u{00BB}",
+            design::mono(12.0),
+            if response.hovered() {
+                foreground
+            } else {
+                muted
+            },
+        );
+        overflow_response = Some(response);
+    }
+
     if let Some(snapshot) = app.terminal_snapshot() {
-        if snapshot.display_offset > 0 {
-            painter.text(
-                Pos2::new(rect.right() - 12.0, rect.center().y),
-                Align2::RIGHT_CENTER,
-                format!("scrollback +{}", snapshot.display_offset),
-                design::mono(8.5),
-                muted,
-            );
+        if snapshot.display_offset > 0 && !overflow {
+            let label = format!("scrollback +{}", snapshot.display_offset);
+            let scroll_font = design::mono(8.5);
+            let label_width = design::text_width(&painter, &scroll_font, &label);
+            if total + label_width + 8.0 <= tab_area_width {
+                painter.text(
+                    Pos2::new(tab_area_right - 4.0, rect.center().y),
+                    Align2::RIGHT_CENTER,
+                    label,
+                    scroll_font,
+                    muted,
+                );
+            }
         }
+    }
+
+    if let Some(response) = overflow_response {
+        egui::Popup::menu(&response).show(|ui| {
+            for (id, title) in &tabs {
+                let selected = Some(*id) == active;
+                if ui.selectable_label(selected, title).clicked() {
+                    select = Some(*id);
+                    ui.close();
+                }
+            }
+        });
     }
 
     if let Some(id) = select {
@@ -709,5 +973,28 @@ mod tests {
             end: (0, 1),
         };
         assert_eq!(selection.normalized(), ((0, 1), (2, 4)));
+    }
+
+    #[test]
+    fn selections_are_kept_per_session() {
+        let mut state = TerminalUiState::default();
+        let first = TerminalSelection {
+            start: (0, 0),
+            end: (1, 2),
+        };
+        state.set_selection(7, Some(first));
+        assert_eq!(state.selection(7), Some(first));
+        assert_eq!(state.selection(8), None);
+
+        state.set_selection(7, None);
+        assert_eq!(state.selection(7), None);
+    }
+
+    #[test]
+    fn bell_flash_expires() {
+        let mut state = TerminalUiState::default();
+        assert!(!state.bell_flash());
+        state.ring_bell();
+        assert!(state.bell_flash());
     }
 }

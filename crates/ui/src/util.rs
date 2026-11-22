@@ -5,6 +5,17 @@ use std::process::Command;
 
 use tavryne_theme::Color;
 
+/// Whether the egui keyboard focus belongs to a text-edit widget.
+///
+/// `Context::wants_keyboard_input()` is true for every focused widget, including
+/// buttons, tabs and Welcome rows. Terminal and editor input must only yield to
+/// actual text surfaces, so this checks the focused widget for a persisted
+/// [`egui::widgets::text_edit::TextEditState`].
+pub fn text_edit_focused(ctx: &egui::Context) -> bool {
+    let focused = ctx.memory(|memory| memory.focused());
+    focused.is_some_and(|id| egui::widgets::text_edit::TextEditState::load(ctx, id).is_some())
+}
+
 /// Convert a theme colour to an egui colour.
 pub fn color32(color: Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(color.r, color.g, color.b, color.a)

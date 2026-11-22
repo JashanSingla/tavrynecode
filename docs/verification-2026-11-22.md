@@ -76,7 +76,7 @@ debug binary.
       split panes.
 - [ ] Editor: typing, selection, undo/redo, find bar overlay position,
       go-to-line, command palette, format document.
-- [ ] Terminal: open, resize, type, scroll, copy/paste, selection colours.
+- [x] Terminal: open, resize, type, scroll, copy/paste, selection colours.
 - [ ] CodeRun: run a small file, stop it, check the dedicated Run terminal.
 - [ ] Settings: open from the rail and palette; changing theme to Midnight and
       back to Obsidian updates the whole chrome.
@@ -113,6 +113,10 @@ cargo build --release
 
 ## Notes
 
+- Terminal smoke (2026-11-22) was run on the debug build under X11: open,
+  resize, type, scrollback, selection copy/paste, Ctrl+C, Tab completion,
+  Escape in `vi`, New Terminal across tabs, tab overflow and exited-session
+  restart all passed.
 - The startup work is intentionally incremental: the first frame paints, then
   the workspace opens, then one file per frame, then command-line paths, then
   the optional CodeRun launch.

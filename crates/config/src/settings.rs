@@ -552,7 +552,8 @@ impl Default for SessionSettings {
         Self {
             restore_workspace: true,
             restore_open_files: true,
-            recent_limit: 10,
+            // Keep more history than Welcome shows so "More..." has entries.
+            recent_limit: 50,
         }
     }
 }
