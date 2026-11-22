@@ -145,107 +145,6 @@ pub fn terminal(painter: &Painter, rect: Rect, color: Color32) {
     polyline(painter, rect, &[(13.0, 15.0), (17.0, 15.0)], color);
 }
 
-/// 7 × 9 outline used before file names in the explorer.
-pub fn file_glyph(painter: &Painter, rect: Rect, color: Color32) {
-    painter.rect_stroke(
-        rect,
-        CornerRadius::same(1),
-        Stroke::new(1.0_f32, color),
-        StrokeKind::Inside,
-    );
-}
-
-/// The Tavryne mark: three orange arcs orbiting a hexagonal core.
-pub fn logo(painter: &Painter, rect: Rect) {
-    let radius = CornerRadius::same((rect.width() * 0.22).round() as u8);
-    painter.rect_filled(rect, radius, Color32::from_rgb(0x18, 0x19, 0x1b));
-    painter.rect_stroke(
-        rect,
-        radius,
-        Stroke::new(1.0_f32, Color32::from_rgb(0x2c, 0x2e, 0x33)),
-        StrokeKind::Inside,
-    );
-
-    let center = rect.center();
-    let orbit = rect.width() * 26.0 / 64.0;
-    let band = (rect.width() * 6.4 / 64.0).max(1.6);
-    arc(
-        painter,
-        center,
-        orbit,
-        -96.0,
-        4.0,
-        band,
-        Color32::from_rgb(0xff, 0xb3, 0x6b),
-    );
-    arc(
-        painter,
-        center,
-        orbit,
-        24.0,
-        124.0,
-        band,
-        Color32::from_rgb(0xf4, 0x76, 0x1f),
-    );
-    arc(
-        painter,
-        center,
-        orbit,
-        144.0,
-        244.0,
-        band,
-        Color32::from_rgb(0xc9, 0x4d, 0x0e),
-    );
-
-    let outer = rect.width() * 7.0 / 64.0;
-    let inner = rect.width() * 3.1 / 64.0;
-    painter.add(Shape::convex_polygon(
-        hexagon(center, outer),
-        Color32::from_rgb(0xff, 0xd9, 0xa8),
-        Stroke::NONE,
-    ));
-    painter.add(Shape::convex_polygon(
-        hexagon(center, inner),
-        Color32::from_rgb(0x18, 0x19, 0x1b),
-        Stroke::NONE,
-    ));
-}
-
-fn arc(
-    painter: &Painter,
-    center: Pos2,
-    radius: f32,
-    start: f32,
-    end: f32,
-    width: f32,
-    color: Color32,
-) {
-    const SEGMENTS: usize = 20;
-    let points = (0..=SEGMENTS)
-        .map(|step| {
-            let t = step as f32 / SEGMENTS as f32;
-            let angle = (start + (end - start) * t).to_radians();
-            Pos2::new(
-                center.x + angle.cos() * radius,
-                center.y + angle.sin() * radius,
-            )
-        })
-        .collect();
-    painter.add(Shape::line(points, Stroke::new(width, color)));
-}
-
-fn hexagon(center: Pos2, radius: f32) -> Vec<Pos2> {
-    (0..6)
-        .map(|step| {
-            let angle = (-90.0 + 60.0 * step as f32).to_radians();
-            Pos2::new(
-                center.x + angle.cos() * radius,
-                center.y + angle.sin() * radius,
-            )
-        })
-        .collect()
-}
-
 /// Layout template: an outer window with a left sidebar and a bottom panel.
 pub fn layout(painter: &Painter, rect: Rect, color: Color32) {
     let stroke = stroke(rect, color);
@@ -310,4 +209,135 @@ pub fn panel(painter: &Painter, rect: Rect, color: Color32) {
     let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
     painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
     painter.hline(body.x_range(), body.top() + body.height() * 0.66, stroke);
+}
+
+/// Plus, used to stage a change.
+pub fn plus(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.3 * rect.width() / 24.0, color);
+    let center = p(rect, 12.0, 12.0);
+    let radius = rect.width() * 6.0 / 24.0;
+    painter.hline((center.x - radius)..=(center.x + radius), center.y, stroke);
+    painter.vline(center.x, (center.y - radius)..=(center.y + radius), stroke);
+}
+
+/// Minus, used to unstage a change.
+pub fn minus(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.3 * rect.width() / 24.0, color);
+    let center = p(rect, 12.0, 12.0);
+    let radius = rect.width() * 6.0 / 24.0;
+    painter.hline((center.x - radius)..=(center.x + radius), center.y, stroke);
+}
+
+/// Check mark, used by the commit button and completed actions.
+pub fn check(painter: &Painter, rect: Rect, color: Color32) {
+    polyline(
+        painter,
+        rect,
+        &[(5.0, 12.5), (10.0, 17.5), (19.0, 7.0)],
+        color,
+    );
+}
+
+/// Trash can, used to discard all changes.
+pub fn trash(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.4 * rect.width() / 24.0, color);
+    painter.hline(
+        p(rect, 4.5, 7.0).x..=p(rect, 19.5, 7.0).x,
+        p(rect, 4.5, 7.0).y,
+        stroke,
+    );
+    painter.line_segment([p(rect, 9.0, 4.5), p(rect, 15.0, 4.5)], stroke);
+    polyline(
+        painter,
+        rect,
+        &[(6.5, 7.0), (7.5, 20.0), (16.5, 20.0), (17.5, 7.0)],
+        color,
+    );
+    painter.line_segment([p(rect, 10.0, 10.0), p(rect, 10.5, 17.0)], stroke);
+    painter.line_segment([p(rect, 14.0, 10.0), p(rect, 13.5, 17.0)], stroke);
+}
+
+/// Undo arrow, used to discard a single change.
+pub fn undo(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let center = p(rect, 12.0, 12.5);
+    let radius = rect.width() * 5.8 / 24.0;
+    let points: Vec<Pos2> = (0..=16)
+        .map(|step| {
+            let angle = (-40.0 + step as f32 * 230.0 / 16.0).to_radians();
+            Pos2::new(
+                center.x + angle.cos() * radius,
+                center.y + angle.sin() * radius,
+            )
+        })
+        .collect();
+    painter.add(Shape::line(points, stroke));
+    polyline(
+        painter,
+        rect,
+        &[(5.5, 6.5), (6.0, 12.0), (11.5, 11.0)],
+        color,
+    );
+}
+
+/// Clock with hands, used to open history.
+pub fn history(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let center = p(rect, 12.0, 12.0);
+    let radius = rect.width() * 8.0 / 24.0;
+    painter.circle_stroke(center, radius, stroke);
+    painter.line_segment([center, p(rect, 12.0, 7.0)], stroke);
+    painter.line_segment([center, p(rect, 16.0, 13.5)], stroke);
+}
+
+/// Circular refresh arrow.
+pub fn refresh(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let center = p(rect, 12.0, 12.0);
+    let radius = rect.width() * 6.5 / 24.0;
+    let points: Vec<Pos2> = (0..=18)
+        .map(|step| {
+            let angle = (-60.0 + step as f32 * 285.0 / 18.0).to_radians();
+            Pos2::new(
+                center.x + angle.cos() * radius,
+                center.y + angle.sin() * radius,
+            )
+        })
+        .collect();
+    painter.add(Shape::line(points, stroke));
+    polyline(
+        painter,
+        rect,
+        &[(13.5, 3.5), (19.0, 6.0), (16.5, 11.0)],
+        color,
+    );
+}
+
+/// Tag outline, used for tags on graph commits.
+pub fn tag(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.3 * rect.width() / 24.0, color);
+    let points = vec![
+        p(rect, 4.0, 4.0),
+        p(rect, 13.0, 4.0),
+        p(rect, 20.0, 11.0),
+        p(rect, 11.0, 20.0),
+        p(rect, 4.0, 13.0),
+    ];
+    painter.add(Shape::closed_line(points, stroke));
+    painter.circle_filled(p(rect, 9.0, 9.0), rect.width() * 1.2 / 24.0, color);
+}
+
+/// Three dots for overflow menus.
+pub fn ellipsis(painter: &Painter, rect: Rect, color: Color32) {
+    let radius = (rect.width() * 1.35 / 24.0).max(0.8);
+    for x in [6.0, 12.0, 18.0] {
+        painter.circle_filled(p(rect, x, 12.0), radius, color);
+    }
+}
+
+/// A small cross, used to clear search results.
+pub fn close(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.5 * rect.width() / 24.0, color);
+    painter.line_segment([p(rect, 7.0, 7.0), p(rect, 17.0, 17.0)], stroke);
+    painter.line_segment([p(rect, 17.0, 7.0), p(rect, 7.0, 17.0)], stroke);
 }

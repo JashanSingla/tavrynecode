@@ -66,6 +66,7 @@ syntect = { version = "5", default-features = false, features = ["default-fancy"
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 egui = "0.32.3"
 eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "default_fonts", "wayland", "x11"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
 egui_kittest = "0.32.3"
 rfd = "0.15.4"
 tempfile = "3"

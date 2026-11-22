@@ -280,8 +280,9 @@ tavryne --log-level debug
 - **First-class CodeRun integration:** automatic verified installation from
   the latest GitHub release, a ▶ Run button, run-with-arguments, stop and
   clean, all routed through the integrated terminal.
-- **Two-pane split editing**, clickable path breadcrumbs, a project explorer,
-  quick open, command palette, go-to-line, keyboard shortcuts and a status bar.
+- **Two-pane split editing**, clickable path breadcrumbs, a project explorer
+  with lightweight file-type icons, quick open, command palette, go-to-line,
+  keyboard shortcuts and a status bar.
 - **Portable mode:** keep settings, themes, sessions and logs beside the
   executable.
 - **TOML configuration** with live reload for settings and keybindings.

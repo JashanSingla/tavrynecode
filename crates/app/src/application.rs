@@ -233,6 +233,12 @@ pub struct Application {
     git_history: Vec<GitCommit>,
     git_history_loading: bool,
     git_history_error: Option<String>,
+    /// Whether the source control graph has loaded history for this branch.
+    git_history_loaded: bool,
+    /// Whether the graph shows every branch instead of following `HEAD`.
+    git_history_all: bool,
+    /// Invalidates in-flight history requests after a branch or root change.
+    git_history_generation: u64,
     git_blame: Option<GitBlameView>,
     git_diff: Option<GitDiffView>,
     pending_chords: Vec<KeyChord>,
@@ -420,6 +426,9 @@ impl Application {
             git_history: Vec::new(),
             git_history_loading: false,
             git_history_error: None,
+            git_history_loaded: false,
+            git_history_all: false,
+            git_history_generation: 0,
             git_blame: None,
             git_diff: None,
             pending_chords: Vec::new(),
@@ -727,6 +736,27 @@ impl Application {
         self.git_history_error.as_deref()
     }
 
+    /// Whether the source control graph has already loaded history.
+    pub fn git_history_loaded(&self) -> bool {
+        self.git_history_loaded
+    }
+
+    /// Whether the graph follows all branches instead of `HEAD`.
+    pub fn git_history_all(&self) -> bool {
+        self.git_history_all
+    }
+
+    /// Switch the graph between the current branch and every branch.
+    pub fn set_git_history_all(&mut self, all: bool) {
+        if self.git_history_all == all {
+            return;
+        }
+        self.git_history_all = all;
+        if self.git_is_repository() {
+            self.refresh_git_history();
+        }
+    }
+
     pub fn git_blame(&self) -> Option<&GitBlameView> {
         self.git_blame.as_ref()
     }
@@ -927,9 +957,23 @@ impl Application {
             self.git_history_error = Some("This folder is not a Git repository".to_string());
             return;
         };
+        self.git_history_generation = self.git_history_generation.wrapping_add(1);
         self.git_history_loading = true;
         self.git_history_error = None;
-        self.tasks.git_history(root);
+        self.tasks
+            .git_history(root, self.git_history_all, self.git_history_generation);
+    }
+
+    /// Load the graph once when the Source Control view first becomes visible.
+    ///
+    /// The loaded flag prevents an empty repository from being re-queried on
+    /// every frame; explicit refreshes still go through
+    /// [`Self::refresh_git_history`].
+    pub fn ensure_git_graph_loaded(&mut self) {
+        if !self.git_is_repository() || self.git_history_loaded || self.git_history_loading {
+            return;
+        }
+        self.refresh_git_history();
     }
 
     /// Show blame for one file in a modal.
@@ -982,6 +1026,9 @@ impl Application {
         self.git_history.clear();
         self.git_history_loading = false;
         self.git_history_error = None;
+        self.git_history_loaded = false;
+        self.git_history_all = false;
+        self.git_history_generation = self.git_history_generation.wrapping_add(1);
         self.git_blame = None;
         self.git_diff = None;
     }
@@ -1963,6 +2010,7 @@ impl Application {
     /// Start a background workspace search.
     pub fn start_search(&mut self) -> Result<()> {
         if self.search.query.trim().is_empty() {
+            self.search.generation = self.search.generation.wrapping_add(1);
             self.search.clear();
             return Ok(());
         }
@@ -1984,7 +2032,17 @@ impl Application {
     }
 
     pub fn cancel_search(&mut self) {
+        // Bumping the generation makes any in-flight worker result stale, so
+        // clearing results cannot be undone by a search that was already
+        // running.
+        self.search.generation = self.search.generation.wrapping_add(1);
         self.search.clear();
+    }
+
+    /// Cancel any in-flight search and run the current query again.
+    pub fn restart_search(&mut self) -> Result<()> {
+        self.cancel_search();
+        self.start_search()
     }
 
     pub fn open_search_match(&mut self, found: &SearchMatch) {
@@ -2010,7 +2068,8 @@ impl Application {
         }
         let matches = results.matches.clone();
         self.search.replacing = true;
-        self.tasks.replace(matches, replacement.to_string());
+        self.tasks
+            .replace(matches, replacement.to_string(), self.search.preserve_case);
         Ok(())
     }
 
@@ -2766,6 +2825,8 @@ impl Application {
                     self.search.error = None;
                     if count == 0 {
                         self.notify_info("No matches found");
+                    } else if count == 1 {
+                        self.notify_info("1 match found");
                     } else {
                         self.notify_info(format!("{count} matches found"));
                     }
@@ -2984,8 +3045,18 @@ impl Application {
                     if let Some(error) = &error {
                         log::debug!("git status unavailable: {error}");
                     }
+                    let root_changed = self.git.root != statuses.root;
+                    let branch_changed = self.git.branch != statuses.branch;
                     self.git_status_error = error;
                     self.git = statuses;
+                    if root_changed || branch_changed {
+                        // Invalidate a graph loaded for the previous checkout.
+                        // In-flight requests are tagged with a generation and
+                        // their results will be ignored.
+                        self.git_history_loaded = false;
+                        self.git_history_loading = false;
+                        self.git_history_generation = self.git_history_generation.wrapping_add(1);
+                    }
                 }
                 BackgroundEvent::GitOperationFinished {
                     action,
@@ -3028,6 +3099,10 @@ impl Application {
                         self.refresh_git_branches();
                     } else if self.overlay == Overlay::GitHistory {
                         self.refresh_git_history();
+                    } else if self.sidebar() == SidebarView::Git {
+                        // Keep the bottom graph current after commits,
+                        // checkouts and sync operations.
+                        self.refresh_git_history();
                     } else if self.overlay == Overlay::GitDiff {
                         let request = self
                             .git_diff
@@ -3052,13 +3127,17 @@ impl Application {
                 }
                 BackgroundEvent::GitHistoryReady {
                     root,
+                    generation,
                     commits,
                     error,
                 } => {
-                    if self.git.root.as_deref() != Some(root.as_path()) {
+                    if self.git.root.as_deref() != Some(root.as_path())
+                        || generation != self.git_history_generation
+                    {
                         continue;
                     }
                     self.git_history_loading = false;
+                    self.git_history_loaded = true;
                     self.git_history_error = error;
                     self.git_history = commits;
                 }

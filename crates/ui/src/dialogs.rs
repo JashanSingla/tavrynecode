@@ -646,9 +646,10 @@ fn prompt_description(kind: &PromptKind) -> String {
         }
         PromptKind::ReplaceAll { replacement, files } => {
             let matches: usize = files.iter().map(|(_, count)| count).sum();
+            let match_noun = if matches == 1 { "match" } else { "matches" };
             let noun = if files.len() == 1 { "file" } else { "files" };
             format!(
-                "Replace {matches} matches in {} {noun} with \"{replacement}\"?",
+                "Replace {matches} {match_noun} in {} {noun} with \"{replacement}\"?",
                 files.len()
             )
         }

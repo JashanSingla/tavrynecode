@@ -48,8 +48,11 @@ pub fn relative_display(root: &Path, path: &Path) -> String {
 /// Truncate text from the middle so both ends remain visible.
 pub fn truncate_middle(text: &str, max_chars: usize) -> String {
     let chars: Vec<char> = text.chars().collect();
-    if chars.len() <= max_chars || max_chars < 5 {
+    if chars.len() <= max_chars {
         return text.to_string();
+    }
+    if max_chars < 5 {
+        return truncate_end(text, max_chars);
     }
     let keep = max_chars - 1;
     let head = keep / 2;
@@ -58,6 +61,23 @@ pub fn truncate_middle(text: &str, max_chars: usize) -> String {
     out.extend(&chars[..head]);
     out.push('\u{2026}');
     out.extend(&chars[chars.len() - tail..]);
+    out
+}
+
+/// Truncate text at the end with an ellipsis.
+///
+/// Missing characters are replaced by a single `…`, which keeps a narrow
+/// sidebar from wrapping labels or cutting a word in half.
+pub fn truncate_end(text: &str, max_chars: usize) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() <= max_chars || max_chars == 0 {
+        return text.to_string();
+    }
+    if max_chars == 1 {
+        return "\u{2026}".to_string();
+    }
+    let mut out: String = chars[..max_chars - 1].iter().collect();
+    out.push('\u{2026}');
     out
 }
 
@@ -150,5 +170,18 @@ mod tests {
     fn truncates_in_the_middle() {
         assert_eq!(truncate_middle("short", 10), "short");
         assert_eq!(truncate_middle("abcdefghijklmnop", 9), "abcd\u{2026}mnop");
+    }
+
+    #[test]
+    fn truncates_at_the_end() {
+        assert_eq!(truncate_end("short", 10), "short");
+        assert_eq!(truncate_end("abcdefghij", 5), "abcd\u{2026}");
+        assert_eq!(truncate_end("abc", 0), "abc");
+    }
+
+    #[test]
+    fn truncates_in_the_middle_at_small_widths() {
+        assert_eq!(truncate_middle("abcdef", 4), "abc\u{2026}");
+        assert_eq!(truncate_middle("abcdef", 1), "\u{2026}");
     }
 }

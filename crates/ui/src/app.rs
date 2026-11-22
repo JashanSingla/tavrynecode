@@ -51,6 +51,7 @@ struct UiState {
     prompt: PromptState,
     find: FindUiState,
     git: git::GitUiState,
+    scm: sidebar::SourceControlUiState,
     settings_draft: Option<Settings>,
     theme: Theme,
     editor_options: EditorOptions,
@@ -146,6 +147,7 @@ impl TavryneApp {
                 prompt: PromptState::default(),
                 find: FindUiState::default(),
                 git: git::GitUiState::default(),
+                scm: sidebar::SourceControlUiState::default(),
                 settings_draft: None,
                 theme,
                 editor_options,
@@ -980,6 +982,28 @@ impl TavryneApp {
                 }
             }
             SidebarAction::RefreshGit => self.app.refresh_git_status_now(),
+            SidebarAction::RefreshSearch => {
+                if let Err(error) = self.app.restart_search() {
+                    log::debug!("search refresh was skipped: {error}");
+                }
+            }
+            SidebarAction::ClearSearchResults => self.app.cancel_search(),
+            SidebarAction::SetSearchHidden(value) => {
+                self.app.search_state_mut().include_hidden = value;
+                if !self.app.search_state().query.trim().is_empty() {
+                    if let Err(error) = self.app.restart_search() {
+                        log::debug!("search options were not applied: {error}");
+                    }
+                }
+            }
+            SidebarAction::SetSearchIgnore(value) => {
+                self.app.search_state_mut().respect_gitignore = value;
+                if !self.app.search_state().query.trim().is_empty() {
+                    if let Err(error) = self.app.restart_search() {
+                        log::debug!("search options were not applied: {error}");
+                    }
+                }
+            }
             SidebarAction::CopyPath(path) => {
                 set_clipboard(path.display().to_string());
             }
@@ -1073,6 +1097,7 @@ impl TavryneApp {
             }
             GitUiAction::RefreshBranches => self.app.refresh_git_branches(),
             GitUiAction::RefreshHistory => self.app.refresh_git_history(),
+            GitUiAction::SetHistoryAll(all) => self.app.set_git_history_all(all),
             GitUiAction::CloseOverlay => self.app.close_overlay(),
         }
     }
@@ -1396,7 +1421,7 @@ impl TavryneApp {
             .show_separator_line(false)
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
-                action = sidebar::show(ui, &mut self.app, theme);
+                action = sidebar::show(ui, &mut self.app, theme, &mut self.ui.scm);
             });
 
         let rect = panel.response.rect;

@@ -11,6 +11,7 @@ mod command_palette;
 mod design;
 mod dialogs;
 mod editor_widget;
+mod file_icons;
 mod git;
 mod icons;
 mod keymap;

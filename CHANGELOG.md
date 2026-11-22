@@ -6,6 +6,35 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Lightweight, shape-drawn file-type icons in the Explorer, Open Editors,
+  editor tabs, breadcrumbs, status bar and Source Control. Icons are
+  tessellated at runtime, so they add no image assets or dependencies.
+- Source Control now includes a resizable graph pane with branch, remote and
+  tag pills, `HEAD`/all-branch scopes, and clickable commits that open history.
+- Search Replace supports preserve case (`AB`), adapting each replacement to
+  the upper-case, lower-case or title-case form of the match.
+
+### Changed
+
+- Rebuilt the Search view with a compact search field that keeps the `Aa`,
+  `ab` and `.*` options inside the field, a collapsible Replace field with
+  Replace All, and refresh, clear-results and overflow actions in the header.
+  Hidden-file and ignore-file options now live in the overflow menu, and
+  result counts are pluralized.
+- The title-bar brand mark now uses the shipped
+  `assets/icons/tavryne-512.png` application icon, resized for the 22 px slot,
+  so it matches the distributed app icon exactly.
+- Git decorations now colour filename text to match its status badge in the
+  Explorer, Source Control view, editor tabs, Open Editors, breadcrumbs, diff
+  titles and status bar. Ignored files stay muted grey and no longer show a
+  badge.
+- Rebuilt the Source Control view with a split **Commit** button, amend menu,
+  collapsible sections, icon-only actions and a responsive layout. Section
+  titles and file names ellipsize at narrow sidebar widths instead of splitting
+  in the middle of a word.
+
 ## [1.3.1] - 2026-11-22
 
 ### Fixed

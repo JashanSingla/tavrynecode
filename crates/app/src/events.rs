@@ -109,6 +109,7 @@ pub enum BackgroundEvent {
     },
     GitHistoryReady {
         root: PathBuf,
+        generation: u64,
         commits: Vec<GitCommit>,
         error: Option<String>,
     },
@@ -220,7 +221,7 @@ impl BackgroundTasks {
     }
 
     /// Replace every match in a set of files on a worker thread.
-    pub fn replace(&self, matches: Vec<SearchMatch>, replacement: String) {
+    pub fn replace(&self, matches: Vec<SearchMatch>, replacement: String, preserve_case: bool) {
         self.spawn(move |sender| {
             let mut grouped: BTreeMap<PathBuf, Vec<SearchMatch>> = BTreeMap::new();
             for found in matches {
@@ -233,7 +234,7 @@ impl BackgroundTasks {
             let mut paths = Vec::new();
             for (path, found) in grouped {
                 paths.push(path.clone());
-                match replace_in_file(&path, &found, &replacement) {
+                match replace_in_file(&path, &found, &replacement, preserve_case) {
                     Ok(count) => {
                         replaced += count;
                         if count > 0 {
@@ -440,16 +441,18 @@ impl BackgroundTasks {
     }
 
     /// Read recent commit history.
-    pub fn git_history(&self, root: PathBuf) {
+    pub fn git_history(&self, root: PathBuf, all_branches: bool, generation: u64) {
         self.spawn(move |sender| {
-            let event = match tavryne_filesystem::git_history(&root, 100) {
+            let event = match tavryne_filesystem::git_history(&root, 100, all_branches) {
                 Ok(commits) => BackgroundEvent::GitHistoryReady {
                     root,
+                    generation,
                     commits,
                     error: None,
                 },
                 Err(error) => BackgroundEvent::GitHistoryReady {
                     root,
+                    generation,
                     commits: Vec::new(),
                     error: Some(error.to_string()),
                 },
@@ -594,7 +597,7 @@ mod tests {
         fs::write(&path, "one two one\n").unwrap();
         let results = search_workspace(directory.path(), &SearchOptions::new("one")).unwrap();
         let tasks = BackgroundTasks::new();
-        tasks.replace(results.matches, "three".to_string());
+        tasks.replace(results.matches, "three".to_string(), false);
         match wait_for(&tasks) {
             BackgroundEvent::ReplaceCompleted {
                 replaced,

@@ -6,8 +6,9 @@
 //! activity rail, the sidebar and the editor.
 
 use egui::{
-    Align, Align2, Button, Color32, Context, CornerRadius, Layout, Pos2, Rect, Response, RichText,
-    Sense, Stroke, StrokeKind, Ui, UiBuilder, Vec2, ViewportCommand,
+    Align, Align2, Button, Color32, ColorImage, Context, CornerRadius, Layout, Pos2, Rect,
+    Response, RichText, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, UiBuilder,
+    Vec2, ViewportCommand,
 };
 use tavryne_app::Application;
 use tavryne_commands::Command;
@@ -151,6 +152,33 @@ const LAYOUT_MENU: &[Option<Command>] = &[
     Some(Command::ZoomOut),
     Some(Command::ZoomReset),
 ];
+
+/// The title-bar mark is the shipped application icon, decoded once and
+/// cached in egui's temporary data.
+const TITLEBAR_LOGO_SIZE: u32 = 128;
+
+fn titlebar_logo(ctx: &Context) -> TextureHandle {
+    let id = egui::Id::new("tavryne-titlebar-logo");
+    if let Some(texture) = ctx.data(|data| data.get_temp::<TextureHandle>(id)) {
+        return texture;
+    }
+
+    let bytes = include_bytes!("../../../assets/icons/tavryne-512.png");
+    let decoded = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+        .expect("embedded Tavryne icon is a valid PNG")
+        .to_rgba8();
+    let resized = image::imageops::resize(
+        &decoded,
+        TITLEBAR_LOGO_SIZE,
+        TITLEBAR_LOGO_SIZE,
+        image::imageops::FilterType::Lanczos3,
+    );
+    let image =
+        ColorImage::from_rgba_unmultiplied([TITLEBAR_LOGO_SIZE as usize; 2], resized.as_raw());
+    let texture = ctx.load_texture("tavryne-titlebar-logo", image, TextureOptions::LINEAR);
+    ctx.data_mut(|data| data.insert_temp(id, texture.clone()));
+    texture
+}
 
 /// Draw the title bar and return any window or editor command the user asked
 /// for. The shell applies the action after the panel has finished drawing.
@@ -330,7 +358,13 @@ pub fn show(ui: &mut Ui, ctx: &Context, app: &Application, theme: &Theme) -> Opt
         Pos2::new(rect.left() + 12.0 + 11.0, rect.center().y),
         Vec2::splat(22.0),
     );
-    icons::logo(&painter, logo);
+    let logo_texture = titlebar_logo(ctx);
+    painter.image(
+        logo_texture.id(),
+        logo,
+        Rect::from_min_max(Pos2::new(0.0, 0.0), Pos2::new(1.0, 1.0)),
+        Color32::WHITE,
+    );
 
     let menus_rect = Rect::from_min_max(
         Pos2::new(logo.right() + 14.0, rect.top()),

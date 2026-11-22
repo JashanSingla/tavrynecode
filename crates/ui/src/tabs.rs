@@ -11,6 +11,7 @@ use tavryne_filesystem::GitStatus;
 use tavryne_theme::Theme;
 
 use crate::design;
+use crate::file_icons::{self, FileIcon};
 use crate::git;
 use crate::util::{color32, color32_alpha, truncate_middle};
 
@@ -36,6 +37,7 @@ struct TabGeometry {
     title: String,
     dirty: bool,
     git: Option<GitStatus>,
+    icon: Option<FileIcon>,
     selected: bool,
     width: f32,
     left: f32,
@@ -74,10 +76,10 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
     // Walkthroughs are virtual tabs, so they are listed before the documents.
     let mut entries = Vec::new();
     if let Some(id) = app.welcome_tab_id() {
-        entries.push((id, "Welcome".to_string(), false, None));
+        entries.push((id, "Welcome".to_string(), false, None, None));
     }
     if let Some(id) = app.walkthrough_tab_id() {
-        entries.push((id, "Walkthroughs".to_string(), false, None));
+        entries.push((id, "Walkthroughs".to_string(), false, None, None));
     }
     entries.extend(tabs.iter().map(|tab| {
         (
@@ -85,21 +87,28 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             tab.title(),
             tab.is_dirty(),
             tab.path().and_then(|path| app.git_status_for(path)),
+            tab.path().map(file_icons::for_path),
         )
     }));
 
     let mut geometries = Vec::new();
     let mut x = 0.0;
-    for (id, title, dirty, git) in entries {
+    for (id, title, dirty, git, icon) in entries {
         let selected = Some(id) == active;
         let title = truncate_middle(&title, 28);
         let text_w = design::text_width(&painter, &font, &title);
-        let status_width = if git.is_some() {
+        let status_width = if git.and_then(GitStatus::badge).is_some() {
             design::TAB_DIRTY_DOT + 5.0
         } else {
             0.0
         };
+        let icon_width = if icon.is_some() {
+            design::TAB_ICON + 5.0
+        } else {
+            0.0
+        };
         let width = design::TAB_PADDING * 2.0
+            + icon_width
             + if dirty {
                 design::TAB_DIRTY_DOT + 6.0
             } else {
@@ -113,6 +122,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             title,
             dirty,
             git,
+            icon,
             selected,
             width,
             left: x,
@@ -188,6 +198,17 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
         );
 
         let mut cursor = tab_rect.left() + design::TAB_PADDING;
+        if let Some(icon) = tab.icon {
+            file_icons::draw(
+                &painter,
+                Rect::from_center_size(
+                    Pos2::new(cursor + design::TAB_ICON * 0.5, tab_rect.center().y),
+                    Vec2::splat(design::TAB_ICON),
+                ),
+                icon,
+            );
+            cursor += design::TAB_ICON + 5.0;
+        }
         if tab.dirty {
             painter.circle_filled(
                 Pos2::new(cursor + design::TAB_DIRTY_DOT * 0.5, tab_rect.center().y),
@@ -201,22 +222,26 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             Align2::LEFT_CENTER,
             &tab.title,
             font.clone(),
-            if tab.selected { text } else { muted },
+            tab.git
+                .map(|status| git::status_color(theme, status))
+                .unwrap_or(if tab.selected { text } else { muted }),
         );
 
         if let Some(status) = tab.git {
-            let status_x = if tab.selected {
-                tab_rect.right() - design::TAB_PADDING - 15.0
-            } else {
-                tab_rect.right() - design::TAB_PADDING
-            };
-            painter.text(
-                Pos2::new(status_x, tab_rect.center().y),
-                Align2::RIGHT_CENTER,
-                status.letter().to_string(),
-                design::mono(9.0),
-                git::status_color(theme, status),
-            );
+            if let Some(badge) = status.badge() {
+                let status_x = if tab.selected {
+                    tab_rect.right() - design::TAB_PADDING - 15.0
+                } else {
+                    tab_rect.right() - design::TAB_PADDING
+                };
+                painter.text(
+                    Pos2::new(status_x, tab_rect.center().y),
+                    Align2::RIGHT_CENTER,
+                    badge.to_string(),
+                    design::mono(9.0),
+                    git::status_color(theme, status),
+                );
+            }
         }
 
         let mut close_clicked = false;

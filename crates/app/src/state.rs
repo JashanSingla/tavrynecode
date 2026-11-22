@@ -148,6 +148,8 @@ pub struct SearchState {
     pub case_sensitive: bool,
     pub whole_word: bool,
     pub regex: bool,
+    /// Adapt replacement text to the casing of each match.
+    pub preserve_case: bool,
     pub include_hidden: bool,
     pub respect_gitignore: bool,
     pub results: Option<SearchResults>,

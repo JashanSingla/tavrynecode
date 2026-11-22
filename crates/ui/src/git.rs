@@ -50,6 +50,7 @@ pub enum GitUiAction {
     },
     RefreshBranches,
     RefreshHistory,
+    SetHistoryAll(bool),
     CloseOverlay,
 }
 
@@ -503,16 +504,22 @@ pub fn diff_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<Git
                 RichText::new(format!("Diff \u{2014} {title}"))
                     .strong()
                     .size(14.0)
-                    .color(color32(theme.colors.foreground)),
+                    .color(
+                        status
+                            .map(|status| status_color(theme, status))
+                            .unwrap_or_else(|| color32(theme.colors.foreground)),
+                    ),
             );
             if let Some(status) = status {
-                ui.label(
-                    RichText::new(status.letter().to_string())
-                        .monospace()
-                        .size(11.0)
-                        .color(status_color(theme, status)),
-                )
-                .on_hover_text(status.label());
+                if let Some(badge) = status.badge() {
+                    ui.label(
+                        RichText::new(badge.to_string())
+                            .monospace()
+                            .size(11.0)
+                            .color(status_color(theme, status)),
+                    )
+                    .on_hover_text(status.label());
+                }
             }
             ui.label(
                 RichText::new(if view.staged {

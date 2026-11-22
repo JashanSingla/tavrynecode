@@ -3927,6 +3927,7 @@ dependencies = [
  "eframe",
  "egui",
  "egui_kittest",
+ "image",
  "log",
  "rfd",
  "tavryne-app",

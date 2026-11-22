@@ -12,6 +12,7 @@ use tavryne_app::{Application, Pane, SidebarView};
 use tavryne_theme::Theme;
 
 use crate::design;
+use crate::file_icons;
 use crate::git;
 use crate::icons;
 use crate::util::{color32, truncate_middle};
@@ -71,6 +72,19 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
     let last = segments.len().saturating_sub(1);
     for (index, segment) in segments.iter().enumerate() {
         let is_last = index == last;
+        if is_last {
+            if let Some(path) = path.as_deref() {
+                file_icons::draw(
+                    &painter,
+                    Rect::from_center_size(
+                        Pos2::new(x + design::CRUMB_ICON * 0.5, rect.center().y),
+                        Vec2::splat(design::CRUMB_ICON),
+                    ),
+                    file_icons::for_path(path),
+                );
+                x += design::CRUMB_ICON + 4.0;
+            }
+        }
         let name = truncate_middle(&segment.name, 36);
         let width = design::text_width(&painter, &font, &name);
         let hit = Rect::from_min_max(
@@ -130,13 +144,15 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
     }
 
     if let Some(status) = last_status {
-        painter.text(
-            Pos2::new(x + 5.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            status.letter().to_string(),
-            design::mono(design::CRUMB_FONT),
-            git::status_color(theme, status),
-        );
+        if let Some(badge) = status.badge() {
+            painter.text(
+                Pos2::new(x + 5.0, rect.center().y),
+                Align2::LEFT_CENTER,
+                badge.to_string(),
+                design::mono(design::CRUMB_FONT),
+                git::status_color(theme, status),
+            );
+        }
     }
 
     // Run affordance, right aligned.

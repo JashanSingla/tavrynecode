@@ -32,13 +32,14 @@ pub const TREE_ROOT_FONT: f32 = 9.0;
 pub const TREE_PADDING_START: f32 = 10.0;
 pub const TREE_INDENT: f32 = 12.0;
 pub const TREE_CHEVRON: f32 = 11.0;
-pub const TREE_FILE_GLYPH: egui::Vec2 = egui::vec2(7.0, 9.0);
+pub const TREE_FILE_GLYPH: egui::Vec2 = egui::vec2(14.0, 14.0);
 pub const TREE_STATUS_FONT: f32 = 9.0;
 
 // Tabs --------------------------------------------------------------------
 pub const TABS_HEIGHT: f32 = 36.0;
 pub const TAB_PADDING: f32 = 12.0;
 pub const TAB_FONT: f32 = 10.5;
+pub const TAB_ICON: f32 = 13.0;
 pub const TAB_DIRTY_DOT: f32 = 5.0;
 pub const TAB_ADD_FONT: f32 = 15.0;
 

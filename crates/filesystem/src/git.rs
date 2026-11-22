@@ -48,6 +48,17 @@ impl GitStatus {
         }
     }
 
+    /// Marker drawn next to a file, or `None` when no badge should appear.
+    ///
+    /// Ignored paths are still coloured in the tree, but the muted colour is
+    /// enough; a badge would add noise for files Git is deliberately skipping.
+    pub fn badge(self) -> Option<char> {
+        match self {
+            Self::Ignored => None,
+            _ => Some(self.letter()),
+        }
+    }
+
     /// Human-readable description for tooltips.
     pub fn label(self) -> &'static str {
         match self {
@@ -508,6 +519,26 @@ pub struct GitBranch {
     pub upstream: Option<String>,
 }
 
+/// What a decoration on a commit points at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GitRefKind {
+    /// A symbolic reference such as `HEAD` on a detached checkout.
+    Head,
+    LocalBranch,
+    RemoteBranch,
+    Tag,
+}
+
+/// A branch, remote branch or tag that points at a commit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitRef {
+    /// Display name, without the `HEAD ->` or `tag:` prefixes.
+    pub name: String,
+    pub kind: GitRefKind,
+    /// Whether `HEAD` currently points at this reference.
+    pub head: bool,
+}
+
 /// One commit from `git log`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GitCommit {
@@ -516,6 +547,8 @@ pub struct GitCommit {
     pub author: String,
     pub date: String,
     pub subject: String,
+    /// Branches, remotes and tags pointing at this commit, in Git's order.
+    pub refs: Vec<GitRef>,
 }
 
 /// One annotated line from `git blame`.
@@ -815,16 +848,22 @@ pub fn branches(root: impl AsRef<Path>) -> Result<Vec<GitBranch>, GitError> {
 }
 
 /// Recent commits, newest first.
-pub fn history(root: impl AsRef<Path>, limit: usize) -> Result<Vec<GitCommit>, GitError> {
+///
+/// With `all_branches` disabled the log follows `HEAD`, matching the source
+/// control graph's automatic scope. Enabling it shows every local and remote
+/// branch, which is what the scope picker asks for.
+pub fn history(
+    root: impl AsRef<Path>,
+    limit: usize,
+    all_branches: bool,
+) -> Result<Vec<GitCommit>, GitError> {
     let count = format!("--max-count={}", limit.max(1));
-    let output = match run_git(
-        root.as_ref(),
-        &[
-            "log",
-            &count,
-            "--pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s",
-        ],
-    ) {
+    let mut arguments = vec!["log", &count];
+    if all_branches {
+        arguments.push("--all");
+    }
+    arguments.push("--pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s%x1f%D");
+    let output = match run_git(root.as_ref(), &arguments) {
         Ok(output) => output,
         Err(GitError::Failed(message))
             if message.contains("does not have any commits")
@@ -848,9 +887,52 @@ pub fn history(root: impl AsRef<Path>, limit: usize) -> Result<Vec<GitCommit>, G
             author: fields[2].to_string(),
             date: fields[3].to_string(),
             subject: fields[4].to_string(),
+            refs: parse_refs(fields.get(5).copied().unwrap_or_default()),
         });
     }
     Ok(commits)
+}
+
+/// Parse the `%D` decoration field into displayable refs.
+fn parse_refs(decorations: &str) -> Vec<GitRef> {
+    let mut refs = Vec::new();
+    for decoration in decorations.split(',').map(str::trim) {
+        if decoration.is_empty() {
+            continue;
+        }
+        if let Some(tag) = decoration.strip_prefix("tag: ") {
+            let name = tag.strip_prefix("refs/tags/").unwrap_or(tag);
+            refs.push(GitRef {
+                name: name.to_string(),
+                kind: GitRefKind::Tag,
+                head: false,
+            });
+            continue;
+        }
+        let (head, name) = match decoration.strip_prefix("HEAD -> ") {
+            Some(name) => (true, name),
+            None => (false, decoration),
+        };
+        if name == "HEAD" {
+            refs.push(GitRef {
+                name: name.to_string(),
+                kind: GitRefKind::Head,
+                head: true,
+            });
+            continue;
+        }
+        let kind = if name.contains('/') {
+            GitRefKind::RemoteBranch
+        } else {
+            GitRefKind::LocalBranch
+        };
+        refs.push(GitRef {
+            name: name.strip_prefix("refs/heads/").unwrap_or(name).to_string(),
+            kind,
+            head,
+        });
+    }
+    refs
 }
 
 /// Annotate every line of a file with the last commit that changed it.
@@ -1451,6 +1533,22 @@ mod tests {
     }
 
     #[test]
+    fn ignored_files_have_no_badge_but_every_other_status_does() {
+        assert_eq!(GitStatus::Ignored.badge(), None);
+        for status in [
+            GitStatus::Untracked,
+            GitStatus::Modified,
+            GitStatus::Added,
+            GitStatus::Deleted,
+            GitStatus::Renamed,
+            GitStatus::Copied,
+            GitStatus::Conflicted,
+        ] {
+            assert_eq!(status.badge(), Some(status.letter()));
+        }
+    }
+
+    #[test]
     fn resolves_conflicts_with_the_current_side() {
         let Some((directory, path)) = conflicting_repository() else {
             return;
@@ -1665,7 +1763,7 @@ mod tests {
         }
         .run(directory.path())
         .expect("amend");
-        let commits = history(directory.path(), 10).expect("history");
+        let commits = history(directory.path(), 10, false).expect("history");
         assert_eq!(commits.len(), 2);
         assert_eq!(commits[0].subject, "second amended");
     }
@@ -1739,9 +1837,23 @@ mod tests {
         assert_eq!(diff.modified, "two\n");
         assert!(!diff.binary);
 
-        let commits = history(directory.path(), 10).expect("history");
+        let commits = history(directory.path(), 10, false).expect("history");
         assert_eq!(commits.len(), 1);
         assert_eq!(commits[0].subject, "initial");
+    }
+
+    #[test]
+    fn history_exposes_branch_and_tag_decorations() {
+        let head = parse_refs("HEAD -> main, origin/main, tag: v1.2.3");
+        assert_eq!(head.len(), 3);
+        assert!(head[0].head);
+        assert_eq!(head[0].name, "main");
+        assert_eq!(head[0].kind, GitRefKind::LocalBranch);
+        assert_eq!(head[1].kind, GitRefKind::RemoteBranch);
+        assert_eq!(head[2].kind, GitRefKind::Tag);
+        assert_eq!(head[2].name, "v1.2.3");
+        assert!(parse_refs("").is_empty());
+        assert_eq!(parse_refs("HEAD")[0].kind, GitRefKind::Head);
     }
 
     #[test]

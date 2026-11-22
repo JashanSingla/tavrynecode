@@ -9,6 +9,7 @@ use tavryne_app::Application;
 use tavryne_theme::Theme;
 
 use crate::design;
+use crate::file_icons;
 use crate::git;
 use crate::icons;
 use crate::util::color32;
@@ -67,24 +68,44 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
             name
         };
         let label = crate::util::truncate_middle(&label, 28);
+        let icon = status
+            .path
+            .as_deref()
+            .map(file_icons::for_path)
+            .unwrap_or_else(|| file_icons::for_name(&tab.title()));
+        file_icons::draw(
+            &painter,
+            Rect::from_center_size(
+                Pos2::new(x + design::CRUMB_ICON * 0.5, y),
+                Vec2::splat(design::CRUMB_ICON),
+            ),
+            icon,
+        );
+        x += design::CRUMB_ICON + 4.0;
+        let name_color = status
+            .git
+            .map(|file_status| git::status_color(theme, file_status))
+            .unwrap_or(if status.dirty { accent } else { muted });
         painter.text(
             Pos2::new(x, y),
             Align2::LEFT_CENTER,
             &label,
             font.clone(),
-            if status.dirty { accent } else { muted },
+            name_color,
         );
         x += design::text_width(&painter, &font, &label) + gap;
         if let Some(file_status) = status.git {
-            let letter = file_status.letter().to_string();
-            painter.text(
-                Pos2::new(x, y),
-                Align2::LEFT_CENTER,
-                &letter,
-                font.clone(),
-                git::status_color(theme, file_status),
-            );
-            x += design::text_width(&painter, &font, &letter) + gap;
+            if let Some(badge) = file_status.badge() {
+                let letter = badge.to_string();
+                painter.text(
+                    Pos2::new(x, y),
+                    Align2::LEFT_CENTER,
+                    &letter,
+                    font.clone(),
+                    git::status_color(theme, file_status),
+                );
+                x += design::text_width(&painter, &font, &letter) + gap;
+            }
         }
     }
 

@@ -261,6 +261,7 @@ pub fn replace_in_file(
     path: impl AsRef<Path>,
     matches: &[SearchMatch],
     replacement: &str,
+    preserve_case: bool,
 ) -> Result<usize> {
     let path = path.as_ref();
     let canonical = canonicalize_allow_missing(path);
@@ -286,7 +287,12 @@ pub fn replace_in_file(
         {
             return Err(FileSystemError::StaleMatch { path: path.into() });
         }
-        content.replace_range(found.start_byte..found.end_byte, replacement);
+        let replacement = if preserve_case {
+            apply_preserved_case(&found.matched, replacement)
+        } else {
+            replacement.to_string()
+        };
+        content.replace_range(found.start_byte..found.end_byte, &replacement);
         applied += 1;
     }
 
@@ -294,6 +300,36 @@ pub fn replace_in_file(
         write_atomic(path, &content)?;
     }
     Ok(applied)
+}
+
+/// Adapt a replacement to the casing of the text it replaces.
+///
+/// This mirrors the usual editor behaviour: all-uppercase and all-lowercase
+/// matches force the replacement's case, while a capitalised word only
+/// capitalises the replacement's first letter. Mixed casing is left alone
+/// because there is no unambiguous answer.
+fn apply_preserved_case(matched: &str, replacement: &str) -> String {
+    let letters: Vec<char> = matched.chars().filter(|c| c.is_alphabetic()).collect();
+    if letters.is_empty() {
+        return replacement.to_string();
+    }
+    if letters.iter().all(|c| c.is_uppercase()) {
+        return replacement.to_uppercase();
+    }
+    if letters.iter().all(|c| c.is_lowercase()) {
+        return replacement.to_lowercase();
+    }
+    let mut rest = letters[1..].iter();
+    if letters[0].is_uppercase() && rest.all(|c| c.is_lowercase()) {
+        let mut chars = replacement.chars();
+        let Some(first) = chars.next() else {
+            return String::new();
+        };
+        let mut result = first.to_uppercase().collect::<String>();
+        result.push_str(&chars.as_str().to_lowercase());
+        return result;
+    }
+    replacement.to_string()
 }
 
 #[cfg(test)]
@@ -456,7 +492,7 @@ mod tests {
         let workspace = workspace();
         let path = workspace.path().join("notes.md");
         let results = search_workspace(workspace.path(), &query("value")).unwrap();
-        let replaced = replace_in_file(&path, &results.matches, "number").unwrap();
+        let replaced = replace_in_file(&path, &results.matches, "number", false).unwrap();
         assert_eq!(replaced, 2);
         let content = fs::read_to_string(&path).unwrap();
         assert_eq!(content, "# Notes\nnumber and number.\n");
@@ -469,8 +505,30 @@ mod tests {
         let results = search_workspace(workspace.path(), &query("value")).unwrap();
         fs::write(&path, "# Changed\n").unwrap();
         assert!(matches!(
-            replace_in_file(&path, &results.matches, "number"),
+            replace_in_file(&path, &results.matches, "number", false),
             Err(FileSystemError::StaleMatch { .. })
         ));
+    }
+
+    #[test]
+    fn applies_preserved_case_during_replacement() {
+        let workspace = workspace();
+        let path = workspace.path().join("notes.md");
+        let results = search_workspace(workspace.path(), &query("value")).unwrap();
+        let replaced = replace_in_file(&path, &results.matches, "NUMBER", true).unwrap();
+        assert_eq!(replaced, 2);
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "# Notes\nNumber and number.\n"
+        );
+    }
+
+    #[test]
+    fn preserves_case_when_replacing() {
+        assert_eq!(apply_preserved_case("VALUE", "number"), "NUMBER");
+        assert_eq!(apply_preserved_case("value", "NUMBER"), "number");
+        assert_eq!(apply_preserved_case("Value", "nUMBER"), "Number");
+        assert_eq!(apply_preserved_case("vAlue", "NuMbEr"), "NuMbEr");
+        assert_eq!(apply_preserved_case("123", "NuMbEr"), "NuMbEr");
     }
 }

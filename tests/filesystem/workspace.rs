@@ -58,7 +58,7 @@ fn replacement_uses_byte_offsets_and_preserves_the_rest() {
         ..SearchOptions::default()
     };
     let results = search_workspace(directory.path(), &options).expect("search");
-    let replaced = replace_in_file(&file, &results.matches, "NEEDLE").expect("replace");
+    let replaced = replace_in_file(&file, &results.matches, "NEEDLE", false).expect("replace");
 
     assert_eq!(replaced, 2);
     assert_eq!(

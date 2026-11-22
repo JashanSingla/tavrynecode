@@ -9,13 +9,23 @@ is not a repository, or a machine without `git`, simply shows no indicators.
 
 - The Explorer marks changed files and their parent folders with a coloured
   letter: `M` modified, `A` added, `U` untracked, `D` deleted, `R` renamed,
-  `C` copied, `!` conflicted, and a muted dot for ignored files.
-- Editor tabs, Open Editors, breadcrumbs and the status bar use the same
-  colours and letters.
-- The Source Control view lists the current branch, ahead/behind counts, a
-  commit message box, an Amend toggle, and separate **Changes** and **Staged
-  Changes** sections. Each row can be staged, unstaged, discarded, diffed or
+  `C` copied, `!` conflicted. Filename text uses the same colour as its letter,
+  so status is readable even where a badge is clipped. Ignored files are muted
+  grey with no letter.
+- Editor tabs, Open Editors, breadcrumbs, diff titles and the status bar use the
+  same colours and letters.
+- The Source Control view has a commit message box whose hint names the current
+  branch, a full-width split **Commit** button with amend in its menu, and
+  collapsible **Changes** and **Staged Changes** sections with counts and
+  icon-only actions. Each row can be staged, unstaged, discarded, diffed or
   blamed from its context menu.
+- A resizable **Graph** pane at the bottom lists recent commits with branch,
+  remote and tag pills. It follows `HEAD` by default; its menu can show every
+  branch, refresh, or open the full history. Commit rows jump to history when
+  clicked.
+- Section titles and file names ellipsize at narrow sidebar widths instead of
+  wrapping in the middle of a word; the commit hint shortens and keeps the
+  branch in a tooltip when space is tight.
 - The status bar shows the branch, upstream divergence, a running operation
   (`Merging`, `Rebasing`, …), the active Git task, conflict/change counts and
   staged/unstaged totals. Clicking the branch opens the branch picker.
