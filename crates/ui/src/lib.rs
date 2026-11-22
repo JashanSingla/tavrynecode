@@ -21,6 +21,7 @@ mod tabs;
 mod terminal_view;
 mod titlebar;
 mod util;
+mod welcome;
 
 pub use app::TavryneApp;
 

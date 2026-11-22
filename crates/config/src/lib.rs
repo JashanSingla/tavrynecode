@@ -18,5 +18,5 @@ pub use paths::{ConfigPaths, PortableMode, is_writable};
 pub use settings::{
     AppearanceSettings, CodeRunSettings, Config, DirectorySetting, EditorSettings, FileSettings,
     FormatterSettings, LineEndingSetting, SearchSettings, SessionSettings, Settings,
-    TerminalSettings, ToolsSettings, WorkingDirectoryPreset,
+    TerminalSettings, ToolsSettings, WorkbenchSettings, WorkingDirectoryPreset,
 };

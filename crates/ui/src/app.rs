@@ -37,6 +37,7 @@ use crate::tabs::{self, TabAction};
 use crate::terminal_view::{self, TerminalUiState};
 use crate::titlebar::{self, TitleAction};
 use crate::util::{color32, open_external, relative_display};
+use crate::welcome::{self, WelcomeAction};
 
 /// Transient view state that is not owned by the application core.
 struct UiState {
@@ -70,6 +71,8 @@ pub struct TavryneApp {
     startup_focus_pending: bool,
     /// The first frame is painted before any startup work begins.
     startup_started: bool,
+    /// Set once session restore and command-line paths have been applied.
+    startup_finished: bool,
 }
 
 impl TavryneApp {
@@ -103,6 +106,7 @@ impl TavryneApp {
             startup_run_file: None,
             startup_focus_pending: false,
             startup_started: false,
+            startup_finished: false,
         }
     }
 
@@ -139,12 +143,9 @@ impl TavryneApp {
     fn advance_startup(&mut self, ctx: &Context) {
         if !self.startup_started {
             self.startup_started = true;
-            if self.app.session_restore_pending()
-                || !self.startup_paths.is_empty()
-                || self.startup_run_file.is_some()
-            {
-                ctx.request_repaint();
-            }
+            // Paint the first frame before any disk work, then finish on the
+            // next frame even when there is nothing to restore.
+            ctx.request_repaint();
             return;
         }
 
@@ -174,6 +175,13 @@ impl TavryneApp {
             worked = true;
         }
         if worked {
+            ctx.request_repaint();
+            return;
+        }
+        if !self.startup_finished {
+            self.startup_finished = true;
+            // A restored workspace or file takes priority over Welcome.
+            self.app.finish_startup();
             ctx.request_repaint();
         }
     }
@@ -250,6 +258,9 @@ impl TavryneApp {
                             .notify_error(format!("Could not open {}: {error}", path.display()));
                     }
                 }
+            }
+            AppRequest::OpenWorkspaceInNewWindow { path } => {
+                self.open_workspace_in_new_window(&path);
             }
             AppRequest::SaveAsDialog { tab } => {
                 let suggested = self
@@ -330,19 +341,25 @@ impl TavryneApp {
 
     fn update_title(&mut self, ctx: &Context) {
         let status = self.app.status();
-        let name = status
-            .path
-            .as_ref()
-            .and_then(|path| path.file_name())
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_else(|| {
-                self.app
-                    .active_tab()
-                    .map(|tab| tab.title())
-                    .unwrap_or_else(|| "Tavryne Code".to_string())
-            });
+        let welcome_active = self.app.active_tab_id().is_some()
+            && self.app.active_tab_id() == self.app.welcome_tab_id();
+        let name = if welcome_active {
+            "Welcome".to_string()
+        } else {
+            status
+                .path
+                .as_ref()
+                .and_then(|path| path.file_name())
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| {
+                    self.app
+                        .active_tab()
+                        .map(|tab| tab.title())
+                        .unwrap_or_else(|| "Tavryne Code".to_string())
+                })
+        };
         let marker = if status.dirty { "\u{25CF} " } else { "" };
-        let title = if status.path.is_some() || self.app.active_tab().is_some() {
+        let title = if welcome_active || status.path.is_some() || self.app.active_tab().is_some() {
             format!("{marker}{name} \u{2014} Tavryne Code")
         } else {
             "Tavryne Code".to_string()
@@ -373,6 +390,55 @@ impl TavryneApp {
                 .notify_error(format!("Could not open {}: {error}", path.display()));
         } else {
             self.app.set_focus(Focus::Editor);
+        }
+    }
+
+    fn open_workspace_in_new_window(&mut self, path: &Path) {
+        let executable = match std::env::current_exe() {
+            Ok(executable) => executable,
+            Err(error) => {
+                self.app
+                    .notify_error(format!("Could not open a new window: {error}"));
+                return;
+            }
+        };
+        let mut command = std::process::Command::new(executable);
+        command.arg(if self.app.config().paths.is_portable() {
+            "--portable"
+        } else {
+            "--no-portable"
+        });
+        command.arg("--new-window").arg(path);
+        if let Err(error) = command.spawn() {
+            self.app.notify_error(format!(
+                "Could not open {} in a new window: {error}",
+                path.display()
+            ));
+        }
+    }
+
+    fn apply_welcome_action(&mut self, action: WelcomeAction) {
+        match action {
+            WelcomeAction::NewFile => {
+                self.app.new_file();
+            }
+            WelcomeAction::OpenFile => self.app.execute(Command::OpenFile),
+            WelcomeAction::OpenFolder => self.app.execute(Command::OpenFolder),
+            WelcomeAction::OpenRecent(path) => {
+                if let Err(error) = self.app.open_workspace(&path) {
+                    self.app
+                        .notify_error(format!("Could not open {}: {error}", path.display()));
+                } else {
+                    self.app.set_focus(Focus::Editor);
+                }
+            }
+            WelcomeAction::OpenRecentInNewWindow(path) => {
+                self.app.open_workspace_in_new_window(&path);
+            }
+            WelcomeAction::RemoveRecent(path) => self.app.remove_recent_workspace(&path),
+            WelcomeAction::SetShowOnStartup(enabled) => {
+                self.app.set_show_welcome_on_startup(enabled);
+            }
         }
     }
 
@@ -605,16 +671,7 @@ impl TavryneApp {
                 self.app.close_tab(id);
             }
             TabAction::CloseOthers(id) => {
-                let others: Vec<TabId> = self
-                    .app
-                    .tabs()
-                    .iter()
-                    .map(|tab| tab.id())
-                    .filter(|other| *other != id)
-                    .collect();
-                for other in others {
-                    self.app.close_tab(other);
-                }
+                self.app.close_others(id);
             }
             TabAction::OpenInOtherPane(id) => self.open_in_other_pane(id),
             TabAction::NewFile => {
@@ -933,6 +990,11 @@ impl TavryneApp {
     }
 
     fn title_text(&self) -> String {
+        if self.app.active_tab_id().is_some()
+            && self.app.active_tab_id() == self.app.welcome_tab_id()
+        {
+            return "Welcome \u{2014} Tavryne Code".to_string();
+        }
         let Some(tab) = self.app.active_tab() else {
             return "Tavryne Code".to_string();
         };
@@ -1203,6 +1265,19 @@ impl TavryneApp {
             return;
         };
 
+        if self.app.welcome_tab_id() == Some(id) {
+            let mut welcome_ui = parent.new_child(
+                UiBuilder::new()
+                    .id_salt(("welcome-pane", pane as u8))
+                    .max_rect(rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            if let Some(action) = welcome::show(&mut welcome_ui, &self.app, &self.ui.theme) {
+                self.apply_welcome_action(action);
+            }
+            return;
+        }
+
         // Breadcrumbs.
         let crumbs_rect =
             Rect::from_min_size(rect.min, Vec2::new(rect.width(), design::CRUMBS_HEIGHT));
@@ -1292,12 +1367,6 @@ impl TavryneApp {
             ui.horizontal(|ui| {
                 if ui.button("New File").clicked() {
                     command = Some(Command::NewFile);
-                }
-                if ui.button("Open File\u{2026}").clicked() {
-                    command = Some(Command::OpenFile);
-                }
-                if ui.button("Open Folder\u{2026}").clicked() {
-                    command = Some(Command::OpenFolder);
                 }
                 if ui.button("Command Palette").clicked() {
                     command = Some(Command::CommandPalette);

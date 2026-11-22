@@ -109,6 +109,7 @@ pub enum Command {
     KeyboardShortcuts,
 
     // Help
+    Welcome,
     About,
     Documentation,
 }
@@ -177,6 +178,7 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command::OpenSettings,
     Command::OpenKeybindings,
     Command::KeyboardShortcuts,
+    Command::Welcome,
     Command::About,
     Command::Documentation,
 ];
@@ -247,6 +249,7 @@ impl Command {
             Self::OpenSettings => "settings.open",
             Self::OpenKeybindings => "settings.keybindings",
             Self::KeyboardShortcuts => "help.keyboard_shortcuts",
+            Self::Welcome => "help.welcome",
             Self::About => "help.about",
             Self::Documentation => "help.documentation",
         }
@@ -324,6 +327,7 @@ impl Command {
             Self::OpenSettings => "Settings",
             Self::OpenKeybindings => "Keyboard Shortcuts File",
             Self::KeyboardShortcuts => "Keyboard Shortcuts",
+            Self::Welcome => "Welcome",
             Self::About => "About Tavryne Code",
             Self::Documentation => "Documentation",
         }
@@ -398,7 +402,9 @@ impl Command {
                 Category::Theme
             }
 
-            Self::KeyboardShortcuts | Self::About | Self::Documentation => Category::Help,
+            Self::KeyboardShortcuts | Self::Welcome | Self::About | Self::Documentation => {
+                Category::Help
+            }
         }
     }
 
@@ -467,6 +473,7 @@ impl Command {
             Self::OpenSettings => "Open settings.toml",
             Self::OpenKeybindings => "Open keybindings.toml",
             Self::KeyboardShortcuts => "Show all keyboard shortcuts",
+            Self::Welcome => "Open the Welcome page",
             Self::About => "About this build",
             Self::Documentation => "Open the Tavryne Code documentation",
         }
@@ -560,6 +567,7 @@ impl Command {
             Self::OpenSettings => one(primary(',')),
             Self::OpenKeybindings => {}
             Self::KeyboardShortcuts => {}
+            Self::Welcome => {}
             Self::About => {}
             Self::Documentation => {}
         }

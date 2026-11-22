@@ -20,6 +20,7 @@ use crate::state::TabId;
 pub enum AppRequest {
     OpenFileDialog,
     OpenFolderDialog,
+    OpenWorkspaceInNewWindow { path: PathBuf },
     SaveAsDialog { tab: TabId },
     CopyToClipboard(String),
     PasteFromClipboard,

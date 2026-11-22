@@ -163,6 +163,9 @@ pub struct Application {
     registry: CommandRegistry,
     workspace: Option<Workspace>,
     tabs: Vec<Tab>,
+    /// The single Welcome tab. It is a virtual tab: it participates in the
+    /// strip, pane selection and close operations without owning a document.
+    welcome_tab: Option<TabId>,
     primary: Option<TabId>,
     secondary: Option<TabId>,
     focused_pane: Pane,
@@ -324,6 +327,7 @@ impl Application {
             registry: CommandRegistry::new(),
             workspace: None,
             tabs: Vec::new(),
+            welcome_tab: None,
             primary: None,
             secondary: None,
             focused_pane: Pane::Primary,
@@ -392,6 +396,33 @@ impl Application {
 
     pub fn recent(&self) -> &Recent {
         &self.recent
+    }
+
+    /// Recently opened workspaces, newest first.
+    pub fn recent_workspaces(&self) -> &[PathBuf] {
+        &self.recent.workspaces
+    }
+
+    /// Remove one workspace from the recent list and persist the change.
+    pub fn remove_recent_workspace(&mut self, path: impl AsRef<Path>) {
+        let path = path.as_ref();
+        let before = self.recent.workspaces.len();
+        self.recent
+            .workspaces
+            .retain(|candidate| candidate.as_path() != path);
+        if self.recent.workspaces.len() == before {
+            return;
+        }
+        if let Err(error) = self.storage.save_recent(&self.recent) {
+            log::warn!("could not save recent list: {error}");
+        }
+    }
+
+    /// Ask the shell to open a workspace in a separate window.
+    pub fn open_workspace_in_new_window(&mut self, path: impl AsRef<Path>) {
+        self.requests.push(AppRequest::OpenWorkspaceInNewWindow {
+            path: path.as_ref().to_path_buf(),
+        });
     }
 
     /// Replace settings, apply them to every open tab and persist them.
@@ -568,6 +599,58 @@ impl Application {
         &self.tabs
     }
 
+    /// Identifier of the Welcome tab, when it is open.
+    pub fn welcome_tab_id(&self) -> Option<TabId> {
+        self.welcome_tab
+    }
+
+    /// Whether a tab identifier belongs to an open document or Welcome.
+    fn tab_exists(&self, id: TabId) -> bool {
+        self.welcome_tab == Some(id) || self.tab(id).is_some()
+    }
+
+    /// Open the Welcome tab, or focus it when it is already open.
+    ///
+    /// Welcome is a singleton: repeated calls never create duplicate tabs.
+    pub fn open_welcome(&mut self) -> TabId {
+        if let Some(id) = self.welcome_tab {
+            self.reveal_tab(id);
+            self.overlay = Overlay::None;
+            return id;
+        }
+        let id = self.allocate_tab_id();
+        self.welcome_tab = Some(id);
+        self.assign_active(id);
+        self.overlay = Overlay::None;
+        id
+    }
+
+    /// Open Welcome after startup only when the window is still empty.
+    ///
+    /// A restored workspace, restored files or command-line paths all take
+    /// priority over the Welcome page.
+    pub fn finish_startup(&mut self) {
+        if self.welcome_tab.is_some()
+            || !self.config.settings.workbench.show_welcome_on_startup
+            || self.workspace.is_some()
+            || !self.tabs.is_empty()
+        {
+            return;
+        }
+        self.open_welcome();
+    }
+
+    /// Persist the startup Welcome preference immediately.
+    pub fn set_show_welcome_on_startup(&mut self, enabled: bool) {
+        if self.config.settings.workbench.show_welcome_on_startup == enabled {
+            return;
+        }
+        self.config.settings.workbench.show_welcome_on_startup = enabled;
+        if let Err(error) = self.config.save() {
+            self.notify_error(format!("Could not save settings: {error}"));
+        }
+    }
+
     pub fn tab(&self, id: TabId) -> Option<&Tab> {
         self.tabs.iter().find(|tab| tab.id() == id)
     }
@@ -623,8 +706,12 @@ impl Application {
 
     /// Make a tab visible, focusing the pane that already contains it.
     pub fn reveal_tab(&mut self, id: TabId) {
-        if self.tab(id).is_none() {
+        if !self.tab_exists(id) {
             return;
+        }
+        if self.welcome_tab == Some(id) && matches!(self.overlay, Overlay::Find | Overlay::Replace)
+        {
+            self.overlay = Overlay::None;
         }
         if self.secondary == Some(id) {
             self.focused_pane = Pane::Secondary;
@@ -642,8 +729,12 @@ impl Application {
 
     /// Select a tab in the focused pane.
     pub fn assign_active(&mut self, id: TabId) {
-        if self.tab(id).is_none() {
+        if !self.tab_exists(id) {
             return;
+        }
+        if self.welcome_tab == Some(id) && matches!(self.overlay, Overlay::Find | Overlay::Replace)
+        {
+            self.overlay = Overlay::None;
         }
         if self.focused_pane == Pane::Secondary && self.secondary.is_some() {
             if self.primary == Some(id) {
@@ -662,7 +753,7 @@ impl Application {
     }
 
     pub fn set_primary_tab(&mut self, id: TabId) {
-        if self.tab(id).is_none() {
+        if !self.tab_exists(id) {
             return;
         }
         if self.secondary == Some(id) {
@@ -673,7 +764,7 @@ impl Application {
 
     /// Put a tab in the secondary pane. A tab cannot appear in both panes.
     pub fn set_secondary_tab(&mut self, id: TabId) {
-        if self.tab(id).is_none() || self.primary == Some(id) {
+        if !self.tab_exists(id) || self.primary == Some(id) {
             return;
         }
         self.secondary = Some(id);
@@ -934,7 +1025,14 @@ impl Application {
     }
 
     /// Close a tab. Dirty tabs queue a confirmation request instead.
+    ///
+    /// Welcome is never dirty, so closing it only detaches the virtual tab and
+    /// leaves every open document untouched.
     pub fn close_tab(&mut self, id: TabId) -> CloseResult {
+        if self.welcome_tab == Some(id) {
+            self.close_welcome();
+            return CloseResult::Closed;
+        }
         let Some(index) = self.tabs.iter().position(|tab| tab.id() == id) else {
             return CloseResult::NotFound;
         };
@@ -946,6 +1044,44 @@ impl Application {
         }
         self.remove_tab(index);
         CloseResult::Closed
+    }
+
+    /// Close every tab except `keep`, including Welcome when it is not kept.
+    pub fn close_others(&mut self, keep: TabId) {
+        let mut ids: Vec<TabId> = self.tabs.iter().map(Tab::id).collect();
+        if let Some(id) = self.welcome_tab {
+            ids.push(id);
+        }
+        for id in ids {
+            if id != keep {
+                self.close_tab(id);
+            }
+        }
+    }
+
+    fn close_welcome(&mut self) {
+        let Some(id) = self.welcome_tab.take() else {
+            return;
+        };
+        if self.secondary == Some(id) {
+            self.secondary = None;
+            if self.focused_pane == Pane::Secondary {
+                self.focused_pane = Pane::Primary;
+            }
+        }
+        if self.primary == Some(id) {
+            self.primary = self.tabs.first().map(Tab::id);
+        }
+        if self.primary.is_none() && !self.tabs.is_empty() {
+            self.primary = Some(self.tabs[0].id());
+        }
+        if self
+            .primary
+            .zip(self.secondary)
+            .is_some_and(|(primary, secondary)| primary == secondary)
+        {
+            self.secondary = None;
+        }
     }
 
     pub fn close_active(&mut self) -> CloseResult {
@@ -987,8 +1123,8 @@ impl Application {
                 Some(self.tabs[self.tabs.len() - 1].id())
             };
         }
-        if self.primary.is_none() && !self.tabs.is_empty() {
-            self.primary = Some(self.tabs[0].id());
+        if self.primary.is_none() {
+            self.primary = self.tabs.first().map(Tab::id).or(self.welcome_tab);
         }
         if self
             .primary
@@ -1216,6 +1352,10 @@ impl Application {
     // Find and replace ----------------------------------------------------
 
     pub fn open_find(&mut self, replace: bool) {
+        // Welcome and the empty editor have no document to search.
+        if self.active_tab().is_none() {
+            return;
+        }
         self.overlay = if replace {
             Overlay::Replace
         } else {
@@ -2566,6 +2706,9 @@ impl Application {
             }
             Command::OpenKeybindings => self.open_keybindings_file()?,
             Command::KeyboardShortcuts => self.overlay = Overlay::Shortcuts,
+            Command::Welcome => {
+                self.open_welcome();
+            }
             Command::About => self.overlay = Overlay::About,
             Command::Documentation => self
                 .requests
@@ -2579,12 +2722,9 @@ impl Application {
             Pane::Primary => self.secondary,
             Pane::Secondary => self.primary,
         };
-        let ids: Vec<TabId> = self
-            .tabs
-            .iter()
-            .map(Tab::id)
-            .filter(|id| Some(*id) != other)
-            .collect();
+        let mut ids: Vec<TabId> = self.welcome_tab.into_iter().collect();
+        ids.extend(self.tabs.iter().map(Tab::id));
+        ids.retain(|id| Some(*id) != other);
         if ids.is_empty() {
             return;
         }
@@ -3288,6 +3428,174 @@ mod tests {
         let app = application(directory.path());
         assert!(app.config().paths.is_portable());
         let _ = PortableMode::Auto;
+    }
+
+    #[test]
+    fn welcome_is_a_singleton_tab() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        let first = app.open_welcome();
+        let second = app.open_welcome();
+        assert_eq!(first, second);
+        assert_eq!(app.welcome_tab_id(), Some(first));
+        assert_eq!(app.active_tab_id(), Some(first));
+        assert!(app.tabs().is_empty());
+
+        let project = project();
+        let file = app
+            .open_file(project.path().join("README.md"))
+            .expect("open a document");
+        assert_eq!(app.active_tab_id(), Some(file));
+        assert_eq!(app.welcome_tab_id(), Some(first));
+
+        assert_eq!(app.close_tab(first), CloseResult::Closed);
+        assert_eq!(app.welcome_tab_id(), None);
+        assert!(app.tab(file).is_some());
+        assert_eq!(app.active_tab_id(), Some(file));
+
+        let reopened = app.open_welcome();
+        app.close_tab(file);
+        app.close_tab(reopened);
+        assert!(app.tabs().is_empty());
+        assert_eq!(app.welcome_tab_id(), None);
+        assert_eq!(app.active_tab_id(), None);
+    }
+
+    #[test]
+    fn welcome_opens_at_startup_only_for_an_empty_window() {
+        let project = project();
+        let directory = tempfile::tempdir().unwrap();
+
+        let mut empty = application(directory.path());
+        empty.finish_startup();
+        assert!(empty.welcome_tab_id().is_some());
+
+        let mut workspace = application(directory.path());
+        workspace.open_workspace(project.path()).unwrap();
+        workspace.finish_startup();
+        assert!(workspace.welcome_tab_id().is_none());
+
+        let mut document = application(directory.path());
+        document
+            .open_file(project.path().join("README.md"))
+            .unwrap();
+        document.finish_startup();
+        assert!(document.welcome_tab_id().is_none());
+    }
+
+    #[test]
+    fn welcome_startup_preference_persists() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        app.set_show_welcome_on_startup(false);
+        assert!(!app.settings().workbench.show_welcome_on_startup);
+
+        let config = Config::with_paths(config_paths(directory.path())).unwrap();
+        assert!(!config.settings.workbench.show_welcome_on_startup);
+
+        let mut restarted = Application::new(config);
+        restarted.finish_startup();
+        assert!(restarted.welcome_tab_id().is_none());
+
+        restarted.set_show_welcome_on_startup(true);
+        restarted.open_welcome();
+        assert!(restarted.welcome_tab_id().is_some());
+    }
+
+    #[test]
+    fn new_window_request_carries_the_workspace() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        app.take_requests();
+        let target = directory.path().join("project");
+        app.open_workspace_in_new_window(&target);
+        assert_eq!(
+            app.take_requests(),
+            vec![AppRequest::OpenWorkspaceInNewWindow { path: target }]
+        );
+    }
+
+    #[test]
+    fn recent_workspaces_can_be_removed() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = project();
+        let mut app = application(directory.path());
+        app.open_workspace(project.path()).unwrap();
+        let stored = app.recent_workspaces()[0].clone();
+
+        app.remove_recent_workspace(&stored);
+        assert!(app.recent_workspaces().is_empty());
+
+        let config = Config::with_paths(config_paths(directory.path())).unwrap();
+        let storage = Storage::new(config.paths.clone());
+        assert!(storage.load_recent().workspaces.is_empty());
+    }
+
+    #[test]
+    fn tab_cycling_includes_welcome() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = project();
+        let mut app = application(directory.path());
+        let welcome = app.open_welcome();
+        let file = app.open_file(project.path().join("README.md")).unwrap();
+
+        app.cycle_tab(true);
+        assert_eq!(app.active_tab_id(), Some(welcome));
+        app.cycle_tab(true);
+        assert_eq!(app.active_tab_id(), Some(file));
+    }
+
+    #[test]
+    fn find_stays_closed_without_a_document() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        app.open_welcome();
+        app.open_find(false);
+        assert_eq!(app.overlay(), Overlay::None);
+    }
+
+    #[test]
+    fn switching_to_welcome_closes_find() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = project();
+        let mut app = application(directory.path());
+        let welcome = app.open_welcome();
+        let file = app.open_file(project.path().join("README.md")).unwrap();
+
+        app.open_find(false);
+        assert_eq!(app.overlay(), Overlay::Find);
+        app.reveal_tab(welcome);
+        assert_eq!(app.overlay(), Overlay::None);
+
+        app.reveal_tab(file);
+        app.open_find(false);
+        assert_eq!(app.overlay(), Overlay::Find);
+        app.assign_active(welcome);
+        assert_eq!(app.overlay(), Overlay::None);
+    }
+
+    #[test]
+    fn close_others_includes_the_welcome_tab() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = project();
+        let mut app = application(directory.path());
+        app.open_welcome();
+        let first = app.open_file(project.path().join("README.md")).unwrap();
+        let second = app
+            .open_file(project.path().join("src").join("main.rs"))
+            .unwrap();
+
+        app.close_others(first);
+        assert_eq!(app.welcome_tab_id(), None);
+        assert!(app.tab(first).is_some());
+        assert!(app.tab(second).is_none());
+        assert_eq!(app.active_tab_id(), Some(first));
+
+        let welcome = app.open_welcome();
+        app.close_others(welcome);
+        assert_eq!(app.welcome_tab_id(), Some(welcome));
+        assert!(app.tabs().is_empty());
+        assert_eq!(app.active_tab_id(), Some(welcome));
     }
 
     #[test]

@@ -61,14 +61,22 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
     let split_width = if app.is_split() { 26.0 } else { 0.0 };
     let viewport_right = rect.right() - 34.0 - split_width;
 
-    // Measure first so the active tab can be scrolled into view.
+    // Measure first so the active tab can be scrolled into view. Welcome is a
+    // virtual tab, so it is listed before the document tabs.
+    let mut entries = Vec::new();
+    if let Some(id) = app.welcome_tab_id() {
+        entries.push((id, "Welcome".to_string(), false));
+    }
+    entries.extend(
+        tabs.iter()
+            .map(|tab| (tab.id(), tab.title(), tab.is_dirty())),
+    );
+
     let mut geometries = Vec::new();
     let mut x = 0.0;
-    for tab in tabs {
-        let id = tab.id();
+    for (id, title, dirty) in entries {
         let selected = Some(id) == active;
-        let dirty = tab.is_dirty();
-        let title = truncate_middle(tab.title().as_str(), 28);
+        let title = truncate_middle(&title, 28);
         let text_w = design::text_width(&painter, &font, &title);
         let width = design::TAB_PADDING * 2.0
             + if dirty {

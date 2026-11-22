@@ -22,6 +22,7 @@ use crate::paths::{ConfigPaths, PortableMode};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
+    pub workbench: WorkbenchSettings,
     pub editor: EditorSettings,
     pub appearance: AppearanceSettings,
     pub files: FileSettings,
@@ -103,6 +104,22 @@ impl Settings {
         self.terminal.normalize();
         self.tools.normalize();
         self.session.normalize();
+    }
+}
+
+/// Workbench-level preferences.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WorkbenchSettings {
+    /// Open the Welcome tab when a window starts without a workspace or files.
+    pub show_welcome_on_startup: bool,
+}
+
+impl Default for WorkbenchSettings {
+    fn default() -> Self {
+        Self {
+            show_welcome_on_startup: true,
+        }
     }
 }
 
@@ -764,6 +781,22 @@ recent_limit = 0
         assert_eq!(parsed, settings);
         assert!(text.contains("[editor]"));
         assert!(text.contains("[tools.coderun]"));
+        assert!(text.contains("[workbench]"));
+        assert!(text.contains("show_welcome_on_startup = true"));
+    }
+
+    #[test]
+    fn welcome_startup_preference_defaults_to_enabled() {
+        assert!(Settings::default().workbench.show_welcome_on_startup);
+
+        let settings = Settings::parse(
+            r#"
+[workbench]
+show_welcome_on_startup = false
+"#,
+        )
+        .unwrap();
+        assert!(!settings.workbench.show_welcome_on_startup);
     }
 
     #[test]
