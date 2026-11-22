@@ -14,21 +14,36 @@ use tavryne_filesystem::{
 use tavryne_formatter::{FormatEngine, FormatOptions, FormatOutput};
 
 use crate::state::TabId;
+use crate::update::{InstallOutcome, PackageKind, ReleaseInfo};
 
 /// A side effect the UI must perform because the core cannot touch the desktop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppRequest {
     OpenFileDialog,
     OpenFolderDialog,
-    OpenWorkspaceInNewWindow { path: PathBuf },
-    SaveAsDialog { tab: TabId },
+    OpenWorkspaceInNewWindow {
+        path: PathBuf,
+    },
+    SaveAsDialog {
+        tab: TabId,
+    },
     CopyToClipboard(String),
     PasteFromClipboard,
-    ConfirmClose { tab: TabId, title: String },
+    ConfirmClose {
+        tab: TabId,
+        title: String,
+    },
     ConfirmExit,
-    RunWithArgs { source: PathBuf },
+    RunWithArgs {
+        source: PathBuf,
+    },
     OpenUrl(String),
     CloneRepository,
+    /// Start a new copy of the application after an in-app update.
+    Restart {
+        program: PathBuf,
+        args: Vec<String>,
+    },
     Quit,
 }
 
@@ -90,6 +105,17 @@ pub enum BackgroundEvent {
         target: PathBuf,
         success: bool,
         message: String,
+    },
+    UpdateCheckFinished {
+        result: Result<ReleaseInfo, String>,
+    },
+    UpdateDownloadProgress {
+        downloaded: u64,
+        total: u64,
+    },
+    UpdateInstalling,
+    UpdateInstallFinished {
+        result: Result<InstallOutcome, String>,
     },
 }
 
@@ -291,6 +317,40 @@ impl BackgroundTasks {
                 },
             };
             let _ = sender.send(event);
+        });
+    }
+
+    /// Fetch the latest Tavryne Code release without blocking the UI.
+    pub fn check_for_updates(&self) {
+        self.spawn(move |sender| {
+            let result = crate::update::fetch_latest_release().map_err(|error| error.to_string());
+            let _ = sender.send(BackgroundEvent::UpdateCheckFinished { result });
+        });
+    }
+
+    /// Download, verify and install a release on a worker thread.
+    pub fn install_update(&self, release: ReleaseInfo, package: PackageKind, directory: PathBuf) {
+        self.spawn(move |sender| {
+            let prepared = match crate::update::download_release(
+                &release,
+                package,
+                &directory,
+                |downloaded, total| {
+                    let _ =
+                        sender.send(BackgroundEvent::UpdateDownloadProgress { downloaded, total });
+                },
+            ) {
+                Ok(prepared) => prepared,
+                Err(error) => {
+                    let _ = sender.send(BackgroundEvent::UpdateInstallFinished {
+                        result: Err(error.to_string()),
+                    });
+                    return;
+                }
+            };
+            let _ = sender.send(BackgroundEvent::UpdateInstalling);
+            let result = crate::update::install(&prepared).map_err(|error| error.to_string());
+            let _ = sender.send(BackgroundEvent::UpdateInstallFinished { result });
         });
     }
 

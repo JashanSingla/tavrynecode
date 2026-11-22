@@ -12,8 +12,8 @@ use egui::{
     Layout, Modal, RichText, ScrollArea, Stroke, TextEdit, Ui,
 };
 use tavryne_app::{
-    AppRequest, Application, CodeRunState, DOCUMENTATION_URL, FormatPreview, NotificationLevel,
-    Overlay, TabId,
+    AppRequest, Application, CURRENT_VERSION, CodeRunState, DOCUMENTATION_URL, FormatPreview,
+    NotificationLevel, Overlay, TabId, UpdateState, UpdateStatus,
 };
 use tavryne_commands::Category;
 use tavryne_config::{LineEndingSetting, Settings};
@@ -651,6 +651,8 @@ pub enum SettingsAction {
     Apply,
     Close,
     InstallCodeRun,
+    CheckForUpdates,
+    InstallUpdate,
 }
 
 /// Draw the settings dialog over a draft copy of the settings.
@@ -660,6 +662,7 @@ pub fn settings_modal(
     theme_names: &[String],
     theme: &Theme,
     code_run: &CodeRunState,
+    update: &UpdateState,
 ) -> Option<SettingsAction> {
     let mut action = None;
     let modal = Modal::new(Id::new("settings-dialog")).show(ctx, |ui| {
@@ -971,6 +974,88 @@ pub fn settings_modal(
                     );
                 });
 
+                section(ui, "Updates", |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(
+                            RichText::new(format!("Tavryne Code {CURRENT_VERSION}"))
+                                .size(11.5)
+                                .color(color32(theme.colors.foreground)),
+                        );
+                        ui.label(
+                            RichText::new(update.label())
+                                .size(10.5)
+                                .color(update_color(update, theme)),
+                        );
+                    });
+
+                    if let Some((downloaded, total)) = update.progress {
+                        if total > 0 {
+                            ui.add(
+                                egui::ProgressBar::new(
+                                    (downloaded as f32 / total as f32).clamp(0.0, 1.0),
+                                )
+                                .desired_width(300.0)
+                                .show_percentage(),
+                            );
+                        }
+                    }
+
+                    ui.horizontal(|ui| {
+                        let checking = update.status == UpdateStatus::Checking;
+                        if ui
+                            .add_enabled(
+                                !update.is_busy(),
+                                Button::new(if checking {
+                                    "Checking…"
+                                } else {
+                                    "Check for Updates"
+                                }),
+                            )
+                            .clicked()
+                        {
+                            action = Some(SettingsAction::CheckForUpdates);
+                        }
+                        if update.status == UpdateStatus::Available {
+                            let label = match update.latest_version.as_deref() {
+                                Some(version) => format!("Update to v{version}"),
+                                None => "Update".to_string(),
+                            };
+                            if ui
+                                .add(
+                                    Button::new(label).fill(color32_alpha(theme.colors.accent, 40)),
+                                )
+                                .clicked()
+                            {
+                                action = Some(SettingsAction::InstallUpdate);
+                            }
+                        }
+                    });
+
+                    if let Some(error) = &update.error {
+                        ui.label(
+                            RichText::new(error)
+                                .size(10.5)
+                                .color(color32(theme.colors.error)),
+                        );
+                    }
+                    if update.status == UpdateStatus::Available {
+                        if let Some(version) = &update.latest_version {
+                            ui.label(
+                                RichText::new(format!(
+                                    "Downloads the verified {version} release for this platform."
+                                ))
+                                .size(10.0)
+                                .color(color32(theme.colors.muted)),
+                            );
+                        }
+                    }
+
+                    ui.checkbox(
+                        &mut draft.updates.check_on_startup,
+                        "Check for updates on startup",
+                    );
+                });
+
                 section(ui, "Session", |ui| {
                     ui.checkbox(
                         &mut draft.session.restore_workspace,
@@ -998,6 +1083,15 @@ pub fn settings_modal(
         action = Some(SettingsAction::Close);
     }
     action
+}
+
+fn update_color(update: &UpdateState, theme: &Theme) -> Color32 {
+    match update.status {
+        UpdateStatus::Available | UpdateStatus::Installed => color32(theme.colors.success),
+        UpdateStatus::Downloading | UpdateStatus::Installing => color32(theme.colors.accent),
+        UpdateStatus::Failed => color32(theme.colors.error),
+        _ => color32(theme.colors.muted),
+    }
 }
 
 fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {

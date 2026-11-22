@@ -284,6 +284,67 @@ impl CodeRunState {
     }
 }
 
+/// Progress of the in-app updater.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum UpdateStatus {
+    #[default]
+    Idle,
+    Checking,
+    UpToDate,
+    Available,
+    Downloading,
+    Installing,
+    Installed,
+    Failed,
+}
+
+impl UpdateStatus {
+    pub fn is_busy(self) -> bool {
+        matches!(self, Self::Checking | Self::Downloading | Self::Installing)
+    }
+}
+
+/// The latest update check and download state.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpdateState {
+    pub status: UpdateStatus,
+    pub latest_version: Option<String>,
+    pub release_url: Option<String>,
+    pub error: Option<String>,
+    /// Downloaded and total bytes while an update is being fetched.
+    pub progress: Option<(u64, u64)>,
+    pub last_checked: Option<Instant>,
+}
+
+impl UpdateState {
+    pub fn is_busy(&self) -> bool {
+        self.status.is_busy()
+    }
+
+    /// A one-line status for Settings.
+    pub fn label(&self) -> String {
+        match self.status {
+            UpdateStatus::Idle => "Not checked yet".to_string(),
+            UpdateStatus::Checking => "Checking for updates…".to_string(),
+            UpdateStatus::UpToDate => "You're up to date".to_string(),
+            UpdateStatus::Available => match &self.latest_version {
+                Some(version) => format!("Version {version} is available"),
+                None => "An update is available".to_string(),
+            },
+            UpdateStatus::Downloading => match &self.latest_version {
+                Some(version) => format!("Downloading version {version}…"),
+                None => "Downloading…".to_string(),
+            },
+            UpdateStatus::Installing => match &self.latest_version {
+                Some(version) => format!("Installing version {version}…"),
+                None => "Installing…".to_string(),
+            },
+            UpdateStatus::Installed => "Update installed".to_string(),
+            UpdateStatus::Failed => "Update check failed".to_string(),
+        }
+    }
+}
+
 /// A snapshot of the status bar, assembled without borrowing the application.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {

@@ -236,6 +236,8 @@ impl TavryneApp {
             // Welcome opens on every launch, including restored sessions and
             // folders opened from the command line or "Open with".
             self.app.finish_startup();
+            // The check runs on a worker, so it never delays the first frame.
+            self.app.auto_check_for_updates();
             ctx.request_repaint();
         }
     }
@@ -378,6 +380,17 @@ impl TavryneApp {
                 self.ui.prompt.open(PromptKind::RunWithArgs { source });
             }
             AppRequest::OpenUrl(url) => open_external(&url),
+            AppRequest::Restart { program, args } => {
+                match std::process::Command::new(&program).args(&args).spawn() {
+                    Ok(_) => {
+                        self.quitting = true;
+                        ctx.send_viewport_cmd(ViewportCommand::Close);
+                    }
+                    Err(error) => self.app.notify_error(format!(
+                        "Tavryne Code was updated but could not restart: {error}"
+                    )),
+                }
+            }
             AppRequest::Quit => {
                 self.quitting = true;
                 ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -1701,9 +1714,10 @@ impl TavryneApp {
                 }
                 let theme = &self.ui.theme;
                 let code_run = self.app.coderun_state().clone();
+                let update = self.app.update_state();
                 let draft = self.ui.settings_draft.as_mut().expect("draft was set");
                 if let Some(action) =
-                    dialogs::settings_modal(ctx, draft, &theme_names, theme, &code_run)
+                    dialogs::settings_modal(ctx, draft, &theme_names, theme, &code_run, update)
                 {
                     match action {
                         SettingsAction::Apply => {
@@ -1717,6 +1731,8 @@ impl TavryneApp {
                             self.app.close_overlay();
                         }
                         SettingsAction::InstallCodeRun => self.app.install_coderun(),
+                        SettingsAction::CheckForUpdates => self.app.check_for_updates(),
+                        SettingsAction::InstallUpdate => self.app.install_update(),
                     }
                 }
             }

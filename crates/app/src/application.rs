@@ -25,9 +25,11 @@ use crate::events::{AppRequest, BackgroundEvent, BackgroundTasks};
 use crate::state::{
     CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, Notification,
     NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState, SidebarView, Status, TabId,
+    UpdateState, UpdateStatus,
 };
 use crate::storage::{Recent, Session, Storage};
 use crate::tab::{ClosedTab, Tab};
+use crate::update::{self, PackageKind, ReleaseInfo};
 use crate::walkthrough::{WalkthroughId, WalkthroughState};
 use crate::workspace::Workspace;
 
@@ -184,6 +186,13 @@ pub struct Application {
     overlay: Overlay,
     search: SearchState,
     coderun: CodeRunState,
+    update: UpdateState,
+    /// The release the user can install, kept out of the UI projection.
+    available_update: Option<ReleaseInfo>,
+    update_package: PackageKind,
+    /// Whether the running check was started by the user.
+    update_announce: bool,
+    update_auto_checked: bool,
     /// The dedicated terminal tab used by the Run button, when one exists.
     coderun_terminal: Option<u64>,
     /// The directory the dedicated Run terminal was started in.
@@ -356,6 +365,11 @@ impl Application {
             overlay: Overlay::None,
             search,
             coderun,
+            update: UpdateState::default(),
+            available_update: None,
+            update_package: update::detect_package(),
+            update_announce: false,
+            update_auto_checked: false,
             coderun_terminal: None,
             coderun_terminal_directory: None,
             terminals: TerminalManager::new(terminal_options),
@@ -2060,6 +2074,59 @@ impl Application {
         self.notify_info("Installing CodeRun from the latest GitHub release…");
     }
 
+    // Updates -------------------------------------------------------------
+
+    pub fn update_state(&self) -> &UpdateState {
+        &self.update
+    }
+
+    /// Start the silent startup check once per session.
+    pub fn auto_check_for_updates(&mut self) {
+        if self.update_auto_checked {
+            return;
+        }
+        self.update_auto_checked = true;
+        if !self.config.settings.updates.check_on_startup {
+            return;
+        }
+        self.start_update_check(false);
+    }
+
+    /// Check GitHub Releases now and report the result in the UI.
+    pub fn check_for_updates(&mut self) {
+        self.start_update_check(true);
+    }
+
+    fn start_update_check(&mut self, announce: bool) {
+        if self.update.is_busy() {
+            return;
+        }
+        self.update.status = UpdateStatus::Checking;
+        self.update.latest_version = None;
+        self.update.release_url = None;
+        self.update.error = None;
+        self.update.progress = None;
+        self.available_update = None;
+        self.update_announce = announce;
+        self.tasks.check_for_updates();
+    }
+
+    /// Download, verify and install the release found by the last check.
+    pub fn install_update(&mut self) {
+        let Some(release) = self.available_update.clone() else {
+            return;
+        };
+        if self.update.status != UpdateStatus::Available {
+            return;
+        }
+        self.update.status = UpdateStatus::Downloading;
+        self.update.error = None;
+        self.update.progress = Some((0, 0));
+        let directory = self.config.paths.data_dir().join("updates");
+        self.tasks
+            .install_update(release, self.update_package, directory);
+    }
+
     /// Whether the active file can be run with CodeRun right now.
     pub fn can_run_active(&self) -> bool {
         self.config.settings.tools.coderun.enabled
@@ -2470,6 +2537,80 @@ impl Application {
                         self.notify_warning(format!("{message} Retry from the Run menu."));
                     }
                 }
+                BackgroundEvent::UpdateCheckFinished { result } => {
+                    self.update.last_checked = Some(Instant::now());
+                    match result {
+                        Ok(release) => {
+                            let latest = release.version;
+                            self.update.latest_version = Some(latest.to_string());
+                            self.update.release_url = Some(release.url.clone());
+                            if latest > update::current_version() {
+                                match update::select_asset(&release, self.update_package) {
+                                    Ok(_) => {
+                                        self.available_update = Some(release);
+                                        self.update.status = UpdateStatus::Available;
+                                        self.update.error = None;
+                                        self.notify_info(format!(
+                                            "Tavryne Code {latest} is available in Settings"
+                                        ));
+                                    }
+                                    Err(error) => {
+                                        self.update.status = UpdateStatus::Failed;
+                                        self.update.error = Some(error.to_string());
+                                        if self.update_announce {
+                                            self.notify_error(error.to_string());
+                                        }
+                                    }
+                                }
+                            } else {
+                                self.update.status = UpdateStatus::UpToDate;
+                                self.update.error = None;
+                                if self.update_announce {
+                                    self.notify_success("Tavryne Code is up to date");
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            self.update.status = UpdateStatus::Failed;
+                            self.update.error = Some(error.clone());
+                            if self.update_announce {
+                                self.notify_error(error);
+                            }
+                        }
+                    }
+                    self.update_announce = false;
+                }
+                BackgroundEvent::UpdateDownloadProgress { downloaded, total } => {
+                    if self.update.status == UpdateStatus::Downloading {
+                        self.update.progress = Some((downloaded, total));
+                    }
+                }
+                BackgroundEvent::UpdateInstalling => {
+                    self.update.status = UpdateStatus::Installing;
+                    self.update.progress = None;
+                }
+                BackgroundEvent::UpdateInstallFinished { result } => match result {
+                    Ok(outcome) => {
+                        self.update.status = UpdateStatus::Installed;
+                        self.update.progress = None;
+                        self.update.error = None;
+                        self.notify_success(outcome.message);
+                        if let Some(restart) = outcome.restart {
+                            self.requests.push(AppRequest::Restart {
+                                program: restart.program,
+                                args: restart.args,
+                            });
+                        } else if outcome.quit {
+                            self.requests.push(AppRequest::Quit);
+                        }
+                    }
+                    Err(error) => {
+                        self.update.status = UpdateStatus::Failed;
+                        self.update.progress = None;
+                        self.update.error = Some(error.clone());
+                        self.notify_error(format!("Update failed: {error}"));
+                    }
+                },
                 BackgroundEvent::GitStatusReady {
                     root,
                     statuses,

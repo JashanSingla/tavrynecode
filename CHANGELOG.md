@@ -6,6 +6,12 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Settings now checks GitHub Releases for a newer Tavryne Code version, shows
+  the available version, and installs the verified update with one click.
+  Checks run silently on startup and on demand, and can be disabled.
+
 ### Changed
 
 - The primary sidebar is now resizable between its 170px minimum and the

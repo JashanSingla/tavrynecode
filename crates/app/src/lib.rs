@@ -17,6 +17,7 @@ mod events;
 mod state;
 mod storage;
 mod tab;
+mod update;
 mod walkthrough;
 mod workspace;
 
@@ -28,9 +29,10 @@ pub use events::{AppRequest, BackgroundEvent, BackgroundTasks};
 pub use state::{
     CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, Notification,
     NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState, SearchStatus, SidebarView,
-    Status, TabId,
+    Status, TabId, UpdateState, UpdateStatus,
 };
 pub use storage::{Recent, Session, Storage, StorageError};
 pub use tab::{ClosedTab, Tab};
+pub use update::CURRENT_VERSION;
 pub use walkthrough::{WalkthroughAction, WalkthroughId, WalkthroughState, WalkthroughStep};
 pub use workspace::{QUICK_OPEN_LIMIT, Workspace};

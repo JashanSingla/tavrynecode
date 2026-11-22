@@ -30,6 +30,7 @@ pub struct Settings {
     pub terminal: TerminalSettings,
     pub tools: ToolsSettings,
     pub session: SessionSettings,
+    pub updates: UpdateSettings,
 }
 
 impl Settings {
@@ -564,6 +565,22 @@ impl SessionSettings {
     }
 }
 
+/// In-app update preferences.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Check GitHub Releases for a newer version after launch.
+    pub check_on_startup: bool,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            check_on_startup: true,
+        }
+    }
+}
+
 /// Paths plus the settings loaded from them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
@@ -645,6 +662,16 @@ mod tests {
             DirectorySetting::Preset(WorkingDirectoryPreset::Workspace)
         );
         assert!(settings.tools.formatter.external);
+        assert!(settings.updates.check_on_startup);
+    }
+
+    #[test]
+    fn updates_default_to_checking_on_startup() {
+        let settings = Settings::parse("").unwrap();
+        assert!(settings.updates.check_on_startup);
+
+        let settings = Settings::parse("[updates]\ncheck_on_startup = false\n").unwrap();
+        assert!(!settings.updates.check_on_startup);
     }
 
     #[test]
