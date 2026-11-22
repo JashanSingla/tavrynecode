@@ -32,7 +32,7 @@ dependency tree with every install. Tavryne Code takes the opposite approach.
 | Problem | Tavryne Code |
 | --- | --- |
 | Editors that bundle a browser engine | Native egui/eframe rendering, no web runtime |
-| Hundreds of megabytes of installers | 4.1–9.5 MB downloads for the entire editor |
+| Hundreds of megabytes of installers | 5.7–12.7 MB downloads for the entire editor |
 | Slow startup and high memory use | Rope-backed buffers and a native binary, no JS heap |
 | Node.js or Python prerequisites | None — the executable is the editor |
 | Scattered tooling | Editor, terminal, search, formatters and run integration in one app |
@@ -51,18 +51,18 @@ Everything is published on GitHub Releases. The latest release is
 
 | Platform | Download | Size | Type |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | **[TavryneCode-Setup-1.4.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-Setup-1.4.0-x64.exe)** | 5.1 MB | Installer |
-| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.4.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.dmg)** | 9.5 MB | Disk image |
-| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code_1.4.0_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/tavryne-code_1.4.0_amd64.deb)** | 5.0 MB | Debian package |
+| Windows 10/11 x64 | **[TavryneCode-Setup-1.4.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-Setup-1.4.0-x64.exe)** | 6.0 MB | Installer |
+| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.4.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.dmg)** | 12.7 MB | Disk image |
+| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code_1.4.0_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/tavryne-code_1.4.0_amd64.deb)** | 5.7 MB | Debian package |
 
 ### Portable downloads
 
 | Platform | Download | Size | Type |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | **[TavryneCode-1.4.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
-| macOS 11+ | **[TavryneCode-1.4.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.zip)** | 8.8 MB | Application ZIP |
-| Linux x64 | **[TavryneCode-1.4.0-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.AppImage)** | 6.9 MB | Portable AppImage |
-| Linux x64 | **[TavryneCode-1.4.0-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.tar.gz)** | 6.4 MB | Portable tarball |
+| Windows 10/11 x64 | **[TavryneCode-1.4.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Windows-x64.zip)** | 5.7 MB | Portable ZIP |
+| macOS 11+ | **[TavryneCode-1.4.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.zip)** | 11.7 MB | Application ZIP |
+| Linux x64 | **[TavryneCode-1.4.0-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.AppImage)** | 7.7 MB | Portable AppImage |
+| Linux x64 | **[TavryneCode-1.4.0-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.tar.gz)** | 7.2 MB | Portable tarball |
 
 All files, checksums and release notes live at
 [github.com/pjprogrammers/tavrynecode/releases](https://github.com/pjprogrammers/tavrynecode/releases).
@@ -75,7 +75,7 @@ detail.
 
 #### Installer — recommended
 
-**[Download TavryneCode-Setup-1.4.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-Setup-1.4.0-x64.exe)** (5.1 MB)
+**[Download TavryneCode-Setup-1.4.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-Setup-1.4.0-x64.exe)** (6.0 MB)
 
 1. Run the installer.
 2. Choose a current-user install (default) or an all-users install.
@@ -98,7 +98,7 @@ tavrynecode src\main.rs
 
 #### Portable ZIP
 
-**[Download TavryneCode-1.4.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Windows-x64.zip)** (4.1 MB)
+**[Download TavryneCode-1.4.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Windows-x64.zip)** (5.7 MB)
 
 1. Extract the archive anywhere.
 2. Run `tavryne.exe`.
@@ -112,7 +112,7 @@ executable.
 
 #### Universal DMG — recommended
 
-**[Download TavryneCode-1.4.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.dmg)** (9.5 MB)
+**[Download TavryneCode-1.4.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.dmg)** (12.7 MB)
 
 1. Open the DMG.
 2. Drag **Tavryne Code** into **Applications**.
@@ -128,7 +128,7 @@ first launch, Tavryne Code installs the latest CodeRun release and registers
 
 #### Universal ZIP
 
-**[Download TavryneCode-1.4.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.zip)** (8.8 MB)
+**[Download TavryneCode-1.4.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-universal.zip)** (11.7 MB)
 
 1. Unzip the archive.
 2. Drag **Tavryne Code.app** into **Applications**.
@@ -138,7 +138,7 @@ first launch, Tavryne Code installs the latest CodeRun release and registers
 
 #### Debian package
 
-**[Download tavryne-code_1.4.0_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/tavryne-code_1.4.0_amd64.deb)** (5.0 MB)
+**[Download tavryne-code_1.4.0_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/tavryne-code_1.4.0_amd64.deb)** (5.7 MB)
 
 Install with `apt` so runtime dependencies are resolved:
 
@@ -156,14 +156,14 @@ Remove it with `sudo apt remove tavryne-code`; user settings are left in place.
 
 #### Portable AppImage and tarball
 
-**[Download TavryneCode-1.4.0-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.AppImage)** (6.9 MB)
+**[Download TavryneCode-1.4.0-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.AppImage)** (7.7 MB)
 
 ```bash
 chmod +x TavryneCode-1.4.0-Linux-x64.AppImage
 ./TavryneCode-1.4.0-Linux-x64.AppImage .
 ```
 
-**[Download TavryneCode-1.4.0-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.tar.gz)** (6.4 MB)
+**[Download TavryneCode-1.4.0-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.4.0/TavryneCode-1.4.0-Linux-x64.tar.gz)** (7.2 MB)
 
 ```bash
 tar -xzf TavryneCode-1.4.0-Linux-x64.tar.gz
