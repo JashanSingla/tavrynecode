@@ -1,3 +1,14 @@
+tavryne-code (1.2.0) unstable; urgency=medium
+
+  * Add a real Clone Git Repository workflow with a URL prompt, native
+    destination picker, background git clone and automatic workspace opening.
+  * Add five interactive walkthroughs in one Walkthroughs tab, with progress,
+    completion, reset and executable editor commands.
+  * Open a walkthrough directly from its Welcome card.
+  * Publish Linux releases as tavryne-code.deb with signed SHA256SUMS.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sun, 22 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.1.5) unstable; urgency=medium
 
   * Add a native Welcome tab with start actions, recent projects and

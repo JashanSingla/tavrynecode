@@ -22,7 +22,7 @@ the source ZIP, or run a remote installation script.
 | Package | Behavior |
 | --- | --- |
 | Debian `.deb` | `postinst` runs the installer in system mode; failure never fails the package installation |
-| AppImage / portable tarball | first launch runs the installer in user mode |
+| Source or portable build | first launch runs the installer in user mode |
 | Windows installer | Inno Setup runs the PowerShell installer into `{app}\bin` |
 | Windows ZIP | first launch runs the PowerShell installer in user mode |
 | macOS `.app` | first launch runs the installer in user mode |

@@ -10,10 +10,13 @@ contain a download site.
 | --- | --- | --- |
 | Windows 10/11 x64 | `TavryneCode-Setup-<version>-x64.exe` | `TavryneCode-<version>-Windows-x64.zip` |
 | macOS 11+ universal | `TavryneCode-<version>-universal.dmg` | `TavryneCode-<version>-universal.zip` |
-| Debian/Ubuntu x64 | `tavryne-code_<version>_amd64.deb` | `TavryneCode-<version>-Linux-x64.AppImage`, `TavryneCode-<version>-Linux-x64.tar.gz` |
+| Debian/Ubuntu x64 | `tavryne-code.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
 
-Every release also publishes `SHA256SUMS.txt` and, when a release key is
-configured, `SHA256SUMS.txt.sig`.
+Linux releases publish exactly three files: the `.deb`, `SHA256SUMS` and
+`SHA256SUMS.asc`. The checksum file covers every platform asset in the
+release, and the detached signature is produced with the Tavryne release GPG
+key. The public key is committed at
+`packaging/linux/tavryne-release-key.asc`.
 
 ARM64 Windows and Linux artifacts are not advertised until the binaries are
 built and tested on those architectures. The macOS build is universal and
@@ -31,8 +34,6 @@ directory is never added to PATH.
 | Windows portable ZIP | `tavrynecode.cmd` beside `tavryne.exe` | Add the extracted folder to PATH manually |
 | macOS DMG | `/usr/local/bin/tavrynecode` | Optional `Install Command Line Tool.command`; the app bundle also keeps a copy in `Contents/Resources` |
 | Debian package | `/usr/bin/tavrynecode -> tavryne` | Installed automatically |
-| Linux tarball | `tavrynecode -> tavryne` | Add the extracted folder to PATH manually |
-| AppImage | `usr/bin/tavrynecode -> tavryne` inside the image | No host PATH change; the AppImage is launched directly |
 
 The launcher accepts `PATH` arguments, `--new-window`, `--version` and
 `--help`. `--new-window` is a no-op because each invocation already starts a
@@ -58,7 +59,6 @@ packaging/
     desktop/com.tavryne.tavrynecode.desktop   desktop entry
     metainfo/                 AppStream metadata
     icons/hicolor/            generated PNG and SVG icons
-    appimage/                 AppImage notes
     rpm/                      Fedora/RHEL/openSUSE spec scaffold
   winget/                     WinGet manifest templates and generator
   homebrew/                   Homebrew cask template and generator
@@ -70,7 +70,7 @@ Build scripts live in `scripts/`:
 | --- | --- |
 | `build-release.sh` | Optimised Linux/macOS binary |
 | `build-release.ps1` | Optimised Windows binary |
-| `package-linux.sh` | `.tar.gz`, `.deb`, `.AppImage` |
+| `package-linux.sh` | `tavryne-code.deb` |
 | `package-windows.ps1` | `.exe` installer and `.zip` |
 | `package-macos.sh` | Universal `.dmg` and `.zip` |
 | `render-release-notes.sh` | GitHub release body |
@@ -86,16 +86,16 @@ icons are committed under `packaging/` and are not regenerated during a build.
 The [release workflow](../.github/workflows/release.yml) runs when a `v*` tag is
 pushed. It has four jobs:
 
-1. **Linux** builds the tarball, Debian package and AppImage, then validates
-   the package contents, the `tavrynecode` symlinks and the extracted AppImage.
+1. **Linux** builds `tavryne-code.deb`, then validates the package contents
+   and the `tavrynecode` symlink.
 2. **Windows** builds the portable ZIP and the Inno Setup installer, signs both
    when `WINDOWS_CERTIFICATE_PFX` is configured, and validates the installer
    script and the `tavrynecode.cmd` entry in the ZIP.
 3. **macOS** builds both architectures, combines them with `lipo`, signs and
    notarizes when credentials are configured, and creates the DMG and ZIP with
    the optional command-line installer.
-4. **Publish** downloads the artifacts, generates `SHA256SUMS.txt`, optionally
-   signs it with GPG, renders the release notes and publishes a non-draft
+4. **Publish** downloads the artifacts, generates `SHA256SUMS`, signs it as
+   `SHA256SUMS.asc`, renders the release notes and publishes a non-draft
    GitHub release.
 
 The publish job depends on all three build jobs. A missing primary installer
@@ -103,10 +103,11 @@ fails the release instead of publishing an incomplete set.
 
 ## Signing
 
-Signing is optional in the workflow but strongly recommended for public
-releases. A build is only described as signed when the matching secret exists
-and the signing command succeeds; otherwise the release notes say the build is
-unsigned.
+Platform signing is optional in the workflow. A build is only described as
+signed when the matching secret exists and the signing command succeeds;
+otherwise the release notes say the build is unsigned. Checksum signing is
+required: the publish job fails if the release GPG key or passphrase is
+missing.
 
 ### Windows Authenticode
 
@@ -140,10 +141,23 @@ the app is built unsigned and not notarized.
 | Secret | Purpose |
 | --- | --- |
 | `RELEASE_GPG_PRIVATE_KEY` | Armored private key or base64-encoded key |
-| `RELEASE_GPG_PASSPHRASE` | Key passphrase, if any |
+| `RELEASE_GPG_PASSPHRASE` | Key passphrase |
 
-When `RELEASE_GPG_PRIVATE_KEY` is present, the publish job imports it and
-creates a detached armored signature at `SHA256SUMS.txt.sig`.
+The publish job imports the private key, creates `SHA256SUMS`, signs it as
+`SHA256SUMS.asc`, verifies the signature and uploads both files. The private
+key and passphrase are stored only as GitHub Actions secrets, never in the
+repository. The matching public key is committed at
+`packaging/linux/tavryne-release-key.asc` and is linked from the release notes
+and install documentation.
+
+To sign locally:
+
+```bash
+sha256sum tavryne-code.deb TavryneCode-*.exe TavryneCode-*.zip \
+  TavryneCode-*.dmg > SHA256SUMS
+gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
+gpg --verify SHA256SUMS.asc SHA256SUMS
+```
 
 ## Cutting a release
 
@@ -160,7 +174,7 @@ creates a detached armored signature at `SHA256SUMS.txt.sig`.
    cargo test --workspace
    ```
 
-4. Build the Linux artifacts locally:
+4. Build the Linux package locally:
 
    ```bash
    ./scripts/package-linux.sh
@@ -169,16 +183,15 @@ creates a detached armored signature at `SHA256SUMS.txt.sig`.
 5. Commit, tag and push:
 
    ```bash
-   git tag -a v1.1.5 -m "Tavryne Code 1.1.5"
+   git tag -a v1.2.0 -m "Tavryne Code 1.2.0"
    git push origin main
-   git push origin v1.1.5
+   git push origin v1.2.0
    ```
 
-6. Watch the release workflow and verify every asset, the checksum file, the
-   optional signature and the rendered release notes. Confirm that the
-   `tavrynecode` launcher and the CodeRun installer are present in the Windows
-   ZIP and installer, the macOS bundle and DMG, and the Linux `.deb`, tarball
-   and AppImage.
+6. Watch the release workflow and verify every asset, the `SHA256SUMS` file,
+   the `SHA256SUMS.asc` signature and the rendered release notes. Confirm that
+   the `tavrynecode` launcher and the CodeRun installer are present in the
+   Windows ZIP and installer, the macOS bundle and DMG, and the Linux `.deb`.
 
 Do not move an existing release tag. If a release is wrong, publish a new
 patch version.
@@ -190,11 +203,11 @@ signed:
 
 | Channel | Version | Command |
 | --- | --- | --- |
-| WinGet | 1.2 | `winget install Tavryne.TavryneCode` |
-| Homebrew Cask | 1.2 | `brew install --cask tavryne-code` |
-| APT repository | 1.2 | `sudo apt install tavryne-code` |
-| RPM | 1.3 | `sudo dnf install tavryne-code` |
-| Flatpak | 1.3 | `flatpak install ...` |
+| WinGet | Future | `winget install Tavryne.TavryneCode` |
+| Homebrew Cask | Future | `brew install --cask tavryne-code` |
+| APT repository | Future | `sudo apt install tavryne-code` |
+| RPM | Future | `sudo dnf install tavryne-code` |
+| Flatpak | Future | `flatpak install ...` |
 
 The manifests and repository builder are already in the tree so a release can
 be submitted without inventing the metadata at the last minute. None of these
@@ -203,12 +216,13 @@ commands should be advertised until the channel is live.
 ## Verification
 
 ```bash
-sha256sum -c SHA256SUMS.txt --ignore-missing
-gpg --verify SHA256SUMS.txt.sig SHA256SUMS.txt
+gpg --import packaging/linux/tavryne-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-On macOS use `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`. On Windows use
-`Get-FileHash` and compare the result with `SHA256SUMS.txt`.
+On macOS use `shasum -a 256 -c SHA256SUMS --ignore-missing`. On Windows use
+`Get-FileHash` and compare the result with `SHA256SUMS`.
 
 ## Installed resource layout
 
@@ -220,8 +234,6 @@ The editor loads bundled themes from the layout used by each package:
 | Windows portable ZIP | `tavryne.exe` | `tavrynecode.cmd` | `themes` beside the executable |
 | macOS DMG | `Tavryne Code.app/Contents/MacOS/tavryne` | `/usr/local/bin/tavrynecode` | `Contents/Resources/themes` |
 | Debian package | `/usr/bin/tavryne` | `/usr/bin/tavrynecode` | `/usr/share/tavryne-code/themes` |
-| AppImage | `usr/bin/tavryne` | `usr/bin/tavrynecode` | `usr/share/tavryne-code/themes` |
-| Linux tarball | `tavryne` | `tavrynecode` | `themes` beside the executable |
 
 The application checks the executable-relative locations and the system
 `/usr/share/tavryne-code/themes` fallback. User themes in the configuration

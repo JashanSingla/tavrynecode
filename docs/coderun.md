@@ -41,7 +41,6 @@ installation is preserved on failure.
 | Package | Managed location | Registered command |
 | --- | --- | --- |
 | Debian `.deb` | `/usr/lib/tavryne-code/coderun` | `/usr/bin/coderun` |
-| Linux AppImage / tarball | `~/.local/share/tavryne-code/coderun` | `~/.local/bin/coderun` |
 | macOS `.app` | `~/Library/Application Support/TavryneCode/tools/coderun` | `~/.local/bin/coderun` |
 | Windows installer | `{app}\bin\coderun.ps1` | `{app}\bin` on `PATH` |
 | Windows first launch / portable ZIP | `%LOCALAPPDATA%\TavryneCode\tools\coderun.ps1` | that folder on the user `PATH` |

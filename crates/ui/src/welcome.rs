@@ -681,7 +681,7 @@ mod tests {
         };
         assert_eq!(
             shortened_path(&home.join("Desktop").join("tavrynecode")),
-            "~/Desktop/tavrynecode"
+            format!("~/Desktop{}tavrynecode", std::path::MAIN_SEPARATOR)
         );
         assert_eq!(shortened_path(&home), "~");
     }

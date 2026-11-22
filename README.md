@@ -17,6 +17,8 @@ A complete desktop code editor in a single native binary:
 - rope-backed editing with multiple cursors, column selection and undo/redo;
 - find and replace in the document and across the workspace;
 - an integrated terminal, a project explorer and split editing;
+- a Welcome tab with recent projects, a real Git clone workflow and five
+  interactive walkthroughs;
 - 16 embedded languages with semantic syntax highlighting;
 - native and external formatters with a diff preview;
 - Git status indicators, portable mode and TOML configuration;
@@ -43,24 +45,22 @@ weight of a web stack.
 ## Download
 
 Everything is published on GitHub Releases. The latest release is
-**[v1.1.5](https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.5)**.
+**[v1.2.0](https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.0)**.
 
 ### Primary installers
 
 | Platform | Download | Size | Type |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | **[TavryneCode-Setup-1.1.5-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-Setup-1.1.5-x64.exe)** | 5.1 MB | Installer |
-| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.1.5-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-universal.dmg)** | 9.5 MB | Disk image |
-| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code_1.1.5_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/tavryne-code_1.1.5_amd64.deb)** | 4.6 MB | Debian package |
+| Windows 10/11 x64 | **[TavryneCode-Setup-1.2.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-Setup-1.2.0-x64.exe)** | 5.1 MB | Installer |
+| macOS 11+ (Intel and Apple Silicon) | **[TavryneCode-1.2.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-1.2.0-universal.dmg)** | 9.5 MB | Disk image |
+| Debian 12 / Ubuntu 22.04+ x64 | **[tavryne-code.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/tavryne-code.deb)** | 5.0 MB | Debian package |
 
-### Portable and standalone downloads
+### Portable downloads
 
 | Platform | Download | Size | Type |
 | --- | --- | --- | --- |
-| Windows 10/11 x64 | **[TavryneCode-1.1.5-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
-| macOS 11+ | **[TavryneCode-1.1.5-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-universal.zip)** | 8.8 MB | Application ZIP |
-| Linux x64 | **[TavryneCode-1.1.5-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-Linux-x64.AppImage)** | 6.2 MB | Standalone AppImage |
-| Linux x64 | **[TavryneCode-1.1.5-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-Linux-x64.tar.gz)** | 5.7 MB | Portable tarball |
+| Windows 10/11 x64 | **[TavryneCode-1.2.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-1.2.0-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
+| macOS 11+ | **[TavryneCode-1.2.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-1.2.0-universal.zip)** | 8.8 MB | Application ZIP |
 
 All files, checksums and release notes live at
 [github.com/pjprogrammers/tavrynecode/releases](https://github.com/pjprogrammers/tavrynecode/releases).
@@ -73,7 +73,7 @@ detail.
 
 #### Installer — recommended
 
-**[Download TavryneCode-Setup-1.1.5-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-Setup-1.1.5-x64.exe)** (5.1 MB)
+**[Download TavryneCode-Setup-1.2.0-x64.exe](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-Setup-1.2.0-x64.exe)** (5.1 MB)
 
 1. Run the installer.
 2. Choose a current-user install (default) or an all-users install.
@@ -96,7 +96,7 @@ tavrynecode src\main.rs
 
 #### Portable ZIP
 
-**[Download TavryneCode-1.1.5-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-Windows-x64.zip)** (4.1 MB)
+**[Download TavryneCode-1.2.0-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-1.2.0-Windows-x64.zip)** (4.1 MB)
 
 1. Extract the archive anywhere.
 2. Run `tavryne.exe`.
@@ -110,7 +110,7 @@ executable.
 
 #### Universal DMG — recommended
 
-**[Download TavryneCode-1.1.5-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-universal.dmg)** (9.5 MB)
+**[Download TavryneCode-1.2.0-universal.dmg](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-1.2.0-universal.dmg)** (9.5 MB)
 
 1. Open the DMG.
 2. Drag **Tavryne Code** into **Applications**.
@@ -126,7 +126,7 @@ first launch, Tavryne Code installs the latest CodeRun release and registers
 
 #### Universal ZIP
 
-**[Download TavryneCode-1.1.5-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-universal.zip)** (8.8 MB)
+**[Download TavryneCode-1.2.0-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/TavryneCode-1.2.0-universal.zip)** (8.8 MB)
 
 1. Unzip the archive.
 2. Drag **Tavryne Code.app** into **Applications**.
@@ -134,14 +134,14 @@ first launch, Tavryne Code installs the latest CodeRun release and registers
 
 ### Debian 12 / Ubuntu 22.04+ (x64)
 
-#### Debian package — recommended
+#### Debian package
 
-**[Download tavryne-code_1.1.5_amd64.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/tavryne-code_1.1.5_amd64.deb)** (4.5 MB)
+**[Download tavryne-code.deb](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/tavryne-code.deb)** (5.0 MB)
 
 Install with `apt` so runtime dependencies are resolved:
 
 ```bash
-sudo apt install ./tavryne-code_1.1.5_amd64.deb
+sudo apt install ./tavryne-code.deb
 tavrynecode .
 ```
 
@@ -152,64 +152,41 @@ network failure does not fail the package installation, and the editor can
 retry from **Run → Install or Update CodeRun…**.
 Remove it with `sudo apt remove tavryne-code`; user settings are left in place.
 
-#### AppImage
-
-**[Download TavryneCode-1.1.5-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-Linux-x64.AppImage)** (6.1 MB)
-
-```bash
-chmod +x TavryneCode-1.1.5-Linux-x64.AppImage
-./TavryneCode-1.1.5-Linux-x64.AppImage
-```
-
-AppImage needs FUSE 2. On Ubuntu 22.04 install `libfuse2`; on Ubuntu 24.04
-install `libfuse2t64`. Without FUSE:
-
-```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.1.5-Linux-x64.AppImage
-```
-
-The AppImage does not add `tavrynecode` to the host PATH. Use the Debian
-package for a system-wide launcher.
-
-#### Portable tarball
-
-**[Download TavryneCode-1.1.5-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/TavryneCode-1.1.5-Linux-x64.tar.gz)** (5.6 MB)
-
-```bash
-tar -xzf TavryneCode-1.1.5-Linux-x64.tar.gz
-./TavryneCode-1.1.5-Linux-x64/tavrynecode .
-```
-
-The archive contains a `tavrynecode` symlink beside `tavryne`. Add the
-extracted folder to PATH if you want the command available everywhere. Pass
-`--portable` to keep settings beside the executable.
+Linux releases publish exactly three files: `tavryne-code.deb`, `SHA256SUMS`
+and `SHA256SUMS.asc`. The checksum file covers every asset in the release, and
+the detached signature proves it was signed by the Tavryne release key.
 
 ### Verify a download
 
 Every release publishes
-**[SHA256SUMS.txt](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.1.5/SHA256SUMS.txt)**.
+**[SHA256SUMS](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/SHA256SUMS)**
+and its signature,
+**[SHA256SUMS.asc](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.0/SHA256SUMS.asc)**.
+Import the public key from
+[`packaging/linux/tavryne-release-key.asc`](packaging/linux/tavryne-release-key.asc),
+then verify:
 
 ```bash
-# Linux
-sha256sum -c SHA256SUMS.txt --ignore-missing
-
-# macOS
-shasum -a 256 -c SHA256SUMS.txt --ignore-missing
-
-# Windows PowerShell
-Get-FileHash .\TavryneCode-Setup-1.1.5-x64.exe -Algorithm SHA256
+gpg --import tavryne-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-Compare the result with the matching line in `SHA256SUMS.txt`.
+On macOS use `shasum -a 256 -c SHA256SUMS --ignore-missing`. On Windows
+PowerShell, compare `Get-FileHash` with the matching line in `SHA256SUMS`:
+
+```powershell
+Get-FileHash .\TavryneCode-Setup-1.2.0-x64.exe -Algorithm SHA256
+```
 
 ### Signing status
 
-The `1.1.5` builds are **not code-signed on Windows and not signed or
-notarized on macOS** because release signing credentials are not configured.
-Windows SmartScreen may show "Unknown publisher"; macOS Gatekeeper may ask you
-to allow the app under **System Settings → Privacy & Security**. Verify the
-SHA-256 checksum before running either build. Do not disable Gatekeeper
-globally.
+The checksum file is signed with the Tavryne release GPG key. The Windows and
+macOS builds are **not code-signed or notarized** because platform signing
+credentials are not configured. Windows SmartScreen may show "Unknown
+publisher"; macOS Gatekeeper may ask you to allow the app under **System
+Settings → Privacy & Security**. Verify the signed checksum before running
+either build, and do not disable Gatekeeper globally.
 
 The checksum file is not GPG-signed for this release.
 
@@ -240,7 +217,6 @@ added to PATH.
 | Windows portable ZIP | `tavrynecode.cmd` beside `tavryne.exe` | Included; add the folder to PATH manually |
 | macOS | `/usr/local/bin/tavrynecode` | Optional **Install Command Line Tool.command** |
 | Debian package | `/usr/bin/tavrynecode` | Installed automatically |
-| Linux tarball | `tavrynecode` symlink | Included; add the folder to PATH manually |
 
 Builds run directly from `target/` use the executable name:
 
@@ -292,9 +268,9 @@ tavryne --log-level debug
 | --- | --- |
 | Windows | Windows 10/11 x64 |
 | macOS | macOS 11 or later, Intel and Apple Silicon (universal) |
-| Linux | x64; Debian 12 / Ubuntu 22.04+ for the `.deb`, AppImage or tarball elsewhere |
+| Linux | x64; Debian 12 / Ubuntu 22.04+ (`.deb`) |
 
-ARM64 Windows and Linux builds are not published for `1.1.5`. Build from
+ARM64 Windows and Linux builds are not published for `1.2.0`. Build from
 source if you need them, and treat them as untested until a release ships them.
 
 Linux builds load X11, Wayland and OpenGL libraries dynamically. A headless or

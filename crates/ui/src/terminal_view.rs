@@ -102,6 +102,7 @@ pub struct TerminalResponse {
 }
 
 /// Draw the terminal panel.
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     app: &mut Application,

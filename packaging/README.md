@@ -21,10 +21,10 @@ site.
 | `linux/desktop/` | Desktop entry |
 | `linux/metainfo/` | AppStream metadata |
 | `linux/icons/` | Generated hicolor PNG and SVG icons |
-| `linux/appimage/` | AppImage notes |
-| `linux/rpm/` | Fedora/RHEL/openSUSE spec scaffold for 1.2 |
-| `winget/` | WinGet manifest templates and generator for 1.1 |
-| `homebrew/` | Homebrew cask template and generator for 1.1 |
+| `linux/tavryne-release-key.asc` | Public GPG key used to sign release checksums |
+| `linux/rpm/` | Fedora/RHEL/openSUSE spec scaffold for a future release |
+| `winget/` | WinGet manifest templates and generator for a future release |
+| `homebrew/` | Homebrew cask template and generator for a future release |
 
 The Debian source `control` file is kept for source-package builds. The
 binary package is assembled by `scripts/package-linux.sh` from
@@ -36,10 +36,11 @@ binary package is assembled by `scripts/package-linux.sh` from
 | --- | --- | --- |
 | Windows x64 | `TavryneCode-Setup-<version>-x64.exe` | `TavryneCode-<version>-Windows-x64.zip` |
 | macOS universal | `TavryneCode-<version>-universal.dmg` | `TavryneCode-<version>-universal.zip` |
-| Debian/Ubuntu x64 | `tavryne-code_<version>_amd64.deb` | `TavryneCode-<version>-Linux-x64.AppImage`, `TavryneCode-<version>-Linux-x64.tar.gz` |
+| Debian/Ubuntu x64 | `tavryne-code.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
 
-Every release publishes `SHA256SUMS.txt`. `SHA256SUMS.txt.sig` is added when a
-GPG release key is configured.
+Linux releases publish exactly three files: the `.deb`, `SHA256SUMS` and
+`SHA256SUMS.asc`. The checksum file covers every platform asset in the
+release.
 
 ARM64 Windows and Linux artifacts are not published until they are built and
 tested. The macOS DMG is universal and contains both Apple Silicon and Intel
@@ -50,7 +51,7 @@ binaries.
 Run from the repository root:
 
 ```bash
-# Linux: tarball, .deb and AppImage
+# Linux: tavryne-code.deb
 ./scripts/package-linux.sh
 
 # Windows: portable ZIP and Inno Setup installer
@@ -120,11 +121,11 @@ These channels are scaffolds for later releases:
 
 | Channel | Release | Generate |
 | --- | --- | --- |
-| WinGet | 1.1 | `./scripts/generate-winget-manifests.sh <version> <setup-sha256>` |
-| Homebrew Cask | 1.1 | `./scripts/generate-homebrew-cask.sh <version> <dmg-sha256>` |
-| APT repository | 1.1 | `./scripts/build-apt-repo.sh <artifacts-dir> <repo-dir>` |
-| RPM | 1.2 | `rpmbuild` with `linux/rpm/tavryne-code.spec` |
-| Flatpak | 1.2 | not yet implemented |
+| WinGet | Future | `./scripts/generate-winget-manifests.sh <version> <setup-sha256>` |
+| Homebrew Cask | Future | `./scripts/generate-homebrew-cask.sh <version> <dmg-sha256>` |
+| APT repository | Future | `./scripts/build-apt-repo.sh <artifacts-dir> <repo-dir>` |
+| RPM | Future | `rpmbuild` with `linux/rpm/tavryne-code.spec` |
+| Flatpak | Future | not yet implemented |
 
 Do not announce a package-manager command until the channel is live.
 
@@ -138,15 +139,15 @@ Do not announce a package-manager command until the channel is live.
       metadata.
 - [ ] `CHANGELOG.md` has a section for the release.
 - [ ] The committed platform icons under `packaging/` match the current mark.
-- [ ] `./scripts/package-linux.sh` produces a valid `.deb`, AppImage and
-      tarball, each containing `tavrynecode`.
+- [ ] `./scripts/package-linux.sh` produces a valid `tavryne-code.deb`
+      containing `tavrynecode`.
 - [ ] Windows and macOS artifacts are built on their native CI runners, and
       the `tavrynecode` launcher is present in the installer, ZIP, app bundle
       and DMG.
 - [ ] Signing secrets are configured, or the release notes clearly state that
       the build is unsigned.
-- [ ] `SHA256SUMS.txt` is attached, and `SHA256SUMS.txt.sig` when a release key
-      is configured.
+- [ ] `SHA256SUMS` and `SHA256SUMS.asc` are attached and the signature
+      verifies with the committed public key.
 - [ ] The release notes contain the download table, install steps, checksums
       and signing status.
 - [ ] An existing release tag is never moved; publish a new patch version

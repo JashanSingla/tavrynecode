@@ -6,6 +6,27 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-11-22
+
+### Added
+
+- Welcome now offers a real **Clone Git Repository…** workflow: enter a
+  repository URL, choose a destination folder in the native picker, and the
+  clone runs in the background with progress, error details and retry. A
+  successful clone opens the new workspace.
+- Five interactive walkthroughs cover getting started, editing, search and
+  replace, the terminal, and Git. They share one Walkthroughs tab, track
+  progress for the window, and run real editor commands from each step.
+- Walkthrough cards on Welcome open their guide directly.
+
+### Changed
+
+- Clone targets are named `repo`, `repo-1`, `repo-2` and so on, so an existing
+  folder is never overwritten.
+- Linux releases now publish exactly three files: `tavryne-code.deb`,
+  `SHA256SUMS` and `SHA256SUMS.asc`. The checksum file covers every platform
+  asset and is signed with the Tavryne release GPG key.
+
 ## [1.1.5] - 2026-11-22
 
 ### Added
@@ -279,6 +300,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.2.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.0
 [1.1.5]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.5
 [1.1.4]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.4
 [1.1.3]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.3

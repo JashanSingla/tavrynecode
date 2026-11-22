@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.1.5
+Version:        1.2.0
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,11 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.2.0-1
+- Add a real Clone Git Repository workflow with a native destination picker.
+- Add five interactive walkthroughs in one Walkthroughs tab.
+- Open walkthroughs directly from their Welcome cards.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.5-1
 - Add a native Welcome tab with start actions and recent projects.
 - Persist the startup preference and open recent projects in a new window.

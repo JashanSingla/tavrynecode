@@ -51,6 +51,17 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.2.0" date="2026-11-22">
+      <description>
+        <p>
+          Welcome adds a real Clone Git Repository workflow: enter a URL, pick
+          a destination folder, and clone in the background with progress,
+          failure details and retry. A successful clone opens the workspace.
+          Five interactive walkthroughs share one Walkthroughs tab, remember
+          progress for the window, and run real editor commands.
+        </p>
+      </description>
+    </release>
     <release version="1.1.5" date="2026-11-22">
       <description>
         <p>

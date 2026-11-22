@@ -26,7 +26,7 @@ date="${RELEASE_DATE:-$(date -u +%Y-%m-%d)}"
 
 repo="https://github.com/pjprogrammers/tavrynecode"
 download_url="$repo/releases/download/v$version"
-checksums="$artifacts/SHA256SUMS.txt"
+checksums="$artifacts/SHA256SUMS"
 
 windows_signed="${WINDOWS_SIGNED:-0}"
 macos_signed="${MACOS_SIGNED:-0}"
@@ -36,11 +36,9 @@ win_setup="TavryneCode-Setup-$version-x64.exe"
 win_zip="TavryneCode-$version-Windows-x64.zip"
 mac_dmg="TavryneCode-$version-universal.dmg"
 mac_zip="TavryneCode-$version-universal.zip"
-deb="tavryne-code_${version}_amd64.deb"
-appimage="TavryneCode-$version-Linux-x64.AppImage"
-tarball="TavryneCode-$version-Linux-x64.tar.gz"
+deb="tavryne-code.deb"
 
-for file in "$win_setup" "$win_zip" "$mac_dmg" "$mac_zip" "$deb" "$appimage" "$tarball"; do
+for file in "$win_setup" "$win_zip" "$mac_dmg" "$mac_zip" "$deb"; do
   if [[ ! -f "$artifacts/$file" ]]; then
     echo "error: missing release artifact: $file" >&2
     exit 1
@@ -49,6 +47,11 @@ done
 
 if [[ ! -f "$checksums" ]]; then
   echo "error: missing $checksums" >&2
+  exit 1
+fi
+
+if [[ ! -f "$artifacts/SHA256SUMS.asc" ]]; then
+  echo "error: missing SHA256SUMS.asc" >&2
   exit 1
 fi
 
@@ -110,13 +113,8 @@ else
   macos_status="Not code-signed or notarized. Gatekeeper may require Open Anyway."
 fi
 
-if [[ -f "$artifacts/SHA256SUMS.txt.sig" ]]; then
-  gpg_status="The checksum file is signed with the release GPG key."
-  gpg_verify="gpg --verify SHA256SUMS.txt.sig SHA256SUMS.txt"
-else
-  gpg_status="The checksum file is not GPG-signed."
-  gpg_verify=""
-fi
+gpg_status="The checksum file is signed with the Tavryne release GPG key."
+gpg_verify="gpg --verify SHA256SUMS.asc SHA256SUMS"
 
 {
   cat <<EOF
@@ -148,8 +146,6 @@ EOF
 
   row "Windows 10/11 (x64)" "$win_zip" "Portable archive"
   row "macOS 11+" "$mac_zip" "Universal application ZIP"
-  row "Linux (x64)" "$appimage" "Standalone AppImage"
-  row "Linux (x64)" "$tarball" "Portable tarball"
 
   cat <<EOF
 
@@ -206,31 +202,10 @@ launcher, plus the desktop entry, AppStream metadata, icons, themes and assets.
 does not fail the package installation. Remove it with
 \`sudo apt remove tavryne-code\`.
 
-### AppImage and tarball
-
-\`\`\`bash
-chmod +x $appimage
-./$appimage
-\`\`\`
-
-AppImage requires FUSE 2. On Ubuntu 22.04 install \`libfuse2\`; on Ubuntu 24.04
-install \`libfuse2t64\`. Without FUSE:
-
-\`\`\`bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./$appimage
-\`\`\`
-
-For the portable tarball:
-
-\`\`\`bash
-tar -xzf $tarball
-./TavryneCode-$version-Linux-x64/tavrynecode .
-\`\`\`
-
-The tarball includes a \`tavrynecode\` symlink beside \`tavryne\`. Add the
-extracted folder to PATH if you want the command available everywhere. First
-launch installs CodeRun in user mode and registers \`coderun\` in
-\`~/.local/bin\`.
+Linux releases publish exactly three files: \`$deb\`, \`SHA256SUMS\` and
+\`SHA256SUMS.asc\`. The checksum file covers every platform asset in this
+release, and the detached signature proves it was signed by the Tavryne
+release key.
 
 ## CodeRun
 
@@ -274,15 +249,19 @@ a new process.
 
 ## Verify your download
 
-Every release publishes \`SHA256SUMS.txt\`.
+Every release publishes \`SHA256SUMS\` and its detached signature,
+\`SHA256SUMS.asc\`. Import the public key from
+[\`packaging/linux/tavryne-release-key.asc\`]($repo/blob/main/packaging/linux/tavryne-release-key.asc),
+then verify:
 
 \`\`\`bash
-# Linux
-sha256sum -c SHA256SUMS.txt --ignore-missing
-
-# macOS
-shasum -a 256 -c SHA256SUMS.txt --ignore-missing
+gpg --import tavryne-release-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum -c SHA256SUMS --ignore-missing
 \`\`\`
+
+On macOS use \`shasum -a 256 -c SHA256SUMS --ignore-missing\`.
+
 
 On Windows PowerShell:
 
@@ -329,7 +308,6 @@ EOF
 - Windows 10 and Windows 11, x64.
 - macOS 11 or later, universal (Intel and Apple Silicon).
 - Debian 12, Ubuntu 22.04 or later, and compatible distributions, x64.
-- Other Linux distributions through the AppImage or tarball.
 
 ARM64 Windows and Linux packages are not published for $version. Build from
 source if you need them, and treat them as untested until a release ships them.
@@ -348,7 +326,6 @@ EOF
   install files outside the application bundle automatically.
 - On Windows, open a new terminal after installation so the updated PATH is
   visible.
-- The AppImage requires FUSE 2, or \`APPIMAGE_EXTRACT_AND_RUN=1\`.
 - The optional \`wgpu\` renderer is not the default and must be benchmarked per
   platform.
 - Word wrap is line-based and approximate for very long logical lines.
@@ -357,9 +334,8 @@ EOF
 
 ## Package managers
 
-WinGet, Homebrew Cask and the APT repository are planned for 1.2. RPM and
-Flatpak are planned for 1.3. Until those channels are published, use the
-installers above.
+WinGet, Homebrew Cask, the APT repository, RPM and Flatpak are planned for
+future releases. Until those channels are published, use the installers above.
 
 ## Documentation
 
