@@ -9,6 +9,7 @@
 portable/logs/
 dist/
 .DS_Store
+welcome.md
 
 # Python
 __pycache__/
