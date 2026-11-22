@@ -71,6 +71,13 @@ pub const FIND_FONT: f32 = 9.5;
 
 // Terminal ----------------------------------------------------------------
 pub const TERMINAL_HEAD_HEIGHT: f32 = 29.0;
+/// Smallest useful terminal height, including the tab strip.
+pub const TERMINAL_MIN_HEIGHT: f32 = 96.0;
+/// Space kept for tabs, breadcrumbs and code when the terminal is tallest.
+pub const TERMINAL_EDITOR_MIN_HEIGHT: f32 = 180.0;
+/// Visible grip drawn on the terminal's top edge.
+pub const TERMINAL_HANDLE_WIDTH: f32 = 44.0;
+pub const TERMINAL_HANDLE_HEIGHT: f32 = 4.0;
 
 /// The editor face. JetBrains Mono is installed for this family in `style`.
 pub fn mono(size: f32) -> FontId {

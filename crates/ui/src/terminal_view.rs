@@ -65,7 +65,10 @@ pub fn show(
     if body.width() <= 2.0 || body.height() <= 2.0 {
         return result;
     }
-    let body_response = ui.interact(body, ui.id().with("terminal-body"), Sense::click_and_drag());
+    // Allocate the body so the panel reports its full height back to egui.
+    // Painting alone would let the panel collapse to its minimum on the next
+    // frame even though the resize state says otherwise.
+    let body_response = ui.allocate_rect(body, Sense::click_and_drag());
     let body_response = body_response.on_hover_cursor(CursorIcon::Text);
 
     let font = style::editor_font(font_size.max(6.0));

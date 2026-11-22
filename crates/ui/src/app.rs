@@ -1073,14 +1073,23 @@ impl TavryneApp {
         }
         let focused = self.app.focus() == Focus::Terminal;
         let font_size = self.app.settings().terminal.font_size;
+        // The panel lives inside the central editor area, so it can never
+        // overlap the activity rail or the explorer.
+        let (default_height, min_height, max_height) =
+            terminal_height_bounds(ui.available_rect_before_wrap().height());
         let app = &mut self.app;
         let theme = &self.ui.theme;
         let state = &mut self.ui.terminal;
         let mut response = None;
-        egui::TopBottomPanel::bottom("terminal-panel")
+
+        // A wider invisible grab band makes the edge easy to catch without
+        // changing the spacing or the rest of the window.
+        let previous_grab = ui.style().interaction.resize_grab_radius_side;
+        ui.style_mut().interaction.resize_grab_radius_side = previous_grab.max(8.0);
+        let panel = egui::TopBottomPanel::bottom("terminal-panel")
             .resizable(true)
-            .default_height(180.0)
-            .height_range(80.0..=520.0)
+            .default_height(default_height)
+            .height_range(min_height..=max_height)
             .show_separator_line(false)
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show_inside(ui, |ui| {
@@ -1088,9 +1097,45 @@ impl TavryneApp {
                     ui, app, theme, font_size, state, focused, true,
                 ));
             });
+        ui.style_mut().interaction.resize_grab_radius_side = previous_grab;
+
         if response.is_some_and(|response| response.focus_requested) {
             app.set_focus(Focus::Terminal);
         }
+
+        // Keep a visible grip on the top edge so resizing is discoverable.
+        let rect = panel.response.rect;
+        let hovered = ui.rect_contains_pointer(Rect::from_min_max(
+            Pos2::new(rect.left(), rect.top() - 8.0),
+            Pos2::new(rect.right(), rect.top() + 8.0),
+        ));
+        let line = if hovered {
+            theme.colors.muted
+        } else {
+            theme.colors.border
+        };
+        let grip = if hovered {
+            theme.colors.foreground
+        } else {
+            theme.colors.muted
+        };
+        let painter = ui.painter();
+        painter.hline(
+            rect.x_range(),
+            rect.top(),
+            Stroke::new(1.0_f32, color32(line)),
+        );
+        painter.rect_filled(
+            Rect::from_center_size(
+                Pos2::new(rect.center().x, rect.top()),
+                Vec2::new(
+                    design::TERMINAL_HANDLE_WIDTH,
+                    design::TERMINAL_HANDLE_HEIGHT,
+                ),
+            ),
+            CornerRadius::same(2),
+            color32(grip),
+        );
     }
 
     fn central_panel(&mut self, ctx: &Context) {
@@ -1410,6 +1455,21 @@ impl eframe::App for TavryneApp {
     }
 }
 
+/// Default, minimum and maximum height for the terminal panel.
+///
+/// The default is half of the editor area. The maximum leaves room for the tab
+/// strip, breadcrumbs and several lines of code, so dragging the edge cannot
+/// hide the document entirely.
+fn terminal_height_bounds(available: f32) -> (f32, f32, f32) {
+    let available = available.max(1.0);
+    let min = design::TERMINAL_MIN_HEIGHT.min(available);
+    let max = (available - design::TERMINAL_EDITOR_MIN_HEIGHT)
+        .max(min)
+        .min(available);
+    let default = (available * 0.5).clamp(min, max);
+    (default, min, max)
+}
+
 // Clipboard ---------------------------------------------------------------
 
 fn set_clipboard(text: String) {
@@ -1436,5 +1496,33 @@ fn clipboard_text() -> Option<String> {
             log::warn!("could not open the clipboard: {error}");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_defaults_to_half_the_editor_area() {
+        let (default, min, max) = terminal_height_bounds(900.0);
+        assert_eq!(default, 450.0);
+        assert_eq!(min, design::TERMINAL_MIN_HEIGHT);
+        assert_eq!(max, 720.0);
+        assert!(default < max);
+    }
+
+    #[test]
+    fn terminal_keeps_room_for_the_editor() {
+        let (default, min, max) = terminal_height_bounds(250.0);
+        assert_eq!(default, design::TERMINAL_MIN_HEIGHT);
+        assert_eq!(min, design::TERMINAL_MIN_HEIGHT);
+        assert_eq!(max, design::TERMINAL_MIN_HEIGHT);
+
+        let (default, min, max) = terminal_height_bounds(1_600.0);
+        assert_eq!(default, 800.0);
+        assert_eq!(min, design::TERMINAL_MIN_HEIGHT);
+        assert_eq!(max, 1_420.0);
+        assert!(min < default && default < max);
     }
 }
