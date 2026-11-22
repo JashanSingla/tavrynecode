@@ -9,13 +9,15 @@ use std::path::{Path, PathBuf};
 
 use egui::text::LayoutJob;
 use egui::{
-    Align2, Color32, Label, Pos2, Rect, RichText, ScrollArea, Sense, TextEdit, TextFormat, Ui, Vec2,
+    Align, Align2, Button, Color32, Label, Layout, Pos2, Rect, RichText, ScrollArea, Sense,
+    TextEdit, TextFormat, Ui, Vec2,
 };
-use tavryne_app::{Application, SearchStatus, SidebarView, Workspace};
-use tavryne_filesystem::{GitStatus, SearchMatch};
+use tavryne_app::{Application, SearchStatus, SidebarView, TabId, Workspace};
+use tavryne_filesystem::{GitFileStatus, GitStatus, SearchMatch};
 use tavryne_theme::Theme;
 
 use crate::design;
+use crate::git::{self, GitUiAction};
 use crate::icons;
 use crate::util::{color32, relative_display, truncate_middle};
 
@@ -23,7 +25,9 @@ use crate::util::{color32, relative_display, truncate_middle};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SidebarAction {
     OpenFile(PathBuf),
+    OpenTab(TabId),
     OpenFolder,
+    CloneRepository,
     NewFile(PathBuf),
     NewFolder(PathBuf),
     Rename(PathBuf),
@@ -33,6 +37,7 @@ pub enum SidebarAction {
     CopyPath(PathBuf),
     ReplaceAll,
     OpenMatch(SearchMatch),
+    Git(GitUiAction),
 }
 
 const MAX_TREE_ROWS: usize = 4_000;
@@ -72,7 +77,7 @@ fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<Sid
     let title = match app.sidebar() {
         SidebarView::Explorer => "EXPLORER",
         SidebarView::Search => "SEARCH",
-        SidebarView::Git => "GIT",
+        SidebarView::Git => "SOURCE CONTROL",
     };
     design::tracked_text(
         &painter,
@@ -124,6 +129,9 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_else(|| root.display().to_string());
 
+    open_editors(ui, app, theme, action);
+    let root_git = app.git_status_for(&root);
+
     let rows = {
         let Some(workspace) = app.workspace_mut() else {
             return;
@@ -167,6 +175,23 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
         text,
         design::TREE_ROOT_FONT * 0.1,
     );
+    if let Some(status) = root_git {
+        painter.text(
+            Pos2::new(root_rect.right() - 10.0, root_rect.center().y),
+            Align2::RIGHT_CENTER,
+            status.letter().to_string(),
+            design::mono(design::TREE_STATUS_FONT),
+            git::status_color(theme, status),
+        );
+    }
+    let root_response = match root_git {
+        Some(status) => root_response.on_hover_text(format!(
+            "{}\n{} change in this folder",
+            root.display(),
+            status.label()
+        )),
+        None => root_response,
+    };
     if root_response.clicked() {
         if let Some(workspace) = app.workspace_mut() {
             workspace.toggle_expanded(&root);
@@ -184,6 +209,21 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
         if ui.button("Refresh").clicked() {
             *action = Some(SidebarAction::Refresh);
             ui.close();
+        }
+        if app.git_is_repository() {
+            ui.separator();
+            if ui.button("Branches\u{2026}").clicked() {
+                *action = Some(SidebarAction::Git(GitUiAction::OpenBranches));
+                ui.close();
+            }
+            if ui.button("View History").clicked() {
+                *action = Some(SidebarAction::Git(GitUiAction::OpenHistory));
+                ui.close();
+            }
+            if ui.button("Refresh Git Status").clicked() {
+                *action = Some(SidebarAction::RefreshGit);
+                ui.close();
+            }
         }
     });
 
@@ -368,7 +408,7 @@ fn tree_row(ui: &mut Ui, row: &TreeRow, theme: &Theme, git: Option<GitStatus>) -
             Align2::RIGHT_CENTER,
             status.letter().to_string(),
             design::mono(design::TREE_STATUS_FONT),
-            color32(theme.colors.accent),
+            git::status_color(theme, status),
         );
     }
 
@@ -380,8 +420,93 @@ fn tree_row(ui: &mut Ui, row: &TreeRow, theme: &Theme, git: Option<GitStatus>) -
     }
 }
 
+fn open_editors(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<SidebarAction>) {
+    let entries: Vec<(TabId, String, bool, Option<GitStatus>)> = app
+        .tabs()
+        .iter()
+        .filter_map(|tab| {
+            let path = tab.path()?;
+            Some((
+                tab.id(),
+                tab.title(),
+                tab.is_dirty(),
+                app.git_status_for(path),
+            ))
+        })
+        .collect();
+    if entries.is_empty() {
+        return;
+    }
+
+    let muted = color32(theme.colors.muted);
+    let foreground = color32(theme.colors.foreground);
+    let accent = color32(theme.colors.accent);
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        ui.label(
+            RichText::new("OPEN EDITORS")
+                .monospace()
+                .size(8.5)
+                .color(muted),
+        );
+        ui.label(
+            RichText::new(entries.len().to_string())
+                .monospace()
+                .size(8.5)
+                .color(muted),
+        );
+    });
+    ui.add_space(2.0);
+
+    for (id, title, dirty, status) in entries.iter().take(10) {
+        ui.horizontal(|ui| {
+            ui.set_min_height(ROW_HEIGHT);
+            ui.spacing_mut().item_spacing.x = 5.0;
+            match status {
+                Some(status) => {
+                    ui.label(
+                        RichText::new(status.letter().to_string())
+                            .monospace()
+                            .size(design::TREE_STATUS_FONT)
+                            .color(git::status_color(theme, *status)),
+                    );
+                }
+                None => {
+                    ui.add_space(design::TREE_STATUS_FONT);
+                }
+            }
+            let label = ui.add(
+                Label::new(
+                    RichText::new(truncate_middle(title, 34))
+                        .monospace()
+                        .size(design::TREE_FONT)
+                        .color(if *dirty { accent } else { foreground }),
+                )
+                .sense(Sense::click()),
+            );
+            if label.clicked() {
+                *action = Some(SidebarAction::OpenTab(*id));
+            }
+            if *dirty {
+                ui.label(RichText::new("\u{25CF}").size(7.0).color(accent));
+            }
+            label.on_hover_text(title);
+        });
+    }
+    if entries.len() > 10 {
+        ui.label(
+            RichText::new(format!("\u{2026} and {} more", entries.len() - 10))
+                .size(9.0)
+                .color(muted),
+        );
+    }
+    ui.add_space(4.0);
+    ui.separator();
+}
+
 fn git(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option<SidebarAction>) {
-    let Some(workspace_root) = app
+    let Some(_workspace_root) = app
         .workspace()
         .map(|workspace| workspace.root().to_path_buf())
     else {
@@ -390,100 +515,466 @@ fn git(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option<Si
     };
 
     let statuses = app.git_statuses();
-    let repository = statuses.root.as_deref();
+    let repository = statuses.root.clone();
     let branch = statuses.branch.clone();
-    let changed = statuses.files.len();
-    let files: Vec<(PathBuf, GitStatus)> = statuses
-        .files
-        .iter()
+    let detached = statuses.detached;
+    let upstream = statuses.upstream.clone();
+    let ahead = statuses.ahead;
+    let behind = statuses.behind;
+    let operation = statuses
+        .operation
+        .map(|operation| operation.label().to_string());
+    let staged: Vec<(PathBuf, GitFileStatus)> = statuses
+        .staged_files()
+        .map(|(path, status)| (path.clone(), *status))
+        .collect();
+    let unstaged: Vec<(PathBuf, GitFileStatus)> = statuses
+        .unstaged_files()
         .map(|(path, status)| (path.clone(), *status))
         .collect();
 
+    let status_error = app.git_status_error().map(str::to_string);
+    let operation_error = app.git_error().map(str::to_string);
+    let task = app.git_task().map(|task| task.label().to_string());
+    let busy = app.git_busy();
+    let mut message = app.git_commit_message().to_string();
+    let mut amend = app.git_amend();
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
+    let warning = color32(theme.colors.warning);
+    let error_color = color32(theme.colors.error);
 
-    if let Some(branch) = &branch {
-        let (rect, _) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::hover());
-        let painter = ui.painter_at(rect);
-        icons::git(
-            &painter,
-            Rect::from_center_size(
-                Pos2::new(rect.left() + 12.0 + 5.5, rect.center().y),
-                Vec2::splat(11.0),
-            ),
-            muted,
-        );
-        painter.text(
-            Pos2::new(rect.left() + 28.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            branch,
-            design::mono(design::TREE_FONT),
-            foreground,
-        );
-        painter.text(
-            Pos2::new(rect.right() - 10.0, rect.center().y),
-            Align2::RIGHT_CENTER,
-            changed.to_string(),
-            design::mono(design::TREE_STATUS_FONT),
-            color32(theme.colors.accent),
-        );
-    }
-
-    if repository.is_none() {
-        ui.add_space(8.0);
+    let Some(root) = repository else {
+        ui.add_space(6.0);
         ui.label(
-            RichText::new("No git repository here, or git is not installed.")
+            RichText::new("No Git repository in this folder.")
                 .size(10.5)
                 .color(muted),
         );
-        return;
-    }
-    if changed == 0 {
+        if let Some(error) = &status_error {
+            ui.add_space(2.0);
+            ui.label(RichText::new(error).size(9.5).color(muted));
+        }
         ui.add_space(8.0);
-        ui.label(RichText::new("Working tree clean.").size(10.5).color(muted));
+        if ui
+            .add(Button::new(
+                RichText::new("Initialize Repository").size(10.5),
+            ))
+            .clicked()
+        {
+            *action = Some(SidebarAction::Git(GitUiAction::Init));
+        }
+        if ui
+            .add(Button::new(
+                RichText::new("Clone Repository\u{2026}").size(10.5),
+            ))
+            .clicked()
+        {
+            *action = Some(SidebarAction::CloneRepository);
+        }
         return;
-    }
+    };
 
     ScrollArea::vertical()
+        .id_salt("source-control-scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            for (path, status) in files {
-                let (rect, response) = ui.allocate_exact_size(
-                    Vec2::new(ui.available_width(), ROW_HEIGHT),
-                    Sense::click(),
-                );
-                let painter = ui.painter_at(rect);
-                if response.hovered() {
-                    painter.rect_filled(rect, 0.0, design::hover_overlay());
-                }
-                painter.text(
-                    Pos2::new(rect.left() + 10.0, rect.center().y),
-                    Align2::LEFT_CENTER,
-                    status.letter().to_string(),
-                    design::mono(design::TREE_STATUS_FONT),
-                    color32(theme.colors.accent),
-                );
-                let font = design::mono(design::TREE_FONT);
-                let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
-                let available = (rect.width() - 26.0).max(0.0);
-                let max_chars = (available / char_width).floor().max(1.0) as usize;
-                let label = relative_display(&workspace_root, &path);
-                painter.text(
-                    Pos2::new(rect.left() + 22.0, rect.center().y),
-                    Align2::LEFT_CENTER,
-                    truncate_middle(&label, max_chars.max(3)),
-                    font,
-                    foreground,
-                );
+            ui.spacing_mut().item_spacing.y = 3.0;
 
-                let response =
-                    response.on_hover_text(format!("{}\n{}", path.display(), status.label()));
-                if response.clicked() && status != GitStatus::Deleted {
-                    *action = Some(SidebarAction::OpenFile(path.clone()));
+            // Branch header. Clicking it opens the branch picker.
+            ui.horizontal(|ui| {
+                let (icon_rect, _) = ui.allocate_exact_size(Vec2::splat(11.0), Sense::hover());
+                icons::git(ui.painter(), icon_rect, muted);
+                let label = branch.clone().unwrap_or_else(|| {
+                    if detached {
+                        "Detached HEAD".to_string()
+                    } else {
+                        "No branch".to_string()
+                    }
+                });
+                let response = ui
+                    .add(
+                        Label::new(
+                            RichText::new(label)
+                                .monospace()
+                                .size(10.5)
+                                .color(foreground),
+                        )
+                        .sense(Sense::click()),
+                    )
+                    .on_hover_text("Switch branch");
+                if response.clicked() {
+                    *action = Some(SidebarAction::Git(GitUiAction::OpenBranches));
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if ui
+                        .add(Button::new(RichText::new("\u{21BB}").size(10.0)).frame(false))
+                        .on_hover_text("Refresh source control")
+                        .clicked()
+                    {
+                        *action = Some(SidebarAction::RefreshGit);
+                    }
+                    if ui
+                        .add(Button::new(RichText::new("History").size(9.5)).frame(false))
+                        .on_hover_text("View commit history")
+                        .clicked()
+                    {
+                        *action = Some(SidebarAction::Git(GitUiAction::OpenHistory));
+                    }
+                });
+            });
+
+            // Sync controls.
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                if upstream.is_some() {
+                    ui.label(
+                        RichText::new(format!("\u{2191}{ahead} \u{2193}{behind}"))
+                            .monospace()
+                            .size(9.0)
+                            .color(muted),
+                    );
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let mut button = |ui: &mut Ui, label: &str, hint: &str, next: GitUiAction| {
+                        if ui
+                            .add_enabled(
+                                !busy,
+                                Button::new(RichText::new(label).size(9.0)).frame(false),
+                            )
+                            .on_hover_text(hint)
+                            .clicked()
+                        {
+                            *action = Some(SidebarAction::Git(next));
+                        }
+                    };
+                    button(ui, "Sync", "Pull then push", GitUiAction::Sync);
+                    button(ui, "Push", "Push commits", GitUiAction::Push);
+                    button(ui, "Pull", "Pull remote commits", GitUiAction::Pull);
+                    button(ui, "Fetch", "Fetch remote updates", GitUiAction::Fetch);
+                });
+            });
+
+            if let Some(operation) = &operation {
+                ui.label(
+                    RichText::new(format!("{operation} in progress"))
+                        .size(9.5)
+                        .color(warning),
+                );
+            }
+            if let Some(task) = &task {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(RichText::new(task).size(9.5).color(muted));
+                });
+            }
+
+            // Commit message and action.
+            ui.add_space(2.0);
+            let response = ui.add(
+                TextEdit::multiline(&mut message)
+                    .hint_text("Message (Ctrl+Enter to commit)")
+                    .desired_rows(3)
+                    .desired_width(f32::INFINITY)
+                    .font(design::mono(10.0)),
+            );
+            if response.changed() {
+                app.set_git_commit_message(message.clone());
+            }
+            if response.has_focus()
+                && ui.input(|input| {
+                    input.key_pressed(egui::Key::Enter)
+                        && (input.modifiers.ctrl || input.modifiers.command)
+                })
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::Commit));
+            }
+
+            ui.horizontal(|ui| {
+                if ui.checkbox(&mut amend, "Amend").changed() {
+                    *action = Some(SidebarAction::Git(GitUiAction::SetAmend(amend)));
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let enabled = !busy && (!staged.is_empty() || amend);
+                    if ui
+                        .add_enabled(enabled, Button::new(RichText::new("Commit").size(10.0)))
+                        .on_hover_text("Commit staged changes")
+                        .clicked()
+                    {
+                        *action = Some(SidebarAction::Git(GitUiAction::Commit));
+                    }
+                });
+            });
+
+            if let Some(error) = &operation_error {
+                ui.label(RichText::new(error).size(9.5).color(error_color));
+            }
+
+            // Unstaged changes.
+            ui.add_space(6.0);
+            section_header(
+                ui,
+                theme,
+                &format!("CHANGES  {}", unstaged.len()),
+                !unstaged.is_empty(),
+                busy,
+                action,
+                Some((GitUiAction::StageAll, "Stage All")),
+                Some((
+                    GitUiAction::Discard(unstaged.iter().map(|(path, _)| path.clone()).collect()),
+                    "Discard All",
+                )),
+            );
+            if unstaged.is_empty() {
+                ui.label(RichText::new("No unstaged changes.").size(9.5).color(muted));
+            }
+            for (path, status) in &unstaged {
+                git_file_row(ui, theme, &root, path, status, false, busy, action);
+            }
+
+            // Staged changes.
+            ui.add_space(6.0);
+            section_header(
+                ui,
+                theme,
+                &format!("STAGED CHANGES  {}", staged.len()),
+                !staged.is_empty(),
+                busy,
+                action,
+                Some((GitUiAction::UnstageAll, "Unstage All")),
+                None,
+            );
+            if staged.is_empty() {
+                ui.label(RichText::new("Nothing staged.").size(9.5).color(muted));
+            }
+            for (path, status) in &staged {
+                git_file_row(ui, theme, &root, path, status, true, busy, action);
+            }
+
+            ui.add_space(8.0);
+            ui.separator();
+            ui.horizontal(|ui| {
+                if ui
+                    .add(Button::new(RichText::new("Branches").size(10.0)).frame(false))
+                    .clicked()
+                {
+                    *action = Some(SidebarAction::Git(GitUiAction::OpenBranches));
+                }
+                if ui
+                    .add(Button::new(RichText::new("History").size(10.0)).frame(false))
+                    .clicked()
+                {
+                    *action = Some(SidebarAction::Git(GitUiAction::OpenHistory));
+                }
+            });
+        });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn section_header(
+    ui: &mut Ui,
+    theme: &Theme,
+    title: &str,
+    visible: bool,
+    busy: bool,
+    action: &mut Option<SidebarAction>,
+    primary: Option<(GitUiAction, &str)>,
+    secondary: Option<(GitUiAction, &str)>,
+) {
+    ui.horizontal(|ui| {
+        ui.label(
+            RichText::new(title)
+                .monospace()
+                .size(8.5)
+                .color(color32(theme.colors.muted)),
+        );
+        if !visible {
+            return;
+        }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if let Some((next, label)) = secondary {
+                if ui
+                    .add_enabled(
+                        !busy,
+                        Button::new(RichText::new(label).size(9.0)).frame(false),
+                    )
+                    .clicked()
+                {
+                    *action = Some(SidebarAction::Git(next));
+                }
+            }
+            if let Some((next, label)) = primary {
+                if ui
+                    .add_enabled(
+                        !busy,
+                        Button::new(RichText::new(label).size(9.0)).frame(false),
+                    )
+                    .clicked()
+                {
+                    *action = Some(SidebarAction::Git(next));
                 }
             }
         });
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn git_file_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    root: &Path,
+    path: &Path,
+    status: &GitFileStatus,
+    staged: bool,
+    busy: bool,
+    action: &mut Option<SidebarAction>,
+) {
+    let relative = relative_display(root, path);
+    let marker = if staged {
+        status.staged()
+    } else {
+        status.unstaged()
+    }
+    .or_else(|| status.decoration());
+    let Some(marker) = marker else {
+        return;
+    };
+    let color = git::status_color(theme, marker);
+    let foreground = color32(theme.colors.foreground);
+
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.label(
+            RichText::new(marker.letter().to_string())
+                .monospace()
+                .size(design::TREE_STATUS_FONT)
+                .color(color),
+        );
+        let label = ui
+            .add(
+                Label::new(
+                    RichText::new(truncate_middle(&relative, 30))
+                        .monospace()
+                        .size(10.0)
+                        .color(foreground),
+                )
+                .sense(Sense::click()),
+            )
+            .on_hover_text(format!("{}\n{}", path.display(), marker.label()));
+        if label.clicked() {
+            *action = Some(SidebarAction::OpenFile(path.to_path_buf()));
+        }
+        label.context_menu(|ui| {
+            if ui.button("Open").clicked() {
+                *action = Some(SidebarAction::OpenFile(path.to_path_buf()));
+                ui.close();
+            }
+            if ui.button("View Diff").clicked() {
+                *action = Some(SidebarAction::Git(GitUiAction::ViewDiff {
+                    path: path.to_path_buf(),
+                    staged,
+                }));
+                ui.close();
+            }
+            if ui.button("View Blame").clicked() {
+                *action = Some(SidebarAction::Git(GitUiAction::ViewBlame(
+                    path.to_path_buf(),
+                )));
+                ui.close();
+            }
+            if status.is_conflicted() {
+                ui.menu_button("Resolve Conflicts", |ui| {
+                    let resolutions = [
+                        (
+                            "Accept Current Change",
+                            tavryne_filesystem::ConflictResolution::Ours,
+                        ),
+                        (
+                            "Accept Incoming Change",
+                            tavryne_filesystem::ConflictResolution::Theirs,
+                        ),
+                        (
+                            "Accept Both Changes",
+                            tavryne_filesystem::ConflictResolution::Both,
+                        ),
+                    ];
+                    for (label, resolution) in resolutions {
+                        if ui.button(label).clicked() {
+                            *action = Some(SidebarAction::Git(GitUiAction::Resolve {
+                                paths: vec![path.to_path_buf()],
+                                resolution,
+                            }));
+                            ui.close();
+                        }
+                    }
+                });
+            }
+            if staged {
+                if ui.button("Unstage").clicked() {
+                    *action = Some(SidebarAction::Git(GitUiAction::Unstage(vec![
+                        path.to_path_buf(),
+                    ])));
+                    ui.close();
+                }
+                if ui.button("Discard Changes\u{2026}").clicked() {
+                    *action = Some(SidebarAction::Git(GitUiAction::Discard(vec![
+                        path.to_path_buf(),
+                    ])));
+                    ui.close();
+                }
+            } else {
+                if ui.button("Stage").clicked() {
+                    *action = Some(SidebarAction::Git(GitUiAction::Stage(vec![
+                        path.to_path_buf(),
+                    ])));
+                    ui.close();
+                }
+                if ui.button("Discard Changes\u{2026}").clicked() {
+                    *action = Some(SidebarAction::Git(GitUiAction::Discard(vec![
+                        path.to_path_buf(),
+                    ])));
+                    ui.close();
+                }
+            }
+        });
+
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            if icon_action(ui, "\u{29C9}", "View diff", !busy) {
+                *action = Some(SidebarAction::Git(GitUiAction::ViewDiff {
+                    path: path.to_path_buf(),
+                    staged,
+                }));
+            }
+            if staged {
+                if icon_action(ui, "\u{2212}", "Unstage", !busy) {
+                    *action = Some(SidebarAction::Git(GitUiAction::Unstage(vec![
+                        path.to_path_buf(),
+                    ])));
+                }
+            } else {
+                if icon_action(ui, "\u{21BA}", "Discard changes", !busy) {
+                    *action = Some(SidebarAction::Git(GitUiAction::Discard(vec![
+                        path.to_path_buf(),
+                    ])));
+                }
+                if icon_action(ui, "\u{FF0B}", "Stage", !busy) {
+                    *action = Some(SidebarAction::Git(GitUiAction::Stage(vec![
+                        path.to_path_buf(),
+                    ])));
+                }
+            }
+        });
+    });
+}
+
+fn icon_action(ui: &mut Ui, glyph: &str, hint: &str, enabled: bool) -> bool {
+    ui.add_enabled(
+        enabled,
+        Button::new(RichText::new(glyph).size(9.5)).frame(false),
+    )
+    .on_hover_text(hint)
+    .clicked()
 }
 
 fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option<SidebarAction>) {

@@ -296,6 +296,12 @@ pub enum PromptKind {
         /// Prefills the URL field when retrying a failed clone.
         url: String,
     },
+    DiscardGit {
+        paths: Vec<PathBuf>,
+    },
+    DeleteBranch {
+        name: String,
+    },
     ConfirmClose {
         tab: TabId,
         title: String,
@@ -367,6 +373,12 @@ pub enum PromptAction {
     CloneRepository {
         url: String,
     },
+    DiscardGit {
+        paths: Vec<PathBuf>,
+    },
+    DeleteBranch {
+        name: String,
+    },
     SaveClose(TabId),
     DiscardClose(TabId),
     SaveAllAndExit,
@@ -388,7 +400,11 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
     );
     let destructive = matches!(
         kind,
-        PromptKind::Delete { .. } | PromptKind::ConfirmExit | PromptKind::ConfirmClose { .. }
+        PromptKind::Delete { .. }
+            | PromptKind::ConfirmExit
+            | PromptKind::ConfirmClose { .. }
+            | PromptKind::DiscardGit { .. }
+            | PromptKind::DeleteBranch { .. }
     );
 
     let modal = Modal::new(Id::new("prompt")).show(ctx, |ui| {
@@ -489,6 +505,8 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
                     PromptKind::ReplaceAll { .. } => "Replace All",
                     PromptKind::RunWithArgs { .. } => "Run",
                     PromptKind::CloneRepository { .. } => "Clone\u{2026}",
+                    PromptKind::DiscardGit { .. } => "Discard",
+                    PromptKind::DeleteBranch { .. } => "Delete Branch",
                     PromptKind::ConfirmClose { .. } => "Save",
                     PromptKind::ConfirmExit => "Save All and Exit",
                 };
@@ -577,6 +595,10 @@ fn build_prompt_action(kind: &PromptKind, text: &str) -> Result<PromptAction, St
             }
             Ok(PromptAction::CloneRepository { url: name })
         }
+        PromptKind::DiscardGit { paths } => Ok(PromptAction::DiscardGit {
+            paths: paths.clone(),
+        }),
+        PromptKind::DeleteBranch { name } => Ok(PromptAction::DeleteBranch { name: name.clone() }),
         PromptKind::ConfirmClose { tab, .. } => Ok(PromptAction::SaveClose(*tab)),
         PromptKind::ConfirmExit => Ok(PromptAction::SaveAllAndExit),
     }
@@ -604,6 +626,8 @@ fn prompt_title(kind: &PromptKind) -> &'static str {
         PromptKind::ReplaceAll { .. } => "Replace All",
         PromptKind::RunWithArgs { .. } => "Run with Arguments",
         PromptKind::CloneRepository { .. } => "Clone Git Repository",
+        PromptKind::DiscardGit { .. } => "Discard Changes",
+        PromptKind::DeleteBranch { .. } => "Delete Branch",
         PromptKind::ConfirmClose { .. } | PromptKind::ConfirmExit => "Unsaved Changes",
     }
 }
@@ -633,6 +657,16 @@ fn prompt_description(kind: &PromptKind) -> String {
         }
         PromptKind::CloneRepository { .. } => {
             "Enter the repository URL. You will choose a destination folder next.".to_string()
+        }
+        PromptKind::DiscardGit { paths } => {
+            let noun = if paths.len() == 1 { "file" } else { "files" };
+            format!(
+                "Discard all changes in {} {noun}? This cannot be undone.",
+                paths.len()
+            )
+        }
+        PromptKind::DeleteBranch { name } => {
+            format!("Delete the local branch {name}? This cannot be undone.")
         }
         PromptKind::ConfirmClose { title, .. } => {
             format!("Save changes to {title} before closing?")

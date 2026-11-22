@@ -16,7 +16,7 @@ use egui::{
     Align, Align2, Color32, Context, CornerRadius, Frame, Key, Layout, Margin, Modifiers, Order,
     Pos2, Rect, RichText, Sense, Stroke, Ui, UiBuilder, Vec2, ViewportCommand,
 };
-use tavryne_app::{AppRequest, Application, Focus, KeyHandling, Overlay, Pane, TabId};
+use tavryne_app::{AppRequest, Application, Focus, KeyHandling, Overlay, Pane, SidebarView, TabId};
 use tavryne_commands::{Command, KeyChord, KeyName};
 use tavryne_config::{Config, EditorSettings as EditorOptions, Settings};
 use tavryne_editor::Motion;
@@ -28,6 +28,7 @@ use crate::command_palette::{self, PaletteAction, PaletteState};
 use crate::design;
 use crate::dialogs::{self, FindUiState, PromptAction, PromptKind, PromptState, SettingsAction};
 use crate::editor_widget::{self, EditorUiState};
+use crate::git::{self, GitUiAction};
 use crate::keymap;
 use crate::minimap;
 use crate::sidebar::{self, SidebarAction};
@@ -49,6 +50,7 @@ struct UiState {
     palette: PaletteState,
     prompt: PromptState,
     find: FindUiState,
+    git: git::GitUiState,
     settings_draft: Option<Settings>,
     theme: Theme,
     editor_options: EditorOptions,
@@ -143,6 +145,7 @@ impl TavryneApp {
                 palette: PaletteState::default(),
                 prompt: PromptState::default(),
                 find: FindUiState::default(),
+                git: git::GitUiState::default(),
                 settings_draft: None,
                 theme,
                 editor_options,
@@ -905,6 +908,9 @@ impl TavryneApp {
                 self.app.new_file();
             }
             TabAction::CloseSplit => self.app.close_split(),
+            TabAction::ViewDiff { path, staged } => self.app.git_view_diff(path, staged),
+            TabAction::ViewBlame(path) => self.app.git_view_blame(path),
+            TabAction::ViewHistory => self.app.open_git_history(),
         }
     }
 
@@ -936,6 +942,11 @@ impl TavryneApp {
     fn apply_sidebar_action(&mut self, action: SidebarAction) {
         match action {
             SidebarAction::OpenFile(path) => self.open_path(path),
+            SidebarAction::OpenTab(id) => self.app.reveal_tab(id),
+            SidebarAction::CloneRepository => {
+                self.app.execute(Command::CloneRepository);
+            }
+            SidebarAction::Git(action) => self.apply_git_action(action),
             SidebarAction::OpenFolder => {
                 if let Some(path) = rfd::FileDialog::new()
                     .set_title("Open Folder")
@@ -1021,6 +1032,48 @@ impl TavryneApp {
     fn apply_status_action(&mut self, action: StatusAction) {
         match action {
             StatusAction::GoToLine => self.app.set_overlay(Overlay::GoToLine),
+            StatusAction::OpenBranches => self.app.open_git_branches(),
+            StatusAction::ShowGit => self.app.set_sidebar(SidebarView::Git),
+            StatusAction::Sync => self.app.git_sync(),
+        }
+    }
+
+    fn apply_git_action(&mut self, action: GitUiAction) {
+        match action {
+            GitUiAction::Stage(paths) => self.app.git_stage(paths),
+            GitUiAction::Unstage(paths) => self.app.git_unstage(paths),
+            GitUiAction::StageAll => self.app.git_stage_all(),
+            GitUiAction::UnstageAll => self.app.git_unstage_all(),
+            GitUiAction::Discard(paths) => {
+                if !paths.is_empty() {
+                    self.ui.prompt.open(PromptKind::DiscardGit { paths });
+                }
+            }
+            GitUiAction::Commit => self.app.git_commit(),
+            GitUiAction::SetAmend(amend) => self.app.set_git_amend(amend),
+            GitUiAction::Init => self.app.git_init(),
+            GitUiAction::Fetch => self.app.git_fetch(),
+            GitUiAction::Pull => self.app.git_pull(),
+            GitUiAction::Push => self.app.git_push(),
+            GitUiAction::Sync => self.app.git_sync(),
+            GitUiAction::OpenBranches => self.app.open_git_branches(),
+            GitUiAction::OpenHistory => self.app.open_git_history(),
+            GitUiAction::ViewDiff { path, staged } => self.app.git_view_diff(path, staged),
+            GitUiAction::ViewBlame(path) => self.app.git_view_blame(path),
+            GitUiAction::CheckoutBranch(name) => self.app.git_checkout_branch(name),
+            GitUiAction::CreateBranch { name, checkout } => {
+                self.app.git_create_branch(name, checkout);
+            }
+            GitUiAction::DeleteBranch(name) => {
+                self.ui.prompt.open(PromptKind::DeleteBranch { name });
+            }
+            GitUiAction::MergeBranch(name) => self.app.git_merge_branch(name),
+            GitUiAction::Resolve { paths, resolution } => {
+                self.app.git_resolve_conflicts(paths, resolution);
+            }
+            GitUiAction::RefreshBranches => self.app.refresh_git_branches(),
+            GitUiAction::RefreshHistory => self.app.refresh_git_history(),
+            GitUiAction::CloseOverlay => self.app.close_overlay(),
         }
     }
 
@@ -1152,6 +1205,14 @@ impl TavryneApp {
                 if let Err(error) = self.app.start_clone(&url, &destination) {
                     self.app.notify_error(error.to_string());
                 }
+            }
+            PromptAction::DiscardGit { paths } => {
+                self.ui.prompt.close();
+                self.app.git_discard(paths);
+            }
+            PromptAction::DeleteBranch { name } => {
+                self.ui.prompt.close();
+                self.app.git_delete_branch(name);
             }
             PromptAction::SaveClose(tab) => match self.app.save_tab(tab) {
                 Ok(()) => {
@@ -1761,6 +1822,28 @@ impl TavryneApp {
                         }
                     }
                     None => self.app.close_overlay(),
+                }
+            }
+            Overlay::GitBranches => {
+                if let Some(action) =
+                    git::branches_modal(ctx, &self.app, &self.ui.theme, &mut self.ui.git)
+                {
+                    self.apply_git_action(action);
+                }
+            }
+            Overlay::GitHistory => {
+                if let Some(action) = git::history_modal(ctx, &self.app, &self.ui.theme) {
+                    self.apply_git_action(action);
+                }
+            }
+            Overlay::GitBlame => {
+                if let Some(action) = git::blame_modal(ctx, &self.app, &self.ui.theme) {
+                    self.apply_git_action(action);
+                }
+            }
+            Overlay::GitDiff => {
+                if let Some(action) = git::diff_modal(ctx, &self.app, &self.ui.theme) {
+                    self.apply_git_action(action);
                 }
             }
             Overlay::None | Overlay::Find | Overlay::Replace | Overlay::FindInFiles => {}

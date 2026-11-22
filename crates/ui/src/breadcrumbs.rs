@@ -12,6 +12,7 @@ use tavryne_app::{Application, Pane, SidebarView};
 use tavryne_theme::Theme;
 
 use crate::design;
+use crate::git;
 use crate::icons;
 use crate::util::{color32, truncate_middle};
 
@@ -66,6 +67,7 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
 
     let mut x = rect.left() + design::CRUMBS_PADDING;
     let mut reveal = None;
+    let mut last_status = None;
     let last = segments.len().saturating_sub(1);
     for (index, segment) in segments.iter().enumerate() {
         let is_last = index == last;
@@ -85,6 +87,15 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
                     .on_hover_text(directory.display().to_string())
             });
         let hovered = response.as_ref().is_some_and(|response| response.hovered());
+        let segment_path = if is_last {
+            path.as_deref()
+        } else {
+            segment.target.as_deref()
+        };
+        let status = segment_path.and_then(|path| app.git_status_for(path));
+        if is_last {
+            last_status = status;
+        }
         painter.text(
             Pos2::new(x, rect.center().y),
             Align2::LEFT_CENTER,
@@ -94,7 +105,9 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
             } else {
                 font.clone()
             },
-            if is_last || hovered {
+            if let Some(status) = status {
+                git::status_color(theme, status)
+            } else if is_last || hovered {
                 foreground
             } else {
                 muted
@@ -114,6 +127,16 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
             );
             x += separator_width;
         }
+    }
+
+    if let Some(status) = last_status {
+        painter.text(
+            Pos2::new(x + 5.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            status.letter().to_string(),
+            design::mono(design::CRUMB_FONT),
+            git::status_color(theme, status),
+        );
     }
 
     // Run affordance, right aligned.

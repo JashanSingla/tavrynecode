@@ -56,6 +56,7 @@
 | Toggle terminal | `` Ctrl+` `` (any focus) or `Ctrl+J` (when the terminal is not focused) |
 | Split editor | `Primary+\` |
 | Focus explorer | `Ctrl+Shift+E` |
+| Focus source control | `Ctrl+Shift+G` |
 | Focus editor | `Ctrl+1` |
 | Zoom in / out / reset | `Primary+=` / `Primary+-` / `Primary+0` |
 | Settings | `Primary+,` |

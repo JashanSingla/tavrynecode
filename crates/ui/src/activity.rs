@@ -4,7 +4,7 @@
 //! through CodeRun; Settings opens the settings overlay. The rail is always
 //! visible, even when the explorer itself is collapsed.
 
-use egui::{Color32, CornerRadius, Key, Pos2, Rect, Sense, Ui, Vec2};
+use egui::{Align2, Color32, CornerRadius, Key, Pos2, Rect, Sense, Ui, Vec2};
 use tavryne_app::{Application, SidebarView};
 use tavryne_theme::Theme;
 
@@ -30,6 +30,8 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<ActivityAct
     let text = color32(theme.colors.foreground);
     let muted = color32(theme.colors.muted);
     let accent = color32(theme.colors.accent);
+    let background = color32(theme.colors.background);
+    let git_changes = app.git_statuses().files.len();
 
     painter.rect_filled(rect, 0.0, panel);
     design::panel_line(&painter, rect, design::Edge::Right, line);
@@ -66,6 +68,22 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<ActivityAct
                 muted
             },
         );
+        if view == SidebarView::Git && git_changes > 0 {
+            let badge = Pos2::new(item.right() - 5.0, item.bottom() - 5.0);
+            painter.circle_filled(badge, 5.5, accent);
+            let label = if git_changes > 99 {
+                "99".to_string()
+            } else {
+                git_changes.to_string()
+            };
+            painter.text(
+                badge,
+                Align2::CENTER_CENTER,
+                label,
+                design::mono(7.0),
+                background,
+            );
+        }
         if response.clicked() {
             action = Some(ActivityAction::ShowView(view));
         }

@@ -82,6 +82,7 @@ pub enum Command {
     ToggleTerminal,
     SplitEditor,
     FocusExplorer,
+    FocusSourceControl,
     FocusEditor,
     FocusTerminal,
     RefreshExplorer,
@@ -161,6 +162,7 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command::ToggleTerminal,
     Command::SplitEditor,
     Command::FocusExplorer,
+    Command::FocusSourceControl,
     Command::FocusEditor,
     Command::FocusTerminal,
     Command::RefreshExplorer,
@@ -234,6 +236,7 @@ impl Command {
             Self::ToggleTerminal => "view.toggle_terminal",
             Self::SplitEditor => "view.split_editor",
             Self::FocusExplorer => "view.focus_explorer",
+            Self::FocusSourceControl => "view.focus_source_control",
             Self::FocusEditor => "view.focus_editor",
             Self::FocusTerminal => "view.focus_terminal",
             Self::RefreshExplorer => "view.refresh_explorer",
@@ -314,6 +317,7 @@ impl Command {
             Self::ToggleTerminal => "Toggle Terminal",
             Self::SplitEditor => "Split Editor",
             Self::FocusExplorer => "Focus Explorer",
+            Self::FocusSourceControl => "Focus Source Control",
             Self::FocusEditor => "Focus Editor",
             Self::FocusTerminal => "Focus Terminal",
             Self::RefreshExplorer => "Refresh Explorer",
@@ -390,6 +394,7 @@ impl Command {
             | Self::ToggleTerminal
             | Self::SplitEditor
             | Self::FocusExplorer
+            | Self::FocusSourceControl
             | Self::FocusEditor
             | Self::FocusTerminal
             | Self::RefreshExplorer
@@ -465,6 +470,7 @@ impl Command {
             Self::ToggleTerminal => "Show or hide the integrated terminal",
             Self::SplitEditor => "Split the editor into two panes",
             Self::FocusExplorer => "Focus the file explorer",
+            Self::FocusSourceControl => "Show the Git source control view",
             Self::FocusEditor => "Focus the code editor",
             Self::FocusTerminal => "Focus the terminal",
             Self::RefreshExplorer => "Reload the project tree",
@@ -561,6 +567,7 @@ impl Command {
             }
             Self::SplitEditor => one(primary('\\')),
             Self::FocusExplorer => one(K::new(N::Char('E')).ctrl().shift()),
+            Self::FocusSourceControl => one(K::new(N::Char('G')).ctrl().shift()),
             Self::FocusEditor => one(K::new(N::Char('1')).ctrl()),
             Self::FocusTerminal => {}
             Self::RefreshExplorer => {}

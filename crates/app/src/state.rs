@@ -4,7 +4,7 @@ use std::time::Instant;
 use tavryne_coderun::{CodeRunInstall, RunPlan};
 use tavryne_config::Settings;
 use tavryne_editor::FindOptions;
-use tavryne_filesystem::{GitStatus, SearchOptions, SearchResults};
+use tavryne_filesystem::{GitBlameLine, GitStatus, SearchOptions, SearchResults};
 use tavryne_formatter::FormatEdit;
 
 /// Stable identifier for an editor tab.
@@ -62,6 +62,10 @@ pub enum Overlay {
     Shortcuts,
     About,
     FormatPreview,
+    GitBranches,
+    GitHistory,
+    GitBlame,
+    GitDiff,
 }
 
 impl Overlay {
@@ -75,6 +79,10 @@ impl Overlay {
                 | Self::Shortcuts
                 | Self::About
                 | Self::FormatPreview
+                | Self::GitBranches
+                | Self::GitHistory
+                | Self::GitBlame
+                | Self::GitDiff
         )
     }
 
@@ -345,6 +353,31 @@ impl UpdateState {
     }
 }
 
+/// A side-by-side Git diff shown over the editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitDiffView {
+    pub path: PathBuf,
+    pub staged: bool,
+    pub original: String,
+    pub modified: String,
+    pub binary: bool,
+    /// Whether the diff is still being read from Git.
+    pub loading: bool,
+    /// Why the diff could not be produced.
+    pub error: Option<String>,
+}
+
+/// Blame for one file, shown over the editor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitBlameView {
+    pub path: PathBuf,
+    pub lines: Vec<GitBlameLine>,
+    /// Whether blame is still being read from Git.
+    pub loading: bool,
+    /// Why blame could not be produced.
+    pub error: Option<String>,
+}
+
 /// A snapshot of the status bar, assembled without borrowing the application.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {
@@ -372,6 +405,21 @@ pub struct Status {
     pub git: Option<GitStatus>,
     /// Current git branch for the workspace, when known.
     pub branch: Option<String>,
+    /// Upstream branch, for example `origin/main`.
+    pub git_upstream: Option<String>,
+    /// Commits ahead of the upstream.
+    pub git_ahead: usize,
+    /// Commits behind the upstream.
+    pub git_behind: usize,
+    /// Whether `HEAD` is detached.
+    pub git_detached: bool,
+    /// A merge/rebase/cherry-pick in progress.
+    pub git_operation: Option<String>,
+    /// The Git command currently running, if any.
+    pub git_task: Option<String>,
+    /// Number of staged and unstaged paths.
+    pub git_staged: usize,
+    pub git_changed: usize,
 }
 
 /// Outcome of asking the application to close a tab.

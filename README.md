@@ -271,8 +271,10 @@ tavryne --log-level debug
 - **Native formatters** for JSON, TOML, YAML, Markdown and CSS/SCSS, with
   optional adapters for `rustfmt`, `clang-format`, `black` and `prettier`.
   Format-on-save and a modal diff preview are built in.
-- **Git status indicators** in the explorer and status bar, read from `git`
-  in the background; missing git or a non-repository is harmless.
+- **Git integration** through the installed `git` CLI: status decorations in
+  the explorer, tabs, breadcrumbs and status bar; a Source Control view with
+  staging, commits, branches, merge-conflict resolution, diffs, history and
+  blame; missing git or a non-repository is harmless.
 - **Integrated terminal** built on `portable-pty` and `alacritty_terminal`,
   started lazily and fully independent of the editor core.
 - **First-class CodeRun integration:** automatic verified installation from

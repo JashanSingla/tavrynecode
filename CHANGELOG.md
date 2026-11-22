@@ -8,6 +8,11 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ### Added
 
+- Full Git Source Control integration through the installed `git` CLI:
+  automatic repository detection, staged/unstaged decorations in the Explorer,
+  tabs, Open Editors, breadcrumbs and status bar, and a Source Control view
+  with staging, discarding, committing, amending, branches, merging, conflict
+  resolution, fetch/pull/push/sync, side-by-side diffs, history and blame.
 - Settings now checks GitHub Releases for a newer Tavryne Code version, shows
   the available version, and installs the verified update with one click.
   Checks run silently on startup and on demand, and can be disabled.

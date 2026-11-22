@@ -18,7 +18,12 @@ mod watcher;
 
 pub use error::{FileSystemError, Result};
 pub use files::{WorkspaceFiles, read_text, write_atomic};
-pub use git::{GitError, GitStatus, GitStatuses, clone_repository, status as git_status};
+pub use git::{
+    ConflictResolution, GitAction, GitBlameLine, GitBranch, GitCommit, GitDiff, GitError,
+    GitFileStatus, GitOperation, GitStatus, GitStatuses, GitTask, blame as git_blame,
+    branches as git_branches, clone_repository, diff as git_diff, history as git_history,
+    status as git_status,
+};
 pub use path::{display_relative, ensure_within, is_within, normalize, resolve};
 pub use search::{
     DEFAULT_MAX_FILE_SIZE, DEFAULT_MAX_RESULTS, SearchMatch, SearchOptions, SearchResults,

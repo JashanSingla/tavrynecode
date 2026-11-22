@@ -9,7 +9,8 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use tavryne_coderun::CodeRunInstall;
 use tavryne_config::CodeRunSettings;
 use tavryne_filesystem::{
-    GitStatuses, SearchMatch, SearchOptions, SearchResults, replace_in_file, search_workspace,
+    GitAction, GitBlameLine, GitBranch, GitCommit, GitDiff, GitStatuses, SearchMatch,
+    SearchOptions, SearchResults, replace_in_file, search_workspace,
 };
 use tavryne_formatter::{FormatEngine, FormatOptions, FormatOutput};
 
@@ -94,6 +95,34 @@ pub enum BackgroundEvent {
     GitStatusReady {
         root: PathBuf,
         statuses: GitStatuses,
+        error: Option<String>,
+    },
+    GitOperationFinished {
+        action: GitAction,
+        success: bool,
+        message: String,
+    },
+    GitBranchesReady {
+        root: PathBuf,
+        branches: Vec<GitBranch>,
+        error: Option<String>,
+    },
+    GitHistoryReady {
+        root: PathBuf,
+        commits: Vec<GitCommit>,
+        error: Option<String>,
+    },
+    GitBlameReady {
+        root: PathBuf,
+        path: PathBuf,
+        lines: Vec<GitBlameLine>,
+        error: Option<String>,
+    },
+    GitDiffReady {
+        root: PathBuf,
+        path: PathBuf,
+        staged: bool,
+        diff: Option<GitDiff>,
         error: Option<String>,
     },
     RecentPathsChecked {
@@ -369,6 +398,103 @@ impl BackgroundTasks {
                 Err(error) => BackgroundEvent::GitStatusReady {
                     root,
                     statuses: GitStatuses::default(),
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Run a state-changing Git command on a worker thread.
+    pub fn git_action(&self, root: PathBuf, action: GitAction) {
+        self.spawn(move |sender| {
+            let (success, message) = match action.run(&root) {
+                Ok(message) => (true, message),
+                Err(error) => (false, error.to_string()),
+            };
+            let _ = sender.send(BackgroundEvent::GitOperationFinished {
+                action,
+                success,
+                message,
+            });
+        });
+    }
+
+    /// List local branches without blocking the UI.
+    pub fn git_branches(&self, root: PathBuf) {
+        self.spawn(move |sender| {
+            let event = match tavryne_filesystem::git_branches(&root) {
+                Ok(branches) => BackgroundEvent::GitBranchesReady {
+                    root,
+                    branches,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GitBranchesReady {
+                    root,
+                    branches: Vec::new(),
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Read recent commit history.
+    pub fn git_history(&self, root: PathBuf) {
+        self.spawn(move |sender| {
+            let event = match tavryne_filesystem::git_history(&root, 100) {
+                Ok(commits) => BackgroundEvent::GitHistoryReady {
+                    root,
+                    commits,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GitHistoryReady {
+                    root,
+                    commits: Vec::new(),
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Annotate one file with blame information.
+    pub fn git_blame(&self, root: PathBuf, path: PathBuf) {
+        self.spawn(move |sender| {
+            let event = match tavryne_filesystem::git_blame(&root, &path) {
+                Ok(lines) => BackgroundEvent::GitBlameReady {
+                    root,
+                    path,
+                    lines,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GitBlameReady {
+                    root,
+                    path,
+                    lines: Vec::new(),
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Read both sides of a file diff for the side-by-side editor.
+    pub fn git_diff(&self, root: PathBuf, path: PathBuf, staged: bool) {
+        self.spawn(move |sender| {
+            let event = match tavryne_filesystem::git_diff(&root, &path, staged) {
+                Ok(diff) => BackgroundEvent::GitDiffReady {
+                    root,
+                    path,
+                    staged,
+                    diff: Some(diff),
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GitDiffReady {
+                    root,
+                    path,
+                    staged,
+                    diff: None,
                     error: Some(error.to_string()),
                 },
             };

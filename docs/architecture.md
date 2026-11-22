@@ -36,7 +36,7 @@ eframe. `tavryne-buffer` depends on neither the UI nor the editor.
 | `tavryne-syntax` | Syntect grammars and semantic `TokenKind` spans |
 | `tavryne-indent` | Language profiles, auto-indent, `.editorconfig` |
 | `tavryne-formatter` | Native formatters, external adapters, minimal edits |
-| `tavryne-filesystem` | File tree, gitignore-aware search, replacement, watcher |
+| `tavryne-filesystem` | File tree, gitignore-aware search, replacement, Git CLI, watcher |
 | `tavryne-terminal` | PTY sessions, snapshots, key encoding, selection text |
 | `tavryne-theme` | Semantic colour tokens and the theme manager |
 | `tavryne-config` | Settings, keybindings, recent files, portable paths |

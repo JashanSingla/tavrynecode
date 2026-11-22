@@ -7,13 +7,15 @@
 
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use tavryne_app::{Application, TabId};
+use tavryne_filesystem::GitStatus;
 use tavryne_theme::Theme;
 
 use crate::design;
+use crate::git;
 use crate::util::{color32, color32_alpha, truncate_middle};
 
 /// A tab-strip action for the application shell to apply.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TabAction {
     Select(TabId),
     Close(TabId),
@@ -21,12 +23,19 @@ pub enum TabAction {
     OpenInOtherPane(TabId),
     NewFile,
     CloseSplit,
+    ViewDiff {
+        path: std::path::PathBuf,
+        staged: bool,
+    },
+    ViewBlame(std::path::PathBuf),
+    ViewHistory,
 }
 
 struct TabGeometry {
     id: TabId,
     title: String,
     dirty: bool,
+    git: Option<GitStatus>,
     selected: bool,
     width: f32,
     left: f32,
@@ -65,22 +74,31 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
     // Walkthroughs are virtual tabs, so they are listed before the documents.
     let mut entries = Vec::new();
     if let Some(id) = app.welcome_tab_id() {
-        entries.push((id, "Welcome".to_string(), false));
+        entries.push((id, "Welcome".to_string(), false, None));
     }
     if let Some(id) = app.walkthrough_tab_id() {
-        entries.push((id, "Walkthroughs".to_string(), false));
+        entries.push((id, "Walkthroughs".to_string(), false, None));
     }
-    entries.extend(
-        tabs.iter()
-            .map(|tab| (tab.id(), tab.title(), tab.is_dirty())),
-    );
+    entries.extend(tabs.iter().map(|tab| {
+        (
+            tab.id(),
+            tab.title(),
+            tab.is_dirty(),
+            tab.path().and_then(|path| app.git_status_for(path)),
+        )
+    }));
 
     let mut geometries = Vec::new();
     let mut x = 0.0;
-    for (id, title, dirty) in entries {
+    for (id, title, dirty, git) in entries {
         let selected = Some(id) == active;
         let title = truncate_middle(&title, 28);
         let text_w = design::text_width(&painter, &font, &title);
+        let status_width = if git.is_some() {
+            design::TAB_DIRTY_DOT + 5.0
+        } else {
+            0.0
+        };
         let width = design::TAB_PADDING * 2.0
             + if dirty {
                 design::TAB_DIRTY_DOT + 6.0
@@ -88,11 +106,13 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
                 0.0
             }
             + text_w
+            + status_width
             + if selected { 6.0 + 5.0 } else { 0.0 };
         geometries.push(TabGeometry {
             id,
             title,
             dirty,
+            git,
             selected,
             width,
             left: x,
@@ -184,6 +204,21 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             if tab.selected { text } else { muted },
         );
 
+        if let Some(status) = tab.git {
+            let status_x = if tab.selected {
+                tab_rect.right() - design::TAB_PADDING - 15.0
+            } else {
+                tab_rect.right() - design::TAB_PADDING
+            };
+            painter.text(
+                Pos2::new(status_x, tab_rect.center().y),
+                Align2::RIGHT_CENTER,
+                status.letter().to_string(),
+                design::mono(9.0),
+                git::status_color(theme, status),
+            );
+        }
+
         let mut close_clicked = false;
         if tab.selected {
             let close_rect = Rect::from_center_size(
@@ -234,6 +269,25 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
                 ui.close();
             }
             if let Some(path) = app.tab(id).and_then(|tab| tab.path()) {
+                let path = path.to_path_buf();
+                if let Some(status) = app.git_statuses().file_status_for(&path) {
+                    let staged = !status.is_unstaged() && status.is_staged();
+                    if ui.button("View Diff").clicked() {
+                        action = Some(TabAction::ViewDiff {
+                            path: path.clone(),
+                            staged,
+                        });
+                        ui.close();
+                    }
+                    if ui.button("View Blame").clicked() {
+                        action = Some(TabAction::ViewBlame(path.clone()));
+                        ui.close();
+                    }
+                }
+                if app.git_is_repository() && ui.button("View History").clicked() {
+                    action = Some(TabAction::ViewHistory);
+                    ui.close();
+                }
                 if ui.button("Copy Path").clicked() {
                     ui.ctx().copy_text(path.display().to_string());
                     ui.close();

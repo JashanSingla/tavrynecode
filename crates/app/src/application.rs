@@ -11,7 +11,9 @@ use tavryne_commands::{
 use tavryne_config::{Config, Settings};
 use tavryne_editor::{Editor, FindOptions, Motion};
 use tavryne_filesystem::SearchMatch;
-use tavryne_filesystem::{GitStatus, GitStatuses};
+use tavryne_filesystem::{
+    ConflictResolution, GitAction, GitBranch, GitCommit, GitStatus, GitStatuses, GitTask,
+};
 use tavryne_formatter::{FormatEdit, FormatEngine};
 use tavryne_terminal::{
     KeyModifiers, ScrollDirection, TerminalKey, TerminalManager, TerminalModes, TerminalSize,
@@ -23,9 +25,9 @@ use crate::clone::{CloneState, CloneStatus, repository_name, target_directory};
 use crate::error::{AppError, Result};
 use crate::events::{AppRequest, BackgroundEvent, BackgroundTasks};
 use crate::state::{
-    CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, Notification,
-    NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState, SidebarView, Status, TabId,
-    UpdateState, UpdateStatus,
+    CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, GitBlameView,
+    GitDiffView, Notification, NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState,
+    SidebarView, Status, TabId, UpdateState, UpdateStatus,
 };
 use crate::storage::{Recent, Session, Storage};
 use crate::tab::{ClosedTab, Tab};
@@ -215,6 +217,24 @@ pub struct Application {
     git: GitStatuses,
     git_refresh_pending: bool,
     last_git_refresh: Instant,
+    /// Whether a status refresh is already queued on a worker.
+    git_status_in_flight: bool,
+    /// Why the last status refresh failed, if it did.
+    git_status_error: Option<String>,
+    /// The Git command currently running.
+    git_task: Option<GitTask>,
+    /// Why the last Git operation failed.
+    git_error: Option<String>,
+    git_commit_message: String,
+    git_amend: bool,
+    git_branches: Vec<GitBranch>,
+    git_branches_loading: bool,
+    git_branches_error: Option<String>,
+    git_history: Vec<GitCommit>,
+    git_history_loading: bool,
+    git_history_error: Option<String>,
+    git_blame: Option<GitBlameView>,
+    git_diff: Option<GitDiffView>,
     pending_chords: Vec<KeyChord>,
     next_tab_id: u64,
     next_untitled: u32,
@@ -388,6 +408,20 @@ impl Application {
             git: GitStatuses::default(),
             git_refresh_pending: false,
             last_git_refresh: Instant::now(),
+            git_status_in_flight: false,
+            git_status_error: None,
+            git_task: None,
+            git_error: None,
+            git_commit_message: String::new(),
+            git_amend: false,
+            git_branches: Vec::new(),
+            git_branches_loading: false,
+            git_branches_error: None,
+            git_history: Vec::new(),
+            git_history_loading: false,
+            git_history_error: None,
+            git_blame: None,
+            git_diff: None,
             pending_chords: Vec::new(),
             next_tab_id: 1,
             next_untitled: 1,
@@ -582,6 +616,7 @@ impl Application {
         }
         let canonical = workspace.root().to_path_buf();
         self.workspace = Some(workspace);
+        self.reset_git_state();
         let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
         self.terminals.set_options(
             self.config
@@ -601,8 +636,7 @@ impl Application {
     pub fn close_workspace(&mut self) {
         self.workspace = None;
         self.search.clear();
-        self.git = GitStatuses::default();
-        self.git_refresh_pending = false;
+        self.reset_git_state();
         self.terminals
             .set_options(self.config.settings.terminal.terminal_options(None));
     }
@@ -617,6 +651,88 @@ impl Application {
     /// Status of one path, if the repository reports it as changed.
     pub fn git_status_for(&self, path: &Path) -> Option<GitStatus> {
         self.git.status_for(path)
+    }
+
+    /// Whether the workspace folder is inside a Git repository.
+    pub fn git_is_repository(&self) -> bool {
+        self.git.is_repository()
+    }
+
+    /// The repository root reported by Git.
+    pub fn git_root(&self) -> Option<&Path> {
+        self.git.root.as_deref()
+    }
+
+    /// Why the last status refresh failed.
+    pub fn git_status_error(&self) -> Option<&str> {
+        self.git_status_error.as_deref()
+    }
+
+    /// The Git command currently running, if any.
+    pub fn git_task(&self) -> Option<GitTask> {
+        self.git_task
+    }
+
+    /// Whether a Git command is currently running.
+    pub fn git_busy(&self) -> bool {
+        self.git_task.is_some()
+    }
+
+    /// Why the last Git operation failed.
+    pub fn git_error(&self) -> Option<&str> {
+        self.git_error.as_deref()
+    }
+
+    pub fn clear_git_error(&mut self) {
+        self.git_error = None;
+    }
+
+    pub fn git_commit_message(&self) -> &str {
+        &self.git_commit_message
+    }
+
+    pub fn set_git_commit_message(&mut self, message: String) {
+        self.git_commit_message = message;
+    }
+
+    pub fn git_amend(&self) -> bool {
+        self.git_amend
+    }
+
+    pub fn set_git_amend(&mut self, amend: bool) {
+        self.git_amend = amend;
+    }
+
+    pub fn git_branches(&self) -> &[GitBranch] {
+        &self.git_branches
+    }
+
+    pub fn git_branches_loading(&self) -> bool {
+        self.git_branches_loading
+    }
+
+    pub fn git_branches_error(&self) -> Option<&str> {
+        self.git_branches_error.as_deref()
+    }
+
+    pub fn git_history(&self) -> &[GitCommit] {
+        &self.git_history
+    }
+
+    pub fn git_history_loading(&self) -> bool {
+        self.git_history_loading
+    }
+
+    pub fn git_history_error(&self) -> Option<&str> {
+        self.git_history_error.as_deref()
+    }
+
+    pub fn git_blame(&self) -> Option<&GitBlameView> {
+        self.git_blame.as_ref()
+    }
+
+    pub fn git_diff(&self) -> Option<&GitDiffView> {
+        self.git_diff.as_ref()
     }
 
     /// Queue a debounced git refresh after the UI changed files on disk.
@@ -639,9 +755,235 @@ impl Application {
             self.git_refresh_pending = false;
             return;
         };
+        if self.git_status_in_flight {
+            self.git_refresh_pending = true;
+            return;
+        }
+        self.git_status_in_flight = true;
         self.tasks.git_status(root);
         self.git_refresh_pending = false;
         self.last_git_refresh = Instant::now();
+    }
+
+    fn workspace_root(&self) -> Option<PathBuf> {
+        self.workspace
+            .as_ref()
+            .map(|workspace| workspace.root().to_path_buf())
+    }
+
+    /// Run one Git action on a worker, guarding against overlapping commands.
+    fn run_git(&mut self, action: GitAction) {
+        let Some(root) = self.git.root.clone() else {
+            self.notify_error("This folder is not a Git repository");
+            return;
+        };
+        if self.git_task.is_some() {
+            self.notify_info("A Git operation is already running");
+            return;
+        }
+        self.git_task = Some(action.task());
+        self.git_error = None;
+        self.tasks.git_action(root, action);
+    }
+
+    pub fn git_stage(&mut self, paths: Vec<PathBuf>) {
+        if !paths.is_empty() {
+            self.run_git(GitAction::Stage(paths));
+        }
+    }
+
+    pub fn git_unstage(&mut self, paths: Vec<PathBuf>) {
+        if !paths.is_empty() {
+            self.run_git(GitAction::Unstage(paths));
+        }
+    }
+
+    pub fn git_stage_all(&mut self) {
+        self.run_git(GitAction::StageAll);
+    }
+
+    pub fn git_unstage_all(&mut self) {
+        self.run_git(GitAction::UnstageAll);
+    }
+
+    /// Discard working-tree changes. The UI must confirm this first.
+    pub fn git_discard(&mut self, paths: Vec<PathBuf>) {
+        if !paths.is_empty() {
+            self.run_git(GitAction::Discard(paths));
+        }
+    }
+
+    pub fn git_commit(&mut self) {
+        let message = self.git_commit_message.trim().to_string();
+        if message.is_empty() && !self.git_amend {
+            self.notify_error("Enter a commit message before committing");
+            return;
+        }
+        self.run_git(GitAction::Commit {
+            message,
+            amend: self.git_amend,
+        });
+    }
+
+    pub fn git_init(&mut self) {
+        let Some(root) = self.workspace_root() else {
+            self.notify_error("Open a folder before initializing a repository");
+            return;
+        };
+        if self.git_task.is_some() {
+            self.notify_info("A Git operation is already running");
+            return;
+        }
+        self.git_task = Some(GitTask::Init);
+        self.git_error = None;
+        self.tasks.git_action(root, GitAction::Init);
+    }
+
+    pub fn git_fetch(&mut self) {
+        self.run_git(GitAction::Fetch);
+    }
+
+    pub fn git_pull(&mut self) {
+        self.run_git(GitAction::Pull);
+    }
+
+    pub fn git_push(&mut self) {
+        self.run_git(GitAction::Push);
+    }
+
+    pub fn git_sync(&mut self) {
+        self.run_git(GitAction::Sync);
+    }
+
+    pub fn git_checkout_branch(&mut self, name: impl Into<String>) {
+        let name = name.into().trim().to_string();
+        if name.is_empty() {
+            self.notify_error("Enter a branch name");
+            return;
+        }
+        self.run_git(GitAction::Checkout(name));
+    }
+
+    pub fn git_create_branch(&mut self, name: impl Into<String>, checkout: bool) {
+        let name = name.into().trim().to_string();
+        if name.is_empty() {
+            self.notify_error("Enter a branch name");
+            return;
+        }
+        self.run_git(GitAction::CreateBranch { name, checkout });
+    }
+
+    pub fn git_delete_branch(&mut self, name: impl Into<String>) {
+        let name = name.into().trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        self.run_git(GitAction::DeleteBranch(name));
+    }
+
+    pub fn git_merge_branch(&mut self, name: impl Into<String>) {
+        let name = name.into().trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        self.run_git(GitAction::Merge(name));
+    }
+
+    /// Settle conflict markers in the given paths and stage the result.
+    pub fn git_resolve_conflicts(&mut self, paths: Vec<PathBuf>, resolution: ConflictResolution) {
+        if !paths.is_empty() {
+            self.run_git(GitAction::Resolve { paths, resolution });
+        }
+    }
+
+    /// Open the branch picker and load the local branch list.
+    pub fn open_git_branches(&mut self) {
+        self.overlay = Overlay::GitBranches;
+        self.refresh_git_branches();
+    }
+
+    pub fn refresh_git_branches(&mut self) {
+        let Some(root) = self.git.root.clone() else {
+            self.git_branches.clear();
+            self.git_branches_loading = false;
+            self.git_branches_error = Some("This folder is not a Git repository".to_string());
+            return;
+        };
+        self.git_branches_loading = true;
+        self.git_branches_error = None;
+        self.tasks.git_branches(root);
+    }
+
+    /// Open the repository history and load recent commits.
+    pub fn open_git_history(&mut self) {
+        self.overlay = Overlay::GitHistory;
+        self.refresh_git_history();
+    }
+
+    pub fn refresh_git_history(&mut self) {
+        let Some(root) = self.git.root.clone() else {
+            self.git_history.clear();
+            self.git_history_loading = false;
+            self.git_history_error = Some("This folder is not a Git repository".to_string());
+            return;
+        };
+        self.git_history_loading = true;
+        self.git_history_error = None;
+        self.tasks.git_history(root);
+    }
+
+    /// Show blame for one file in a modal.
+    pub fn git_view_blame(&mut self, path: PathBuf) {
+        let Some(root) = self.git.root.clone() else {
+            self.notify_error("This folder is not a Git repository");
+            return;
+        };
+        self.git_blame = Some(GitBlameView {
+            path: path.clone(),
+            lines: Vec::new(),
+            loading: true,
+            error: None,
+        });
+        self.overlay = Overlay::GitBlame;
+        self.tasks.git_blame(root, path);
+    }
+
+    /// Show a side-by-side diff for one file in a modal.
+    pub fn git_view_diff(&mut self, path: PathBuf, staged: bool) {
+        let Some(root) = self.git.root.clone() else {
+            self.notify_error("This folder is not a Git repository");
+            return;
+        };
+        self.git_diff = Some(GitDiffView {
+            path: path.clone(),
+            staged,
+            original: String::new(),
+            modified: String::new(),
+            binary: false,
+            loading: true,
+            error: None,
+        });
+        self.overlay = Overlay::GitDiff;
+        self.tasks.git_diff(root, path, staged);
+    }
+
+    /// Clear every projection of Git state, for example on workspace close.
+    fn reset_git_state(&mut self) {
+        self.git = GitStatuses::default();
+        self.git_refresh_pending = false;
+        self.git_status_in_flight = false;
+        self.git_status_error = None;
+        self.git_error = None;
+        self.git_commit_message.clear();
+        self.git_amend = false;
+        self.git_branches.clear();
+        self.git_branches_loading = false;
+        self.git_branches_error = None;
+        self.git_history.clear();
+        self.git_history_loading = false;
+        self.git_history_error = None;
+        self.git_blame = None;
+        self.git_diff = None;
     }
 
     fn record_workspace(&mut self, path: &Path) {
@@ -2335,8 +2677,26 @@ impl Application {
             self.schedule_recent_check();
         }
         self.maybe_autosave();
-        if self.git_refresh_pending && self.last_git_refresh.elapsed() >= Duration::from_millis(400)
+        // `git init` inside the workspace is invisible to the filesystem
+        // watcher because `.git` is deliberately ignored. Notice the new
+        // metadata directory on the next frame instead of waiting for the
+        // slower polling interval.
+        let debounce_elapsed = self.last_git_refresh.elapsed() >= Duration::from_millis(400);
+        let repository_created = self.workspace.is_some()
+            && self.git.root.is_none()
+            && !self.git_status_in_flight
+            && self
+                .workspace_root()
+                .is_some_and(|root| root.join(".git").exists());
+        if debounce_elapsed && (repository_created || self.git_refresh_pending) {
+            self.refresh_git_status();
+        } else if self.workspace.is_some()
+            && !self.git_status_in_flight
+            && self.last_git_refresh.elapsed()
+                >= Duration::from_secs(if self.git.root.is_some() { 3 } else { 1 })
         {
+            // Polling catches changes made in an external terminal or another
+            // editor, where no filesystem watcher event may reach this process.
             self.refresh_git_status();
         }
         self.last_tick = Instant::now();
@@ -2616,17 +2976,137 @@ impl Application {
                     statuses,
                     error,
                 } => {
-                    let current = self
-                        .workspace
-                        .as_ref()
-                        .map(|workspace| workspace.root().to_path_buf());
+                    self.git_status_in_flight = false;
+                    let current = self.workspace_root();
                     if current.as_deref() != Some(root.as_path()) {
                         continue;
                     }
-                    if let Some(error) = error {
+                    if let Some(error) = &error {
                         log::debug!("git status unavailable: {error}");
                     }
+                    self.git_status_error = error;
                     self.git = statuses;
+                }
+                BackgroundEvent::GitOperationFinished {
+                    action,
+                    success,
+                    message,
+                } => {
+                    self.git_task = None;
+                    if success {
+                        self.git_error = None;
+                        if matches!(&action, GitAction::Commit { .. }) {
+                            self.git_commit_message.clear();
+                            self.git_amend = false;
+                        }
+                        self.notify_success(message);
+                        if matches!(
+                            &action,
+                            GitAction::Checkout(_)
+                                | GitAction::CreateBranch { .. }
+                                | GitAction::DeleteBranch(_)
+                                | GitAction::Merge(_)
+                        ) && self.overlay == Overlay::GitBranches
+                        {
+                            self.overlay = Overlay::None;
+                        }
+                        // Checkout, merge, pull and discard rewrite files on
+                        // disk. Refresh clean editors so they show the new
+                        // content instead of waiting for a watcher event.
+                        let open_paths: Vec<PathBuf> = self
+                            .tabs
+                            .iter()
+                            .filter_map(|tab| tab.path().map(Path::to_path_buf))
+                            .collect();
+                        self.reload_clean_tabs(&open_paths);
+                    } else {
+                        self.git_error = Some(message.clone());
+                        self.notify_error(message);
+                    }
+                    self.refresh_git_status();
+                    if self.overlay == Overlay::GitBranches {
+                        self.refresh_git_branches();
+                    } else if self.overlay == Overlay::GitHistory {
+                        self.refresh_git_history();
+                    } else if self.overlay == Overlay::GitDiff {
+                        let request = self
+                            .git_diff
+                            .as_ref()
+                            .map(|view| (view.path.clone(), view.staged));
+                        if let Some((path, staged)) = request {
+                            self.git_view_diff(path, staged);
+                        }
+                    }
+                }
+                BackgroundEvent::GitBranchesReady {
+                    root,
+                    branches,
+                    error,
+                } => {
+                    if self.git.root.as_deref() != Some(root.as_path()) {
+                        continue;
+                    }
+                    self.git_branches_loading = false;
+                    self.git_branches_error = error;
+                    self.git_branches = branches;
+                }
+                BackgroundEvent::GitHistoryReady {
+                    root,
+                    commits,
+                    error,
+                } => {
+                    if self.git.root.as_deref() != Some(root.as_path()) {
+                        continue;
+                    }
+                    self.git_history_loading = false;
+                    self.git_history_error = error;
+                    self.git_history = commits;
+                }
+                BackgroundEvent::GitBlameReady {
+                    root,
+                    path,
+                    lines,
+                    error,
+                } => {
+                    if self.git.root.as_deref() != Some(root.as_path()) {
+                        continue;
+                    }
+                    let Some(view) = self.git_blame.as_mut() else {
+                        continue;
+                    };
+                    if view.path != path {
+                        continue;
+                    }
+                    view.lines = lines;
+                    view.loading = false;
+                    view.error = error;
+                }
+                BackgroundEvent::GitDiffReady {
+                    root,
+                    path,
+                    staged,
+                    diff,
+                    error,
+                } => {
+                    if self.git.root.as_deref() != Some(root.as_path()) {
+                        continue;
+                    }
+                    let Some(view) = self.git_diff.as_mut() else {
+                        continue;
+                    };
+                    if view.path != path || view.staged != staged {
+                        continue;
+                    }
+                    match diff {
+                        Some(diff) => {
+                            view.original = diff.original;
+                            view.modified = diff.modified;
+                            view.binary = diff.binary;
+                            view.error = None;
+                        }
+                        None => view.error = error,
+                    }
+                    view.loading = false;
                 }
                 BackgroundEvent::RecentPathsChecked {
                     generation,
@@ -3116,6 +3596,10 @@ impl Application {
                 self.sidebar_visible = true;
                 self.focus = Focus::Explorer;
             }
+            Command::FocusSourceControl => {
+                self.set_sidebar(SidebarView::Git);
+                self.focus = Focus::Explorer;
+            }
             Command::FocusEditor => self.focus = Focus::Editor,
             Command::FocusTerminal => {
                 self.terminal_visible = true;
@@ -3263,6 +3747,17 @@ impl Application {
                 .and_then(Tab::path)
                 .and_then(|path| self.git.status_for(path)),
             branch: self.git.branch.clone(),
+            git_upstream: self.git.upstream.clone(),
+            git_ahead: self.git.ahead,
+            git_behind: self.git.behind,
+            git_detached: self.git.detached,
+            git_operation: self
+                .git
+                .operation
+                .map(|operation| operation.label().to_string()),
+            git_task: self.git_task.map(|task| task.label().to_string()),
+            git_staged: self.git.staged_count(),
+            git_changed: self.git.unstaged_count(),
             workspace: self.workspace.as_ref().map(|w| w.root().to_path_buf()),
             theme: self.themes.active_name().to_string(),
             terminal_sessions: self.terminals.len(),
@@ -3790,6 +4285,83 @@ mod tests {
                 && app.git_status_for(&untracked) == Some(GitStatus::Untracked)
         });
         assert_eq!(app.status().git, Some(GitStatus::Modified));
+    }
+
+    #[test]
+    fn git_stages_and_commits_a_change() {
+        if !git_available() {
+            return;
+        }
+        let project = project();
+        git(project.path(), &["init", "--quiet"]);
+        git(
+            project.path(),
+            &["config", "user.email", "test@example.com"],
+        );
+        git(project.path(), &["config", "user.name", "Tavryne Test"]);
+        git(project.path(), &["add", "."]);
+        git(project.path(), &["commit", "--quiet", "-m", "initial"]);
+
+        let tracked = project.path().join("README.md");
+        fs::write(&tracked, "changed\n").unwrap();
+
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        wait_for(&mut app, |app| {
+            app.git_status_for(&tracked) == Some(GitStatus::Modified)
+        });
+
+        app.git_stage(vec![tracked.clone()]);
+        wait_for(&mut app, |app| {
+            !app.git_busy() && app.git_statuses().staged_count() == 1
+        });
+        assert_eq!(
+            app.git_statuses()
+                .file_status_for(&tracked)
+                .and_then(|status| status.index),
+            Some(GitStatus::Modified)
+        );
+
+        app.set_git_commit_message("update readme".to_string());
+        app.git_commit();
+        wait_for(&mut app, |app| {
+            !app.git_busy() && app.git_statuses().is_empty()
+        });
+        assert!(app.git_commit_message().is_empty());
+        assert!(app.git_error().is_none());
+
+        let output = std::process::Command::new("git")
+            .current_dir(project.path())
+            .args(["log", "-1", "--pretty=%s"])
+            .output()
+            .unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "update readme"
+        );
+    }
+
+    #[test]
+    fn detects_a_repository_created_outside_the_editor() {
+        if !git_available() {
+            return;
+        }
+        let project = project();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        wait_for(&mut app, |app| {
+            app.git_status_error().is_some() || app.git_is_repository()
+        });
+        assert!(!app.git_is_repository());
+
+        git(project.path(), &["init", "--quiet"]);
+        wait_for(&mut app, Application::git_is_repository);
+        assert_eq!(
+            app.git_root().map(Path::to_path_buf),
+            Some(fs::canonicalize(project.path()).unwrap())
+        );
     }
 
     #[test]

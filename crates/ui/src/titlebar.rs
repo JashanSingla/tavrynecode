@@ -106,6 +106,7 @@ const GO_MENU: &[Option<Command>] = &[
     Some(Command::PreviousTab),
     None,
     Some(Command::FocusExplorer),
+    Some(Command::FocusSourceControl),
     Some(Command::FocusEditor),
     Some(Command::FocusTerminal),
 ];

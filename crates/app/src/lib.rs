@@ -27,9 +27,9 @@ pub use coderun_install::{InstallMode, InstallOutcome, installer_path, installer
 pub use error::{AppError, Result};
 pub use events::{AppRequest, BackgroundEvent, BackgroundTasks};
 pub use state::{
-    CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, Notification,
-    NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState, SearchStatus, SidebarView,
-    Status, TabId, UpdateState, UpdateStatus,
+    CloseResult, CodeRunAvailability, CodeRunState, Focus, FormatPreview, GitBlameView,
+    GitDiffView, Notification, NotificationLevel, Overlay, Pane, QuickOpenEntry, SearchState,
+    SearchStatus, SidebarView, Status, TabId, UpdateState, UpdateStatus,
 };
 pub use storage::{Recent, Session, Storage, StorageError};
 pub use tab::{ClosedTab, Tab};
