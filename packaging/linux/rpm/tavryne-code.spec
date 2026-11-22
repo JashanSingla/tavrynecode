@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.1.2
+Version:        1.1.3
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,11 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.3-1
+- Stop watching ignored build trees, which froze the window at launch.
+- Bound recursive watches and follow the explorer's visibility rules.
+- Watch directories created after startup and refresh the icon set.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.2-1
 - Match the Obsidian hero editor layout and make Obsidian the default theme.
 - Restore sessions and command-line paths incrementally after the first frame.

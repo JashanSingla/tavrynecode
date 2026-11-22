@@ -6,6 +6,22 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-11-22
+
+### Fixed
+
+- Launch no longer stalls with "not responding" in large workspaces. The file
+  watcher now follows the explorer's ignore rules and watches only visible
+  directories, instead of registering a recursive watch for every directory in
+  `target/`, `node_modules/` and other ignored trees.
+- Recursive watching is capped at 2,048 directories so an unusually large
+  workspace cannot block the first frame. Expanding a directory registers it on
+  demand, and directories created after startup are watched automatically.
+
+### Changed
+
+- The Linux, Windows and macOS icon sets now use the orange Tavryne mark.
+
 ## [1.1.2] - 2026-11-22
 
 ### Changed
@@ -226,6 +242,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.1.3]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.3
 [1.1.2]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.2
 [1.1.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.1
 [1.1.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.0

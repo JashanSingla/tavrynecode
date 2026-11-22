@@ -14,12 +14,12 @@ FILETYPE 0x1
     {
       VALUE "CompanyName", "Tavryne contributors"
       VALUE "FileDescription", "Tavryne Code"
-      VALUE "FileVersion", "1.1.2"
+      VALUE "FileVersion", "1.1.3"
       VALUE "InternalName", "tavryne"
       VALUE "LegalCopyright", "Copyright (c) 2026 Tavryne contributors"
       VALUE "OriginalFilename", "tavryne.exe"
       VALUE "ProductName", "Tavryne Code"
-      VALUE "ProductVersion", "1.1.2"
+      VALUE "ProductVersion", "1.1.3"
     }
   }
   BLOCK "VarFileInfo"
