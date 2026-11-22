@@ -65,15 +65,10 @@ never package `target/`.
 
 ### Icons
 
-Icons are generated from the SVG source and its 512px raster master in
-`assets/icons` with Pillow:
-
-```bash
-python3 scripts/generate-icons.py
-```
-
-This writes the Windows ICO, macOS ICNS and Linux hicolor PNGs. Commit the
-generated files so packaging does not depend on Python or Pillow in CI.
+The Windows ICO, macOS ICNS and Linux hicolor PNGs are committed design assets
+derived from the SVG source and 512px raster master in `assets/icons`. They are
+not regenerated during packaging, and no Python or Pillow installation is
+required.
 
 ### Windows installer
 
@@ -142,8 +137,7 @@ Do not announce a package-manager command until the channel is live.
       `packaging/windows/tavryne.rc`, the Debian changelog and the AppStream
       metadata.
 - [ ] `CHANGELOG.md` has a section for the release.
-- [ ] `python3 scripts/generate-icons.py` has been run and the generated icons
-      are committed.
+- [ ] The committed platform icons under `packaging/` match the current mark.
 - [ ] `./scripts/package-linux.sh` produces a valid `.deb`, AppImage and
       tarball, each containing `tavrynecode`.
 - [ ] Windows and macOS artifacts are built on their native CI runners, and

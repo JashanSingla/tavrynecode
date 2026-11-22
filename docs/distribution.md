@@ -74,12 +74,12 @@ Build scripts live in `scripts/`:
 | `package-windows.ps1` | `.exe` installer and `.zip` |
 | `package-macos.sh` | Universal `.dmg` and `.zip` |
 | `render-release-notes.sh` | GitHub release body |
-| `generate-icons.py` | PNG, ICO and ICNS icons from the SVG mark |
 | `generate-winget-manifests.sh` | WinGet manifests for a release |
 | `generate-homebrew-cask.sh` | Homebrew cask for a release |
 | `build-apt-repo.sh` | Signed APT repository tree |
 
-All packaging scripts write to `dist/` and never package `target/`.
+All packaging scripts write to `dist/` and never package `target/`. Platform
+icons are committed under `packaging/` and are not regenerated during a build.
 
 ## Release workflow
 

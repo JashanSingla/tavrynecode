@@ -40,11 +40,8 @@ command available everywhere. Pass `--portable` to keep settings in
 `tavryne.rc` is compiled automatically on Windows by `crates/tavryne/build.rs`
 through `embed-resource`. The build script passes the `packaging/windows`
 directory as an include path so the icon and version resource are embedded in
-`tavryne.exe`. Regenerate `icon.ico` with:
-
-```bash
-python3 scripts/generate-icons.py
-```
+`tavryne.exe`. `icon.ico` is a committed design asset; update it together with
+the other platform icons when the application mark changes.
 
 ## Code signing
 
