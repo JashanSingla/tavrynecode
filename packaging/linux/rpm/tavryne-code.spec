@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.2.1
+Version:        1.3.0
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,10 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.3.0-1
+- Add full Git Source Control integration through the installed git CLI.
+- Check GitHub Releases from Settings and install verified updates.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.2.1-1
 - Add a VS Code-style command bar with application menus, navigation arrows,
   a workspace search field, layout controls and window buttons.

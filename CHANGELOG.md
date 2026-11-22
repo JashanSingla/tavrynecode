@@ -6,6 +6,8 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-11-22
+
 ### Added
 
 - Full Git Source Control integration through the installed `git` CLI:
@@ -346,6 +348,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.3.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.3.0
 [1.2.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.1
 [1.2.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.0
 [1.1.5]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.5
