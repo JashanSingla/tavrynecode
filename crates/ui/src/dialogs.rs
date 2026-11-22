@@ -292,6 +292,10 @@ pub enum PromptKind {
     RunWithArgs {
         source: PathBuf,
     },
+    CloneRepository {
+        /// Prefills the URL field when retrying a failed clone.
+        url: String,
+    },
     ConfirmClose {
         tab: TabId,
         title: String,
@@ -315,6 +319,7 @@ impl PromptState {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default(),
+            PromptKind::CloneRepository { url } => url.clone(),
             _ => String::new(),
         };
         self.error = None;
@@ -359,6 +364,9 @@ pub enum PromptAction {
         source: PathBuf,
         arguments: Vec<String>,
     },
+    CloneRepository {
+        url: String,
+    },
     SaveClose(TabId),
     DiscardClose(TabId),
     SaveAllAndExit,
@@ -376,6 +384,7 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
             | PromptKind::NewFolder { .. }
             | PromptKind::Rename { .. }
             | PromptKind::RunWithArgs { .. }
+            | PromptKind::CloneRepository { .. }
     );
     let destructive = matches!(
         kind,
@@ -441,6 +450,9 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
             let hint = match &kind {
                 PromptKind::RunWithArgs { .. } => "Arguments, space separated",
                 PromptKind::Rename { .. } => "New name",
+                PromptKind::CloneRepository { .. } => {
+                    "https://github.com/user/repo.git or git@host:user/repo.git"
+                }
                 _ => "Name",
             };
             let response = ui.add(
@@ -476,6 +488,7 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
                     PromptKind::Delete { .. } => "Delete",
                     PromptKind::ReplaceAll { .. } => "Replace All",
                     PromptKind::RunWithArgs { .. } => "Run",
+                    PromptKind::CloneRepository { .. } => "Clone\u{2026}",
                     PromptKind::ConfirmClose { .. } => "Save",
                     PromptKind::ConfirmExit => "Save All and Exit",
                 };
@@ -555,6 +568,15 @@ fn build_prompt_action(kind: &PromptKind, text: &str) -> Result<PromptAction, St
             source: source.clone(),
             arguments: split_arguments(text),
         }),
+        PromptKind::CloneRepository { .. } => {
+            if name.is_empty() {
+                return Err("Enter a repository URL".to_string());
+            }
+            if name.starts_with('-') {
+                return Err("A repository URL cannot start with '-'".to_string());
+            }
+            Ok(PromptAction::CloneRepository { url: name })
+        }
         PromptKind::ConfirmClose { tab, .. } => Ok(PromptAction::SaveClose(*tab)),
         PromptKind::ConfirmExit => Ok(PromptAction::SaveAllAndExit),
     }
@@ -581,6 +603,7 @@ fn prompt_title(kind: &PromptKind) -> &'static str {
         PromptKind::Delete { .. } => "Delete",
         PromptKind::ReplaceAll { .. } => "Replace All",
         PromptKind::RunWithArgs { .. } => "Run with Arguments",
+        PromptKind::CloneRepository { .. } => "Clone Git Repository",
         PromptKind::ConfirmClose { .. } | PromptKind::ConfirmExit => "Unsaved Changes",
     }
 }
@@ -607,6 +630,9 @@ fn prompt_description(kind: &PromptKind) -> String {
         }
         PromptKind::RunWithArgs { source } => {
             format!("Arguments passed to CodeRun for {}", source.display())
+        }
+        PromptKind::CloneRepository { .. } => {
+            "Enter the repository URL. You will choose a destination folder next.".to_string()
         }
         PromptKind::ConfirmClose { title, .. } => {
             format!("Save changes to {title} before closing?")
@@ -1465,6 +1491,25 @@ mod tests {
             action,
             PromptAction::ReplaceAll {
                 replacement: "new".to_string()
+            }
+        );
+    }
+
+    #[test]
+    fn clone_prompt_prefills_and_validates_the_url() {
+        let kind = PromptKind::CloneRepository {
+            url: "https://example.com/repo.git".to_string(),
+        };
+        let mut state = PromptState::default();
+        state.open(kind.clone());
+        assert_eq!(state.text, "https://example.com/repo.git");
+
+        assert!(build_prompt_action(&kind, "   ").is_err());
+        assert!(build_prompt_action(&kind, "-upload-pack=evil").is_err());
+        assert_eq!(
+            build_prompt_action(&kind, "  git@example.com:user/repo.git  ").unwrap(),
+            PromptAction::CloneRepository {
+                url: "git@example.com:user/repo.git".to_string()
             }
         );
     }

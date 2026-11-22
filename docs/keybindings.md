@@ -70,6 +70,16 @@
 | Next terminal | `Ctrl+PageDown` |
 | Previous terminal | `Ctrl+PageUp` |
 
+## Help and guides
+
+| Command | Shortcut |
+| --- | --- |
+| Welcome | Unbound; run from the command palette |
+| Walkthroughs | Unbound; run from the command palette |
+| Clone Git Repository | Unbound; also available on Welcome |
+| Keyboard shortcuts | Unbound |
+| About | Unbound |
+
 ## Editor keys
 
 The editor handles these directly rather than through the keymap:

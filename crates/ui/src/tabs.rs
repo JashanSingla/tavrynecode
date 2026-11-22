@@ -61,11 +61,14 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
     let split_width = if app.is_split() { 26.0 } else { 0.0 };
     let viewport_right = rect.right() - 34.0 - split_width;
 
-    // Measure first so the active tab can be scrolled into view. Welcome is a
-    // virtual tab, so it is listed before the document tabs.
+    // Measure first so the active tab can be scrolled into view. Welcome and
+    // Walkthroughs are virtual tabs, so they are listed before the documents.
     let mut entries = Vec::new();
     if let Some(id) = app.welcome_tab_id() {
         entries.push((id, "Welcome".to_string(), false));
+    }
+    if let Some(id) = app.walkthrough_tab_id() {
+        entries.push((id, "Walkthroughs".to_string(), false));
     }
     entries.extend(
         tabs.iter()

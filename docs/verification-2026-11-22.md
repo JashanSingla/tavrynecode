@@ -111,6 +111,62 @@ cargo build --release
 - [ ] No panics in the journal (`journalctl --user -b | grep -i tavryne`).
 - [ ] Startup timing in the log shows the first frame before file opens.
 
+## 10. Clone Git Repository and Walkthroughs
+
+Welcome now has a real Clone Git Repository workflow and clickable
+walkthroughs; both use ordinary editor tabs and commands.
+
+Clone:
+
+- [ ] Welcome shows `Clone Git Repository…` under Start. It is not disabled
+      and never says "coming soon".
+- [ ] The URL prompt accepts HTTPS, SSH, SCP-like (`git@host:user/repo.git`)
+      and local paths. Empty URLs and URLs starting with `-` are rejected
+      before Git runs.
+- [ ] Confirming the URL opens the native folder picker. Cancelling the picker
+      leaves the URL prompt open so the destination can be chosen again.
+- [ ] A running clone shows a non-dismissible progress card on Welcome with the
+      repository URL and destination folder.
+- [ ] On success the cloned folder becomes the workspace and the clone card
+      disappears.
+- [ ] On failure the card shows Git's error with Retry and Dismiss. Retry
+      reopens the prompt with the same URL; Dismiss hides the card.
+- [ ] Cloning into an occupied name uses `repo-1`, `repo-2`, and so on instead
+      of overwriting the existing folder.
+- [ ] A clone started from the command palette behaves the same as the Welcome
+      row.
+
+Walkthroughs:
+
+- [ ] Welcome shows five clickable guide cards with progress (`Not started`,
+      `n of m steps`, or `Complete`); no card says "coming soon".
+- [ ] Clicking a card opens one Walkthroughs tab and selects that guide.
+      Opening a different guide reuses the same tab.
+- [ ] The guide picker, Previous/Next, Mark Step Complete, Reset Guide and
+      per-step action buttons all work.
+- [ ] Every action button runs the real command (for example Open Command
+      Palette opens the palette and Open Folder opens the folder picker).
+- [ ] Progress survives switching guides and closing/reopening the
+      Walkthroughs tab for the lifetime of the window.
+- [ ] The Walkthroughs tab closes with its `×`, the Close button, `Primary+W`
+      or Close Other Tabs, and the shell reveals another tab.
+- [ ] `Walkthroughs` and `Clone Git Repository…` both appear in the command
+      palette.
+
+Headless smoke (2026-11-22, debug build, X11 via Xvfb):
+
+- [x] Welcome renders the Clone row, walkthrough progress and no "coming
+      soon" labels.
+- [x] Walkthrough cards open the singleton tab; guide selection, completion,
+      progress and Previous/Next were exercised.
+- [x] Open Command Palette ran from a walkthrough step.
+- [x] Command palette found and focused Walkthroughs.
+- [x] The Walkthroughs tab closed and revealed Welcome.
+- [ ] The native folder picker could not complete under Xvfb because no
+      desktop portal is running; the clone prompt itself rendered correctly.
+      The local-repository clone path is covered by automated tests in
+      `tavryne-filesystem` and `tavryne-app`.
+
 ## Notes
 
 - Terminal smoke (2026-11-22) was run on the debug build under X11: open,

@@ -8,10 +8,10 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Align, Align2, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin, Pos2, Rect, Response,
-    RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2,
+    Align, Align2, Button, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin, Pos2, Rect,
+    Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
-use tavryne_app::Application;
+use tavryne_app::{Application, CloneStatus, WalkthroughId};
 use tavryne_theme::Theme;
 
 use crate::design;
@@ -23,9 +23,13 @@ pub enum WelcomeAction {
     NewFile,
     OpenFile,
     OpenFolder,
+    CloneRepository,
+    RetryClone(String),
+    DismissClone,
     OpenRecent(PathBuf),
     OpenRecentInNewWindow(PathBuf),
     RemoveRecent(PathBuf),
+    OpenWalkthrough(WalkthroughId),
     SetShowOnStartup(bool),
 }
 
@@ -35,29 +39,6 @@ const INITIAL_RECENT: usize = 10;
 const RECENT_ROW_HEIGHT: f32 = 38.0;
 /// Height reserved below the scrolling content for the startup checkbox.
 const FOOTER_HEIGHT: f32 = 48.0;
-
-const WALKTHROUGHS: &[(&str, &str)] = &[
-    (
-        "Get Started with Tavryne Code",
-        "Tabs, panes, the command palette and core shortcuts.",
-    ),
-    (
-        "Learn the Editor Fundamentals",
-        "Navigation, multi-cursor editing, search and replace.",
-    ),
-    (
-        "Git and Source Control",
-        "Review changes and work with the repository sidebar.",
-    ),
-    (
-        "Rust Development Setup",
-        "Formatting, CodeRun and the tools that ship with Tavryne.",
-    ),
-    (
-        "Extensions and Customization",
-        "Themes, keybindings and settings for your workflow.",
-    ),
-];
 
 /// Stable id for the Welcome row that currently owns the keyboard.
 ///
@@ -77,7 +58,8 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<WelcomeActi
     let expanded_id = ui.id().with("welcome-recent-expanded");
     let visible_recent = visible_recent_count(ui, app, expanded_id);
     let has_more = app.recent_workspaces().len() > INITIAL_RECENT;
-    let estimate = content_height_estimate(available.x, visible_recent, has_more);
+    let has_clone = app.clone_state().is_some();
+    let estimate = content_height_estimate(available.x, visible_recent, has_more, has_clone);
     let top_space = ((scroll_height - estimate) * 0.5).max(24.0);
 
     ui.allocate_ui_with_layout(
@@ -110,21 +92,23 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<WelcomeActi
                                     ui.vertical(|ui| {
                                         ui.set_width(left_width);
                                         start(ui, theme, &mut action);
+                                        clone_status(ui, app, theme, &mut action);
                                         ui.add_space(24.0);
                                         recent(ui, app, theme, expanded_id, &mut action);
                                     });
                                     ui.add_space(gap);
                                     ui.vertical(|ui| {
                                         ui.set_width(right_width);
-                                        walkthroughs(ui, theme);
+                                        walkthroughs(ui, app, theme, &mut action);
                                     });
                                 });
                             } else {
                                 start(ui, theme, &mut action);
+                                clone_status(ui, app, theme, &mut action);
                                 ui.add_space(24.0);
                                 recent(ui, app, theme, expanded_id, &mut action);
                                 ui.add_space(24.0);
-                                walkthroughs(ui, theme);
+                                walkthroughs(ui, app, theme, &mut action);
                             }
 
                             ui.add_space(24.0);
@@ -183,6 +167,14 @@ fn start(ui: &mut Ui, theme: &Theme, action: &mut Option<WelcomeAction>) {
     }
     if action_row(ui, theme, "open-folder", "Open Folder\u{2026}") {
         *action = Some(WelcomeAction::OpenFolder);
+    }
+    if action_row(
+        ui,
+        theme,
+        "clone-repository",
+        "Clone Git Repository\u{2026}",
+    ) {
+        *action = Some(WelcomeAction::CloneRepository);
     }
 }
 
@@ -382,10 +374,105 @@ fn recent_row(
     }
 }
 
-fn walkthroughs(ui: &mut Ui, theme: &Theme) {
+fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<WelcomeAction>) {
+    let Some(state) = app.clone_state() else {
+        return;
+    };
+    ui.add_space(14.0);
+    let failed = matches!(state.status, CloneStatus::Failed(_));
+    Frame::new()
+        .fill(if failed {
+            color32_alpha(theme.colors.error, 16)
+        } else {
+            color32_alpha(theme.colors.accent, 14)
+        })
+        .stroke(Stroke::new(
+            1.0_f32,
+            color32(if failed {
+                theme.colors.error
+            } else {
+                theme.colors.accent
+            }),
+        ))
+        .corner_radius(CornerRadius::same(5))
+        .inner_margin(Margin::symmetric(10, 8))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal(|ui| {
+                if failed {
+                    ui.label(
+                        RichText::new("CLONE FAILED")
+                            .size(7.5)
+                            .strong()
+                            .color(color32(theme.colors.error)),
+                    );
+                } else {
+                    ui.add(egui::Spinner::new().size(10.0));
+                    ui.label(
+                        RichText::new("CLONING REPOSITORY")
+                            .size(7.5)
+                            .strong()
+                            .color(color32(theme.colors.accent)),
+                    );
+                }
+            });
+            ui.add_space(3.0);
+            ui.label(
+                RichText::new(truncate_middle(&state.url, 52))
+                    .size(9.5)
+                    .color(color32(theme.colors.foreground)),
+            )
+            .on_hover_text(&state.url);
+            ui.label(
+                RichText::new(truncate_middle(&state.target.display().to_string(), 58))
+                    .size(8.5)
+                    .color(color32(theme.colors.muted)),
+            )
+            .on_hover_text(state.target.display().to_string());
+
+            match &state.status {
+                CloneStatus::Running => {
+                    ui.add_space(3.0);
+                    ui.label(
+                        RichText::new("Git is downloading the repository in the background.")
+                            .size(8.5)
+                            .italics()
+                            .color(color32(theme.colors.muted)),
+                    );
+                }
+                CloneStatus::Failed(message) => {
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(message)
+                            .size(8.5)
+                            .color(color32(theme.colors.error)),
+                    );
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add(Button::new(RichText::new("Retry").size(9.5)))
+                            .clicked()
+                        {
+                            *action = Some(WelcomeAction::RetryClone(state.url.clone()));
+                        }
+                        if ui
+                            .add(Button::new(RichText::new("Dismiss").size(9.5)).frame(false))
+                            .clicked()
+                        {
+                            *action = Some(WelcomeAction::DismissClone);
+                        }
+                    });
+                }
+            }
+        });
+}
+
+fn walkthroughs(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<WelcomeAction>) {
     section_heading(ui, theme, "Walkthroughs");
-    for (title, description) in WALKTHROUGHS {
-        Frame::new()
+    let state = app.walkthrough_state();
+    for guide in WalkthroughId::ALL {
+        let (done, total) = state.progress(guide);
+        let response = Frame::new()
             .fill(color32(theme.colors.panel))
             .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
             .corner_radius(CornerRadius::same(5))
@@ -393,26 +480,63 @@ fn walkthroughs(ui: &mut Ui, theme: &Theme) {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    RichText::new(*title)
+                    RichText::new(guide.title())
                         .size(10.5)
                         .strong()
                         .color(color32(theme.colors.foreground)),
                 );
                 ui.add_space(2.0);
                 ui.label(
-                    RichText::new(*description)
+                    RichText::new(guide.description())
                         .size(8.5)
                         .color(color32(theme.colors.muted)),
                 );
-                ui.add_space(3.0);
-                ui.label(
-                    RichText::new("COMING SOON")
-                        .size(7.5)
-                        .strong()
-                        .color(color32_alpha(theme.colors.accent, 190)),
-                );
-            });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    progress_bar(ui, done, total, theme, 64.0);
+                    let (label, color) = if total > 0 && done == total {
+                        ("Complete".to_string(), theme.colors.success)
+                    } else if done == 0 {
+                        ("Not started".to_string(), theme.colors.muted)
+                    } else {
+                        (format!("{done} of {total} steps"), theme.colors.muted)
+                    };
+                    ui.label(RichText::new(label).size(7.5).color(color32(color)));
+                });
+            })
+            .response;
+        let response = ui
+            .interact(
+                response.rect,
+                ui.id().with(("welcome-walkthrough", guide.index())),
+                Sense::click(),
+            )
+            .on_hover_cursor(CursorIcon::PointingHand);
+        if response.clicked() {
+            *action = Some(WelcomeAction::OpenWalkthrough(guide));
+        }
         ui.add_space(6.0);
+    }
+}
+
+fn progress_bar(ui: &mut Ui, done: usize, total: usize, theme: &Theme, width: f32) {
+    let fraction = if total == 0 {
+        0.0
+    } else {
+        done as f32 / total as f32
+    };
+    let width = width.min(ui.available_width().max(24.0));
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 3.0), Sense::hover());
+    let radius = CornerRadius::same(2);
+    ui.painter()
+        .rect_filled(rect, radius, color32(theme.colors.border));
+    if fraction > 0.0 {
+        let filled = Rect::from_min_size(
+            rect.min,
+            Vec2::new((rect.width() * fraction).max(2.0), rect.height()),
+        );
+        ui.painter()
+            .rect_filled(filled, radius, color32(theme.colors.accent));
     }
 }
 
@@ -488,11 +612,18 @@ fn visible_recent_count(ui: &Ui, app: &Application, expanded_id: Id) -> usize {
 }
 
 /// Rough height of the main content, used only to balance short pages.
-fn content_height_estimate(width: f32, visible_recent: usize, has_more: bool) -> f32 {
+fn content_height_estimate(
+    width: f32,
+    visible_recent: usize,
+    has_more: bool,
+    has_clone: bool,
+) -> f32 {
     let content = (width - 32.0).clamp(1.0, MAX_CONTENT_WIDTH);
-    let left =
-        149.0 + visible_recent as f32 * RECENT_ROW_HEIGHT + if has_more { 25.0 } else { 0.0 };
-    let right = 25.0 + WALKTHROUGHS.len() as f32 * 58.0;
+    let left = 174.0
+        + visible_recent as f32 * RECENT_ROW_HEIGHT
+        + if has_more { 25.0 } else { 0.0 }
+        + if has_clone { 104.0 } else { 0.0 };
+    let right = 25.0 + WalkthroughId::ALL.len() as f32 * 74.0;
     let columns = if content >= TWO_COLUMN_WIDTH {
         left.max(right)
     } else {

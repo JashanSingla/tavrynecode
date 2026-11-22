@@ -10,15 +10,18 @@
 //! makes the UI a rendering layer rather than a second source of truth.
 
 mod application;
+mod clone;
 mod coderun_install;
 mod error;
 mod events;
 mod state;
 mod storage;
 mod tab;
+mod walkthrough;
 mod workspace;
 
 pub use application::{Application, DOCUMENTATION_URL, KeyHandling, QUICK_OPEN_RESULT_LIMIT};
+pub use clone::{CloneState, CloneStatus};
 pub use coderun_install::{InstallMode, InstallOutcome, installer_path, installer_path_for};
 pub use error::{AppError, Result};
 pub use events::{AppRequest, BackgroundEvent, BackgroundTasks};
@@ -29,4 +32,5 @@ pub use state::{
 };
 pub use storage::{Recent, Session, Storage, StorageError};
 pub use tab::{ClosedTab, Tab};
+pub use walkthrough::{WalkthroughAction, WalkthroughId, WalkthroughState, WalkthroughStep};
 pub use workspace::{QUICK_OPEN_LIMIT, Workspace};

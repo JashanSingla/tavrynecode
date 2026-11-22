@@ -67,6 +67,18 @@ pub enum AppError {
     #[error("a workspace search is already running")]
     SearchInProgress,
 
+    #[error("enter a repository URL")]
+    EmptyCloneUrl,
+
+    #[error("that repository URL is not valid: {0}")]
+    InvalidCloneUrl(String),
+
+    #[error("a repository is already being cloned")]
+    CloneInProgress,
+
+    #[error("`{0}` is not a folder")]
+    CloneDestination(PathBuf),
+
     #[error("CodeRun installation failed: {0}")]
     CodeRunInstall(String),
 }

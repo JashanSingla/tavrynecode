@@ -28,6 +28,7 @@ pub enum AppRequest {
     ConfirmExit,
     RunWithArgs { source: PathBuf },
     OpenUrl(String),
+    CloneRepository,
     Quit,
 }
 
@@ -83,6 +84,12 @@ pub enum BackgroundEvent {
     RecentPathsChecked {
         generation: u64,
         entries: Vec<(PathBuf, bool)>,
+    },
+    CloneFinished {
+        url: String,
+        target: PathBuf,
+        success: bool,
+        message: String,
     },
 }
 
@@ -306,6 +313,26 @@ impl BackgroundTasks {
                 },
             };
             let _ = sender.send(event);
+        });
+    }
+
+    /// Clone a repository on a worker thread.
+    ///
+    /// The target directory is chosen by the caller and never overwritten.
+    /// Credential prompts are disabled so a GUI clone fails with a useful
+    /// message instead of waiting for input that can never arrive.
+    pub fn clone_repository(&self, url: String, target: PathBuf) {
+        self.spawn(move |sender| {
+            let (success, message) = match tavryne_filesystem::clone_repository(&url, &target) {
+                Ok(()) => (true, String::new()),
+                Err(error) => (false, error.to_string()),
+            };
+            let _ = sender.send(BackgroundEvent::CloneFinished {
+                url,
+                target,
+                success,
+                message,
+            });
         });
     }
 

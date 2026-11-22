@@ -37,6 +37,7 @@ use crate::tabs::{self, TabAction};
 use crate::terminal_view::{self, TerminalUiState};
 use crate::titlebar::{self, TitleAction};
 use crate::util::{color32, open_external, relative_display, text_edit_focused};
+use crate::walkthrough::{self, WalkthroughUiAction};
 use crate::welcome::{self, WelcomeAction};
 
 /// Transient view state that is not owned by the application core.
@@ -322,6 +323,19 @@ impl TavryneApp {
             AppRequest::OpenWorkspaceInNewWindow { path } => {
                 self.open_workspace_in_new_window(&path);
             }
+            AppRequest::CloneRepository => {
+                if self
+                    .app
+                    .clone_state()
+                    .is_some_and(|state| state.is_running())
+                {
+                    self.app.notify_info("A repository is already being cloned");
+                } else {
+                    self.ui
+                        .prompt
+                        .open(PromptKind::CloneRepository { url: String::new() });
+                }
+            }
             AppRequest::SaveAsDialog { tab } => {
                 let suggested = self
                     .app
@@ -401,10 +415,16 @@ impl TavryneApp {
 
     fn update_title(&mut self, ctx: &Context) {
         let status = self.app.status();
-        let welcome_active = self.app.active_tab_id().is_some()
-            && self.app.active_tab_id() == self.app.welcome_tab_id();
-        let name = if welcome_active {
-            "Welcome".to_string()
+        let active = self.app.active_tab_id();
+        let virtual_name = if active.is_some() && active == self.app.welcome_tab_id() {
+            Some("Welcome")
+        } else if active.is_some() && active == self.app.walkthrough_tab_id() {
+            Some("Walkthroughs")
+        } else {
+            None
+        };
+        let name = if let Some(name) = virtual_name {
+            name.to_string()
         } else {
             status
                 .path
@@ -419,11 +439,12 @@ impl TavryneApp {
                 })
         };
         let marker = if status.dirty { "\u{25CF} " } else { "" };
-        let title = if welcome_active || status.path.is_some() || self.app.active_tab().is_some() {
-            format!("{marker}{name} \u{2014} Tavryne Code")
-        } else {
-            "Tavryne Code".to_string()
-        };
+        let title =
+            if virtual_name.is_some() || status.path.is_some() || self.app.active_tab().is_some() {
+                format!("{marker}{name} \u{2014} Tavryne Code")
+            } else {
+                "Tavryne Code".to_string()
+            };
         if title != self.ui.last_title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.ui.last_title = title;
@@ -488,6 +509,14 @@ impl TavryneApp {
             }
             WelcomeAction::OpenFile => self.app.execute(Command::OpenFile),
             WelcomeAction::OpenFolder => self.app.execute(Command::OpenFolder),
+            WelcomeAction::CloneRepository => self.app.execute(Command::CloneRepository),
+            WelcomeAction::RetryClone(url) => {
+                self.ui.prompt.open(PromptKind::CloneRepository { url });
+            }
+            WelcomeAction::DismissClone => self.app.dismiss_clone_state(),
+            WelcomeAction::OpenWalkthrough(guide) => {
+                self.app.open_walkthrough(guide);
+            }
             WelcomeAction::OpenRecent(path) => {
                 if let Err(error) = self.app.open_workspace(&path) {
                     self.app
@@ -502,6 +531,26 @@ impl TavryneApp {
             WelcomeAction::RemoveRecent(path) => self.app.remove_recent_workspace(&path),
             WelcomeAction::SetShowOnStartup(enabled) => {
                 self.app.set_show_welcome_on_startup(enabled);
+            }
+        }
+    }
+
+    fn apply_walkthrough_action(&mut self, action: WalkthroughUiAction) {
+        match action {
+            WalkthroughUiAction::SelectGuide(guide) => self.app.select_walkthrough(guide),
+            WalkthroughUiAction::Previous => {
+                self.app.walkthrough_previous();
+            }
+            WalkthroughUiAction::Next => {
+                self.app.walkthrough_next();
+            }
+            WalkthroughUiAction::ToggleStep => self.app.toggle_walkthrough_step(),
+            WalkthroughUiAction::Reset => self.app.reset_walkthrough(),
+            WalkthroughUiAction::Run(action) => self.app.execute(action.command()),
+            WalkthroughUiAction::Close => {
+                if let Some(id) = self.app.walkthrough_tab_id() {
+                    self.app.close_tab(id);
+                }
             }
         }
     }
@@ -1075,6 +1124,18 @@ impl TavryneApp {
                     self.app.notify_error(error.to_string());
                 }
             }
+            PromptAction::CloneRepository { url } => {
+                let Some(destination) = rfd::FileDialog::new()
+                    .set_title("Choose a folder for the cloned repository")
+                    .pick_folder()
+                else {
+                    return;
+                };
+                self.ui.prompt.close();
+                if let Err(error) = self.app.start_clone(&url, &destination) {
+                    self.app.notify_error(error.to_string());
+                }
+            }
             PromptAction::SaveClose(tab) => match self.app.save_tab(tab) {
                 Ok(()) => {
                     self.ui.prompt.close();
@@ -1155,6 +1216,11 @@ impl TavryneApp {
             && self.app.active_tab_id() == self.app.welcome_tab_id()
         {
             return "Welcome \u{2014} Tavryne Code".to_string();
+        }
+        if self.app.active_tab_id().is_some()
+            && self.app.active_tab_id() == self.app.walkthrough_tab_id()
+        {
+            return "Walkthroughs \u{2014} Tavryne Code".to_string();
         }
         let Some(tab) = self.app.active_tab() else {
             return "Tavryne Code".to_string();
@@ -1451,6 +1517,20 @@ impl TavryneApp {
             );
             if let Some(action) = welcome::show(&mut welcome_ui, &self.app, &self.ui.theme) {
                 self.apply_welcome_action(action);
+            }
+            return;
+        }
+
+        if self.app.walkthrough_tab_id() == Some(id) {
+            let mut walkthrough_ui = parent.new_child(
+                UiBuilder::new()
+                    .id_salt(("walkthrough-pane", pane as u8))
+                    .max_rect(rect)
+                    .layout(Layout::top_down(Align::Min)),
+            );
+            if let Some(action) = walkthrough::show(&mut walkthrough_ui, &self.app, &self.ui.theme)
+            {
+                self.apply_walkthrough_action(action);
             }
             return;
         }

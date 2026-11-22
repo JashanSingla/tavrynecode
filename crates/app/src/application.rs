@@ -19,6 +19,7 @@ use tavryne_terminal::{
 };
 use tavryne_theme::ThemeManager;
 
+use crate::clone::{CloneState, CloneStatus, repository_name, target_directory};
 use crate::error::{AppError, Result};
 use crate::events::{AppRequest, BackgroundEvent, BackgroundTasks};
 use crate::state::{
@@ -27,6 +28,7 @@ use crate::state::{
 };
 use crate::storage::{Recent, Session, Storage};
 use crate::tab::{ClosedTab, Tab};
+use crate::walkthrough::{WalkthroughId, WalkthroughState};
 use crate::workspace::Workspace;
 
 /// Maximum number of closed tabs kept for "reopen closed tab".
@@ -167,6 +169,11 @@ pub struct Application {
     /// The single Welcome tab. It is a virtual tab: it participates in the
     /// strip, pane selection and close operations without owning a document.
     welcome_tab: Option<TabId>,
+    /// The single Walkthroughs tab, another virtual tab.
+    walkthrough_tab: Option<TabId>,
+    walkthrough: WalkthroughState,
+    /// The clone currently running or the last failed attempt.
+    clone_state: Option<CloneState>,
     primary: Option<TabId>,
     secondary: Option<TabId>,
     focused_pane: Pane,
@@ -336,6 +343,9 @@ impl Application {
             workspace: None,
             tabs: Vec::new(),
             welcome_tab: None,
+            walkthrough_tab: None,
+            walkthrough: WalkthroughState::default(),
+            clone_state: None,
             primary: None,
             secondary: None,
             focused_pane: Pane::Primary,
@@ -642,9 +652,30 @@ impl Application {
         self.welcome_tab
     }
 
-    /// Whether a tab identifier belongs to an open document or Welcome.
+    /// Identifier of the Walkthroughs tab, when it is open.
+    pub fn walkthrough_tab_id(&self) -> Option<TabId> {
+        self.walkthrough_tab
+    }
+
+    /// Whether an identifier belongs to one of the virtual tabs.
+    fn is_virtual_tab(&self, id: TabId) -> bool {
+        self.welcome_tab == Some(id) || self.walkthrough_tab == Some(id)
+    }
+
+    /// Whether a tab identifier belongs to an open document or virtual tab.
     fn tab_exists(&self, id: TabId) -> bool {
-        self.welcome_tab == Some(id) || self.tab(id).is_some()
+        self.is_virtual_tab(id) || self.tab(id).is_some()
+    }
+
+    /// The first tab to reveal when the active tab disappears.
+    ///
+    /// Documents come first, then the virtual tabs in strip order.
+    fn first_tab_id(&self) -> Option<TabId> {
+        self.tabs
+            .first()
+            .map(Tab::id)
+            .or(self.welcome_tab)
+            .or(self.walkthrough_tab)
     }
 
     /// Open the Welcome tab, or focus it when it is already open.
@@ -661,6 +692,54 @@ impl Application {
         self.assign_active(id);
         self.overlay = Overlay::None;
         id
+    }
+
+    /// Open the Walkthroughs tab at a guide, or focus it when it is open.
+    ///
+    /// Walkthroughs are a singleton virtual tab. Opening a different guide
+    /// reuses the tab and starts at that guide's first unfinished step.
+    pub fn open_walkthrough(&mut self, guide: WalkthroughId) -> TabId {
+        self.walkthrough.select_guide(guide);
+        if let Some(id) = self.walkthrough_tab {
+            self.reveal_tab(id);
+            self.overlay = Overlay::None;
+            return id;
+        }
+        let id = self.allocate_tab_id();
+        self.walkthrough_tab = Some(id);
+        self.assign_active(id);
+        self.overlay = Overlay::None;
+        id
+    }
+
+    /// Progress state for the Walkthroughs tab.
+    pub fn walkthrough_state(&self) -> &WalkthroughState {
+        &self.walkthrough
+    }
+
+    /// Switch the walkthrough guide without changing the tab.
+    pub fn select_walkthrough(&mut self, guide: WalkthroughId) {
+        self.walkthrough.select_guide(guide);
+    }
+
+    /// Advance to the next walkthrough step.
+    pub fn walkthrough_next(&mut self) -> bool {
+        self.walkthrough.advance()
+    }
+
+    /// Return to the previous walkthrough step.
+    pub fn walkthrough_previous(&mut self) -> bool {
+        self.walkthrough.retreat()
+    }
+
+    /// Mark the current walkthrough step complete or incomplete.
+    pub fn toggle_walkthrough_step(&mut self) {
+        self.walkthrough.toggle_current_step();
+    }
+
+    /// Clear completion marks for the current guide.
+    pub fn reset_walkthrough(&mut self) {
+        self.walkthrough.reset_current_guide();
     }
 
     /// Open Welcome after startup only when the window is still empty.
@@ -687,6 +766,62 @@ impl Application {
         if let Err(error) = self.config.save() {
             self.notify_error(format!("Could not save settings: {error}"));
         }
+    }
+
+    // Clone ---------------------------------------------------------------
+
+    /// The clone currently running, or the last failed attempt.
+    pub fn clone_state(&self) -> Option<&CloneState> {
+        self.clone_state.as_ref()
+    }
+
+    /// Hide a failed clone card. A running clone cannot be dismissed.
+    pub fn dismiss_clone_state(&mut self) {
+        if self
+            .clone_state
+            .as_ref()
+            .is_some_and(|state| !state.is_running())
+        {
+            self.clone_state = None;
+        }
+    }
+
+    /// Start cloning a repository into a collision-free folder.
+    ///
+    /// The folder picker chooses the parent; this method derives the repository
+    /// name, avoids existing paths and starts `git clone` on a worker thread.
+    /// The cloned folder becomes the workspace when the worker reports success.
+    pub fn start_clone(&mut self, url: &str, destination: &Path) -> Result<PathBuf> {
+        let url = url.trim();
+        if url.is_empty() {
+            return Err(AppError::EmptyCloneUrl);
+        }
+        if url.starts_with('-') {
+            return Err(AppError::InvalidCloneUrl(
+                "the URL cannot start with '-'".to_string(),
+            ));
+        }
+        if self
+            .clone_state
+            .as_ref()
+            .is_some_and(CloneState::is_running)
+        {
+            return Err(AppError::CloneInProgress);
+        }
+        if !destination.is_dir() {
+            return Err(AppError::CloneDestination(destination.to_path_buf()));
+        }
+
+        let name = repository_name(url);
+        let target = target_directory(destination, &name);
+        self.clone_state = Some(CloneState {
+            url: url.to_string(),
+            target: target.clone(),
+            status: CloneStatus::Running,
+        });
+        self.tasks.clone_repository(url.to_string(), target.clone());
+        self.notify_info(format!("Cloning {url} into {}", target.display()));
+        Ok(target)
     }
 
     pub fn tab(&self, id: TabId) -> Option<&Tab> {
@@ -747,8 +882,7 @@ impl Application {
         if !self.tab_exists(id) {
             return;
         }
-        if self.welcome_tab == Some(id) && matches!(self.overlay, Overlay::Find | Overlay::Replace)
-        {
+        if self.is_virtual_tab(id) && matches!(self.overlay, Overlay::Find | Overlay::Replace) {
             self.overlay = Overlay::None;
         }
         if self.secondary == Some(id) {
@@ -770,8 +904,7 @@ impl Application {
         if !self.tab_exists(id) {
             return;
         }
-        if self.welcome_tab == Some(id) && matches!(self.overlay, Overlay::Find | Overlay::Replace)
-        {
+        if self.is_virtual_tab(id) && matches!(self.overlay, Overlay::Find | Overlay::Replace) {
             self.overlay = Overlay::None;
         }
         if self.focused_pane == Pane::Secondary && self.secondary.is_some() {
@@ -1064,11 +1197,15 @@ impl Application {
 
     /// Close a tab. Dirty tabs queue a confirmation request instead.
     ///
-    /// Welcome is never dirty, so closing it only detaches the virtual tab and
+    /// Virtual tabs are never dirty, so closing one only detaches the tab and
     /// leaves every open document untouched.
     pub fn close_tab(&mut self, id: TabId) -> CloseResult {
         if self.welcome_tab == Some(id) {
             self.close_welcome();
+            return CloseResult::Closed;
+        }
+        if self.walkthrough_tab == Some(id) {
+            self.close_walkthrough();
             return CloseResult::Closed;
         }
         let Some(index) = self.tabs.iter().position(|tab| tab.id() == id) else {
@@ -1084,10 +1221,14 @@ impl Application {
         CloseResult::Closed
     }
 
-    /// Close every tab except `keep`, including Welcome when it is not kept.
+    /// Close every tab except `keep`, including the virtual tabs when they are
+    /// not kept.
     pub fn close_others(&mut self, keep: TabId) {
         let mut ids: Vec<TabId> = self.tabs.iter().map(Tab::id).collect();
         if let Some(id) = self.welcome_tab {
+            ids.push(id);
+        }
+        if let Some(id) = self.walkthrough_tab {
             ids.push(id);
         }
         for id in ids {
@@ -1101,17 +1242,26 @@ impl Application {
         let Some(id) = self.welcome_tab.take() else {
             return;
         };
+        self.release_virtual_tab(id);
+    }
+
+    fn close_walkthrough(&mut self) {
+        let Some(id) = self.walkthrough_tab.take() else {
+            return;
+        };
+        self.release_virtual_tab(id);
+    }
+
+    /// Detach a closed virtual tab from the panes and reveal a replacement.
+    fn release_virtual_tab(&mut self, id: TabId) {
         if self.secondary == Some(id) {
             self.secondary = None;
             if self.focused_pane == Pane::Secondary {
                 self.focused_pane = Pane::Primary;
             }
         }
-        if self.primary == Some(id) {
-            self.primary = self.tabs.first().map(Tab::id);
-        }
-        if self.primary.is_none() && !self.tabs.is_empty() {
-            self.primary = Some(self.tabs[0].id());
+        if self.primary == Some(id) || self.primary.is_none() {
+            self.primary = self.first_tab_id();
         }
         if self
             .primary
@@ -1162,7 +1312,7 @@ impl Application {
             };
         }
         if self.primary.is_none() {
-            self.primary = self.tabs.first().map(Tab::id).or(self.welcome_tab);
+            self.primary = self.first_tab_id();
         }
         if self
             .primary
@@ -2355,6 +2505,43 @@ impl Application {
                         }
                     }
                 }
+                BackgroundEvent::CloneFinished {
+                    url,
+                    target,
+                    success,
+                    message,
+                } => {
+                    if success {
+                        self.clone_state = None;
+                        match self.open_workspace(&target) {
+                            Ok(()) => {
+                                self.notify_success(format!(
+                                    "Cloned {url} into {}",
+                                    target.display()
+                                ));
+                            }
+                            Err(error) => {
+                                let detail = format!(
+                                    "The repository was cloned to {} but the folder could not be opened: {error}",
+                                    target.display()
+                                );
+                                self.clone_state = Some(CloneState {
+                                    url,
+                                    target,
+                                    status: CloneStatus::Failed(detail.clone()),
+                                });
+                                self.notify_error(detail);
+                            }
+                        }
+                    } else {
+                        self.clone_state = Some(CloneState {
+                            url,
+                            target,
+                            status: CloneStatus::Failed(message.clone()),
+                        });
+                        self.notify_error(format!("Clone failed: {message}"));
+                    }
+                }
             }
         }
     }
@@ -2685,6 +2872,7 @@ impl Application {
             }
             Command::OpenFile => self.requests.push(AppRequest::OpenFileDialog),
             Command::OpenFolder => self.requests.push(AppRequest::OpenFolderDialog),
+            Command::CloneRepository => self.requests.push(AppRequest::CloneRepository),
             Command::Save => self.save_active()?,
             Command::SaveAs => {
                 let id = self.active_tab_id().ok_or(AppError::NoActiveTab)?;
@@ -2840,6 +3028,9 @@ impl Application {
             Command::Welcome => {
                 self.open_welcome();
             }
+            Command::Walkthroughs => {
+                self.open_walkthrough(self.walkthrough.guide());
+            }
             Command::About => self.overlay = Overlay::About,
             Command::Documentation => self
                 .requests
@@ -2854,6 +3045,9 @@ impl Application {
             Pane::Secondary => self.primary,
         };
         let mut ids: Vec<TabId> = self.welcome_tab.into_iter().collect();
+        if let Some(id) = self.walkthrough_tab {
+            ids.push(id);
+        }
         ids.extend(self.tabs.iter().map(Tab::id));
         ids.retain(|id| Some(*id) != other);
         if ids.is_empty() {
@@ -3631,6 +3825,143 @@ mod tests {
         restarted.set_show_welcome_on_startup(true);
         restarted.open_welcome();
         assert!(restarted.welcome_tab_id().is_some());
+    }
+
+    #[test]
+    fn walkthroughs_are_a_singleton_tab_with_real_progress() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        let first = app.open_walkthrough(WalkthroughId::GetStarted);
+        let second = app.open_walkthrough(WalkthroughId::RustDevelopment);
+
+        assert_eq!(first, second);
+        assert_eq!(app.walkthrough_tab_id(), Some(first));
+        assert_eq!(app.active_tab_id(), Some(first));
+        assert_eq!(
+            app.walkthrough_state().guide(),
+            WalkthroughId::RustDevelopment
+        );
+        assert!(app.tabs().is_empty());
+
+        let total = app.walkthrough_state().step_count();
+        app.toggle_walkthrough_step();
+        assert!(app.walkthrough_state().current_step_complete());
+        assert_eq!(
+            app.walkthrough_state()
+                .progress(WalkthroughId::RustDevelopment),
+            (1, total)
+        );
+
+        assert!(app.walkthrough_next());
+        assert_eq!(app.walkthrough_state().step(), 1);
+        assert!(app.walkthrough_previous());
+        assert_eq!(app.walkthrough_state().step(), 0);
+
+        app.reset_walkthrough();
+        assert_eq!(app.walkthrough_state().step(), 0);
+        assert_eq!(
+            app.walkthrough_state()
+                .progress(WalkthroughId::RustDevelopment),
+            (0, total)
+        );
+
+        assert_eq!(app.close_tab(first), CloseResult::Closed);
+        assert_eq!(app.walkthrough_tab_id(), None);
+        assert_eq!(app.active_tab_id(), None);
+    }
+
+    #[test]
+    fn closing_a_virtual_tab_reveals_a_document() {
+        let directory = tempfile::tempdir().unwrap();
+        let project = project();
+        let mut app = application(directory.path());
+        let welcome = app.open_welcome();
+        let walkthrough = app.open_walkthrough(WalkthroughId::GetStarted);
+        let file = app.open_file(project.path().join("README.md")).unwrap();
+
+        app.reveal_tab(walkthrough);
+        assert_eq!(app.active_tab_id(), Some(walkthrough));
+        assert_eq!(app.close_tab(walkthrough), CloseResult::Closed);
+        assert_eq!(app.active_tab_id(), Some(file));
+
+        app.close_others(file);
+        assert_eq!(app.welcome_tab_id(), None);
+        assert_eq!(app.active_tab_id(), Some(file));
+        assert_eq!(app.tabs().len(), 1);
+        assert_ne!(app.primary_tab_id(), Some(welcome));
+    }
+
+    #[test]
+    fn clone_runs_in_the_background_and_opens_the_workspace() {
+        if !git_available() {
+            return;
+        }
+        let source = project();
+        git(source.path(), &["init", "--quiet"]);
+        git(source.path(), &["config", "user.email", "test@example.com"]);
+        git(source.path(), &["config", "user.name", "Tavryne Test"]);
+        git(source.path(), &["add", "."]);
+        git(source.path(), &["commit", "--quiet", "-m", "initial"]);
+
+        let destination = tempfile::tempdir().unwrap();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        let target = app
+            .start_clone(&source.path().to_string_lossy(), destination.path())
+            .expect("start clone");
+
+        assert!(app.clone_state().is_some_and(CloneState::is_running));
+        app.dismiss_clone_state();
+        assert!(
+            app.clone_state().is_some(),
+            "a running clone cannot be dismissed"
+        );
+
+        wait_for(&mut app, |app| app.clone_state().is_none());
+        assert!(target.join("README.md").is_file());
+        assert_eq!(
+            app.workspace()
+                .map(|workspace| workspace.root().to_path_buf()),
+            Some(fs::canonicalize(&target).unwrap())
+        );
+    }
+
+    #[test]
+    fn failed_clone_keeps_a_retryable_state() {
+        if !git_available() {
+            return;
+        }
+        let destination = tempfile::tempdir().unwrap();
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.start_clone("/definitely/not/a/repository", destination.path())
+            .expect("start clone");
+
+        wait_for(&mut app, |app| {
+            app.clone_state()
+                .is_some_and(|state| matches!(state.status, CloneStatus::Failed(_)))
+        });
+        assert!(app.clone_state().is_some());
+        app.dismiss_clone_state();
+        assert!(app.clone_state().is_none());
+    }
+
+    #[test]
+    fn clone_rejects_an_empty_url_and_a_missing_destination() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        assert!(matches!(
+            app.start_clone("   ", directory.path()),
+            Err(AppError::EmptyCloneUrl)
+        ));
+        assert!(matches!(
+            app.start_clone(
+                "https://example.com/repo.git",
+                &directory.path().join("missing")
+            ),
+            Err(AppError::CloneDestination(_))
+        ));
+        assert!(app.clone_state().is_none());
     }
 
     #[test]

@@ -37,6 +37,7 @@ pub enum Command {
     NewFile,
     OpenFile,
     OpenFolder,
+    CloneRepository,
     Save,
     SaveAs,
     SaveAll,
@@ -110,6 +111,7 @@ pub enum Command {
 
     // Help
     Welcome,
+    Walkthroughs,
     About,
     Documentation,
 }
@@ -118,6 +120,7 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command::NewFile,
     Command::OpenFile,
     Command::OpenFolder,
+    Command::CloneRepository,
     Command::Save,
     Command::SaveAs,
     Command::SaveAll,
@@ -179,6 +182,7 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command::OpenKeybindings,
     Command::KeyboardShortcuts,
     Command::Welcome,
+    Command::Walkthroughs,
     Command::About,
     Command::Documentation,
 ];
@@ -189,6 +193,7 @@ impl Command {
             Self::NewFile => "file.new",
             Self::OpenFile => "file.open",
             Self::OpenFolder => "file.open_folder",
+            Self::CloneRepository => "file.clone_repository",
             Self::Save => "file.save",
             Self::SaveAs => "file.save_as",
             Self::SaveAll => "file.save_all",
@@ -250,6 +255,7 @@ impl Command {
             Self::OpenKeybindings => "settings.keybindings",
             Self::KeyboardShortcuts => "help.keyboard_shortcuts",
             Self::Welcome => "help.welcome",
+            Self::Walkthroughs => "help.walkthroughs",
             Self::About => "help.about",
             Self::Documentation => "help.documentation",
         }
@@ -267,6 +273,7 @@ impl Command {
             Self::NewFile => "New File",
             Self::OpenFile => "Open File…",
             Self::OpenFolder => "Open Folder…",
+            Self::CloneRepository => "Clone Git Repository…",
             Self::Save => "Save",
             Self::SaveAs => "Save As…",
             Self::SaveAll => "Save All",
@@ -328,6 +335,7 @@ impl Command {
             Self::OpenKeybindings => "Keyboard Shortcuts File",
             Self::KeyboardShortcuts => "Keyboard Shortcuts",
             Self::Welcome => "Welcome",
+            Self::Walkthroughs => "Walkthroughs",
             Self::About => "About Tavryne Code",
             Self::Documentation => "Documentation",
         }
@@ -338,6 +346,7 @@ impl Command {
             Self::NewFile
             | Self::OpenFile
             | Self::OpenFolder
+            | Self::CloneRepository
             | Self::Save
             | Self::SaveAs
             | Self::SaveAll
@@ -402,9 +411,11 @@ impl Command {
                 Category::Theme
             }
 
-            Self::KeyboardShortcuts | Self::Welcome | Self::About | Self::Documentation => {
-                Category::Help
-            }
+            Self::KeyboardShortcuts
+            | Self::Welcome
+            | Self::Walkthroughs
+            | Self::About
+            | Self::Documentation => Category::Help,
         }
     }
 
@@ -413,6 +424,7 @@ impl Command {
             Self::NewFile => "Create an untitled document",
             Self::OpenFile => "Open a file from disk",
             Self::OpenFolder => "Open a project folder",
+            Self::CloneRepository => "Clone a Git repository into a new folder",
             Self::Save => "Save the active document",
             Self::SaveAs => "Save the active document under a new path",
             Self::SaveAll => "Save every dirty document",
@@ -474,6 +486,7 @@ impl Command {
             Self::OpenKeybindings => "Open keybindings.toml",
             Self::KeyboardShortcuts => "Show all keyboard shortcuts",
             Self::Welcome => "Open the Welcome page",
+            Self::Walkthroughs => "Open the interactive walkthroughs",
             Self::About => "About this build",
             Self::Documentation => "Open the Tavryne Code documentation",
         }
@@ -492,6 +505,7 @@ impl Command {
             Self::NewFile => one(primary('N')),
             Self::OpenFile => one(primary('O')),
             Self::OpenFolder => out.push(vec![primary('K'), primary('O')]),
+            Self::CloneRepository => {}
             Self::Save => one(primary('S')),
             Self::SaveAs => one(primary_alt('S')),
             Self::SaveAll => one(primary_shift('S')),
@@ -568,6 +582,7 @@ impl Command {
             Self::OpenKeybindings => {}
             Self::KeyboardShortcuts => {}
             Self::Welcome => {}
+            Self::Walkthroughs => {}
             Self::About => {}
             Self::Documentation => {}
         }

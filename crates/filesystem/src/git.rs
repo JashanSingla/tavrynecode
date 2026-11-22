@@ -175,6 +175,44 @@ fn run_git(root: &Path, arguments: &[&str]) -> Result<Vec<u8>, GitError> {
     Err(GitError::Failed(stderr.trim().to_string()))
 }
 
+/// Clone `url` into `target` with the `git` executable.
+///
+/// The caller chooses a target that does not exist yet. Interactive credential
+/// prompts are disabled because a GUI process has no terminal to answer them;
+/// SSH falls back to batch mode when the user has not configured a command.
+pub fn clone_repository(url: &str, target: &Path) -> Result<(), GitError> {
+    let mut command = Command::new("git");
+    command
+        .arg("clone")
+        .arg("--")
+        .arg(url)
+        .arg(target)
+        .env("GIT_TERMINAL_PROMPT", "0");
+    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+        command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
+    }
+    let output = command.output().map_err(|error| {
+        if error.kind() == io::ErrorKind::NotFound {
+            GitError::Unavailable
+        } else {
+            GitError::Io(error)
+        }
+    })?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let message = stderr.trim();
+    if message.is_empty() {
+        return Err(GitError::Failed(format!(
+            "git exited with status {}",
+            output.status
+        )));
+    }
+    Err(GitError::Failed(message.to_string()))
+}
+
 fn classify(index: u8, worktree: u8) -> Option<GitStatus> {
     if index == b'?' && worktree == b'?' {
         return Some(GitStatus::Untracked);
@@ -286,5 +324,17 @@ mod tests {
         let directory = tempfile::tempdir().expect("temp directory");
         let error = status(directory.path()).expect_err("not a repository");
         assert!(matches!(error, GitError::NotARepository));
+    }
+
+    #[test]
+    fn clones_a_local_repository_into_a_new_folder() {
+        let Some(source) = repository() else {
+            return;
+        };
+        let destination = tempfile::tempdir().expect("destination");
+        let target = destination.path().join("cloned");
+        clone_repository(&source.path().to_string_lossy(), &target).expect("clone");
+        assert!(target.join("tracked.txt").is_file());
+        assert!(target.join(".git").is_dir());
     }
 }
