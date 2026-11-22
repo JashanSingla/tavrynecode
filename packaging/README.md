@@ -65,7 +65,8 @@ never package `target/`.
 
 ### Icons
 
-Icons are generated from `assets/icons/tavryne.svg` with Pillow:
+Icons are generated from the SVG source and its 512px raster master in
+`assets/icons` with Pillow:
 
 ```bash
 python3 scripts/generate-icons.py
