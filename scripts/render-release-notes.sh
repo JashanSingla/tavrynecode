@@ -26,7 +26,7 @@ date="${RELEASE_DATE:-$(date -u +%Y-%m-%d)}"
 
 repo="https://github.com/pjprogrammers/tavrynecode"
 download_url="$repo/releases/download/v$version"
-checksums="$artifacts/SHA256SUMS"
+checksums="$artifacts/SHA256SUMS.txt"
 
 windows_signed="${WINDOWS_SIGNED:-0}"
 macos_signed="${MACOS_SIGNED:-0}"
@@ -37,8 +37,10 @@ win_zip="TavryneCode-$version-Windows-x64.zip"
 mac_dmg="TavryneCode-$version-universal.dmg"
 mac_zip="TavryneCode-$version-universal.zip"
 deb="tavryne-code_${version}_amd64.deb"
+appimage="TavryneCode-$version-Linux-x64.AppImage"
+tarball="TavryneCode-$version-Linux-x64.tar.gz"
 
-for file in "$win_setup" "$win_zip" "$mac_dmg" "$mac_zip" "$deb"; do
+for file in "$win_setup" "$win_zip" "$mac_dmg" "$mac_zip" "$deb" "$appimage" "$tarball"; do
   if [[ ! -f "$artifacts/$file" ]]; then
     echo "error: missing release artifact: $file" >&2
     exit 1
@@ -50,8 +52,8 @@ if [[ ! -f "$checksums" ]]; then
   exit 1
 fi
 
-if [[ ! -f "$artifacts/SHA256SUMS.asc" ]]; then
-  echo "error: missing SHA256SUMS.asc" >&2
+if [[ ! -f "$artifacts/SHA256SUMS.txt.asc" ]]; then
+  echo "error: missing SHA256SUMS.txt.asc" >&2
   exit 1
 fi
 
@@ -114,7 +116,7 @@ else
 fi
 
 gpg_status="The checksum file is signed with the Tavryne release GPG key."
-gpg_verify="gpg --verify SHA256SUMS.asc SHA256SUMS"
+gpg_verify="gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt"
 
 {
   cat <<EOF
@@ -146,6 +148,8 @@ EOF
 
   row "Windows 10/11 (x64)" "$win_zip" "Portable archive"
   row "macOS 11+" "$mac_zip" "Universal application ZIP"
+  row "Linux x64" "$appimage" "Portable AppImage"
+  row "Linux x64" "$tarball" "Portable tarball"
 
   cat <<EOF
 
@@ -202,10 +206,21 @@ launcher, plus the desktop entry, AppStream metadata, icons, themes and assets.
 does not fail the package installation. Remove it with
 \`sudo apt remove tavryne-code\`.
 
-Linux releases publish exactly three files: \`$deb\`, \`SHA256SUMS\` and
-\`SHA256SUMS.asc\`. The checksum file covers every platform asset in this
-release, and the detached signature proves it was signed by the Tavryne
-release key.
+The AppImage and tarball are portable Linux builds. For the AppImage:
+
+\`\`\`bash
+chmod +x $appimage
+./$appimage .
+\`\`\`
+
+The tarball extracts into \`TavryneCode-$version-Linux-x64/\`; run
+\`./tavryne\` or \`./tavrynecode\` from that folder. Both portable builds include
+themes, assets and the CodeRun installer.
+
+Linux releases publish five files: \`$deb\`,
+\`$appimage\`, \`$tarball\`, \`SHA256SUMS.txt\` and \`SHA256SUMS.txt.asc\`.
+The checksum file covers every platform asset in this release, and the
+detached signature proves it was signed by the Tavryne release key.
 
 ## CodeRun
 
@@ -228,10 +243,10 @@ editing, search, formatting or the terminal. See
 
 ## Command line
 
-The Windows installer, macOS disk image and Debian package can install a
-dedicated \`tavrynecode\` launcher that forwards its arguments to the editor.
-The launcher is optional in the Windows and macOS installers and enabled by
-default on Windows.
+The Windows installer, macOS disk image, Debian package, AppImage and tarball
+can provide a dedicated \`tavrynecode\` launcher that forwards its arguments to
+the editor. The launcher is optional in the Windows and macOS installers and
+enabled by default on Windows.
 
 | Command | Action |
 | --- | --- |
@@ -249,18 +264,18 @@ a new process.
 
 ## Verify your download
 
-Every release publishes \`SHA256SUMS\` and its detached signature,
-\`SHA256SUMS.asc\`. Import the public key from
+Every release publishes \`SHA256SUMS.txt\` and its detached signature,
+\`SHA256SUMS.txt.asc\`. Import the public key from
 [\`packaging/linux/tavryne-release-key.asc\`]($repo/blob/main/packaging/linux/tavryne-release-key.asc),
 then verify:
 
 \`\`\`bash
 gpg --import tavryne-release-key.asc
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 \`\`\`
 
-On macOS use \`shasum -a 256 -c SHA256SUMS --ignore-missing\`.
+On macOS use \`shasum -a 256 -c SHA256SUMS.txt --ignore-missing\`.
 
 
 On Windows PowerShell:

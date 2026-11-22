@@ -25,7 +25,9 @@ All notable changes to Tavryne Code are documented here. The format follows
   the command line or through "Open with".
 - The command bar search field displays the open workspace name and the
   Welcome subtitle now reads "Editing evolved".
-- Debian packages are named with their version and architecture, for example
+- Linux releases now publish the versioned Debian package, a portable AppImage
+  and a portable tarball, alongside `SHA256SUMS.txt` and its GPG signature.
+  Debian package names include the version and architecture, for example
   `tavryne-code_1.2.1_amd64.deb`.
 
 ### Removed

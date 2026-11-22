@@ -1,9 +1,11 @@
 # Installing Tavryne Code
 
 Tavryne Code 1.2.1 is distributed as a native installer on Windows and macOS
-and as a Debian package on Linux. Portable archives are available for Windows
-and macOS. Linux releases publish exactly three files: `tavryne-code_1.2.1_amd64.deb`,
-`SHA256SUMS` and `SHA256SUMS.asc`.
+and as a Debian package plus portable AppImage and tarball on Linux. Portable
+archives are available for every platform. Linux releases publish five files:
+`tavryne-code_1.2.1_amd64.deb`, `TavryneCode-1.2.1-Linux-x64.AppImage`,
+`TavryneCode-1.2.1-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
+`SHA256SUMS.txt.asc`.
 
 Download everything from the
 [latest GitHub release](https://github.com/pjprogrammers/tavrynecode/releases/latest).
@@ -14,7 +16,8 @@ notes.
 | --- | --- | --- |
 | Windows 10/11 x64 | `TavryneCode-Setup-1.2.1-x64.exe` | `TavryneCode-1.2.1-Windows-x64.zip` |
 | macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.2.1-universal.dmg` | `TavryneCode-1.2.1-universal.zip` |
-| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.2.1_amd64.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
+| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.2.1_amd64.deb` | `TavryneCode-1.2.1-Linux-x64.AppImage`, `TavryneCode-1.2.1-Linux-x64.tar.gz` |
+| All platforms | `SHA256SUMS.txt` | `SHA256SUMS.txt.asc` |
 
 ARM64 Linux and Windows builds are not published for 1.2.1. Build from source
 if you need them, and treat them as untested until a release ships them.
@@ -116,25 +119,46 @@ sudo apt remove tavryne-code
 
 User settings in the platform configuration directory are left in place.
 
-Linux releases publish exactly three files: `tavryne-code_1.2.1_amd64.deb`, `SHA256SUMS`
-and `SHA256SUMS.asc`. The checksum file covers every asset in the release, and
+### Portable AppImage and tarball
+
+The AppImage runs without installation:
+
+```bash
+chmod +x TavryneCode-1.2.1-Linux-x64.AppImage
+./TavryneCode-1.2.1-Linux-x64.AppImage .
+```
+
+The tarball extracts into `TavryneCode-1.2.1-Linux-x64/`:
+
+```bash
+tar -xzf TavryneCode-1.2.1-Linux-x64.tar.gz
+cd TavryneCode-1.2.1-Linux-x64
+./tavryne .
+```
+
+Both portable builds include themes, assets and the CodeRun installer.
+
+Linux releases publish five files: `tavryne-code_1.2.1_amd64.deb`,
+`TavryneCode-1.2.1-Linux-x64.AppImage`,
+`TavryneCode-1.2.1-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
+`SHA256SUMS.txt.asc`. The checksum file covers every asset in the release, and
 the detached signature proves it was signed by the Tavryne release key.
 
 ## Verify a download
 
-Every release publishes `SHA256SUMS` and its detached signature,
-`SHA256SUMS.asc`. Import the public key from
+Every release publishes `SHA256SUMS.txt` and its detached signature,
+`SHA256SUMS.txt.asc`. Import the public key from
 [`packaging/linux/tavryne-release-key.asc`](packaging/linux/tavryne-release-key.asc),
 then verify:
 
 ```bash
 gpg --import tavryne-release-key.asc
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-On macOS use `shasum -a 256 -c SHA256SUMS --ignore-missing`. On Windows
-PowerShell, compare `Get-FileHash` with the matching line in `SHA256SUMS`:
+On macOS use `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`. On Windows
+PowerShell, compare `Get-FileHash` with the matching line in `SHA256SUMS.txt`:
 
 ```powershell
 Get-FileHash .\TavryneCode-Setup-1.2.1-x64.exe -Algorithm SHA256
@@ -169,7 +193,8 @@ See the [README](README.md#build-from-source). Rust 1.85 or newer is required.
 - **`tavrynecode` is not found.** On Windows, open a new terminal after the
   installer finishes and confirm the command-line task was selected. On macOS,
   run **Install Command Line Tool.command** and make sure `/usr/local/bin` is on
-  PATH. On Linux, install the Debian package to get `/usr/bin/tavrynecode`.
+  PATH. On Linux, install the Debian package to get `/usr/bin/tavrynecode`, or
+  use the `tavrynecode` symlink in the portable tarball or AppImage.
 - **Settings are in the wrong place.** Pass `--portable` to force a `portable`
   directory beside the executable, or `--no-portable` to force the platform
   configuration directory.

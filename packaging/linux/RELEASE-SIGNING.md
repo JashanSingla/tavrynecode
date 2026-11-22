@@ -17,17 +17,19 @@ local keyring. They are never committed to this repository.
 
 ```bash
 gpg --import tavryne-release-key.asc
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
 ## Sign a release locally
 
 ```bash
-sha256sum tavryne-code_<version>_amd64.deb TavryneCode-*.exe TavryneCode-*.zip \
-  TavryneCode-*.dmg > SHA256SUMS
-gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
-gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum tavryne-code_<version>_amd64.deb \
+  TavryneCode-<version>-Linux-x64.AppImage \
+  TavryneCode-<version>-Linux-x64.tar.gz \
+  TavryneCode-*.exe TavryneCode-*.zip TavryneCode-*.dmg > SHA256SUMS.txt
+gpg --armor --detach-sign --output SHA256SUMS.txt.asc SHA256SUMS.txt
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 ```
 
 Do not upload a private key, passphrase, revocation certificate or local

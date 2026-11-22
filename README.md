@@ -61,6 +61,8 @@ Everything is published on GitHub Releases. The latest release is
 | --- | --- | --- | --- |
 | Windows 10/11 x64 | **[TavryneCode-1.2.1-Windows-x64.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/TavryneCode-1.2.1-Windows-x64.zip)** | 4.1 MB | Portable ZIP |
 | macOS 11+ | **[TavryneCode-1.2.1-universal.zip](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/TavryneCode-1.2.1-universal.zip)** | 8.8 MB | Application ZIP |
+| Linux x64 | **[TavryneCode-1.2.1-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/TavryneCode-1.2.1-Linux-x64.AppImage)** | 6.9 MB | Portable AppImage |
+| Linux x64 | **[TavryneCode-1.2.1-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/TavryneCode-1.2.1-Linux-x64.tar.gz)** | 6.4 MB | Portable tarball |
 
 All files, checksums and release notes live at
 [github.com/pjprogrammers/tavrynecode/releases](https://github.com/pjprogrammers/tavrynecode/releases).
@@ -152,28 +154,49 @@ network failure does not fail the package installation, and the editor can
 retry from **Run → Install or Update CodeRun…**.
 Remove it with `sudo apt remove tavryne-code`; user settings are left in place.
 
-Linux releases publish exactly three files: `tavryne-code_1.2.1_amd64.deb`, `SHA256SUMS`
-and `SHA256SUMS.asc`. The checksum file covers every asset in the release, and
+#### Portable AppImage and tarball
+
+**[Download TavryneCode-1.2.1-Linux-x64.AppImage](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/TavryneCode-1.2.1-Linux-x64.AppImage)** (6.9 MB)
+
+```bash
+chmod +x TavryneCode-1.2.1-Linux-x64.AppImage
+./TavryneCode-1.2.1-Linux-x64.AppImage .
+```
+
+**[Download TavryneCode-1.2.1-Linux-x64.tar.gz](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/TavryneCode-1.2.1-Linux-x64.tar.gz)** (6.4 MB)
+
+```bash
+tar -xzf TavryneCode-1.2.1-Linux-x64.tar.gz
+cd TavryneCode-1.2.1-Linux-x64
+./tavryne .
+```
+
+Both portable builds include themes, assets and the CodeRun installer.
+
+Linux releases publish five files: `tavryne-code_1.2.1_amd64.deb`,
+`TavryneCode-1.2.1-Linux-x64.AppImage`,
+`TavryneCode-1.2.1-Linux-x64.tar.gz`, `SHA256SUMS.txt` and
+`SHA256SUMS.txt.asc`. The checksum file covers every asset in the release, and
 the detached signature proves it was signed by the Tavryne release key.
 
 ### Verify a download
 
 Every release publishes
-**[SHA256SUMS](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/SHA256SUMS)**
+**[SHA256SUMS.txt](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/SHA256SUMS.txt)**
 and its signature,
-**[SHA256SUMS.asc](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/SHA256SUMS.asc)**.
+**[SHA256SUMS.txt.asc](https://github.com/pjprogrammers/tavrynecode/releases/download/v1.2.1/SHA256SUMS.txt.asc)**.
 Import the public key from
 [`packaging/linux/tavryne-release-key.asc`](packaging/linux/tavryne-release-key.asc),
 then verify:
 
 ```bash
 gpg --import tavryne-release-key.asc
-gpg --verify SHA256SUMS.asc SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
+gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt --ignore-missing
 ```
 
-On macOS use `shasum -a 256 -c SHA256SUMS --ignore-missing`. On Windows
-PowerShell, compare `Get-FileHash` with the matching line in `SHA256SUMS`:
+On macOS use `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`. On Windows
+PowerShell, compare `Get-FileHash` with the matching line in `SHA256SUMS.txt`:
 
 ```powershell
 Get-FileHash .\TavryneCode-Setup-1.2.1-x64.exe -Algorithm SHA256
@@ -187,8 +210,6 @@ credentials are not configured. Windows SmartScreen may show "Unknown
 publisher"; macOS Gatekeeper may ask you to allow the app under **System
 Settings → Privacy & Security**. Verify the signed checksum before running
 either build, and do not disable Gatekeeper globally.
-
-The checksum file is not GPG-signed for this release.
 
 ### Package managers
 
@@ -217,6 +238,8 @@ added to PATH.
 | Windows portable ZIP | `tavrynecode.cmd` beside `tavryne.exe` | Included; add the folder to PATH manually |
 | macOS | `/usr/local/bin/tavrynecode` | Optional **Install Command Line Tool.command** |
 | Debian package | `/usr/bin/tavrynecode` | Installed automatically |
+| Linux AppImage | `/usr/bin/tavrynecode` inside the image | Included; run the AppImage |
+| Linux tarball | `tavrynecode` beside `tavryne` | Included; add the folder to PATH manually |
 
 Builds run directly from `target/` use the executable name:
 

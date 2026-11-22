@@ -88,7 +88,8 @@ fi
 - Add a VS Code-style command bar with application menus, navigation arrows,
   a workspace search field, layout controls and window buttons.
 - Open Welcome on every launch when the startup preference is enabled.
-- Name the Debian package with its version and architecture.
+- Publish Linux releases as a versioned Debian package, portable AppImage and
+  portable tarball with signed SHA256SUMS.txt.
 
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.2.0-1
 - Add a real Clone Git Repository workflow with a native destination picker.

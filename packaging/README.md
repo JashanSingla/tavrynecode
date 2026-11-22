@@ -36,11 +36,11 @@ binary package is assembled by `scripts/package-linux.sh` from
 | --- | --- | --- |
 | Windows x64 | `TavryneCode-Setup-<version>-x64.exe` | `TavryneCode-<version>-Windows-x64.zip` |
 | macOS universal | `TavryneCode-<version>-universal.dmg` | `TavryneCode-<version>-universal.zip` |
-| Debian/Ubuntu x64 | `tavryne-code_<version>_amd64.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
+| Linux x64 | `tavryne-code_<version>_amd64.deb` | `TavryneCode-<version>-Linux-x64.AppImage`, `TavryneCode-<version>-Linux-x64.tar.gz` |
 
-Linux releases publish exactly three files: the `.deb`, `SHA256SUMS` and
-`SHA256SUMS.asc`. The checksum file covers every platform asset in the
-release.
+Linux releases publish the versioned `.deb`, the portable AppImage, the
+portable tarball, `SHA256SUMS.txt` and the detached `SHA256SUMS.txt.asc`
+signature. The checksum file covers every platform asset in the release.
 
 ARM64 Windows and Linux artifacts are not published until they are built and
 tested. The macOS DMG is universal and contains both Apple Silicon and Intel
@@ -51,7 +51,7 @@ binaries.
 Run from the repository root:
 
 ```bash
-# Linux: tavryne-code_<version>_amd64.deb
+# Linux: tavryne-code_<version>_amd64.deb, AppImage and tar.gz
 ./scripts/package-linux.sh
 
 # Windows: portable ZIP and Inno Setup installer
@@ -62,7 +62,8 @@ pwsh ./scripts/package-windows.ps1
 ```
 
 All outputs land in `dist/`. The scripts build the release binary first and
-never package `target/`.
+never package `target/`. `package-linux.sh` builds the AppImage when
+`appimagetool` is on PATH and skips it otherwise.
 
 ### Icons
 
@@ -115,6 +116,14 @@ The package installs:
 Runtime dependencies cover X11, Wayland, xkbcommon, EGL and OpenGL. `git` and
 `xdg-utils` are recommended, not required.
 
+### AppImage and tarball
+
+`scripts/package-linux.sh` also stages a portable tarball and, when
+`appimagetool` is on PATH, a portable AppImage. Both include the `tavryne`
+binary, the `tavrynecode` launcher, themes, assets and the CodeRun installer.
+The AppImage uses an `AppRun` script that keeps `~/.local/bin` on PATH so
+`coderun` remains discoverable after installation.
+
 ## Package managers
 
 These channels are scaffolds for later releases:
@@ -140,13 +149,13 @@ Do not announce a package-manager command until the channel is live.
 - [ ] `CHANGELOG.md` has a section for the release.
 - [ ] The committed platform icons under `packaging/` match the current mark.
 - [ ] `./scripts/package-linux.sh` produces a valid `tavryne-code_<version>_amd64.deb`
-      containing `tavrynecode`.
+      containing `tavrynecode`, plus the versioned AppImage and tarball.
 - [ ] Windows and macOS artifacts are built on their native CI runners, and
       the `tavrynecode` launcher is present in the installer, ZIP, app bundle
       and DMG.
 - [ ] Signing secrets are configured, or the release notes clearly state that
       the build is unsigned.
-- [ ] `SHA256SUMS` and `SHA256SUMS.asc` are attached and the signature
+- [ ] `SHA256SUMS.txt` and `SHA256SUMS.txt.asc` are attached and the signature
       verifies with the committed public key.
 - [ ] The release notes contain the download table, install steps, checksums
       and signing status.

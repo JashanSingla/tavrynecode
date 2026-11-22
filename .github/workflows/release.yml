@@ -47,9 +47,11 @@ jobs:
           if (-not $asset) { throw "-PrintAsset returned nothing" }
 
   linux:
-    name: Linux package
+    name: Linux packages
     needs: verify
     runs-on: ubuntu-latest
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -61,12 +63,22 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev \
             libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev \
             desktop-file-utils appstream
-      - name: Build Linux package
+      - name: Install appimagetool
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/bin/appimagetool" \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/bin/appimagetool"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Build Linux packages
         run: ./scripts/package-linux.sh
-      - name: Validate Linux package
+      - name: Validate Linux packages
         run: |
           set -euo pipefail
-          deb="$(ls dist/tavryne-code_*.deb)"
+          version="${GITHUB_REF_NAME#v}"
+          deb="dist/tavryne-code_${version}_amd64.deb"
+          tarball="dist/TavryneCode-${version}-Linux-x64.tar.gz"
+          appimage="$(realpath dist/TavryneCode-${version}-Linux-x64.AppImage)"
 
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb" | grep './usr/bin/tavryne' >/dev/null
@@ -84,10 +96,34 @@ jobs:
           test -x "$debdir/usr/lib/tavryne-code/install-coderun.sh"
           test -f "$debdir/usr/lib/tavryne-code/release.env"
           rm -rf "$debdir"
+
+          tardir="$(mktemp -d)"
+          tar -xzf "$tarball" -C "$tardir"
+          test -x "$tardir/TavryneCode-${version}-Linux-x64/tavryne"
+          test -L "$tardir/TavryneCode-${version}-Linux-x64/tavrynecode"
+          test "$(readlink "$tardir/TavryneCode-${version}-Linux-x64/tavrynecode")" = "tavryne"
+          test -d "$tardir/TavryneCode-${version}-Linux-x64/themes"
+          test -x "$tardir/TavryneCode-${version}-Linux-x64/install-coderun.sh"
+          test -f "$tardir/TavryneCode-${version}-Linux-x64/release.env"
+          rm -rf "$tardir"
+
+          appdir="$(mktemp -d)"
+          (cd "$appdir" && env -u APPIMAGE_EXTRACT_AND_RUN "$appimage" --appimage-extract >/dev/null)
+          test -x "$appdir/squashfs-root/usr/bin/tavryne"
+          test -L "$appdir/squashfs-root/usr/bin/tavrynecode"
+          test "$(readlink "$appdir/squashfs-root/usr/bin/tavrynecode")" = "tavryne"
+          test -f "$appdir/squashfs-root/com.tavryne.tavrynecode.desktop"
+          test -x "$appdir/squashfs-root/usr/lib/tavryne-code/install-coderun.sh"
+          test -f "$appdir/squashfs-root/usr/lib/tavryne-code/release.env"
+          grep -q 'HOME/.local/bin' "$appdir/squashfs-root/AppRun"
+          rm -rf "$appdir"
       - uses: actions/upload-artifact@v4
         with:
           name: tavryne-linux
-          path: dist/tavryne-code_*.deb
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.AppImage
           if-no-files-found: error
 
   windows:
@@ -267,12 +303,12 @@ jobs:
           set -euo pipefail
           cd artifacts
           find . -maxdepth 1 -type f \
-            ! -name 'SHA256SUMS' \
-            ! -name 'SHA256SUMS.asc' \
+            ! -name 'SHA256SUMS.txt' \
+            ! -name 'SHA256SUMS.txt.asc' \
             -printf '%f\n' | LC_ALL=C sort | while read -r file; do
             sha256sum "$file"
-          done > SHA256SUMS
-          cat SHA256SUMS
+          done > SHA256SUMS.txt
+          cat SHA256SUMS.txt
       - name: Import release signing key
         run: |
           set -euo pipefail
@@ -295,8 +331,8 @@ jobs:
           gpg --batch --yes --pinentry-mode loopback \
             --passphrase "$RELEASE_GPG_PASSPHRASE" \
             --armor --detach-sign \
-            --output artifacts/SHA256SUMS.asc artifacts/SHA256SUMS
-          gpg --verify artifacts/SHA256SUMS.asc artifacts/SHA256SUMS
+            --output artifacts/SHA256SUMS.txt.asc artifacts/SHA256SUMS.txt
+          gpg --verify artifacts/SHA256SUMS.txt.asc artifacts/SHA256SUMS.txt
       - name: Render release notes
         run: |
           set -euo pipefail

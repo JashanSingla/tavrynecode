@@ -58,7 +58,8 @@
           navigation, a workspace search field, layout controls and window
           buttons. Welcome now opens on every launch when the startup
           preference is enabled, including restored sessions and folders
-          passed on the command line.
+          passed on the command line. Linux releases include a versioned
+          Debian package, portable AppImage and portable tarball.
         </p>
       </description>
     </release>
