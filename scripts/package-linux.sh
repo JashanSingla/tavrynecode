@@ -72,6 +72,6 @@ chmod 755 "$deb/usr/bin/tavryne" \
 installed_size="$(du -sk --exclude=DEBIAN "$deb" | cut -f1)"
 sed -i "/^Description:/i Installed-Size: $installed_size" "$deb/DEBIAN/control"
 
-output="$dist/tavryne-code.deb"
+output="$dist/tavryne-code_${version}_${deb_arch}.deb"
 dpkg-deb --build --root-owner-group "$deb" "$output"
 echo "==> wrote $output"

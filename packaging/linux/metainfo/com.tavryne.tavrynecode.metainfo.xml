@@ -51,6 +51,17 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.2.1" date="2026-11-22">
+      <description>
+        <p>
+          A VS Code-style command bar adds application menus, back/forward
+          navigation, a workspace search field, layout controls and window
+          buttons. Welcome now opens on every launch when the startup
+          preference is enabled, including restored sessions and folders
+          passed on the command line.
+        </p>
+      </description>
+    </release>
     <release version="1.2.0" date="2026-11-22">
       <description>
         <p>

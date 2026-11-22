@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.2.0
+Version:        1.2.1
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,12 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.2.1-1
+- Add a VS Code-style command bar with application menus, navigation arrows,
+  a workspace search field, layout controls and window buttons.
+- Open Welcome on every launch when the startup preference is enabled.
+- Name the Debian package with its version and architecture.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.2.0-1
 - Add a real Clone Git Repository workflow with a native destination picker.
 - Add five interactive walkthroughs in one Walkthroughs tab.

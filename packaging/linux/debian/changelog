@@ -1,3 +1,13 @@
+tavryne-code (1.2.1) unstable; urgency=medium
+
+  * Add a VS Code-style command bar with application menus, back/forward
+    navigation, a workspace search field, layout controls and window buttons.
+  * Open the Welcome tab on every launch when the startup preference is
+    enabled, including restored sessions and command-line paths.
+  * Name the Debian package with its version and architecture.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sun, 22 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.2.0) unstable; urgency=medium
 
   * Add a real Clone Git Repository workflow with a URL prompt, native

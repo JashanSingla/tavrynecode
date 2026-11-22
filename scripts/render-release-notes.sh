@@ -36,7 +36,7 @@ win_setup="TavryneCode-Setup-$version-x64.exe"
 win_zip="TavryneCode-$version-Windows-x64.zip"
 mac_dmg="TavryneCode-$version-universal.dmg"
 mac_zip="TavryneCode-$version-universal.zip"
-deb="tavryne-code.deb"
+deb="tavryne-code_${version}_amd64.deb"
 
 for file in "$win_setup" "$win_zip" "$mac_dmg" "$mac_zip" "$deb"; do
   if [[ ! -f "$artifacts/$file" ]]; then

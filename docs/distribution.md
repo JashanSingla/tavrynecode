@@ -10,7 +10,7 @@ contain a download site.
 | --- | --- | --- |
 | Windows 10/11 x64 | `TavryneCode-Setup-<version>-x64.exe` | `TavryneCode-<version>-Windows-x64.zip` |
 | macOS 11+ universal | `TavryneCode-<version>-universal.dmg` | `TavryneCode-<version>-universal.zip` |
-| Debian/Ubuntu x64 | `tavryne-code.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
+| Debian/Ubuntu x64 | `tavryne-code_<version>_amd64.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
 
 Linux releases publish exactly three files: the `.deb`, `SHA256SUMS` and
 `SHA256SUMS.asc`. The checksum file covers every platform asset in the
@@ -70,7 +70,7 @@ Build scripts live in `scripts/`:
 | --- | --- |
 | `build-release.sh` | Optimised Linux/macOS binary |
 | `build-release.ps1` | Optimised Windows binary |
-| `package-linux.sh` | `tavryne-code.deb` |
+| `package-linux.sh` | `tavryne-code_<version>_amd64.deb` |
 | `package-windows.ps1` | `.exe` installer and `.zip` |
 | `package-macos.sh` | Universal `.dmg` and `.zip` |
 | `render-release-notes.sh` | GitHub release body |
@@ -86,7 +86,7 @@ icons are committed under `packaging/` and are not regenerated during a build.
 The [release workflow](../.github/workflows/release.yml) runs when a `v*` tag is
 pushed. It has four jobs:
 
-1. **Linux** builds `tavryne-code.deb`, then validates the package contents
+1. **Linux** builds `tavryne-code_<version>_amd64.deb`, then validates the package contents
    and the `tavrynecode` symlink.
 2. **Windows** builds the portable ZIP and the Inno Setup installer, signs both
    when `WINDOWS_CERTIFICATE_PFX` is configured, and validates the installer
@@ -153,7 +153,7 @@ and install documentation.
 To sign locally:
 
 ```bash
-sha256sum tavryne-code.deb TavryneCode-*.exe TavryneCode-*.zip \
+sha256sum tavryne-code_<version>_amd64.deb TavryneCode-*.exe TavryneCode-*.zip \
   TavryneCode-*.dmg > SHA256SUMS
 gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
 gpg --verify SHA256SUMS.asc SHA256SUMS
@@ -183,9 +183,9 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 5. Commit, tag and push:
 
    ```bash
-   git tag -a v1.2.0 -m "Tavryne Code 1.2.0"
+   git tag -a v1.2.1 -m "Tavryne Code 1.2.1"
    git push origin main
-   git push origin v1.2.0
+   git push origin v1.2.1
    ```
 
 6. Watch the release workflow and verify every asset, the `SHA256SUMS` file,

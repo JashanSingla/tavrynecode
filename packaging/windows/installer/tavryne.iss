@@ -2,7 +2,7 @@
 ;
 ; Build from the repository root:
 ;   ISCC.exe packaging\windows\installer\tavryne.iss ^
-;     /DAppVersion=1.2.0 ^
+;     /DAppVersion=1.2.1 ^
 ;     /DSourceDir=%CD% ^
 ;     /DOutputDir=%CD%\dist ^
 ;     /DIconFile=%CD%\packaging\windows\icon.ico
@@ -20,7 +20,7 @@
 #define AppURL "https://github.com/pjprogrammers/tavrynecode"
 
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.2.1"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\..\.."

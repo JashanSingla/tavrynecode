@@ -6,6 +6,33 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-22
+
+### Added
+
+- A VS Code-style command bar now spans the top of the window: the Tavryne
+  mark, File, Edit, Selection, View, Go, Run, Terminal and Help menus,
+  back/forward navigation, a workspace search field that opens Quick Open,
+  and layout controls for Customize Layout, the primary side bar, the editor
+  split and the bottom panel. Window controls sit at the far right.
+- The Customize Layout control opens a menu with sidebar, panel, split,
+  wrapping, line-number and zoom commands.
+
+### Changed
+
+- Welcome opens on every launch when `show_welcome_on_startup` is enabled,
+  including launches that restore a workspace or files and folders passed on
+  the command line or through "Open with".
+- The command bar search field displays the open workspace name and the
+  Welcome subtitle now reads "Editing evolved".
+- Debian packages are named with their version and architecture, for example
+  `tavryne-code_1.2.1_amd64.deb`.
+
+### Removed
+
+- The empty editor pane no longer shows New File and Command Palette buttons.
+  Both commands remain available from the menus and the command palette.
+
 ## [1.2.0] - 2026-11-22
 
 ### Added
@@ -300,6 +327,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.2.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.1
 [1.2.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.0
 [1.1.5]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.5
 [1.1.4]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.4

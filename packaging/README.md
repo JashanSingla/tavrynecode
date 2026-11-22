@@ -36,7 +36,7 @@ binary package is assembled by `scripts/package-linux.sh` from
 | --- | --- | --- |
 | Windows x64 | `TavryneCode-Setup-<version>-x64.exe` | `TavryneCode-<version>-Windows-x64.zip` |
 | macOS universal | `TavryneCode-<version>-universal.dmg` | `TavryneCode-<version>-universal.zip` |
-| Debian/Ubuntu x64 | `tavryne-code.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
+| Debian/Ubuntu x64 | `tavryne-code_<version>_amd64.deb` | `SHA256SUMS`, `SHA256SUMS.asc` |
 
 Linux releases publish exactly three files: the `.deb`, `SHA256SUMS` and
 `SHA256SUMS.asc`. The checksum file covers every platform asset in the
@@ -51,7 +51,7 @@ binaries.
 Run from the repository root:
 
 ```bash
-# Linux: tavryne-code.deb
+# Linux: tavryne-code_<version>_amd64.deb
 ./scripts/package-linux.sh
 
 # Windows: portable ZIP and Inno Setup installer
@@ -139,7 +139,7 @@ Do not announce a package-manager command until the channel is live.
       metadata.
 - [ ] `CHANGELOG.md` has a section for the release.
 - [ ] The committed platform icons under `packaging/` match the current mark.
-- [ ] `./scripts/package-linux.sh` produces a valid `tavryne-code.deb`
+- [ ] `./scripts/package-linux.sh` produces a valid `tavryne-code_<version>_amd64.deb`
       containing `tavrynecode`.
 - [ ] Windows and macOS artifacts are built on their native CI runners, and
       the `tavrynecode` launcher is present in the installer, ZIP, app bundle

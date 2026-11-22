@@ -61,7 +61,7 @@ tavryne --run-with coderun main.cpp
 
 | Target | Artifact |
 | --- | --- |
-| Linux | `tavryne-code.deb` |
+| Linux | `tavryne-code_<version>_amd64.deb` |
 | Windows | `TavryneCode-Windows-x64.zip` |
 | macOS | `.dmg` containing `Tavryne Code.app` |
 

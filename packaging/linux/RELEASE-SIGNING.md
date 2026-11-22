@@ -24,7 +24,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 ## Sign a release locally
 
 ```bash
-sha256sum tavryne-code.deb TavryneCode-*.exe TavryneCode-*.zip \
+sha256sum tavryne-code_<version>_amd64.deb TavryneCode-*.exe TavryneCode-*.zip \
   TavryneCode-*.dmg > SHA256SUMS
 gpg --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
 gpg --verify SHA256SUMS.asc SHA256SUMS

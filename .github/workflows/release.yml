@@ -66,7 +66,7 @@ jobs:
       - name: Validate Linux package
         run: |
           set -euo pipefail
-          deb="dist/tavryne-code.deb"
+          deb="$(ls dist/tavryne-code_*.deb)"
 
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb" | grep './usr/bin/tavryne' >/dev/null
@@ -87,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: tavryne-linux
-          path: dist/tavryne-code.deb
+          path: dist/tavryne-code_*.deb
           if-no-files-found: error
 
   windows:
