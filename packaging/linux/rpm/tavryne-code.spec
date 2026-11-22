@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.1.1
+Version:        1.1.2
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,11 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.2-1
+- Match the Obsidian hero editor layout and make Obsidian the default theme.
+- Restore sessions and command-line paths incrementally after the first frame.
+- Skip highlighting, autosave and watcher reloads for very large files.
+
 * Sat Nov 21 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.1-1
 - Keep renamed tabs attached to their files on macOS.
 - Reject CodeRun output paths that reach the source through a symlink.

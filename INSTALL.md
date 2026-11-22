@@ -1,6 +1,6 @@
 # Installing Tavryne Code
 
-Tavryne Code 1.1.1 is distributed as a native installer on Windows and macOS
+Tavryne Code 1.1.2 is distributed as a native installer on Windows and macOS
 and as a Debian package on Linux. Portable archives and AppImage are available
 as secondary options.
 
@@ -11,16 +11,16 @@ notes.
 
 | Platform | Primary download | Secondary |
 | --- | --- | --- |
-| Windows 10/11 x64 | `TavryneCode-Setup-1.1.1-x64.exe` | `TavryneCode-1.1.1-Windows-x64.zip` |
-| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.1.1-universal.dmg` | `TavryneCode-1.1.1-universal.zip` |
-| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.1.1_amd64.deb` | AppImage, `.tar.gz` |
+| Windows 10/11 x64 | `TavryneCode-Setup-1.1.2-x64.exe` | `TavryneCode-1.1.2-Windows-x64.zip` |
+| macOS 11+ (Intel and Apple Silicon) | `TavryneCode-1.1.2-universal.dmg` | `TavryneCode-1.1.2-universal.zip` |
+| Debian 12 / Ubuntu 22.04+ x64 | `tavryne-code_1.1.2_amd64.deb` | AppImage, `.tar.gz` |
 
-ARM64 Linux and Windows builds are not published for 1.1.1. Build from source
+ARM64 Linux and Windows builds are not published for 1.1.2. Build from source
 if you need them, and treat them as untested until a release ships them.
 
 ## Windows
 
-1. Download `TavryneCode-Setup-1.1.1-x64.exe`.
+1. Download `TavryneCode-Setup-1.1.2-x64.exe`.
 2. Run the installer.
 3. Choose the current-user install (default) or an all-users install.
 4. Optionally enable the desktop shortcut, the `tavrynecode` command-line
@@ -52,14 +52,14 @@ tavrynecode src\main.rs
 
 Uncheck the task to skip the launcher and the PATH change.
 
-**Portable:** download `TavryneCode-1.1.1-Windows-x64.zip`, extract it and run
+**Portable:** download `TavryneCode-1.1.2-Windows-x64.zip`, extract it and run
 `tavryne.exe`. The archive also contains `tavrynecode.cmd`. The included
 `portable` folder keeps settings, sessions, themes and logs beside the
 executable.
 
 ## macOS
 
-1. Download `TavryneCode-1.1.1-universal.dmg`.
+1. Download `TavryneCode-1.1.2-universal.dmg`.
 2. Open the DMG.
 3. Drag **Tavryne Code** into **Applications**.
 4. Optional: double-click **Install Command Line Tool.command**.
@@ -96,7 +96,7 @@ globally.
 Install the package with `apt` so runtime dependencies are resolved:
 
 ```bash
-sudo apt install ./tavryne-code_1.1.1_amd64.deb
+sudo apt install ./tavryne-code_1.1.2_amd64.deb
 tavrynecode .
 ```
 
@@ -118,15 +118,15 @@ User settings in the platform configuration directory are left in place.
 ### AppImage
 
 ```bash
-chmod +x TavryneCode-1.1.1-Linux-x64.AppImage
-./TavryneCode-1.1.1-Linux-x64.AppImage
+chmod +x TavryneCode-1.1.2-Linux-x64.AppImage
+./TavryneCode-1.1.2-Linux-x64.AppImage
 ```
 
 AppImage needs FUSE 2. On Ubuntu 22.04 install `libfuse2`; on Ubuntu 24.04
 install `libfuse2t64`. Without FUSE, run:
 
 ```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.1.1-Linux-x64.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 ./TavryneCode-1.1.2-Linux-x64.AppImage
 ```
 
 The AppImage is a single self-contained file and does not install a
@@ -135,8 +135,8 @@ The AppImage is a single self-contained file and does not install a
 ### Portable tarball
 
 ```bash
-tar -xzf TavryneCode-1.1.1-Linux-x64.tar.gz
-./TavryneCode-1.1.1-Linux-x64/tavrynecode .
+tar -xzf TavryneCode-1.1.2-Linux-x64.tar.gz
+./TavryneCode-1.1.2-Linux-x64/tavrynecode .
 ```
 
 The tarball contains a `tavrynecode` symlink beside `tavryne`. Add the
@@ -155,7 +155,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 # Windows PowerShell
-Get-FileHash .\TavryneCode-Setup-1.1.1-x64.exe -Algorithm SHA256
+Get-FileHash .\TavryneCode-Setup-1.1.2-x64.exe -Algorithm SHA256
 ```
 
 When a release key is configured, the checksum file also has a detached GPG

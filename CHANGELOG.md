@@ -6,6 +6,8 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-11-22
+
 ### Changed
 
 - The desktop window now matches the Obsidian hero reference: borderless
@@ -224,6 +226,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.1.2]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.2
 [1.1.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.1
 [1.1.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.0
 [1.0.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.0.1

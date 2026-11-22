@@ -51,6 +51,17 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.1.2" date="2026-11-22">
+      <description>
+        <p>
+          Match the Obsidian hero editor layout, embed JetBrains Mono, and make
+          Obsidian the default theme. Session restore and command-line paths
+          now open incrementally after the first frame, and very large files
+          skip syntax highlighting, autosave and automatic watcher reloads so
+          launch and typing stay responsive.
+        </p>
+      </description>
+    </release>
     <release version="1.1.1" date="2026-11-21">
       <description>
         <p>

@@ -4,8 +4,8 @@ The manifests are templates because the installer SHA-256 is only known after
 the release artifacts are built. Generate the real manifests after a release:
 
 ```bash
-sha256sum dist/TavryneCode-Setup-1.1.1-x64.exe
-./scripts/generate-winget-manifests.sh 1.1.1 <sha256>
+sha256sum dist/TavryneCode-Setup-1.1.2-x64.exe
+./scripts/generate-winget-manifests.sh 1.1.2 <sha256>
 ```
 
 The output lands in `packaging/winget/manifests/t/Tavryne/TavryneCode/<version>/`.

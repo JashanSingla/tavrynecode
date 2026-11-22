@@ -1,3 +1,13 @@
+tavryne-code (1.1.2) unstable; urgency=medium
+
+  * Match the Obsidian hero editor layout and make Obsidian the default theme.
+  * Restore sessions and command-line paths incrementally after the first
+    frame so launch stays responsive.
+  * Skip syntax highlighting, autosave and watcher reloads for very large
+    files to avoid UI stalls.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sun, 22 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.1.1) unstable; urgency=medium
 
   * Keep renamed tabs attached to their files on macOS.
