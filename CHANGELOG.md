@@ -6,6 +6,21 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-11-22
+
+### Changed
+
+- The integrated terminal opens at half the editor height and draws a visible
+  drag handle with a wider grab band. Its resize range keeps tabs and code
+  visible, and it stays inside the editor area so it never covers the activity
+  rail or explorer.
+- The local `hero-editor/` design reference is no longer tracked in Git.
+
+### Fixed
+
+- The terminal panel no longer collapses to its minimum height on the frame
+  after it opens or is resized.
+
 ## [1.1.3] - 2026-11-22
 
 ### Fixed
@@ -242,6 +257,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.1.4]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.4
 [1.1.3]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.3
 [1.1.2]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.2
 [1.1.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.1.1

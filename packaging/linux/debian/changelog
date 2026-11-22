@@ -1,3 +1,13 @@
+tavryne-code (1.1.4) unstable; urgency=medium
+
+  * Open the integrated terminal at half the editor height with a visible
+    drag handle and a resize range that keeps tabs and code visible.
+  * Keep the terminal inside the editor area so it never covers the activity
+    rail or explorer, and stop it collapsing after opening or resizing.
+  * Stop tracking the local hero-editor design reference.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Sun, 22 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.1.3) unstable; urgency=medium
 
   * Stop walking and watching ignored build trees such as target/ and

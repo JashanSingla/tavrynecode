@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.1.3
+Version:        1.1.4
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,10 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.4-1
+- Open the terminal at half height with an easy, visible resize handle.
+- Keep the terminal inside the editor area and stop it collapsing.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.1.3-1
 - Stop watching ignored build trees, which froze the window at launch.
 - Bound recursive watches and follow the explorer's visibility rules.
