@@ -2091,7 +2091,7 @@ impl Application {
     fn poll_watcher(&mut self) {
         let events = self
             .workspace
-            .as_ref()
+            .as_mut()
             .map(Workspace::poll_watch)
             .unwrap_or_default();
         if events.is_empty() {

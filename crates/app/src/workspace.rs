@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use tavryne_filesystem::{
     FileEntry, FileSystemError, FileTree, FileWatcher, SearchOptions, SearchResults, TreeOptions,
-    WatchEvent, WorkspaceFiles, display_relative, list_files, search_workspace,
+    WatchEvent, WatchOptions, WorkspaceFiles, display_relative, list_files, search_workspace,
 };
 
 use crate::state::QuickOpenEntry;
@@ -35,7 +35,9 @@ impl Workspace {
         let root = tree.root().to_path_buf();
         let files = WorkspaceFiles::new(&root)?;
         let watcher = if watch {
-            match FileWatcher::new(&root) {
+            // Match the explorer's filters so ignored build trees are never
+            // walked or watched during startup.
+            match FileWatcher::with_options(&root, WatchOptions::from_tree(tree.options())) {
                 Ok(watcher) => Some(watcher),
                 Err(error) => {
                     log::warn!("could not watch {}: {error}", root.display());
@@ -91,6 +93,12 @@ impl Workspace {
             let entries = self.tree.children(directory)?;
             self.children.insert(directory.to_path_buf(), entries);
         }
+        // A directory restored from a session or created after startup may not
+        // have been part of the bounded startup walk. Watch it as soon as the
+        // explorer actually shows it.
+        if let Some(watcher) = self.watcher.as_mut() {
+            watcher.watch_dir(directory);
+        }
         Ok(self
             .children
             .get(directory)
@@ -118,7 +126,11 @@ impl Workspace {
     }
 
     pub fn expand(&mut self, directory: impl AsRef<Path>) {
-        self.expanded.insert(directory.as_ref().to_path_buf());
+        let directory = directory.as_ref();
+        self.expanded.insert(directory.to_path_buf());
+        if let Some(watcher) = self.watcher.as_mut() {
+            watcher.watch_dir(directory);
+        }
     }
 
     pub fn collapse(&mut self, directory: impl AsRef<Path>) {
@@ -149,6 +161,9 @@ impl Workspace {
             false
         } else {
             self.expanded.insert(directory.to_path_buf());
+            if let Some(watcher) = self.watcher.as_mut() {
+                watcher.watch_dir(directory);
+            }
             true
         }
     }
@@ -200,9 +215,9 @@ impl Workspace {
         search_workspace(&self.root, options)
     }
 
-    pub fn poll_watch(&self) -> Vec<WatchEvent> {
+    pub fn poll_watch(&mut self) -> Vec<WatchEvent> {
         self.watcher
-            .as_ref()
+            .as_mut()
             .map(FileWatcher::drain)
             .unwrap_or_default()
     }
