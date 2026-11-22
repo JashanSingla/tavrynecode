@@ -6,6 +6,18 @@ All notable changes to Tavryne Code are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-11-22
+
+### Fixed
+
+- Discarding a staged rename now restores the original file when the
+  workspace is reached through a symlink or a canonicalized path, which
+  affected macOS and Windows workspaces.
+- Git integration tests now use a fixed LF line-ending configuration, so the
+  suite passes consistently on Windows.
+- The dependency license policy now allows `CDLA-Permissive-2.0`, used by the
+  bundled TLS root certificates, so `cargo deny` passes.
+
 ## [1.3.0] - 2026-11-22
 
 ### Added
@@ -348,6 +360,7 @@ no Electron, Chromium, Node.js or Python runtime.
 - There is no debugger, language server, extension marketplace or cloud
   collaboration in 1.0.
 
+[1.3.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.3.1
 [1.3.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.3.0
 [1.2.1]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.1
 [1.2.0]: https://github.com/pjprogrammers/tavrynecode/releases/tag/v1.2.0

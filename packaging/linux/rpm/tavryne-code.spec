@@ -1,5 +1,5 @@
 Name:           tavryne-code
-Version:        1.3.0
+Version:        1.3.1
 Release:        1%{?dist}
 Summary:        A lightweight, native, Rust-first code editor
 License:        MIT
@@ -84,6 +84,12 @@ fi
 %{_libexecdir}/tavryne-code/release.env
 
 %changelog
+* Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.3.1-1
+- Fix discarding staged renames through symlinked or canonicalized workspace
+  paths.
+- Make the Git integration tests deterministic across platforms.
+- Allow CDLA-Permissive-2.0 in the dependency license policy.
+
 * Sun Nov 22 2026 Tavryne contributors <maintainers@tavryne.dev> - 1.3.0-1
 - Add full Git Source Control integration through the installed git CLI.
 - Check GitHub Releases from Settings and install verified updates.

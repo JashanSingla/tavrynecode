@@ -51,6 +51,15 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.3.1" date="2026-11-22">
+      <description>
+        <p>
+          Fixes discarding staged renames when the workspace is reached
+          through a symlink or a canonicalized path, and makes the Git
+          integration tests pass consistently on Windows and macOS.
+        </p>
+      </description>
+    </release>
     <release version="1.3.0" date="2026-11-22">
       <description>
         <p>

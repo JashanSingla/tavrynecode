@@ -3,8 +3,8 @@
 The cask template is rendered after a notarized DMG exists:
 
 ```bash
-sha256sum dist/TavryneCode-1.3.0-universal.dmg
-./scripts/generate-homebrew-cask.sh 1.3.0 <sha256>
+sha256sum dist/TavryneCode-1.3.1-universal.dmg
+./scripts/generate-homebrew-cask.sh 1.3.1 <sha256>
 ```
 
 The generated cask is written to `packaging/homebrew/Casks/tavryne-code.rb`.
