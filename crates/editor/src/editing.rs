@@ -646,6 +646,188 @@ impl Editor {
         true
     }
 
+    /// Copy the selected lines above the current block.
+    pub fn copy_line_up(&mut self) -> bool {
+        self.copy_lines_up()
+    }
+
+    fn copy_lines_up(&mut self) -> bool {
+        self.normalize_cursors();
+        let blocks = self.cursor_blocks();
+        if blocks.is_empty() {
+            return false;
+        }
+        let newline = self.newline();
+
+        struct BlockEdit {
+            first: usize,
+            last: usize,
+            block_start: usize,
+            edit: TextEdit,
+        }
+
+        let mut block_edits = Vec::new();
+        for (first, last) in blocks {
+            let block_start = self.document.line_start(first);
+            let block_end = self.document.line_end(last);
+            let block_text = self.document.slice(block_start, block_end);
+            let text = format!("{block_text}{newline}");
+            block_edits.push(BlockEdit {
+                first,
+                last,
+                block_start,
+                edit: TextEdit::insert(block_start, text),
+            });
+        }
+        block_edits.sort_by_key(|block| block.edit.start);
+        let block_of_cursor: Vec<usize> = self
+            .cursors
+            .iter()
+            .map(|cursor| {
+                let line = self.document.char_to_line(cursor.start());
+                block_edits
+                    .iter()
+                    .position(|block| line >= block.first && line <= block.last)
+                    .unwrap_or(0)
+            })
+            .collect();
+
+        let mut delta: isize = 0;
+        let mut starts = Vec::with_capacity(block_edits.len());
+        for block in &block_edits {
+            starts.push((block.edit.start as isize + delta).max(0) as usize);
+            delta += block.edit.inserted_len() as isize;
+        }
+
+        let edits: Vec<TextEdit> = block_edits.iter().map(|block| block.edit.clone()).collect();
+        if self.document.apply_edits(edits, EditKind::Other).is_err() {
+            return false;
+        }
+
+        let primary = self.primary;
+        let cursors: Vec<(Cursor, bool)> = self
+            .cursors
+            .iter()
+            .enumerate()
+            .map(|(index, cursor)| {
+                let block_index = block_of_cursor[index];
+                let block = &block_edits[block_index];
+                let inserted = block.edit.inserted_len() as isize;
+                let offset = cursor.position() as isize - block.block_start as isize;
+                let anchor_offset = cursor.anchor() as isize - block.block_start as isize;
+                let base = starts[block_index] as isize + inserted;
+                (
+                    Cursor::new(
+                        (base + anchor_offset.min(offset)).max(0) as usize,
+                        (base + anchor_offset.max(offset)).max(0) as usize,
+                    ),
+                    index == primary,
+                )
+            })
+            .collect();
+        self.install_cursors(cursors);
+        self.ensure_cursor_visible();
+        true
+    }
+
+    /// Insert a blank line above the selected blocks.
+    pub fn insert_line_above(&mut self) -> bool {
+        self.insert_blank_line(false)
+    }
+
+    /// Insert a blank line below the selected blocks.
+    pub fn insert_line_below(&mut self) -> bool {
+        self.insert_blank_line(true)
+    }
+
+    fn insert_blank_line(&mut self, below: bool) -> bool {
+        self.normalize_cursors();
+        let blocks = self.cursor_blocks();
+        if blocks.is_empty() {
+            return false;
+        }
+        let newline = self.newline();
+        let newline_len = newline.chars().count();
+
+        struct BlockEdit {
+            first: usize,
+            last: usize,
+            block_start: usize,
+            block_end: usize,
+            indent_len: usize,
+            edit: TextEdit,
+        }
+
+        let mut block_edits = Vec::new();
+        for (first, last) in blocks {
+            let block_start = self.document.line_start(first);
+            let block_end = self.document.line_end(last);
+            let line = self.document.line_text(first);
+            let indent = line
+                .chars()
+                .take_while(|ch| *ch == ' ' || *ch == '\t')
+                .collect::<String>();
+            let indent_len = indent.chars().count();
+            let (at, text) = if below {
+                (block_end, format!("{newline}{indent}"))
+            } else {
+                (block_start, format!("{indent}{newline}"))
+            };
+            block_edits.push(BlockEdit {
+                first,
+                last,
+                block_start,
+                block_end,
+                indent_len,
+                edit: TextEdit::insert(at, text),
+            });
+        }
+        block_edits.sort_by_key(|block| block.edit.start);
+        let block_of_cursor: Vec<usize> = self
+            .cursors
+            .iter()
+            .map(|cursor| {
+                let line = self.document.char_to_line(cursor.start());
+                block_edits
+                    .iter()
+                    .position(|block| line >= block.first && line <= block.last)
+                    .unwrap_or(0)
+            })
+            .collect();
+
+        let mut delta: isize = 0;
+        let mut starts = Vec::with_capacity(block_edits.len());
+        for block in &block_edits {
+            starts.push((block.edit.start as isize + delta).max(0) as usize);
+            delta += block.edit.inserted_len() as isize;
+        }
+
+        let edits: Vec<TextEdit> = block_edits.iter().map(|block| block.edit.clone()).collect();
+        if self.document.apply_edits(edits, EditKind::Other).is_err() {
+            return false;
+        }
+
+        let primary = self.primary;
+        let cursors: Vec<(Cursor, bool)> = self
+            .cursors
+            .iter()
+            .enumerate()
+            .map(|(index, _)| {
+                let block_index = block_of_cursor[index];
+                let block = &block_edits[block_index];
+                let position = if below {
+                    starts[block_index] + newline_len + block.indent_len
+                } else {
+                    starts[block_index] + block.indent_len
+                };
+                (Cursor::caret(position), index == primary)
+            })
+            .collect();
+        self.install_cursors(cursors);
+        self.ensure_cursor_visible();
+        true
+    }
+
     pub fn delete_line(&mut self) -> bool {
         self.normalize_cursors();
         let blocks = self.cursor_blocks();
@@ -1045,6 +1227,33 @@ mod tests {
         assert_eq!(editor.text(), "    value");
         editor.backspace();
         assert_eq!(editor.text(), "value");
+    }
+
+    #[test]
+    fn copy_line_up_keeps_the_caret_in_the_original() {
+        let mut editor = editor("a\n  b\nc");
+        editor.set_cursor(4);
+        assert!(editor.copy_line_up());
+        assert_eq!(editor.text(), "a\n  b\n  b\nc");
+        assert_eq!(editor.primary_cursor().position(), 8);
+    }
+
+    #[test]
+    fn insert_line_below_moves_the_caret_to_the_blank_line() {
+        let mut editor = editor("a\n  b\nc");
+        editor.set_cursor(4);
+        assert!(editor.insert_line_below());
+        assert_eq!(editor.text(), "a\n  b\n  \nc");
+        assert_eq!(editor.primary_cursor().position(), 8);
+    }
+
+    #[test]
+    fn insert_line_above_keeps_the_current_line_below() {
+        let mut editor = editor("a\n  b\nc");
+        editor.set_cursor(4);
+        assert!(editor.insert_line_above());
+        assert_eq!(editor.text(), "a\n  \n  b\nc");
+        assert_eq!(editor.primary_cursor().position(), 4);
     }
 
     #[test]
