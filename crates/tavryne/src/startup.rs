@@ -48,8 +48,13 @@ fn absolute(path: &std::path::Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
+/// Keep first-party diagnostics at `info` while dependency handshakes stay at
+/// `warn`. The old global `info` filter wrote dozens of zbus/winit lines to
+/// stderr and the log file during every launch.
+const DEFAULT_LOG_FILTER: &str = "warn,tavryne=info,tavryne_ui=info,tavryne_app=info,tavryne_agent=info,tavryne_config=info,tavryne_ext=info,tavryne_collab=info,tavryne_remote=info,tavryne_viewer=info,tavryne_coderun=info,tavryne_filesystem=info,tavryne_terminal=info";
+
 fn init_logging(filter: Option<&str>, paths: &ConfigPaths) {
-    let default_filter = filter.unwrap_or("info").to_string();
+    let default_filter = filter.unwrap_or(DEFAULT_LOG_FILTER).to_string();
     let mut builder =
         env_logger::Builder::from_env(env_logger::Env::default().default_filter_or(default_filter));
     builder.format_timestamp_millis();
