@@ -24,13 +24,21 @@ use tavryne_terminal::{KeyModifiers, TerminalKey};
 use tavryne_theme::Theme;
 
 use crate::activity::{self, ActivityAction};
+use crate::agent_settings_view::{self, AgentSettingsAction};
+use crate::agent_view::{self, AgentUi};
 use crate::command_palette::{self, PaletteAction, PaletteState};
 use crate::design;
 use crate::dialogs::{self, FindUiState, PromptAction, PromptKind, PromptState, SettingsAction};
 use crate::editor_widget::{self, EditorUiState};
+use crate::extensions_view::{self, ExtensionsAction, ExtensionsUi};
 use crate::git::{self, GitUiAction};
+use crate::github_view::{self, GithubAction};
 use crate::keymap;
+use crate::liveshare_view::{self, LiveShareAction, LiveShareUi};
 use crate::minimap;
+use crate::preview_view::{self, PreviewAction};
+use crate::remote_view::{self, RemoteAction};
+use crate::run_view::RunAction;
 use crate::sidebar::{self, SidebarAction};
 use crate::statusbar::{self, StatusAction};
 use crate::style;
@@ -40,6 +48,8 @@ use crate::titlebar::{self, TitleAction};
 use crate::util::{color32, open_external, relative_display, text_edit_focused};
 use crate::walkthrough::{self, WalkthroughUiAction};
 use crate::welcome::{self, WelcomeAction};
+use crate::whats_new_view::{self, WhatsNewAction};
+use crate::worktree_view::{self, WorktreeAction};
 
 /// Transient view state that is not owned by the application core.
 struct UiState {
@@ -47,15 +57,28 @@ struct UiState {
     terminal: TerminalUiState,
     /// Last usable width of the primary sidebar, restored when it reopens.
     sidebar_width: f32,
+    /// A view moved to the right side of the workbench.
+    right_view: Option<SidebarView>,
+    /// Whether the right dock is currently shown.
+    right_visible: bool,
+    /// Last usable width of the right dock.
+    right_width: f32,
     palette: PaletteState,
     prompt: PromptState,
     find: FindUiState,
     git: git::GitUiState,
     scm: sidebar::SourceControlUiState,
+    agent: AgentUi,
+    extensions: ExtensionsUi,
+    liveshare: LiveShareUi,
+    background: crate::background::Background,
+    fluxdoc: crate::fluxdoc_view::FluxdocUi,
+    viewer: crate::viewer_view::ViewerUi,
     settings_draft: Option<Settings>,
     theme: Theme,
     editor_options: EditorOptions,
     applied_theme: String,
+    applied_language: String,
     applied_scale: f32,
     applied_font_size: f32,
     last_overlay: Overlay,
@@ -128,14 +151,30 @@ pub struct TavryneApp {
     startup_started: bool,
     /// Set once session restore and command-line paths have been applied.
     startup_finished: bool,
+    /// Set once a diagnostic screenshot has been requested.
+    screenshot_requested: bool,
+    /// Set once the frame has been written, so it is captured only once.
+    screenshot_done: bool,
 }
 
 impl TavryneApp {
     /// Build the shell around a loaded configuration.
     pub fn new(config: Config) -> Self {
-        let app = Application::new_deferred(config);
+        let mut app = Application::new_deferred(config);
+        app.init_agent();
+        app.init_extensions();
+        app.init_github();
+        app.init_whats_new();
         let theme = app.themes().active().clone();
         let editor_options = app.settings().editor.clone();
+        let appearance = app.settings().appearance.clone();
+        let mut background = crate::background::Background::default();
+        background.animate = appearance.background_motion;
+        background.dim = appearance.background_dim;
+        if let Some(scene) = crate::background::Scene::from_id(&appearance.background_scene) {
+            background.set_scene(scene);
+        }
+        tavryne_i18n::set_language(&appearance.language);
         let last_overlay = app.overlay();
         Self {
             app,
@@ -143,15 +182,25 @@ impl TavryneApp {
                 editors: HashMap::new(),
                 terminal: TerminalUiState::default(),
                 sidebar_width: design::EXPLORER_WIDTH,
+                right_view: None,
+                right_visible: false,
+                right_width: 340.0,
                 palette: PaletteState::default(),
                 prompt: PromptState::default(),
                 find: FindUiState::default(),
                 git: git::GitUiState::default(),
                 scm: sidebar::SourceControlUiState::default(),
+                agent: AgentUi::new(),
+                extensions: ExtensionsUi::default(),
+                liveshare: LiveShareUi::default(),
+                background,
+                fluxdoc: crate::fluxdoc_view::FluxdocUi::default(),
+                viewer: crate::viewer_view::ViewerUi::default(),
                 settings_draft: None,
                 theme,
                 editor_options,
                 applied_theme: String::new(),
+                applied_language: appearance.language.clone(),
                 applied_scale: f32::NAN,
                 applied_font_size: f32::NAN,
                 last_overlay,
@@ -165,6 +214,8 @@ impl TavryneApp {
             startup_focus_pending: false,
             startup_started: false,
             startup_finished: false,
+            screenshot_requested: false,
+            screenshot_done: false,
         }
     }
 
@@ -279,10 +330,23 @@ impl TavryneApp {
 
     fn refresh_caches(&mut self, ctx: &Context) {
         let settings = self.app.settings();
+        if let Some(scene) =
+            crate::background::Scene::from_id(&settings.appearance.background_scene)
+        {
+            if self.ui.background.scene() != scene {
+                self.ui.background.set_scene(scene);
+            }
+        }
+        self.ui.background.animate = settings.appearance.background_motion;
+        self.ui.background.dim = settings.appearance.background_dim;
         let scale = settings.appearance.ui_scale;
         let font_size = settings.editor.font_size;
         let theme_name = self.app.themes().active_name().to_string();
         let theme_changed = theme_name != self.ui.applied_theme;
+        if settings.appearance.language != self.ui.applied_language {
+            tavryne_i18n::set_language(&settings.appearance.language);
+            self.ui.applied_language = settings.appearance.language.clone();
+        }
 
         if theme_changed {
             self.ui.theme = self.app.themes().active().clone();
@@ -481,8 +545,10 @@ impl TavryneApp {
                 Duration::from_millis(150)
             }
         } else if self.app.is_busy()
+            || self.app.agent_is_busy()
             || self.app.search_state().is_running()
             || !self.app.notifications().is_empty()
+            || self.app.copilot_needs_repaint()
         {
             Duration::from_millis(60)
         } else {
@@ -526,12 +592,8 @@ impl TavryneApp {
 
     fn apply_welcome_action(&mut self, action: WelcomeAction) {
         match action {
-            WelcomeAction::NewFile => {
-                self.app.new_file();
-            }
             WelcomeAction::OpenFile => self.app.execute(Command::OpenFile),
             WelcomeAction::OpenFolder => self.app.execute(Command::OpenFolder),
-            WelcomeAction::CloneRepository => self.app.execute(Command::CloneRepository),
             WelcomeAction::RetryClone(url) => {
                 self.ui.prompt.open(PromptKind::CloneRepository { url });
             }
@@ -608,6 +670,13 @@ impl TavryneApp {
                     ..
                 } => {
                     if key == Key::Escape {
+                        if !prompt_open
+                            && !modal_open
+                            && !text_focused
+                            && self.app.dismiss_inline_completion()
+                        {
+                            continue;
+                        }
                         if prompt_open {
                             self.ui.prompt.close();
                             ctx.memory_mut(|memory| memory.stop_text_input());
@@ -803,7 +872,7 @@ impl TavryneApp {
             Key::Tab => {
                 if shift {
                     self.app.outdent_lines();
-                } else {
+                } else if !self.app.accept_inline_completion() {
                     self.app.insert_tab();
                 }
             }
@@ -913,6 +982,10 @@ impl TavryneApp {
             TabAction::ViewDiff { path, staged } => self.app.git_view_diff(path, staged),
             TabAction::ViewBlame(path) => self.app.git_view_blame(path),
             TabAction::ViewHistory => self.app.open_git_history(),
+            TabAction::PreviewDocument(id) => {
+                self.app.reveal_tab(id);
+                let _ = self.app.execute(Command::PreviewDocument);
+            }
         }
     }
 
@@ -949,6 +1022,12 @@ impl TavryneApp {
                 self.app.execute(Command::CloneRepository);
             }
             SidebarAction::Git(action) => self.apply_git_action(action),
+            SidebarAction::CreatePullRequest => self.app.github_pull_request(true),
+            SidebarAction::OpenPullRequest => self.app.github_pull_request(false),
+            SidebarAction::GithubAccount => {
+                self.app.set_overlay(Overlay::Github);
+            }
+            SidebarAction::Worktrees => self.app.open_worktrees(),
             SidebarAction::OpenFolder => {
                 if let Some(path) = rfd::FileDialog::new()
                     .set_title("Open Folder")
@@ -1039,6 +1118,122 @@ impl TavryneApp {
             SidebarAction::OpenMatch(found) => {
                 self.app.open_search_match(&found);
             }
+            SidebarAction::Agent(action) => self.apply_agent_action(action),
+            SidebarAction::Extensions(action) => self.apply_extensions_action(action),
+            SidebarAction::Run(action) => self.apply_run_action(action),
+            SidebarAction::CloseDock => {
+                self.ui.right_visible = false;
+            }
+            SidebarAction::MoveDockLeft => {
+                if let Some(view) = self.ui.right_view.take() {
+                    self.app.set_sidebar(view);
+                }
+                self.ui.right_visible = false;
+            }
+        }
+    }
+
+    fn apply_agent_action(&mut self, action: agent_view::AgentAction) {
+        use tavryne_app::AgentCommand;
+        match action {
+            agent_view::AgentAction::OpenFull => self.ui.agent.full = true,
+            agent_view::AgentAction::CloseFull => {
+                self.ui.agent.full = false;
+                self.app.set_focus(Focus::Editor);
+            }
+            agent_view::AgentAction::CloseDock => {
+                self.app.execute(Command::ToggleAgentDock);
+            }
+            agent_view::AgentAction::NewChat => {
+                self.app.agent_command(AgentCommand::NewChat);
+            }
+            agent_view::AgentAction::Settings => {
+                self.app.execute(Command::AgentSettings);
+            }
+            agent_view::AgentAction::Select(id) => {
+                self.app.agent_command(AgentCommand::Select(id));
+            }
+            agent_view::AgentAction::Send => {
+                let draft = std::mem::take(&mut self.ui.agent.draft);
+                self.app.agent_command(AgentCommand::Send(draft));
+            }
+            agent_view::AgentAction::Cancel => {
+                self.app.agent_command(AgentCommand::Cancel);
+            }
+            agent_view::AgentAction::Permission(allow) => {
+                self.app.agent_command(AgentCommand::Permission(allow));
+            }
+            agent_view::AgentAction::Archive(id, archived) => {
+                self.app.agent_command(AgentCommand::Archive(id, archived));
+            }
+            agent_view::AgentAction::Pin(id, pinned) => {
+                self.app.agent_command(AgentCommand::Pin(id, pinned));
+            }
+            agent_view::AgentAction::Delete(id) => {
+                self.app.agent_command(AgentCommand::Delete(id));
+            }
+            agent_view::AgentAction::Rename(id, title) => {
+                self.app.agent_command(AgentCommand::Rename(id, title));
+            }
+            agent_view::AgentAction::SetView(view) => {
+                self.app.agent_command(AgentCommand::SetView(view));
+            }
+        }
+    }
+
+    fn apply_extensions_action(&mut self, action: ExtensionsAction) {
+        let state = self.app.extensions();
+        let query = state.query.clone();
+        let sort = state.sort;
+        let category = state.category.clone();
+        match action {
+            ExtensionsAction::Search(query) => {
+                self.app.extension_search(query, sort, category, 1);
+            }
+            ExtensionsAction::SetSort(sort) => {
+                self.app.extension_search(query, sort, category, 1);
+            }
+            ExtensionsAction::SetCategory(category) => {
+                self.app.extension_search(query, sort, category, 1);
+            }
+            ExtensionsAction::Page(page) => {
+                self.app.extension_search(query, sort, category, page);
+            }
+            ExtensionsAction::Install(item) => self.app.extension_install(item),
+            ExtensionsAction::Uninstall(id) => {
+                self.app.extension_uninstall(&id);
+            }
+            ExtensionsAction::Detail(item) => self.app.extension_detail(item),
+            ExtensionsAction::CloseDetail => self.app.extension_close_detail(),
+            ExtensionsAction::OpenMarketplace(url) => {
+                self.app.push_request(AppRequest::OpenUrl(url));
+            }
+            ExtensionsAction::Refresh => self.app.refresh_installed_extensions(),
+        }
+    }
+
+    fn apply_run_action(&mut self, action: RunAction) {
+        match action {
+            RunAction::Run => {
+                if let Err(error) = self.app.run_active_file() {
+                    log::debug!("run request was not started: {error}");
+                }
+            }
+            RunAction::Stop => {
+                if let Err(error) = self.app.stop_run() {
+                    log::debug!("stop request was not started: {error}");
+                }
+            }
+            RunAction::Install => self.app.install_coderun(),
+            RunAction::OpenOutput => {
+                self.app.show_output();
+            }
+            RunAction::OpenProblem(index) => {
+                if let Err(error) = self.app.open_problem(index) {
+                    self.app.notify_error(error.to_string());
+                }
+            }
+            RunAction::ClearProblems => self.app.clear_problems(),
         }
     }
 
@@ -1056,9 +1251,17 @@ impl TavryneApp {
     fn apply_status_action(&mut self, action: StatusAction) {
         match action {
             StatusAction::GoToLine => self.app.set_overlay(Overlay::GoToLine),
+            StatusAction::GoToProblem => {
+                if let Err(error) = self.app.open_problem(0) {
+                    self.app.notify_error(error.to_string());
+                }
+            }
             StatusAction::OpenBranches => self.app.open_git_branches(),
             StatusAction::ShowGit => self.app.set_sidebar(SidebarView::Git),
             StatusAction::Sync => self.app.git_sync(),
+            StatusAction::CopilotSettings => self.app.set_overlay(Overlay::Settings),
+            StatusAction::Agent => self.app.toggle_agent_dock(),
+            StatusAction::OpenTheme => self.app.set_overlay(Overlay::Settings),
         }
     }
 
@@ -1074,12 +1277,25 @@ impl TavryneApp {
                 }
             }
             GitUiAction::Commit => self.app.git_commit(),
+            GitUiAction::CommitAmend => self.app.git_commit_amend(),
+            GitUiAction::CommitAfter(after) => self.app.git_commit_after(after),
             GitUiAction::SetAmend(amend) => self.app.set_git_amend(amend),
             GitUiAction::Init => self.app.git_init(),
             GitUiAction::Fetch => self.app.git_fetch(),
             GitUiAction::Pull => self.app.git_pull(),
             GitUiAction::Push => self.app.git_push(),
             GitUiAction::Sync => self.app.git_sync(),
+            GitUiAction::RemoveRepository => self
+                .ui
+                .prompt
+                .open(PromptKind::RemoveGit {
+                    root: self
+                        .app
+                        .git_root()
+                        .map(Path::to_path_buf)
+                        .unwrap_or_default(),
+                }),
+            GitUiAction::Ignore(path) => self.app.git_ignore_path(path),
             GitUiAction::OpenBranches => self.app.open_git_branches(),
             GitUiAction::OpenHistory => self.app.open_git_history(),
             GitUiAction::ViewDiff { path, staged } => self.app.git_view_diff(path, staged),
@@ -1096,8 +1312,17 @@ impl TavryneApp {
                 self.app.git_resolve_conflicts(paths, resolution);
             }
             GitUiAction::RefreshBranches => self.app.refresh_git_branches(),
-            GitUiAction::RefreshHistory => self.app.refresh_git_history(),
+            GitUiAction::RefreshHistory => {
+                if self.app.git_history_incoming() {
+                    self.app.refresh_git_incoming();
+                } else {
+                    self.app.refresh_git_history();
+                }
+            }
             GitUiAction::SetHistoryAll(all) => self.app.set_git_history_all(all),
+            GitUiAction::SetHistoryIncoming(incoming) => {
+                self.app.set_git_history_incoming(incoming);
+            }
             GitUiAction::CloseOverlay => self.app.close_overlay(),
         }
     }
@@ -1235,6 +1460,10 @@ impl TavryneApp {
                 self.ui.prompt.close();
                 self.app.git_discard(paths);
             }
+            PromptAction::RemoveGit => {
+                self.ui.prompt.close();
+                self.app.git_remove_repository();
+            }
             PromptAction::DeleteBranch { name } => {
                 self.ui.prompt.close();
                 self.app.git_delete_branch(name);
@@ -1332,6 +1561,7 @@ impl TavryneApp {
                 ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized));
             }
             Some(TitleAction::Close) => self.app.execute(Command::Exit),
+            Some(TitleAction::InstallUpdate) => self.app.install_update(),
             Some(TitleAction::Command(command)) => self.app.execute(command),
             None => {}
         }
@@ -1383,30 +1613,57 @@ impl TavryneApp {
             .show_separator_line(false)
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
-                action = activity::show(ui, &self.app, theme);
+                action = activity::show(
+                    ui,
+                    &self.app,
+                    theme,
+                    self.ui.right_view,
+                    self.ui.right_visible,
+                );
             });
         match action {
             Some(ActivityAction::ShowView(view)) => {
-                if self.app.sidebar_visible() && self.app.sidebar() == view {
+                if self.ui.right_visible && self.ui.right_view == Some(view) {
+                    self.ui.right_visible = false;
+                } else if self.app.sidebar_visible() && self.app.sidebar() == view {
                     // VS Code toggles the primary sidebar when its active
                     // activity icon is clicked again.
                     self.app.toggle_sidebar();
                 } else {
+                    if self.ui.right_view == Some(view) {
+                        self.ui.right_view = None;
+                        self.ui.right_visible = false;
+                    }
                     self.app.set_sidebar(view);
                 }
             }
-            Some(ActivityAction::Run) => {
-                if let Err(error) = self.app.run_active_file() {
-                    log::debug!("run request was not started: {error}");
+            Some(ActivityAction::MoveView { view, right }) => {
+                if right {
+                    if self.app.sidebar_visible() && self.app.sidebar() == view {
+                        self.app.toggle_sidebar();
+                    }
+                    self.ui.right_view = Some(view);
+                    self.ui.right_visible = true;
+                } else {
+                    self.app.set_sidebar(view);
+                    self.ui.right_view = None;
+                    self.ui.right_visible = false;
                 }
             }
             Some(ActivityAction::Settings) => self.app.set_overlay(Overlay::Settings),
+            Some(ActivityAction::LiveShare) => {
+                if self.app.overlay() == Overlay::LiveShare {
+                    self.app.close_overlay();
+                } else {
+                    self.app.set_overlay(Overlay::LiveShare);
+                }
+            }
             None => {}
         }
     }
 
     fn sidebar_panel(&mut self, ctx: &Context) {
-        if !self.app.sidebar_visible() {
+        if !self.app.sidebar_visible() || self.ui.agent.full {
             return;
         }
         let theme = &self.ui.theme;
@@ -1419,9 +1676,16 @@ impl TavryneApp {
             .width_range(min_width..=max_width)
             .resizable(true)
             .show_separator_line(false)
-            .frame(Frame::new().fill(color32(theme.colors.panel)))
+            .frame(Frame::new().fill(color32(theme.colors.sidebar)))
             .show(ctx, |ui| {
-                action = sidebar::show(ui, &mut self.app, theme, &mut self.ui.scm);
+                action = sidebar::show(
+                    ui,
+                    &mut self.app,
+                    theme,
+                    &mut self.ui.scm,
+                    &mut self.ui.agent,
+                    &mut self.ui.extensions,
+                );
             });
 
         let rect = panel.response.rect;
@@ -1468,6 +1732,67 @@ impl TavryneApp {
         }
     }
 
+    /// A secondary sidebar on the right edge, mirroring the reference's
+    /// movable views. Search or Extensions can stay open on the right while
+    /// the explorer stays on the left.
+    fn right_dock(&mut self, ctx: &Context) {
+        if !self.ui.right_visible || self.ui.agent.full {
+            return;
+        }
+        let Some(view) = self.ui.right_view else {
+            return;
+        };
+        let theme = self.ui.theme.clone();
+        let available = ctx.available_rect().width();
+        let min_width = 220.0_f32.min((available * 0.5).max(160.0));
+        let max_width = (available * 0.55).max(min_width);
+        let width = self.ui.right_width.clamp(min_width, max_width);
+        let mut action = None;
+        let panel = egui::SidePanel::right("right-dock")
+            .default_width(width)
+            .width_range(min_width..=max_width)
+            .resizable(true)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(color32(theme.colors.sidebar)))
+            .show(ctx, |ui| {
+                action = sidebar::show_view(
+                    ui,
+                    &mut self.app,
+                    &theme,
+                    &mut self.ui.scm,
+                    &mut self.ui.agent,
+                    &mut self.ui.extensions,
+                    view,
+                    true,
+                );
+            });
+        self.ui.right_width = panel.response.rect.width().clamp(min_width, max_width);
+        if let Some(action) = action {
+            self.apply_sidebar_action(action);
+        }
+    }
+
+    /// The compact agent chat docked on the right edge (Ctrl+L).
+    fn agent_dock(&mut self, ctx: &Context) {
+        if !self.app.agent_docked() || self.ui.agent.full {
+            return;
+        }
+        let theme = self.ui.theme.clone();
+        let mut action = None;
+        egui::SidePanel::right("agent-dock")
+            .default_width(design::AGENT_DOCK_WIDTH)
+            .width_range(260.0..=620.0)
+            .resizable(true)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(color32(theme.colors.sidebar)))
+            .show(ctx, |ui| {
+                action = agent_view::show_dock(ui, &self.app, &mut self.ui.agent, &theme);
+            });
+        if let Some(action) = action {
+            self.apply_agent_action(action);
+        }
+    }
+
     fn status_bar(&mut self, ctx: &Context) {
         if !self.app.settings().appearance.show_status_bar {
             return;
@@ -1476,7 +1801,7 @@ impl TavryneApp {
         let mut action = None;
         egui::TopBottomPanel::bottom("status-bar")
             .exact_height(design::STATUS_HEIGHT)
-            .frame(Frame::new().fill(color32(theme.colors.background)))
+            .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
                 action = statusbar::show(ui, &self.app, theme);
             });
@@ -1577,6 +1902,23 @@ impl TavryneApp {
         egui::CentralPanel::default()
             .frame(Frame::new().fill(fill))
             .show(ctx, |ui| {
+                if self.ui.agent.full {
+                    let theme = self.ui.theme.clone();
+                    let action = agent_view::show_full(ui, &self.app, &mut self.ui.agent, &theme);
+                    if let Some(action) = action {
+                        self.apply_agent_action(action);
+                    }
+                    return;
+                }
+
+                if self.app.extensions().detail.is_some() {
+                    let theme = self.ui.theme.clone();
+                    if let Some(action) = extensions_view::detail(ui, &self.app, &theme) {
+                        self.apply_extensions_action(action);
+                    }
+                    return;
+                }
+
                 self.terminal_panel(ui);
 
                 let tabs_rect = {
@@ -1638,6 +1980,7 @@ impl TavryneApp {
         };
 
         if self.app.welcome_tab_id() == Some(id) {
+            self.paint_backdrop(parent.painter(), rect);
             let mut welcome_ui = parent.new_child(
                 UiBuilder::new()
                     .id_salt(("welcome-pane", pane as u8))
@@ -1703,10 +2046,18 @@ impl TavryneApp {
                 .max_rect(editor_rect)
                 .layout(Layout::top_down(Align::Min)),
         );
+        let ghost = self.app.inline_completion(id).map(str::to_string);
         let response = match self.app.tab_mut(id) {
-            Some(tab) => {
-                editor_widget::show(&mut editor_ui, tab, theme, options, state, focused, true)
-            }
+            Some(tab) => editor_widget::show(
+                &mut editor_ui,
+                tab,
+                theme,
+                options,
+                state,
+                focused,
+                true,
+                ghost.as_deref(),
+            ),
             None => return,
         };
         if response.clicked {
@@ -1732,10 +2083,37 @@ impl TavryneApp {
         }
     }
 
+    /// Paint the configured animated backdrop behind transparent surfaces.
+    fn paint_backdrop(&self, painter: &egui::Painter, rect: Rect) {
+        let settings = self.app.settings();
+        if crate::background::Scene::from_id(&settings.appearance.background_scene).is_none() {
+            return;
+        }
+        crate::background::paint(
+            painter,
+            rect,
+            &self.ui.background,
+            self.ui.background.time(),
+            Color32::TRANSPARENT,
+        );
+    }
+
     fn empty_pane(&mut self, ui: &mut Ui, pane: Pane) {
+        let rect = ui.max_rect();
+        self.paint_backdrop(ui.painter(), rect);
         let theme = &self.ui.theme;
         ui.vertical_centered(|ui| {
-            ui.add_space((ui.available_height() * 0.32).max(24.0));
+            ui.add_space((ui.available_height() * 0.30).max(24.0));
+            if let Some(texture) = crate::welcome::logo_texture(ui) {
+                let (mark, _) = ui.allocate_exact_size(Vec2::splat(72.0), Sense::hover());
+                ui.painter().image(
+                    texture.id(),
+                    mark,
+                    Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+                ui.add_space(14.0);
+            }
             ui.label(
                 RichText::new("Tavryne Code")
                     .strong()
@@ -1801,10 +2179,17 @@ impl TavryneApp {
                 let theme = &self.ui.theme;
                 let code_run = self.app.coderun_state().clone();
                 let update = self.app.update_state();
+                let copilot = self.app.copilot_snapshot();
                 let draft = self.ui.settings_draft.as_mut().expect("draft was set");
-                if let Some(action) =
-                    dialogs::settings_modal(ctx, draft, &theme_names, theme, &code_run, update)
-                {
+                if let Some(action) = dialogs::settings_modal(
+                    ctx,
+                    draft,
+                    &theme_names,
+                    theme,
+                    &code_run,
+                    update,
+                    &copilot,
+                ) {
                     match action {
                         SettingsAction::Apply => {
                             if let Some(settings) = self.ui.settings_draft.clone() {
@@ -1812,13 +2197,13 @@ impl TavryneApp {
                             }
                             self.app.close_overlay();
                         }
-                        SettingsAction::Close => {
-                            self.ui.settings_draft = None;
-                            self.app.close_overlay();
-                        }
                         SettingsAction::InstallCodeRun => self.app.install_coderun(),
                         SettingsAction::CheckForUpdates => self.app.check_for_updates(),
                         SettingsAction::InstallUpdate => self.app.install_update(),
+                        SettingsAction::CopilotSignIn => self.app.copilot_sign_in(),
+                        SettingsAction::CopilotSignOut => self.app.copilot_sign_out(),
+                        SettingsAction::CopilotInstall => self.app.copilot_install(),
+                        SettingsAction::CopilotRetry => self.app.copilot_retry(),
                     }
                 }
             }
@@ -1849,6 +2234,18 @@ impl TavryneApp {
                     None => self.app.close_overlay(),
                 }
             }
+            Overlay::Viewer => {
+                let theme = self.ui.theme.clone();
+                if crate::viewer_view::show(ctx, &self.app, &mut self.ui.viewer, &theme) {
+                    self.app.close_overlay();
+                }
+            }
+            Overlay::DocumentPreview => {
+                let theme = self.ui.theme.clone();
+                if crate::fluxdoc_view::show(ctx, &self.app, &mut self.ui.fluxdoc, &theme) {
+                    self.app.close_overlay();
+                }
+            }
             Overlay::GitBranches => {
                 if let Some(action) =
                     git::branches_modal(ctx, &self.app, &self.ui.theme, &mut self.ui.git)
@@ -1867,8 +2264,128 @@ impl TavryneApp {
                 }
             }
             Overlay::GitDiff => {
-                if let Some(action) = git::diff_modal(ctx, &self.app, &self.ui.theme) {
+                let theme = self.ui.theme.clone();
+                let state = &mut self.ui.git;
+                if let Some(action) = git::diff_modal(ctx, &self.app, &theme, state) {
                     self.apply_git_action(action);
+                }
+            }
+            Overlay::LiveShare => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) =
+                    liveshare_view::show(ctx, &self.app, &mut self.ui.liveshare, &theme)
+                {
+                    match action {
+                        LiveShareAction::Close => self.app.close_overlay(),
+                        LiveShareAction::Host(name) => {
+                            self.app.liveshare_set_name(&name);
+                            self.app.liveshare_host();
+                        }
+                        LiveShareAction::Join { code, name } => {
+                            self.app.liveshare_set_name(&name);
+                            self.app.liveshare_join(&code);
+                        }
+                        LiveShareAction::Leave => self.app.liveshare_leave(),
+                        LiveShareAction::Copy(code) => {
+                            self.app.push_request(AppRequest::CopyToClipboard(code));
+                        }
+                    }
+                }
+            }
+            Overlay::WhatsNew => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) = whats_new_view::show(ctx, &self.app, &theme) {
+                    match action {
+                        WhatsNewAction::Close => self.app.close_overlay(),
+                    }
+                }
+            }
+            Overlay::Worktrees => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) = worktree_view::show(ctx, &self.app, &theme) {
+                    match action {
+                        WorktreeAction::Close => self.app.close_overlay(),
+                        WorktreeAction::Refresh => self.app.refresh_worktrees(),
+                        WorktreeAction::Prune => self.app.worktree_prune(),
+                        WorktreeAction::Create => self.app.worktree_create(),
+                        WorktreeAction::SetBranch(branch) => {
+                            self.app.worktree_set_branch(branch);
+                            self.app.worktree_suggest_path();
+                        }
+                        WorktreeAction::SetPath(path) => self.app.worktree_set_path(path),
+                        WorktreeAction::NewBranchChanged => self.app.worktree_suggest_path(),
+                        WorktreeAction::SetCreateBranch(create) => {
+                            self.app.worktree_set_create_branch(create);
+                        }
+                        WorktreeAction::SetForceRemove(force) => {
+                            self.app.worktree_set_force_remove(force);
+                        }
+                        WorktreeAction::Open(path) => {
+                            if let Err(error) = self.app.open_workspace(&path) {
+                                self.app.notify_error(format!(
+                                    "Could not open {}: {error}",
+                                    path.display()
+                                ));
+                            } else {
+                                self.app.close_overlay();
+                            }
+                        }
+                        WorktreeAction::Remove(path) => self.app.worktree_remove(path),
+                    }
+                }
+            }
+            Overlay::Github => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) = github_view::show(ctx, &self.app, &theme) {
+                    match action {
+                        GithubAction::Close => self.app.close_overlay(),
+                        GithubAction::SignInToken(token) => self.app.github_login_token(&token),
+                        GithubAction::SignInCli => self.app.github_login_cli(),
+                        GithubAction::SignOut => self.app.github_logout(),
+                        GithubAction::CreatePullRequest => self.app.github_pull_request(true),
+                        GithubAction::OpenPullRequest => self.app.github_pull_request(false),
+                        GithubAction::RefreshActions => self.app.github_refresh_actions(),
+                        GithubAction::RunWorkflow(id) => self.app.github_run_workflow(&id),
+                        GithubAction::OpenRun(url) => self.app.github_open_run(url),
+                    }
+                }
+            }
+            Overlay::Preview => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) = preview_view::show(ctx, &self.app, &theme) {
+                    match action {
+                        PreviewAction::Close => self.app.close_overlay(),
+                        PreviewAction::Open => self.app.open_preview(),
+                        PreviewAction::Reload => self.app.reload_preview(),
+                        PreviewAction::Copy(url) => {
+                            self.app.push_request(AppRequest::CopyToClipboard(url));
+                        }
+                        PreviewAction::Stop => self.app.stop_preview(),
+                    }
+                }
+            }
+            Overlay::Remote => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) = remote_view::show(ctx, &self.app, &theme) {
+                    match action {
+                        RemoteAction::Close => self.app.close_overlay(),
+                        RemoteAction::Connect(address) => {
+                            self.app.remote_connect(&address);
+                        }
+                        RemoteAction::ConnectLocal => self.app.remote_connect_local(),
+                        RemoteAction::Disconnect => self.app.remote_disconnect(),
+                        RemoteAction::List(path) => self.app.remote_list(path),
+                        RemoteAction::Up => self.app.remote_up(),
+                        RemoteAction::Open(path) => self.app.remote_open(path),
+                    }
+                }
+            }
+            Overlay::AgentSettings => {
+                let theme = self.ui.theme.clone();
+                if let Some(action) = agent_settings_view::show(ctx, &mut self.app, &theme) {
+                    match action {
+                        AgentSettingsAction::Close => self.app.close_overlay(),
+                    }
                 }
             }
             Overlay::None | Overlay::Find | Overlay::Replace | Overlay::FindInFiles => {}
@@ -1882,25 +2399,88 @@ impl TavryneApp {
 
         dialogs::notifications(ctx, &mut self.app, &self.ui.theme);
     }
+    /// `TAVRYNE_SCREENSHOT=path.png` captures one frame and quits. This is
+    /// for inspecting the shell on machines whose compositor refuses
+    /// screenshots; normal runs never touch it.
+    fn diagnostic_screenshot(&mut self, ctx: &Context) {
+        let Ok(path) = std::env::var("TAVRYNE_SCREENSHOT") else {
+            return;
+        };
+        if self.screenshot_done {
+            return;
+        }
+        if let Some(image) = ctx.input(|input| {
+            input.events.iter().find_map(|event| match event {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            })
+        }) {
+            self.screenshot_done = true;
+            let width = image.size[0] as u32;
+            let height = image.size[1] as u32;
+            let pixels: Vec<u8> = image
+                .pixels
+                .iter()
+                .flat_map(|pixel| pixel.to_array())
+                .collect();
+            if let Some(raster) = image::RgbaImage::from_raw(width, height, pixels) {
+                if let Err(error) = raster.save(&path) {
+                    log::warn!("could not save screenshot: {error}");
+                } else {
+                    log::info!("screenshot saved to {path}");
+                }
+            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        if !self.screenshot_requested {
+            self.screenshot_requested = true;
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+        }
+    }
+
 }
 
 impl eframe::App for TavryneApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.diagnostic_screenshot(ctx);
         self.pump(ctx);
         self.handle_close_request(ctx);
         self.handle_input(ctx);
         self.sync_overlay(ctx);
+
+        if crate::background::Scene::from_id(&self.app.settings().appearance.background_scene)
+            .is_some()
+        {
+            let dt = ctx.input(|input| input.stable_dt).min(0.1);
+            self.ui.background.advance(dt);
+            if self.ui.background.animate {
+                ctx.request_repaint();
+            }
+        }
 
         self.edge_resize(ctx);
         self.title_bar(ctx);
         self.status_bar(ctx);
         self.activity_rail(ctx);
         self.sidebar_panel(ctx);
+        self.right_dock(ctx);
+        self.agent_dock(ctx);
         self.central_panel(ctx);
         self.find_overlay(ctx);
 
         // A panel action may have opened an overlay after the first sync.
         self.sync_overlay(ctx);
+        if self.app.pump_agent() {
+            self.app.agent_auto_permission();
+            ctx.request_repaint();
+        }
+        if self.app.pump_extensions() {
+            ctx.request_repaint();
+        }
+        if self.app.pump_liveshare() {
+            ctx.request_repaint();
+        }
         self.overlays(ctx);
         self.update_title(ctx);
         self.schedule_repaint(ctx);
