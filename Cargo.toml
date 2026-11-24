@@ -14,7 +14,15 @@ members = [
     "crates/theme",
     "crates/config",
     "crates/commands",
+    "crates/copilot",
     "crates/coderun",
+    "crates/agent",
+    "crates/fluxdoc",
+    "crates/ext",
+    "crates/collab",
+    "crates/remote",
+    "crates/viewer",
+    "crates/i18n",
 ]
 
 [workspace.package]
@@ -26,10 +34,18 @@ authors = ["Tavryne"]
 repository = "https://github.com/pjprogrammers/tavrynecode"
 
 [workspace.dependencies]
+tavryne-agent = { path = "crates/agent", version = "1.4.0" }
 tavryne-app = { path = "crates/app", version = "1.4.0" }
 tavryne-buffer = { path = "crates/buffer", version = "1.4.0" }
+tavryne-collab = { path = "crates/collab", version = "1.4.0" }
+tavryne-ext = { path = "crates/ext", version = "1.4.0" }
+tavryne-fluxdoc = { path = "crates/fluxdoc", version = "1.4.0" }
+tavryne-i18n = { path = "crates/i18n", version = "1.4.0" }
+tavryne-remote = { path = "crates/remote", version = "1.4.0" }
+tavryne-viewer = { path = "crates/viewer", version = "1.4.0" }
 tavryne-coderun = { path = "crates/coderun", version = "1.4.0" }
 tavryne-commands = { path = "crates/commands", version = "1.4.0" }
+tavryne-copilot = { path = "crates/copilot", version = "1.4.0" }
 tavryne-config = { path = "crates/config", version = "1.4.0" }
 tavryne-editor = { path = "crates/editor", version = "1.4.0" }
 tavryne-filesystem = { path = "crates/filesystem", version = "1.4.0" }
@@ -66,6 +82,20 @@ syntect = { version = "5", default-features = false, features = ["default-fancy"
 two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 egui = "0.32.3"
 eframe = { version = "0.32.3", default-features = false, features = ["accesskit", "default_fonts", "wayland", "x11"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+hmac = "0.12"
+hex = "0.4"
+uuid = { version = "1", features = ["serde", "v4"] }
+getrandom = "0.2"
+socket2 = "0.6"
+zip = { version = "2.4", default-features = false, features = ["deflate"] }
+flate2 = "1"
+tar = "0.4"
+sha1_smol = "1"
+base64 = "0.22"
+miniz_oxide = "0.8"
+lzma-rs = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 egui_kittest = "0.32.3"
 rfd = "0.15.4"
