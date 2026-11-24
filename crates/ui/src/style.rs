@@ -5,8 +5,8 @@
 //! the editor and every chrome label use the same face as the reference.
 
 use egui::{
-    Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, Style, TextStyle,
-    Visuals,
+    Color32, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Stroke,
+    Style, TextStyle, Visuals,
 };
 use tavryne_theme::Theme;
 
@@ -27,7 +27,15 @@ pub fn editor_font_bold(size: f32) -> FontId {
 }
 
 /// Register the embedded JetBrains Mono cuts with the context.
-pub fn install_fonts(ctx: &egui::Context) {
+///
+/// Fonts are context-wide and do not depend on the theme, so this is done
+/// once per context. Re-registering them during a palette fade made egui
+/// compare the full TTF payload and rebuild its atlas every frame.
+pub fn install_fonts(ctx: &Context) {
+    let marker = Id::new("tavryne-fonts-installed");
+    if ctx.data(|data| data.get_temp::<bool>(marker).unwrap_or(false)) {
+        return;
+    }
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert(
         "jetbrains-mono".to_owned(),
@@ -65,6 +73,7 @@ pub fn install_fonts(ctx: &egui::Context) {
     );
 
     ctx.set_fonts(fonts);
+    ctx.data_mut(|data| data.insert_temp(marker, true));
 }
 
 /// Apply a theme to the whole context.
@@ -176,5 +185,8 @@ pub fn apply(ctx: &egui::Context, theme: &Theme, ui_scale: f32, editor_font_size
     style.visuals.button_frame = true;
 
     ctx.set_style(style);
-    ctx.set_zoom_factor(ui_scale.clamp(0.5, 3.0));
+    let zoom = ui_scale.clamp(0.5, 3.0);
+    if (ctx.zoom_factor() - zoom).abs() > 0.0001 {
+        ctx.set_zoom_factor(zoom);
+    }
 }
