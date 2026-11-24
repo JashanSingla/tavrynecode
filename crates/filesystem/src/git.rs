@@ -15,6 +15,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{OnceLock, RwLock};
 
 use thiserror::Error;
 
@@ -269,6 +270,8 @@ pub enum GitTask {
     Discard,
     Commit,
     Amend,
+    CommitPush,
+    CommitSync,
     Init,
     Fetch,
     Pull,
@@ -279,6 +282,8 @@ pub enum GitTask {
     DeleteBranch,
     Merge,
     Resolve,
+    RemoveRepository,
+    Ignore,
 }
 
 impl GitTask {
@@ -289,6 +294,8 @@ impl GitTask {
             Self::Discard => "Discarding",
             Self::Commit => "Committing",
             Self::Amend => "Amending",
+            Self::CommitPush => "Committing and pushing",
+            Self::CommitSync => "Committing and syncing",
             Self::Init => "Initializing repository",
             Self::Fetch => "Fetching",
             Self::Pull => "Pulling",
@@ -299,8 +306,22 @@ impl GitTask {
             Self::DeleteBranch => "Deleting branch",
             Self::Merge => "Merging",
             Self::Resolve => "Resolving conflicts",
+            Self::RemoveRepository => "Removing Git",
+            Self::Ignore => "Updating .gitignore",
         }
     }
+}
+
+/// What to do when a commit succeeds.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CommitAfter {
+    /// Only commit.
+    #[default]
+    Nothing,
+    /// Commit, then push the current branch.
+    Push,
+    /// Commit, then pull and push.
+    Sync,
 }
 
 /// A repository operation that can be executed on a worker thread.
@@ -314,12 +335,18 @@ pub enum GitAction {
     Commit {
         message: String,
         amend: bool,
+        /// Optionally push or sync once the commit succeeds.
+        after: CommitAfter,
     },
     Init,
     Fetch,
     Pull,
     Push,
     Sync,
+    /// Delete the repository's `.git` directory, leaving the working files.
+    RemoveRepository,
+    /// Append a pattern to the repository's `.gitignore`.
+    Ignore(String),
     Checkout(String),
     CreateBranch {
         name: String,
@@ -350,13 +377,37 @@ impl GitAction {
             Self::Stage(_) | Self::StageAll => GitTask::Stage,
             Self::Unstage(_) | Self::UnstageAll => GitTask::Unstage,
             Self::Discard(_) => GitTask::Discard,
-            Self::Commit { amend: true, .. } => GitTask::Amend,
+            Self::Commit {
+                amend: true,
+                after: CommitAfter::Nothing,
+                ..
+            } => GitTask::Amend,
+            Self::Commit {
+                amend: true,
+                after: CommitAfter::Push,
+                ..
+            } => GitTask::CommitPush,
+            Self::Commit {
+                amend: true,
+                after: CommitAfter::Sync,
+                ..
+            } => GitTask::CommitSync,
+            Self::Commit {
+                after: CommitAfter::Push,
+                ..
+            } => GitTask::CommitPush,
+            Self::Commit {
+                after: CommitAfter::Sync,
+                ..
+            } => GitTask::CommitSync,
             Self::Commit { .. } => GitTask::Commit,
             Self::Init => GitTask::Init,
             Self::Fetch => GitTask::Fetch,
             Self::Pull => GitTask::Pull,
             Self::Push => GitTask::Push,
             Self::Sync => GitTask::Sync,
+            Self::RemoveRepository => GitTask::RemoveRepository,
+            Self::Ignore(_) => GitTask::Ignore,
             Self::Checkout(_) => GitTask::Checkout,
             Self::CreateBranch { .. } => GitTask::CreateBranch,
             Self::DeleteBranch(_) => GitTask::DeleteBranch,
@@ -391,10 +442,19 @@ impl GitAction {
                 Ok("Unstaged all changes".to_string())
             }
             Self::Discard(paths) => discard_paths(root, paths),
-            Self::Commit { message, amend } => {
+            Self::Commit {
+                message,
+                amend,
+                after,
+            } => {
                 let message = message.trim();
-                if message.is_empty() && !amend {
+                if message.is_empty() && !*amend {
                     return Err(GitError::Failed("enter a commit message".to_string()));
+                }
+                // Like the reference's smart commit: when nothing is staged,
+                // stage every change so the typed message commits them all.
+                if !*amend && !has_staged_changes(root)? {
+                    run_git_message(root, &["add", "-A", "--", "."])?;
                 }
                 let mut command = base_command(root);
                 command.arg("commit");
@@ -406,7 +466,30 @@ impl GitAction {
                 } else {
                     command.arg("-m").arg(message);
                 }
-                finish_message(command)
+                let committed = finish_message(command)?;
+                match after {
+                    CommitAfter::Nothing => Ok(if committed.is_empty() {
+                        "Committed changes".to_string()
+                    } else {
+                        committed
+                    }),
+                    CommitAfter::Push => {
+                        let pushed = push(root)?;
+                        Ok(join_summaries(
+                            &committed,
+                            &pushed,
+                            "Committed and pushed",
+                        ))
+                    }
+                    CommitAfter::Sync => {
+                        let synced = sync(root)?;
+                        Ok(join_summaries(
+                            &committed,
+                            &synced,
+                            "Committed and synced",
+                        ))
+                    }
+                }
             }
             Self::Init => {
                 let message = run_git_message(root, &["init"])?;
@@ -440,31 +523,9 @@ impl GitAction {
                     message
                 })
             }
-            Self::Sync => {
-                let pull = match run_git_message(root, &["pull"]) {
-                    Ok(message) => message,
-                    Err(GitError::Failed(message))
-                        if message.contains("There is no tracking information")
-                            || message.contains("no upstream branch") =>
-                    {
-                        String::new()
-                    }
-                    Err(error) => return Err(error),
-                };
-                let push = push(root)?;
-                let mut parts = Vec::new();
-                if !pull.is_empty() {
-                    parts.push(pull);
-                }
-                if !push.is_empty() {
-                    parts.push(push);
-                }
-                Ok(if parts.is_empty() {
-                    "Synchronized changes".to_string()
-                } else {
-                    parts.join("\n")
-                })
-            }
+            Self::Sync => sync(root),
+            Self::RemoveRepository => remove_repository(root),
+            Self::Ignore(pattern) => ignore_pattern(root, pattern),
             Self::Checkout(name) => {
                 validate_branch_name(name)?;
                 let message = run_git_message(root, &["checkout", name])?;
@@ -874,7 +935,33 @@ pub fn history(
         Err(error) => return Err(error),
     };
 
-    let text = String::from_utf8_lossy(&output);
+    Ok(parse_commit_lines(&String::from_utf8_lossy(&output)))
+}
+
+/// Commits that exist upstream but not in `HEAD`.
+pub fn incoming(root: impl AsRef<Path>, limit: usize) -> Result<Vec<GitCommit>, GitError> {
+    let count = format!("--max-count={}", limit.max(1));
+    let arguments = [
+        "log",
+        "HEAD..@{u}",
+        &count,
+        "--pretty=format:%H%x1f%h%x1f%an%x1f%ar%x1f%s%x1f%D",
+    ];
+    let output = match run_git(root.as_ref(), &arguments) {
+        Ok(output) => output,
+        Err(GitError::Failed(message))
+            if message.contains("no upstream")
+                || message.contains("unknown revision")
+                || message.contains("does not have any commits") =>
+        {
+            return Ok(Vec::new());
+        }
+        Err(error) => return Err(error),
+    };
+    Ok(parse_commit_lines(&String::from_utf8_lossy(&output)))
+}
+
+fn parse_commit_lines(text: &str) -> Vec<GitCommit> {
     let mut commits = Vec::new();
     for line in text.lines() {
         let fields: Vec<&str> = line.split('\u{1f}').collect();
@@ -890,7 +977,7 @@ pub fn history(
             refs: parse_refs(fields.get(5).copied().unwrap_or_default()),
         });
     }
-    Ok(commits)
+    commits
 }
 
 /// Parse the `%D` decoration field into displayable refs.
@@ -1073,6 +1160,82 @@ fn push(root: &Path) -> Result<String, GitError> {
         }
         Err(error) => Err(error),
     }
+}
+
+/// Whether the index holds changes relative to `HEAD`.
+fn has_staged_changes(root: &Path) -> Result<bool, GitError> {
+    let output = run_git(root, &["diff", "--cached", "--name-only"])?;
+    Ok(!String::from_utf8_lossy(&output).trim().is_empty())
+}
+
+/// Pull with autostash, then push. Returns a combined summary.
+fn sync(root: &Path) -> Result<String, GitError> {
+    let pull = match run_git_message(root, &["pull", "--autostash"]) {
+        Ok(message) => message,
+        Err(GitError::Failed(message))
+            if message.contains("There is no tracking information")
+                || message.contains("no upstream branch") =>
+        {
+            String::new()
+        }
+        Err(error) => return Err(error),
+    };
+    let pushed = push(root)?;
+    Ok(join_summaries(&pull, &pushed, "Synchronized changes"))
+}
+
+/// Join non-empty command summaries, falling back to `fallback`.
+fn join_summaries(first: &str, second: &str, fallback: &str) -> String {
+    let parts: Vec<&str> = [first.trim(), second.trim()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect();
+    if parts.is_empty() {
+        fallback.to_string()
+    } else {
+        parts.join("\n")
+    }
+}
+
+/// Delete the repository's `.git` directory while keeping the working files.
+fn remove_repository(root: &Path) -> Result<String, GitError> {
+    let output = run_git(root, &["rev-parse", "--show-toplevel"])?;
+    let top = String::from_utf8_lossy(&output).trim().to_string();
+    if top.is_empty() {
+        return Err(GitError::NotARepository);
+    }
+    let git = Path::new(&top).join(".git");
+    if git.is_dir() {
+        fs::remove_dir_all(&git).map_err(GitError::Io)?;
+    } else if git.is_file() {
+        fs::remove_file(&git).map_err(GitError::Io)?;
+    }
+    Ok("Git removed from this folder".to_string())
+}
+
+/// Append `pattern` to `.gitignore`, ignoring duplicates.
+fn ignore_pattern(root: &Path, pattern: &str) -> Result<String, GitError> {
+    let pattern = pattern.trim();
+    if pattern.is_empty() {
+        return Err(GitError::Failed("enter a path to ignore".to_string()));
+    }
+    let output = run_git(root, &["rev-parse", "--show-toplevel"])?;
+    let top = String::from_utf8_lossy(&output).trim().to_string();
+    if top.is_empty() {
+        return Err(GitError::NotARepository);
+    }
+    let path = Path::new(&top).join(".gitignore");
+    let mut text = fs::read_to_string(&path).unwrap_or_default();
+    if text.lines().any(|line| line.trim() == pattern) {
+        return Ok(format!("{pattern} is already in .gitignore"));
+    }
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    text.push_str(pattern);
+    text.push('\n');
+    fs::write(&path, text).map_err(GitError::Io)?;
+    Ok(format!("{pattern} added to .gitignore"))
 }
 
 fn discard_paths(root: &Path, paths: &[PathBuf]) -> Result<String, GitError> {
@@ -1295,6 +1458,35 @@ fn relative_path(root: &Path, path: &Path) -> Result<PathBuf, GitError> {
         .map_err(|_| GitError::Failed(format!("{} is outside the repository", path.display())))
 }
 
+/// Environment variables handed to every Git process.
+///
+/// The application sets these after a GitHub sign-in so HTTPS fetches and
+/// pushes use the stored token without prompting in a GUI process.
+static CREDENTIALS: OnceLock<RwLock<Vec<(String, String)>>> = OnceLock::new();
+
+fn credentials() -> &'static RwLock<Vec<(String, String)>> {
+    CREDENTIALS.get_or_init(|| RwLock::new(Vec::new()))
+}
+
+/// Replace the credentials applied to future Git commands.
+pub fn set_credentials(vars: Vec<(String, String)>) {
+    let mut guard = match credentials().write() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    *guard = vars;
+}
+
+fn apply_credentials(command: &mut Command) {
+    let guard = match credentials().read() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    };
+    for (key, value) in guard.iter() {
+        command.env(key, value);
+    }
+}
+
 fn base_command(root: &Path) -> Command {
     let mut command = Command::new("git");
     command
@@ -1305,6 +1497,7 @@ fn base_command(root: &Path) -> Command {
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
         command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
     }
+    apply_credentials(&mut command);
     command
 }
 
@@ -1437,6 +1630,7 @@ pub fn clone_repository(url: &str, target: &Path) -> Result<(), GitError> {
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
         command.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
     }
+    apply_credentials(&mut command);
     let output = command.output().map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             GitError::Unavailable
@@ -1749,6 +1943,7 @@ mod tests {
         GitAction::Commit {
             message: "second".to_string(),
             amend: false,
+            after: CommitAfter::Nothing,
         }
         .run(directory.path())
         .expect("commit");
@@ -1760,12 +1955,70 @@ mod tests {
         GitAction::Commit {
             message: "second amended".to_string(),
             amend: true,
+            after: CommitAfter::Nothing,
         }
         .run(directory.path())
         .expect("amend");
         let commits = history(directory.path(), 10, false).expect("history");
         assert_eq!(commits.len(), 2);
         assert_eq!(commits[0].subject, "second amended");
+    }
+
+    #[test]
+    fn commits_everything_when_nothing_is_staged() {
+        let Some(directory) = repository() else {
+            return;
+        };
+        fs::write(directory.path().join("tracked.txt"), "two\n").expect("modify");
+        fs::write(directory.path().join("untracked.txt"), "new\n").expect("untracked");
+        GitAction::Commit {
+            message: "smart commit".to_string(),
+            amend: false,
+            after: CommitAfter::Nothing,
+        }
+        .run(directory.path())
+        .expect("commit all");
+        let statuses = status(directory.path()).expect("status");
+        assert!(statuses.is_empty());
+        let commits = history(directory.path(), 10, false).expect("history");
+        assert_eq!(commits[0].subject, "smart commit");
+    }
+
+    #[test]
+    fn adds_patterns_to_gitignore() {
+        let Some(directory) = repository() else {
+            return;
+        };
+        let message = GitAction::Ignore("target/".to_string())
+            .run(directory.path())
+            .expect("ignore");
+        assert!(message.contains("target/"));
+        let contents = fs::read_to_string(directory.path().join(".gitignore")).expect("read");
+        assert!(contents.lines().any(|line| line == "target/"));
+        GitAction::Ignore("target/".to_string())
+            .run(directory.path())
+            .expect("duplicate ignore");
+        let contents = fs::read_to_string(directory.path().join(".gitignore")).expect("read");
+        assert_eq!(
+            contents.lines().filter(|line| *line == "target/").count(),
+            1
+        );
+    }
+
+    #[test]
+    fn removes_git_while_keeping_working_files() {
+        let Some(directory) = repository() else {
+            return;
+        };
+        GitAction::RemoveRepository
+            .run(directory.path())
+            .expect("remove repository");
+        assert!(!directory.path().join(".git").exists());
+        assert!(directory.path().join("tracked.txt").is_file());
+        assert!(matches!(
+            status(directory.path()),
+            Err(GitError::NotARepository)
+        ));
     }
 
     #[test]
