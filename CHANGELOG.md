@@ -4,6 +4,63 @@ All notable changes to Tavryne Code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-11-24
+
+### Added
+
+- Agent workspace with an ACP client that spawns agents over stdio, a
+  three-column chat surface for chats, transcript and changes, streaming
+  transcript items and permission prompts, message editing and per-chat
+  token-saver settings. Chats are saved to disk, token usage is parsed into a
+  report, and agents can run in a dedicated Git worktree.
+- GitHub Copilot inline completions through the official language server,
+  including sign-in, status reporting and debounced ghost text.
+- Extensions view backed by the VS Code Marketplace: search, sort, category
+  filtering, item details with README rendering, install and uninstall, plus
+  verified VSIX extraction and VSX theme import.
+- Live Share sessions with invite codes, a relay connection, operational
+  transform for concurrent edits and ChaCha20-Poly1305 transport encryption.
+- Remote workspaces: an authenticated protocol, client and server that list,
+  stage, open and save files over a connection, with an in-process test server.
+- Read-only viewers for binaries, tar and ZIP archives, media, SQLite databases
+  and Office documents.
+- Fluxdoc support: a `.flux` document parser with headings, callouts, columns,
+  flowcharts, video and tables, Markdown and HTML renderers, and a preview
+  surface with a source toggle.
+- English, French and Malay dictionaries behind the `tr!` and `trf!` macros.
+- Floating command palette with command search, quick open and go-to-line,
+  including key chips, file icons and empty states.
+- Twelve animated background scenes drawn in the active theme, with a
+  five-column picker, motion toggle and backdrop dim.
+- Diff review surface with side-by-side and inline modes, syntax highlighting,
+  hunk headers and a coarse fallback for very large inputs.
+- GitHub account and pull-request panels, a worktree manager, a What's New
+  modal fed by the changelog, and CodeRun output in the bottom panel.
+- Editor line operations for copying and moving selected line blocks while
+  keeping every cursor on its line and preserving the newline style.
+- Source Control additions: commit-and-push or commit-and-sync, amend,
+  stage-everything, `.gitignore` updates, incoming refs, blame and deleting a
+  repository while keeping its working tree.
+- Native window and title-bar icons from `assets/icons/tavryne-512.png`, with
+  the mark shown beside the Tavryne Code name in the title bar, welcome page,
+  empty editor pane and About surfaces.
+
+### Changed
+
+- Retuned the workbench to the reference metrics: sans-serif chrome, the
+  FluxDark palette and syntax colours, a 34 px title bar, 40 px activity rail,
+  35 px headers and tabs, 20 px tree rows and a 24 px status bar.
+- Rebuilt the Explorer, Search and Source Control panels with reference tree
+  rows, in-field search options, file groups with match counts, 20 px match
+  rows and the full commit, stage and discard flow.
+- Settings is now a full-workbench surface with reference-ordered pages, a
+  220 px rail, auto-apply on close and bordered cards with row controls and
+  On/Off pills for the editor, files, search, terminal, tools, CodeRun,
+  updates and session pages.
+- Extension results now open a full-page detail view instead of a modal, and
+  the activity rail, tabs, breadcrumbs, status bar and terminal follow the new
+  chrome metrics.
+
 ## [1.4.0] - 2026-11-22
 
 ### Added

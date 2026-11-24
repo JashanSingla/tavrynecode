@@ -188,7 +188,7 @@ gpg --verify SHA256SUMS.txt.asc SHA256SUMS.txt
 5. Commit, tag and push:
 
    ```bash
-   git tag -a v1.4.0 -m "Tavryne Code 1.4.0"
+   git tag -a v1.5.0 -m "Tavryne Code 1.5.0"
    git push origin main
    git push origin v1.4.0
    ```
