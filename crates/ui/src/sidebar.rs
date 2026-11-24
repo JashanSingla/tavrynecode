@@ -16,14 +16,17 @@ use tavryne_app::{Application, SearchStatus, SidebarView, TabId, Workspace};
 use tavryne_filesystem::{GitCommit, GitFileStatus, GitRef, GitRefKind, GitStatus, SearchMatch};
 use tavryne_theme::Theme;
 
+use crate::agent_view::{self, AgentAction, AgentUi};
 use crate::design;
+use crate::extensions_view::{self, ExtensionsAction, ExtensionsUi};
 use crate::file_icons;
 use crate::git::{self, GitUiAction};
 use crate::icons;
+use crate::run_view::{self, RunAction};
 use crate::util::{color32, color32_alpha, relative_display, shade, truncate_end, truncate_middle};
 
 /// A request produced by the sidebar.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SidebarAction {
     OpenFile(PathBuf),
     OpenTab(TabId),
@@ -43,6 +46,17 @@ pub enum SidebarAction {
     ReplaceAll,
     OpenMatch(SearchMatch),
     Git(GitUiAction),
+    CreatePullRequest,
+    OpenPullRequest,
+    GithubAccount,
+    Worktrees,
+    Agent(AgentAction),
+    Extensions(ExtensionsAction),
+    Run(RunAction),
+    /// Close the view docked on the right side of the window.
+    CloseDock,
+    /// Move the view docked on the right back to the primary sidebar.
+    MoveDockLeft,
 }
 
 /// Transient state for the Source Control surface.
@@ -72,10 +86,11 @@ const MAX_TREE_ROWS: usize = 4_000;
 const MAX_TREE_DEPTH: usize = 32;
 const MAX_SEARCH_ROWS: usize = 1_000;
 const ROW_HEIGHT: f32 = design::TREE_ROW_HEIGHT;
-const HEADER_HEIGHT: f32 = 20.0;
 const SCM_HEADER_HEIGHT: f32 = 24.0;
 const SCM_FILE_ROW_HEIGHT: f32 = 22.0;
 const SCM_GRAPH_ROW_HEIGHT: f32 = 22.0;
+const SEARCH_GROUP_ROW_HEIGHT: f32 = 22.0;
+const SEARCH_MATCH_ROW_HEIGHT: f32 = 20.0;
 const SCM_ACTION_BUTTON: f32 = 18.0;
 const SCM_GRAPH_ID: &str = "source-control-graph";
 
@@ -88,65 +103,207 @@ struct TreeRow {
 }
 
 /// Draw the sidebar.
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     app: &mut Application,
     theme: &Theme,
     scm: &mut SourceControlUiState,
+    agent: &mut AgentUi,
+    extensions: &mut ExtensionsUi,
+) -> Option<SidebarAction> {
+    show_view(
+        ui,
+        app,
+        theme,
+        scm,
+        agent,
+        extensions,
+        app.sidebar(),
+        false,
+    )
+}
+
+/// Draw one named view. The shell calls this for the primary sidebar and for
+/// the right-hand dock; the view itself does not depend on which side it is on.
+#[allow(clippy::too_many_arguments)]
+pub fn show_view(
+    ui: &mut Ui,
+    app: &mut Application,
+    theme: &Theme,
+    scm: &mut SourceControlUiState,
+    agent: &mut AgentUi,
+    extensions: &mut ExtensionsUi,
+    view: SidebarView,
+    docked_right: bool,
 ) -> Option<SidebarAction> {
     let mut action = None;
-    ui.add_space(design::EXPLORER_PADDING);
-    header(ui, app, theme, &mut action);
+    header(ui, app, theme, &mut action, view, docked_right);
 
-    match app.sidebar() {
+    match view {
         SidebarView::Explorer => explorer(ui, app, theme, &mut action),
         SidebarView::Search => search(ui, app, theme, &mut action),
         SidebarView::Git => git(ui, app, theme, scm, &mut action),
+        SidebarView::Run => {
+            if let Some(run) = run_view::show(ui, app, theme) {
+                action = Some(SidebarAction::Run(run));
+            }
+        }
+        SidebarView::Agent => {
+            if let Some(agent_action) = agent_view::show_sidebar(ui, app, agent, theme) {
+                action = Some(SidebarAction::Agent(agent_action));
+            }
+        }
+        SidebarView::Extensions => {
+            if let Some(ext_action) = extensions_view::show(ui, app, extensions, theme) {
+                action = Some(SidebarAction::Extensions(ext_action));
+            }
+        }
     }
 
     action
 }
 
-fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<SidebarAction>) {
+fn header(
+    ui: &mut Ui,
+    app: &Application,
+    theme: &Theme,
+    action: &mut Option<SidebarAction>,
+    view: SidebarView,
+    docked_right: bool,
+) {
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, HEADER_HEIGHT), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(
+        Vec2::new(width, design::EXPLORER_HEADER_HEIGHT),
+        Sense::hover(),
+    );
     let painter = ui.painter_at(rect);
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
-    let git_view = app.sidebar() == SidebarView::Git;
-    let search_view = app.sidebar() == SidebarView::Search;
-    let title = match app.sidebar() {
-        SidebarView::Explorer => "EXPLORER",
-        SidebarView::Search => "Search",
-        SidebarView::Git => "Source Control",
+    let git_view = view == SidebarView::Git;
+    let search_view = view == SidebarView::Search;
+    let root = app.workspace().map(|workspace| workspace.root().to_path_buf());
+    let title = match view {
+        SidebarView::Explorer => root
+            .as_deref()
+            .and_then(Path::file_name)
+            .map(|name| name.to_string_lossy().to_uppercase())
+            .unwrap_or_else(|| tavryne_i18n::tr("Explorer").to_uppercase()),
+        SidebarView::Search => tavryne_i18n::tr("Search").to_uppercase(),
+        SidebarView::Git => tavryne_i18n::tr("Source Control").to_uppercase(),
+        SidebarView::Run => tavryne_i18n::tr("Run").to_uppercase(),
+        SidebarView::Agent => tavryne_i18n::tr("Agent").to_uppercase(),
+        SidebarView::Extensions => tavryne_i18n::tr("Extensions").to_uppercase(),
     };
-    design::tracked_text(
-        &painter,
-        Pos2::new(rect.left() + 12.0, rect.center().y),
+
+    let explorer_tools = view == SidebarView::Explorer && root.is_some() && !docked_right;
+    let reserved = if docked_right {
+        2.0 * 24.0
+    } else if explorer_tools {
+        3.0 * 24.0
+    } else if search_view {
+        3.0 * 24.0
+    } else {
+        24.0
+    };
+    let title_x = rect.left() + 20.0;
+    let title_width = (rect.right() - 8.0 - reserved - title_x - 8.0).max(24.0);
+    let font = design::ui(design::EXPLORER_HEADER_FONT);
+    let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
+    let max_chars = (title_width / char_width).floor().max(3.0) as usize;
+    let title = truncate_end(&title, max_chars);
+    painter.text(
+        Pos2::new(title_x, rect.center().y),
         Align2::LEFT_CENTER,
         title,
-        &design::mono(design::EXPLORER_HEADER_FONT),
+        font,
         muted,
-        if git_view || search_view {
-            0.0
-        } else {
-            design::EXPLORER_HEADER_FONT * 0.12
-        },
     );
 
-    // The reference ends the header with a quiet ellipsis. In Source Control
-    // it opens the repository actions; elsewhere it refreshes.
+    if docked_right {
+        let mut x = rect.right() - 8.0 - 12.0;
+        if header_icon(
+            ui,
+            &painter,
+            Pos2::new(x, rect.center().y),
+            icons::close,
+            "Hide this view",
+            ui.id().with(("dock-close", view.label())),
+            theme,
+        ) {
+            *action = Some(SidebarAction::CloseDock);
+        }
+        x -= 24.0;
+        if header_icon(
+            ui,
+            &painter,
+            Pos2::new(x, rect.center().y),
+            icons::arrow_left,
+            "Move to the left side",
+            ui.id().with(("dock-left", view.label())),
+            theme,
+        ) {
+            *action = Some(SidebarAction::MoveDockLeft);
+        }
+        return;
+    }
+
+    if explorer_tools {
+        let Some(root) = root else {
+            return;
+        };
+        let mut x = rect.right() - 8.0 - 12.0;
+        if header_icon(
+            ui,
+            &painter,
+            Pos2::new(x, rect.center().y),
+            icons::refresh,
+            "Refresh",
+            ui.id().with("explorer-refresh"),
+            theme,
+        ) {
+            *action = Some(SidebarAction::Refresh);
+        }
+        x -= 24.0;
+        if header_icon(
+            ui,
+            &painter,
+            Pos2::new(x, rect.center().y),
+            folder_icon,
+            "New Folder",
+            ui.id().with("explorer-new-folder"),
+            theme,
+        ) {
+            *action = Some(SidebarAction::NewFolder(root.clone()));
+        }
+        x -= 24.0;
+        if header_icon(
+            ui,
+            &painter,
+            Pos2::new(x, rect.center().y),
+            icons::plus,
+            "New File",
+            ui.id().with("explorer-new-file"),
+            theme,
+        ) {
+            *action = Some(SidebarAction::NewFile(root));
+        }
+        return;
+    }
+
+    // Source Control, search and the remaining views keep a quiet ellipsis
+    // for the actions that do not fit in the header.
     let ellipsis = Rect::from_center_size(
-        Pos2::new(rect.right() - 18.0, rect.center().y),
-        Vec2::new(20.0, 18.0),
+        Pos2::new(rect.right() - 20.0, rect.center().y),
+        Vec2::new(24.0, 24.0),
     );
     let response = ui.interact(ellipsis, ui.id().with("explorer-refresh"), Sense::click());
     if response.hovered() {
-        painter.rect_filled(ellipsis, CornerRadius::same(3), design::hover_overlay());
+        painter.rect_filled(ellipsis, CornerRadius::same(4), design::hover_overlay());
     }
     icons::ellipsis(
         &painter,
-        ellipsis.shrink(5.0),
+        ellipsis.shrink(6.0),
         if response.hovered() {
             foreground
         } else {
@@ -178,6 +335,10 @@ fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<Sid
                 *action = Some(SidebarAction::Git(GitUiAction::OpenHistory));
                 ui.close();
             }
+            if ui.button("Worktrees\u{2026}").clicked() {
+                *action = Some(SidebarAction::Worktrees);
+                ui.close();
+            }
             ui.separator();
             if ui.button("Fetch").clicked() {
                 *action = Some(SidebarAction::Git(GitUiAction::Fetch));
@@ -195,6 +356,69 @@ fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<Sid
                 *action = Some(SidebarAction::Git(GitUiAction::Sync));
                 ui.close();
             }
+            ui.separator();
+            let busy = app.git_busy();
+            if ui
+                .add_enabled(!busy, Button::new("Commit & Push"))
+                .clicked()
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::CommitAfter(
+                    tavryne_filesystem::CommitAfter::Push,
+                )));
+                ui.close();
+            }
+            if ui
+                .add_enabled(!busy, Button::new("Commit & Sync"))
+                .clicked()
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::CommitAfter(
+                    tavryne_filesystem::CommitAfter::Sync,
+                )));
+                ui.close();
+            }
+            if ui
+                .add_enabled(!busy, Button::new("Commit (Amend)"))
+                .clicked()
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::CommitAmend));
+                ui.close();
+            }
+            ui.separator();
+            if ui
+                .add_enabled(!busy, Button::new("Stage All Changes"))
+                .clicked()
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::StageAll));
+                ui.close();
+            }
+            if ui
+                .add_enabled(!busy, Button::new("Unstage All Changes"))
+                .clicked()
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::UnstageAll));
+                ui.close();
+            }
+            ui.separator();
+            if ui.button("Create Pull Request").clicked() {
+                *action = Some(SidebarAction::CreatePullRequest);
+                ui.close();
+            }
+            if ui.button("Open Pull Request").clicked() {
+                *action = Some(SidebarAction::OpenPullRequest);
+                ui.close();
+            }
+            if ui.button("GitHub Account\u{2026}").clicked() {
+                *action = Some(SidebarAction::GithubAccount);
+                ui.close();
+            }
+            ui.separator();
+            if ui
+                .add_enabled(!busy, Button::new("Remove Git from This Folder\u{2026}"))
+                .clicked()
+            {
+                *action = Some(SidebarAction::Git(GitUiAction::RemoveRepository));
+                ui.close();
+            }
         });
         return;
     }
@@ -203,7 +427,7 @@ fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<Sid
         if header_icon(
             ui,
             &painter,
-            Pos2::new(rect.right() - 62.0, rect.center().y),
+            Pos2::new(rect.right() - 68.0, rect.center().y),
             icons::refresh,
             "Refresh Search",
             ui.id().with("search-refresh"),
@@ -214,7 +438,7 @@ fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<Sid
         if header_icon(
             ui,
             &painter,
-            Pos2::new(rect.right() - 40.0, rect.center().y),
+            Pos2::new(rect.right() - 44.0, rect.center().y),
             icons::close,
             "Clear Search Results",
             ui.id().with("search-clear"),
@@ -274,6 +498,10 @@ fn header(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<Sid
     }
 }
 
+fn folder_icon(painter: &egui::Painter, rect: Rect, color: Color32) {
+    file_icons::folder(painter, rect, color, false);
+}
+
 /// A borderless icon in the sidebar header.
 fn header_icon(
     ui: &mut Ui,
@@ -312,14 +540,6 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
         return;
     };
 
-    let root_name = root
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_else(|| root.display().to_string());
-
-    open_editors(ui, app, theme, action);
-    let root_git = app.git_status_for(&root);
-
     let rows = {
         let Some(workspace) = app.workspace_mut() else {
             return;
@@ -329,109 +549,9 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
         rows
     };
 
-    // The root row is always visible and always open in the reference.
-    let (root_rect, root_response) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), ROW_HEIGHT), Sense::click());
-    if root_response.hovered() {
-        ui.painter()
-            .rect_filled(root_rect, 0.0, design::hover_overlay());
-    }
-    let painter = ui.painter_at(root_rect);
+    // The reference has no root row: top-level entries start at the left
+    // edge and the workspace folder name is the sidebar header.
     let muted = color32(theme.colors.muted);
-    let text = color32(theme.colors.foreground);
-    icons::chevron(
-        &painter,
-        Rect::from_center_size(
-            Pos2::new(
-                root_rect.left() + design::TREE_PADDING_START + design::TREE_CHEVRON * 0.5,
-                root_rect.center().y,
-            ),
-            Vec2::splat(design::TREE_CHEVRON),
-        ),
-        muted,
-        true,
-    );
-    let folder_x = root_rect.left() + design::TREE_PADDING_START + design::TREE_CHEVRON + 2.0;
-    file_icons::folder(
-        &painter,
-        Rect::from_center_size(
-            Pos2::new(
-                folder_x + design::TREE_FILE_GLYPH.x * 0.5,
-                root_rect.center().y,
-            ),
-            design::TREE_FILE_GLYPH,
-        ),
-        muted,
-        true,
-    );
-    design::tracked_text(
-        &painter,
-        Pos2::new(
-            folder_x + design::TREE_FILE_GLYPH.x + 5.0,
-            root_rect.center().y,
-        ),
-        Align2::LEFT_CENTER,
-        &root_name.to_uppercase(),
-        &design::mono(design::TREE_ROOT_FONT),
-        root_git
-            .map(|status| git::status_color(theme, status))
-            .unwrap_or(text),
-        design::TREE_ROOT_FONT * 0.1,
-    );
-    if let Some(status) = root_git {
-        if let Some(badge) = status.badge() {
-            painter.text(
-                Pos2::new(root_rect.right() - 10.0, root_rect.center().y),
-                Align2::RIGHT_CENTER,
-                badge.to_string(),
-                design::mono(design::TREE_STATUS_FONT),
-                git::status_color(theme, status),
-            );
-        }
-    }
-    let root_response = match root_git {
-        Some(status) => root_response.on_hover_text(format!(
-            "{}\n{} change in this folder",
-            root.display(),
-            status.label()
-        )),
-        None => root_response,
-    };
-    if root_response.clicked() {
-        if let Some(workspace) = app.workspace_mut() {
-            workspace.toggle_expanded(&root);
-        }
-    }
-    root_response.context_menu(|ui| {
-        if ui.button("New File\u{2026}").clicked() {
-            *action = Some(SidebarAction::NewFile(root.clone()));
-            ui.close();
-        }
-        if ui.button("New Folder\u{2026}").clicked() {
-            *action = Some(SidebarAction::NewFolder(root.clone()));
-            ui.close();
-        }
-        if ui.button("Refresh").clicked() {
-            *action = Some(SidebarAction::Refresh);
-            ui.close();
-        }
-        if app.git_is_repository() {
-            ui.separator();
-            if ui.button("Branches\u{2026}").clicked() {
-                *action = Some(SidebarAction::Git(GitUiAction::OpenBranches));
-                ui.close();
-            }
-            if ui.button("View History").clicked() {
-                *action = Some(SidebarAction::Git(GitUiAction::OpenHistory));
-                ui.close();
-            }
-            if ui.button("Refresh Git Status").clicked() {
-                *action = Some(SidebarAction::RefreshGit);
-                ui.close();
-            }
-        }
-    });
-
     ScrollArea::vertical()
         .id_salt("explorer-scroll")
         .auto_shrink([false, false])
@@ -442,12 +562,17 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
                 ui.label(
                     RichText::new("This folder is empty")
                         .italics()
-                        .size(10.5)
+                        .size(12.0)
                         .color(muted),
                 );
             }
+            let active_path = app
+                .active_tab()
+                .and_then(|tab| tab.path())
+                .map(Path::to_path_buf);
             for row in &rows {
-                let response = tree_row(ui, row, theme, app.git_status_for(&row.path));
+                let active = active_path.as_deref() == Some(row.path.as_path());
+                let response = tree_row(ui, row, theme, app.git_status_for(&row.path), active);
                 if response.clicked() {
                     if row.is_dir {
                         if let Some(workspace) = app.workspace_mut() {
@@ -496,22 +621,31 @@ fn explorer(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Opti
 
 fn empty_workspace(ui: &mut Ui, theme: &Theme, action: &mut Option<SidebarAction>) {
     let muted = color32(theme.colors.muted);
-    ui.add_space(18.0);
-    ui.vertical_centered(|ui| {
-        ui.label(RichText::new("No folder open").size(10.5).color(muted));
-        ui.add_space(6.0);
-        if ui
-            .add(egui::Button::new(RichText::new("Open Folder\u{2026}").size(10.5)).frame(false))
-            .clicked()
-        {
-            *action = Some(SidebarAction::OpenFolder);
-        }
-        if ui
-            .add(egui::Button::new(RichText::new("New File").size(10.5)).frame(false))
-            .clicked()
-        {
-            *action = Some(SidebarAction::NewFile(PathBuf::new()));
-        }
+    let accent = color32(theme.colors.accent);
+    let on_accent = color32(theme.colors.background);
+    ui.add_space(16.0);
+    ui.horizontal(|ui| {
+        ui.add_space(16.0);
+        ui.vertical(|ui| {
+            ui.spacing_mut().item_spacing.y = 12.0;
+            ui.label(
+                RichText::new("You have not yet opened a folder.")
+                    .font(design::ui(14.0))
+                    .color(muted),
+            );
+            let button = egui::Button::new(
+                RichText::new("Open folder")
+                    .font(design::ui(12.0))
+                    .color(on_accent),
+            )
+            .fill(accent)
+            .stroke(Stroke::NONE)
+            .corner_radius(CornerRadius::same(6))
+            .min_size(Vec2::new(0.0, 28.0));
+            if ui.add(button).clicked() {
+                *action = Some(SidebarAction::OpenFolder);
+            }
+        });
     });
 }
 
@@ -553,25 +687,39 @@ fn collect_rows(
     }
 }
 
-fn tree_row(ui: &mut Ui, row: &TreeRow, theme: &Theme, git: Option<GitStatus>) -> egui::Response {
+fn tree_row(
+    ui: &mut Ui,
+    row: &TreeRow,
+    theme: &Theme,
+    git: Option<GitStatus>,
+    active: bool,
+) -> egui::Response {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, ROW_HEIGHT), Sense::click());
     let painter = ui.painter_at(rect);
-    if response.hovered() {
+    if active {
+        painter.rect_filled(rect, 0.0, color32(theme.colors.panel2));
+    } else if response.hovered() {
         painter.rect_filled(rect, 0.0, design::hover_overlay());
     }
 
-    let font = design::mono(design::TREE_FONT);
+    let font = design::ui(design::TREE_FONT);
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
-    let indent = design::TREE_PADDING_START + (row.depth as f32 + 1.0) * design::TREE_INDENT;
+    let folder = color32(theme.colors.accent);
+    let indent = design::TREE_PADDING_START + row.depth as f32 * design::TREE_INDENT;
     let glyph_x = rect.left() + indent;
+    let chevron_x = glyph_x + design::TREE_CHEVRON * 0.5;
+    let icon_x = glyph_x
+        + design::TREE_CHEVRON
+        + design::TREE_GAP
+        + design::TREE_FILE_GLYPH.x * 0.5;
 
     if row.is_dir {
         icons::chevron(
             &painter,
             Rect::from_center_size(
-                Pos2::new(glyph_x + design::TREE_CHEVRON * 0.5, rect.center().y),
+                Pos2::new(chevron_x, rect.center().y),
                 Vec2::splat(design::TREE_CHEVRON),
             ),
             muted,
@@ -580,57 +728,50 @@ fn tree_row(ui: &mut Ui, row: &TreeRow, theme: &Theme, git: Option<GitStatus>) -
         file_icons::folder(
             &painter,
             Rect::from_center_size(
-                Pos2::new(
-                    glyph_x + design::TREE_CHEVRON + 2.0 + design::TREE_FILE_GLYPH.x * 0.5,
-                    rect.center().y,
-                ),
+                Pos2::new(icon_x, rect.center().y),
                 design::TREE_FILE_GLYPH,
             ),
-            muted,
+            folder,
             row.expanded,
         );
     } else {
+        // Files keep the chevron column so their icons line up with folders.
         file_icons::draw(
             &painter,
             Rect::from_center_size(
-                Pos2::new(glyph_x + design::TREE_FILE_GLYPH.x * 0.5, rect.center().y),
+                Pos2::new(icon_x, rect.center().y),
                 design::TREE_FILE_GLYPH,
             ),
             file_icons::for_name(&row.name),
         );
     }
 
-    let glyph_width = if row.is_dir {
-        design::TREE_CHEVRON + 2.0 + design::TREE_FILE_GLYPH.x
-    } else {
-        design::TREE_FILE_GLYPH.x
-    };
-    let name_x = glyph_x + glyph_width + 5.0;
+    let name_x = icon_x + design::TREE_FILE_GLYPH.x * 0.5 + design::TREE_GAP;
     let status_width = if git.and_then(GitStatus::badge).is_some() {
         18.0
     } else {
-        10.0
+        8.0
     };
     let available = (rect.right() - name_x - status_width).max(0.0);
     let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
     let max_chars = (available / char_width).floor().max(1.0) as usize;
-    let name = truncate_middle(&row.name, max_chars.max(3));
+    let name = truncate_end(&row.name, max_chars.max(3));
     painter.text(
         Pos2::new(name_x, rect.center().y),
         Align2::LEFT_CENTER,
         name,
         font,
         git.map(|status| git::status_color(theme, status))
-            .unwrap_or(if row.is_dir { muted } else { foreground }),
+            .unwrap_or(foreground),
     );
 
     if let Some(status) = git {
         if let Some(badge) = status.badge() {
             painter.text(
-                Pos2::new(rect.right() - 10.0, rect.center().y),
+                Pos2::new(rect.right() - 8.0, rect.center().y),
                 Align2::RIGHT_CENTER,
                 badge.to_string(),
-                design::mono(design::TREE_STATUS_FONT),
+                design::ui(design::TREE_STATUS_FONT),
                 git::status_color(theme, status),
             );
         }
@@ -642,103 +783,6 @@ fn tree_row(ui: &mut Ui, row: &TreeRow, theme: &Theme, git: Option<GitStatus>) -
         }
         None => response.on_hover_text(row.path.display().to_string()),
     }
-}
-
-fn open_editors(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<SidebarAction>) {
-    let entries: Vec<(TabId, String, bool, Option<GitStatus>)> = app
-        .tabs()
-        .iter()
-        .filter_map(|tab| {
-            let path = tab.path()?;
-            Some((
-                tab.id(),
-                tab.title(),
-                tab.is_dirty(),
-                app.git_status_for(path),
-            ))
-        })
-        .collect();
-    if entries.is_empty() {
-        return;
-    }
-
-    let muted = color32(theme.colors.muted);
-    let foreground = color32(theme.colors.foreground);
-    let accent = color32(theme.colors.accent);
-    ui.add_space(4.0);
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 5.0;
-        ui.label(
-            RichText::new("OPEN EDITORS")
-                .monospace()
-                .size(8.5)
-                .color(muted),
-        );
-        ui.label(
-            RichText::new(entries.len().to_string())
-                .monospace()
-                .size(8.5)
-                .color(muted),
-        );
-    });
-    ui.add_space(2.0);
-
-    for (id, title, dirty, status) in entries.iter().take(10) {
-        ui.horizontal(|ui| {
-            ui.set_min_height(ROW_HEIGHT);
-            ui.spacing_mut().item_spacing.x = 5.0;
-            match status {
-                Some(status) => {
-                    if let Some(badge) = status.badge() {
-                        ui.label(
-                            RichText::new(badge.to_string())
-                                .monospace()
-                                .size(design::TREE_STATUS_FONT)
-                                .color(git::status_color(theme, *status)),
-                        );
-                    } else {
-                        ui.add_space(design::TREE_STATUS_FONT);
-                    }
-                }
-                None => {
-                    ui.add_space(design::TREE_STATUS_FONT);
-                }
-            }
-            let (icon_rect, _) = ui.allocate_exact_size(design::TREE_FILE_GLYPH, Sense::hover());
-            file_icons::draw(ui.painter(), icon_rect, file_icons::for_name(title));
-            let title_color = match status {
-                Some(status) => git::status_color(theme, *status),
-                None if *dirty => accent,
-                None => foreground,
-            };
-            let label = ui.add(
-                Label::new(
-                    RichText::new(truncate_middle(title, 34))
-                        .monospace()
-                        .size(design::TREE_FONT)
-                        .color(title_color),
-                )
-                .truncate()
-                .sense(Sense::click()),
-            );
-            if label.clicked() {
-                *action = Some(SidebarAction::OpenTab(*id));
-            }
-            if *dirty {
-                ui.label(RichText::new("\u{25CF}").size(7.0).color(accent));
-            }
-            label.on_hover_text(title);
-        });
-    }
-    if entries.len() > 10 {
-        ui.label(
-            RichText::new(format!("\u{2026} and {} more", entries.len() - 10))
-                .size(9.0)
-                .color(muted),
-        );
-    }
-    ui.add_space(4.0);
-    ui.separator();
 }
 
 fn git(
@@ -760,19 +804,19 @@ fn git(
         ui.add(
             Label::new(
                 RichText::new("No Git repository in this folder.")
-                    .size(10.5)
+                    .size(12.0)
                     .color(muted),
             )
             .truncate(),
         );
         if let Some(error) = status_error {
             ui.add_space(2.0);
-            ui.add(Label::new(RichText::new(error).size(9.5).color(muted)).truncate());
+            ui.add(Label::new(RichText::new(error).size(11.5).color(muted)).truncate());
         }
         ui.add_space(8.0);
         if ui
             .add(Button::new(
-                RichText::new("Initialize Repository").size(10.5),
+                RichText::new("Initialize Repository").size(12.0),
             ))
             .clicked()
         {
@@ -780,7 +824,7 @@ fn git(
         }
         if ui
             .add(Button::new(
-                RichText::new("Clone Repository\u{2026}").size(10.5),
+                RichText::new("Clone Repository\u{2026}").size(12.0),
             ))
             .clicked()
         {
@@ -878,7 +922,7 @@ fn git(
                             .hint_text(hint)
                             .desired_rows(2)
                             .desired_width(f32::INFINITY)
-                            .font(design::mono(10.0))
+                            .font(design::ui(12.0))
                             .margin(Margin::symmetric(7, 5)),
                     );
                     let response = match branch.as_deref() {
@@ -891,7 +935,7 @@ fn git(
                         app.set_git_commit_message(message.clone());
                     }
 
-                    let can_commit = !busy && (!staged.is_empty() || amend);
+                    let can_commit = !busy && (!staged.is_empty() || !unstaged.is_empty() || amend);
                     let ctrl_enter = response.has_focus()
                         && ui.input(|input| {
                             input.key_pressed(egui::Key::Enter)
@@ -902,7 +946,12 @@ fn git(
                     }
 
                     ui.add_space(3.0);
-                    if commit_button(ui, theme, can_commit, amend, action) && can_commit {
+                    let commit_label = if staged.is_empty() && !unstaged.is_empty() && !amend {
+                        "Commit All"
+                    } else {
+                        "Commit"
+                    };
+                    if commit_button(ui, theme, can_commit, amend, commit_label, action) && can_commit {
                         *action = Some(SidebarAction::Git(GitUiAction::Commit));
                     }
 
@@ -910,7 +959,7 @@ fn git(
                         ui.add(
                             Label::new(
                                 RichText::new("Amending the last commit")
-                                    .size(8.5)
+                                    .size(11.0)
                                     .color(muted),
                             )
                             .truncate(),
@@ -920,7 +969,7 @@ fn git(
                         ui.add(
                             Label::new(
                                 RichText::new(format!("{operation} in progress"))
-                                    .size(9.0)
+                                    .size(11.0)
                                     .color(warning),
                             )
                             .truncate(),
@@ -930,13 +979,13 @@ fn git(
                         ui.horizontal(|ui| {
                             ui.spinner();
                             ui.add(
-                                Label::new(RichText::new(task).size(9.0).color(muted)).truncate(),
+                                Label::new(RichText::new(task).size(11.0).color(muted)).truncate(),
                             );
                         });
                     }
                     if let Some(error) = &operation_error {
                         ui.add(
-                            Label::new(RichText::new(error).size(9.0).color(error_color))
+                            Label::new(RichText::new(error).size(11.0).color(error_color))
                                 .truncate(),
                         );
                     }
@@ -994,6 +1043,84 @@ fn git(
                         busy,
                         action,
                     );
+                    let untracked: Vec<&PathBuf> = unstaged
+                        .iter()
+                        .filter(|(_, status)| status.worktree == Some(GitStatus::Untracked))
+                        .map(|(path, _)| path)
+                        .collect();
+                    if untracked.len() > 200 {
+                        let mut by: std::collections::HashMap<String, usize> =
+                            std::collections::HashMap::new();
+                        for path in &untracked {
+                            let relative = path.strip_prefix(&root).unwrap_or(path);
+                            let mut components = relative.components();
+                            let Some(first) = components.next() else {
+                                continue;
+                            };
+                            if components.next().is_some() {
+                                *by.entry(first.as_os_str().to_string_lossy().into_owned())
+                                    .or_default() += 1;
+                            }
+                        }
+                        let mut top: Vec<(String, usize)> = by.into_iter().collect();
+                        top.sort_by(|left, right| right.1.cmp(&left.1));
+                        top.truncate(6);
+                        ui.add_space(3.0);
+                        Frame::new()
+                            .fill(color32(theme.colors.panel2))
+                            .corner_radius(4.0)
+                            .inner_margin(Margin::symmetric(8, 6))
+                            .show(ui, |ui| {
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} untracked files",
+                                        untracked.len()
+                                    ))
+                                    .size(11.5)
+                                    .color(color32(theme.colors.foreground)),
+                                );
+                                ui.label(
+                                    RichText::new(
+                                        "Folders with the most. Ignore folders Git should not track.",
+                                    )
+                                    .size(11.0)
+                                    .color(muted),
+                                );
+                                for (dir, count) in &top {
+                                    ui.horizontal(|ui| {
+                                        ui.label(
+                                            RichText::new(format!("{dir}/"))
+                                                .monospace()
+                                                .size(11.0)
+                                                .color(color32(theme.colors.foreground)),
+                                        );
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                let ignore = ui.add_enabled(
+                                                    !busy,
+                                                    Button::new(
+                                                        RichText::new("Ignore").size(11.0),
+                                                    )
+                                                    .frame(false),
+                                                );
+                                                if ignore.clicked() {
+                                                    let path = root.join(dir);
+                                                    *action = Some(SidebarAction::Git(
+                                                        GitUiAction::Ignore(path),
+                                                    ));
+                                                }
+                                                ui.label(
+                                                    RichText::new(count.to_string())
+                                                        .size(11.0)
+                                                        .color(muted),
+                                                );
+                                            },
+                                        );
+                                    });
+                                }
+                            });
+                    }
                     if scm.unstaged_open {
                         if unstaged.is_empty() {
                             ui.add_space(2.0);
@@ -1001,7 +1128,7 @@ fn git(
                                 Label::new(
                                     RichText::new("No changes.")
                                         .italics()
-                                        .size(9.5)
+                                        .size(11.5)
                                         .color(muted),
                                 )
                                 .truncate(),
@@ -1104,7 +1231,7 @@ fn graph_header(
             toggled = true;
         }
         let title = ui.add(
-            Label::new(RichText::new("Graph").size(9.5).color(muted))
+            Label::new(RichText::new("Graph").size(11.5).color(muted))
                 .truncate()
                 .sense(Sense::click()),
         );
@@ -1171,7 +1298,7 @@ fn graph_header(
             if width >= 260.0 {
                 let label = if all_branches { "All" } else { "Auto" };
                 let response = ui
-                    .add(Button::new(RichText::new(label).size(8.5)).frame(false))
+                    .add(Button::new(RichText::new(label).size(11.0)).frame(false))
                     .on_hover_text(if all_branches {
                         "Showing every branch. Click to follow HEAD."
                     } else {
@@ -1199,7 +1326,7 @@ fn graph_body(
     let muted = color32(theme.colors.muted);
     if let Some(error) = error {
         ui.add_space(4.0);
-        ui.add(Label::new(RichText::new(error).size(9.0).color(muted)).truncate());
+        ui.add(Label::new(RichText::new(error).size(11.0).color(muted)).truncate());
         return;
     }
     if history.is_empty() {
@@ -1209,12 +1336,12 @@ fn graph_body(
                 ui.spinner();
                 ui.label(
                     RichText::new("Reading commits\u{2026}")
-                        .size(9.0)
+                        .size(11.0)
                         .color(muted),
                 );
             });
         } else {
-            ui.add(Label::new(RichText::new("No commits yet.").size(9.5).color(muted)).truncate());
+            ui.add(Label::new(RichText::new("No commits yet.").size(11.5).color(muted)).truncate());
         }
         return;
     }
@@ -1280,7 +1407,7 @@ fn commit_row(
         if reference.kind == GitRefKind::Head && reference.name == "HEAD" {
             continue;
         }
-        let font = design::mono(8.0);
+        let font = design::ui(9.5);
         let text_width = design::text_width(&painter, &font, &reference.name);
         let pill_width = text_width
             + 10.0
@@ -1317,7 +1444,7 @@ fn commit_row(
         &commit.subject,
         0.0,
         TextFormat {
-            font_id: design::mono(10.0),
+            font_id: design::ui(11.5),
             color: foreground,
             ..Default::default()
         },
@@ -1327,7 +1454,7 @@ fn commit_row(
             "   ",
             0.0,
             TextFormat {
-                font_id: design::mono(9.0),
+                font_id: design::ui(10.5),
                 color: muted,
                 ..Default::default()
             },
@@ -1336,7 +1463,7 @@ fn commit_row(
             &commit.author,
             0.0,
             TextFormat {
-                font_id: design::mono(9.0),
+                font_id: design::ui(10.5),
                 color: muted,
                 ..Default::default()
             },
@@ -1396,7 +1523,7 @@ fn draw_ref(painter: &egui::Painter, theme: &Theme, rect: &Rect, reference: &Git
         ),
         egui::StrokeKind::Inside,
     );
-    let font = design::mono(8.0);
+    let font = design::ui(9.5);
     let mut text_x = rect.left() + 5.0;
     if reference.kind == GitRefKind::Tag {
         icons::tag(
@@ -1434,7 +1561,7 @@ fn repo_header(ui: &mut Ui, theme: &Theme, title: &str, path: &str, open: bool) 
         muted,
         open,
     );
-    let font = design::mono(10.0);
+    let font = design::ui(12.0);
     let available = rect.width() - 26.0;
     let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
     let max_chars = (available / char_width).floor().max(1.0) as usize;
@@ -1494,7 +1621,7 @@ fn group_header(
     );
 
     let badge_text = count.to_string();
-    let badge_font = design::mono(8.0);
+    let badge_font = design::ui(9.5);
     let badge_width = (design::text_width(&painter, &badge_font, &badge_text) + 9.0).max(16.0);
     let badge = Rect::from_center_size(
         Pos2::new(rect.right() - 5.0 - badge_width * 0.5, rect.center().y),
@@ -1555,7 +1682,7 @@ fn group_header(
 
     let title_x = rect.left() + 21.0;
     let available = (action_right - title_x - 4.0).max(0.0);
-    let font = design::mono(9.5);
+    let font = design::ui(11.5);
     let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
     let max_chars = (available / char_width).floor().max(1.0) as usize;
     painter.text(
@@ -1584,6 +1711,7 @@ fn commit_button(
     theme: &Theme,
     enabled: bool,
     amend: bool,
+    label: &str,
     action: &mut Option<SidebarAction>,
 ) -> bool {
     let width = ui.available_width();
@@ -1651,8 +1779,8 @@ fn commit_button(
         Stroke::new(1.0_f32, color32_alpha(theme.colors.background, 90)),
     );
 
-    let text = "Commit";
-    let font = design::mono(9.5);
+    let text = label;
+    let font = design::ui(11.5);
     let text_width = design::text_width(&painter, &font, text);
     let total = 10.0 + 5.0 + text_width;
     let start_x = main_rect.center().x - total * 0.5;
@@ -1678,19 +1806,44 @@ fn commit_button(
         },
         true,
     );
-    main.clone().on_hover_text("Commit staged changes");
+    main.clone().on_hover_text(if amend {
+        "Amend the last commit"
+    } else {
+        "Commit every change when nothing is staged"
+    });
     split.clone().on_hover_text("Commit options");
 
     egui::Popup::menu(&split).show(|ui| {
-        ui.set_min_width(170.0);
+        ui.set_min_width(190.0);
         let mut amend_value = amend;
         if ui.checkbox(&mut amend_value, "Amend last commit").changed() {
             *action = Some(SidebarAction::Git(GitUiAction::SetAmend(amend_value)));
         }
         ui.separator();
         if ui
-            .add_enabled(enabled, Button::new("Commit"))
-            .on_hover_text("Commit staged changes")
+            .add_enabled(enabled, Button::new("Commit & Push"))
+            .on_hover_text("Commit, then push the current branch")
+            .clicked()
+        {
+            *action = Some(SidebarAction::Git(GitUiAction::CommitAfter(
+                tavryne_filesystem::CommitAfter::Push,
+            )));
+            ui.close();
+        }
+        if ui
+            .add_enabled(enabled, Button::new("Commit & Sync"))
+            .on_hover_text("Commit, then pull and push")
+            .clicked()
+        {
+            *action = Some(SidebarAction::Git(GitUiAction::CommitAfter(
+                tavryne_filesystem::CommitAfter::Sync,
+            )));
+            ui.close();
+        }
+        ui.separator();
+        if ui
+            .add_enabled(enabled, Button::new(if amend { "Commit (Amend)" } else { "Commit" }))
+            .on_hover_text("Commit the staged changes")
             .clicked()
         {
             *action = Some(SidebarAction::Git(GitUiAction::Commit));
@@ -1743,7 +1896,7 @@ fn git_file_row(
     };
     let name_x = rect.left() + 25.0;
     let name_right = rect.right() - status_width - actions_width;
-    let font = design::mono(10.0);
+    let font = design::ui(12.0);
     let char_width = ui.fonts(|fonts| fonts.glyph_width(&font, 'M')).max(1.0);
     let max_chars = ((name_right - name_x) / char_width).floor().max(1.0) as usize;
     // A bare filename reads best cut at the end. Paths keep their filename
@@ -1773,7 +1926,7 @@ fn git_file_row(
             Pos2::new(rect.right() - 6.0, rect.center().y),
             Align2::RIGHT_CENTER,
             badge.to_string(),
-            design::mono(design::TREE_STATUS_FONT),
+            design::ui(design::TREE_STATUS_FONT),
             color,
         );
     }
@@ -2021,29 +2174,51 @@ fn search_field(
 ) -> (egui::Response, bool) {
     let mut toggled = false;
     let field =
-        ui.allocate_ui_with_layout(Vec2::new(width, 26.0), Layout::top_down(Align::Min), |ui| {
+        ui.allocate_ui_with_layout(Vec2::new(width, 28.0), Layout::top_down(Align::Min), |ui| {
             let frame = Frame::new()
-                .fill(color32(theme.colors.background))
+                .fill(color32(theme.colors.input_background))
                 .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
-                .corner_radius(CornerRadius::same(3))
-                .inner_margin(Margin::symmetric(7, 3))
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(Margin::symmetric(8, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 1.0;
                         let options_width =
                             options.len() as f32 * 18.0 + options.len().saturating_sub(1) as f32;
-                        let edit_width = (ui.available_width() - options_width - 1.0).max(20.0);
+                        let clear_width = if text.is_empty() { 0.0 } else { 16.0 };
+                        let edit_width =
+                            (ui.available_width() - options_width - clear_width - 1.0).max(20.0);
                         let response = ui.add_sized(
-                            Vec2::new(edit_width, 18.0),
+                            Vec2::new(edit_width, 20.0),
                             TextEdit::singleline(text)
                                 .hint_text(hint)
-                                .font(design::mono(10.0))
+                                .font(design::ui(12.5))
                                 .frame(false)
                                 .margin(Margin::ZERO)
                                 .id_salt(id_salt),
                         );
                         for option in options.iter_mut() {
                             if option_toggle(ui, theme, option.value, option.label, option.hint) {
+                                toggled = true;
+                            }
+                        }
+                        if !text.is_empty() {
+                            let (clear_rect, clear) =
+                                ui.allocate_exact_size(Vec2::splat(16.0), Sense::click());
+                            if clear.hovered() {
+                                ui.painter().rect_filled(
+                                    clear_rect,
+                                    CornerRadius::same(3),
+                                    design::hover_overlay(),
+                                );
+                            }
+                            icons::close(
+                                ui.painter(),
+                                clear_rect.shrink(3.0),
+                                color32(theme.colors.muted),
+                            );
+                            if clear.clicked() {
+                                text.clear();
                                 toggled = true;
                             }
                         }
@@ -2055,7 +2230,7 @@ fn search_field(
             if response.has_focus() {
                 ui.painter().rect_stroke(
                     frame.response.rect,
-                    CornerRadius::same(3),
+                    CornerRadius::same(6),
                     Stroke::new(1.0_f32, color32(theme.colors.accent)),
                     egui::StrokeKind::Inside,
                 );
@@ -2083,7 +2258,7 @@ fn option_toggle(ui: &mut Ui, theme: &Theme, value: &mut bool, label: &str, hint
         rect.center(),
         Align2::CENTER_CENTER,
         label,
-        design::mono(8.5),
+        design::ui(11.0),
         if *value { accent } else { muted },
     );
     let clicked = response.clicked();
@@ -2132,7 +2307,7 @@ fn replace_all_button(ui: &mut Ui, theme: &Theme, enabled: bool) -> bool {
         rect.center(),
         Align2::CENTER_CENTER,
         "ab\u{2192}",
-        design::mono(7.5),
+        design::ui(11.0),
         if enabled {
             color32(theme.colors.foreground)
         } else {
@@ -2176,7 +2351,7 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
         ui.add_space(4.0);
         ui.label(
             RichText::new("Open a folder to search its files.")
-                .size(10.5)
+                .size(13.0)
                 .color(muted),
         );
     }
@@ -2208,22 +2383,42 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
                     value: &mut regex,
                 },
             ];
-            let (query_response, toggled) = search_field(
+            let (query_response, _toggled) = search_field(
                 ui,
                 theme,
                 &mut query,
                 "Search",
-                &mut options,
+                &mut [],
                 "search-query",
                 width,
             );
-            if toggled {
-                rerun = true;
-            }
             if query_response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter))
             {
                 start_search = true;
             }
+
+            let summary = match (&results, status) {
+                (Some(results), SearchStatus::Done) if !results.is_empty() => {
+                    let files = results.by_file().len();
+                    let result_label = if results.len() == 1 { "result" } else { "results" };
+                    let file_label = if files == 1 { "file" } else { "files" };
+                    format!("{} {result_label} in {files} {file_label}", results.len())
+                }
+                _ => String::new(),
+            };
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 2.0;
+                for option in options.iter_mut() {
+                    if option_toggle(ui, theme, option.value, option.label, option.hint) {
+                        rerun = true;
+                    }
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if !summary.is_empty() {
+                        ui.label(RichText::new(summary).size(11.5).color(muted));
+                    }
+                });
+            });
 
             if replace_open {
                 let row_width = ui.available_width();
@@ -2261,20 +2456,20 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
     if replacing {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new("Replacing\u{2026}").size(10.0).color(muted));
+            ui.label(RichText::new("Replacing\u{2026}").size(12.0).color(muted));
         });
     }
 
     if status == SearchStatus::Running {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(RichText::new("Searching\u{2026}").size(10.0).color(muted));
+            ui.label(RichText::new("Searching\u{2026}").size(12.0).color(muted));
         });
     }
     if let Some(message) = &error {
         ui.label(
             RichText::new(message)
-                .size(10.0)
+                .size(12.0)
                 .color(color32(theme.colors.error)),
         );
     }
@@ -2285,31 +2480,16 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
             ui.label(
                 RichText::new("No results")
                     .italics()
-                    .size(10.5)
+                    .size(12.5)
                     .color(muted),
             );
         } else if !results.is_empty() {
             let grouped = results.by_file();
             ui.add_space(2.0);
-            let files = grouped.len();
-            let result_label = if results.len() == 1 {
-                "result"
-            } else {
-                "results"
-            };
-            let file_label = if files == 1 { "file" } else { "files" };
-            ui.label(
-                RichText::new(format!(
-                    "{} {result_label} in {files} {file_label}",
-                    results.len()
-                ))
-                .size(10.0)
-                .color(muted),
-            );
             if results.truncated {
                 ui.label(
                     RichText::new("Results were truncated")
-                        .size(9.5)
+                        .size(11.0)
                         .color(color32(theme.colors.warning)),
                 );
             }
@@ -2318,53 +2498,33 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
+                    let width = ui.available_width();
                     let mut shown = 0usize;
                     'files: for (path, matches) in grouped {
-                        let relative = root
-                            .as_ref()
-                            .map(|root| relative_display(root, &path))
-                            .unwrap_or_else(|| path.display().to_string());
-                        let file_name = path
-                            .file_name()
-                            .map(|name| name.to_string_lossy().into_owned())
-                            .unwrap_or_else(|| relative.clone());
-                        let header = format!("{}  ({})", file_name, matches.len());
-                        egui::CollapsingHeader::new(
-                            RichText::new(header)
-                                .size(10.5)
-                                .color(color32(theme.colors.foreground)),
-                        )
-                        .id_salt(&path)
-                        .default_open(true)
-                        .show(ui, |ui| {
-                            for found in matches {
+                        let open = search_group_row(
+                            ui,
+                            theme,
+                            root.as_deref(),
+                            &path,
+                            matches.len(),
+                            width,
+                        );
+                        if open {
+                            for &found in &matches {
                                 if shown >= MAX_SEARCH_ROWS {
                                     break;
                                 }
                                 shown += 1;
-                                let response = ui
-                                    .horizontal(|ui| {
-                                        ui.spacing_mut().item_spacing.x = 5.0;
-                                        ui.label(
-                                            RichText::new(found.line_number().to_string())
-                                                .size(9.5)
-                                                .monospace()
-                                                .color(muted),
-                                        );
-                                        let job = match_layout(found, theme);
-                                        ui.add(Label::new(job).sense(Sense::click()))
-                                    })
-                                    .inner;
-                                if response.clicked() {
+                                if search_match_row(ui, theme, found, width) {
                                     *action = Some(SidebarAction::OpenMatch(found.clone()));
                                 }
                             }
-                        });
+                        }
                         if shown >= MAX_SEARCH_ROWS {
                             ui.label(
                                 RichText::new("More results are not shown")
                                     .italics()
-                                    .size(9.5)
+                                    .size(11.0)
                                     .color(muted),
                             );
                             break 'files;
@@ -2395,6 +2555,150 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
     }
 }
 
+/// Draw a file group header in the search results and return whether its
+/// matches are expanded.
+///
+/// The disclosure state is remembered per path so a group the user collapsed
+/// stays collapsed across frames. Read the stored value first, then toggle and
+/// write it back, so a click cannot flip the group twice in one frame.
+fn search_group_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    root: Option<&Path>,
+    path: &Path,
+    count: usize,
+    width: f32,
+) -> bool {
+    let id = ui.id().with(("search-group", path));
+    let mut open = ui.data(|data| data.get_temp::<bool>(id)).unwrap_or(true);
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(width, SEARCH_GROUP_ROW_HEIGHT), Sense::click());
+    let painter = ui.painter_at(rect);
+    let muted = color32(theme.colors.muted);
+    let foreground = color32(theme.colors.foreground);
+    if response.hovered() {
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(4),
+            color32_alpha(theme.colors.selection, 140),
+        );
+    }
+
+    let left = rect.left() + 4.0;
+    painter.text(
+        Pos2::new(left + 5.0, rect.center().y),
+        Align2::CENTER_CENTER,
+        if open { "\u{25be}" } else { "\u{25b8}" },
+        design::ui(10.0),
+        muted,
+    );
+    let icon_center = Pos2::new(left + 10.0 + 4.0 + 6.5, rect.center().y);
+    file_icons::draw(
+        &painter,
+        Rect::from_center_size(icon_center, Vec2::splat(13.0)),
+        file_icons::for_path(path),
+    );
+
+    let name_font = design::ui(11.5);
+    let small_font = design::ui(10.5);
+    let count_text = count.to_string();
+    let count_width = design::text_width(&painter, &small_font, &count_text);
+    let count_right = rect.right() - 6.0;
+    let text_right = (count_right - count_width - 8.0).max(left);
+    let name_x = left + 10.0 + 4.0 + 13.0 + 6.0;
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string());
+    let name_available = (text_right - name_x).max(0.0);
+    let name_width = design::text_width(&painter, &name_font, &file_name);
+    // The file name always wins; the directory label gives up room instead.
+    let name_chars =
+        (name_available / ui.fonts(|fonts| fonts.glyph_width(&name_font, 'M')).max(1.0)).floor();
+    let name = if name_width <= name_available {
+        file_name.clone()
+    } else {
+        truncate_end(&file_name, (name_chars as usize).max(1))
+    };
+    let name_width = if name == file_name {
+        name_width
+    } else {
+        design::text_width(&painter, &name_font, &name)
+    };
+    painter.text(
+        Pos2::new(name_x, rect.center().y),
+        Align2::LEFT_CENTER,
+        name,
+        name_font,
+        foreground,
+    );
+
+    let directory = match (root, path.parent()) {
+        (Some(root), Some(parent)) if parent != root => relative_display(root, parent),
+        _ => String::new(),
+    };
+    let directory_x = name_x + name_width + 6.0;
+    let directory_available = (text_right - directory_x).max(0.0);
+    if !directory.is_empty() && directory_available > 8.0 {
+        let char_width = ui.fonts(|fonts| fonts.glyph_width(&small_font, 'M')).max(1.0);
+        let chars = (directory_available / char_width).floor().max(1.0) as usize;
+        painter.text(
+            Pos2::new(directory_x, rect.center().y),
+            Align2::LEFT_CENTER,
+            truncate_end(&directory, chars),
+            small_font.clone(),
+            muted,
+        );
+    }
+    painter.text(
+        Pos2::new(count_right, rect.center().y),
+        Align2::RIGHT_CENTER,
+        count_text,
+        small_font,
+        muted,
+    );
+
+    if response.clicked() {
+        open = !open;
+        ui.data_mut(|data| data.insert_temp(id, open));
+    }
+    let _ = response.on_hover_text(path.display().to_string());
+    open
+}
+
+/// Draw one search match row and return whether it was clicked.
+fn search_match_row(ui: &mut Ui, theme: &Theme, found: &SearchMatch, width: f32) -> bool {
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(width, SEARCH_MATCH_ROW_HEIGHT), Sense::click());
+    let painter = ui.painter_at(rect);
+    if response.hovered() {
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(3),
+            color32_alpha(theme.colors.selection, 90),
+        );
+    }
+
+    let left = rect.left() + 14.0;
+    painter.text(
+        Pos2::new(left + 34.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        found.line_number().to_string(),
+        design::ui(10.5),
+        color32(theme.colors.muted),
+    );
+    let text_x = left + 38.0 + 6.0;
+    let mut job = match_layout(found, theme);
+    job.wrap.max_width = (rect.right() - 4.0 - text_x).max(1.0);
+    let galley = ui.fonts(|fonts| fonts.layout_job(job));
+    painter.galley(
+        Pos2::new(text_x, rect.center().y - galley.size().y * 0.5),
+        galley,
+        Color32::PLACEHOLDER,
+    );
+    response.clicked()
+}
+
 /// Build a monospace line preview with the matched span highlighted.
 fn match_layout(found: &SearchMatch, theme: &Theme) -> LayoutJob {
     let text: Vec<char> = found.text.chars().collect();
@@ -2410,7 +2714,7 @@ fn match_layout(found: &SearchMatch, theme: &Theme) -> LayoutJob {
     };
     let to = (from + max_chars).min(text.len());
 
-    let font = design::mono(10.0);
+    let font = design::mono(11.0);
     let plain = |color: Color32| TextFormat {
         font_id: font.clone(),
         color,

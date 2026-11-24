@@ -7,13 +7,13 @@
 
 use std::path::PathBuf;
 
-use egui::{Align, Button, Context, Id, Layout, Modal, RichText, ScrollArea, TextEdit, Ui};
+use egui::{Align, Button, Context, Id, Layout, Modal, RichText, ScrollArea, TextEdit};
 use tavryne_app::Application;
 use tavryne_filesystem::{GitStatus, GitStatuses};
 use tavryne_theme::Theme;
 
 use crate::design;
-use crate::util::{color32, color32_alpha, relative_display};
+use crate::util::{color32, relative_display};
 
 /// A Git command the user asked for from a widget.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,12 +24,20 @@ pub enum GitUiAction {
     UnstageAll,
     Discard(Vec<PathBuf>),
     Commit,
+    /// Amend the last commit.
+    CommitAmend,
+    /// Commit, then push or sync once the commit succeeds.
+    CommitAfter(tavryne_filesystem::CommitAfter),
     SetAmend(bool),
     Init,
     Fetch,
     Pull,
     Push,
     Sync,
+    /// Delete the `.git` directory. The shell confirms first.
+    RemoveRepository,
+    /// Add a workspace path to `.gitignore`.
+    Ignore(PathBuf),
     OpenBranches,
     OpenHistory,
     ViewDiff {
@@ -51,6 +59,7 @@ pub enum GitUiAction {
     RefreshBranches,
     RefreshHistory,
     SetHistoryAll(bool),
+    SetHistoryIncoming(bool),
     CloseOverlay,
 }
 
@@ -60,6 +69,8 @@ pub struct GitUiState {
     pub branch_filter: String,
     pub new_branch: String,
     pub create_checkout: bool,
+    /// Split/unified and wrapping choices for the repository diff.
+    pub diff: crate::diff_view::DiffUiState,
 }
 
 /// The colour used for a file status.
@@ -144,7 +155,7 @@ pub fn branches_modal(
             TextEdit::singleline(&mut state.branch_filter)
                 .hint_text("Filter branches")
                 .desired_width(f32::INFINITY)
-                .font(design::mono(10.5)),
+                .font(design::ui(10.5)),
         );
         ui.add_space(4.0);
 
@@ -251,7 +262,7 @@ pub fn branches_modal(
                 TextEdit::singleline(&mut state.new_branch)
                     .hint_text("feature/name")
                     .desired_width(220.0)
-                    .font(design::mono(10.5)),
+                    .font(design::ui(10.5)),
             );
             let submitted =
                 response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
@@ -281,10 +292,26 @@ pub fn branches_modal(
 pub fn history_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<GitUiAction> {
     let mut action = None;
     let mut close = false;
-    let commits = app.git_history();
-    let loading = app.git_history_loading();
-    let error = app.git_history_error().map(str::to_string);
+    let incoming = app.git_history_incoming();
+    let commits = if incoming {
+        app.git_incoming()
+    } else {
+        app.git_history()
+    };
+    let loading = if incoming {
+        app.git_incoming_loading()
+    } else {
+        app.git_history_loading()
+    };
+    let error = if incoming {
+        app.git_incoming_error()
+    } else {
+        app.git_history_error()
+    }
+    .map(str::to_string);
     let branch = app.git_statuses().branch.clone();
+    let upstream = app.git_statuses().upstream.clone();
+    let behind = app.git_statuses().behind;
 
     let modal = Modal::new(Id::new("git-history")).show(ctx, |ui| {
         ui.set_width(760.0);
@@ -303,6 +330,15 @@ pub fn history_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<
                         .color(color32(theme.colors.accent)),
                 );
             }
+            if incoming {
+                if let Some(upstream) = &upstream {
+                    ui.label(
+                        RichText::new(format!("from {upstream}"))
+                            .size(9.5)
+                            .color(color32(theme.colors.muted)),
+                    );
+                }
+            }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.button("Close").clicked() {
                     close = true;
@@ -312,15 +348,40 @@ pub fn history_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<
                 }
             });
         });
+        ui.horizontal(|ui| {
+            if ui
+                .selectable_label(!incoming, "Local")
+                .on_hover_text("Commits already on this branch")
+                .clicked()
+            {
+                action = Some(GitUiAction::SetHistoryIncoming(false));
+            }
+            let incoming_label = if behind > 0 {
+                format!("Incoming ({behind})")
+            } else {
+                "Incoming".to_string()
+            };
+            if ui
+                .selectable_label(incoming, incoming_label)
+                .on_hover_text("Commits the upstream branch has and this one does not")
+                .clicked()
+            {
+                action = Some(GitUiAction::SetHistoryIncoming(true));
+            }
+        });
         ui.separator();
 
         if loading {
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(
-                    RichText::new("Reading commits\u{2026}")
-                        .size(10.5)
-                        .color(color32(theme.colors.muted)),
+                    RichText::new(if incoming {
+                        "Reading incoming commits\u{2026}"
+                    } else {
+                        "Reading commits\u{2026}"
+                    })
+                    .size(10.5)
+                    .color(color32(theme.colors.muted)),
                 );
             });
         }
@@ -333,9 +394,17 @@ pub fn history_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<
         }
         if !loading && error.is_none() && commits.is_empty() {
             ui.label(
-                RichText::new("No commits yet.")
-                    .size(10.5)
-                    .color(color32(theme.colors.muted)),
+                RichText::new(if incoming {
+                    if upstream.is_some() {
+                        "This branch is up to date with its upstream."
+                    } else {
+                        "This branch has no upstream."
+                    }
+                } else {
+                    "No commits yet."
+                })
+                .size(10.5)
+                .color(color32(theme.colors.muted)),
             );
         }
 
@@ -483,7 +552,12 @@ pub fn blame_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<Gi
 }
 
 /// Draw the side-by-side diff.
-pub fn diff_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<GitUiAction> {
+pub fn diff_modal(
+    ctx: &Context,
+    app: &Application,
+    theme: &Theme,
+    state: &mut GitUiState,
+) -> Option<GitUiAction> {
     let Some(view) = app.git_diff() else {
         return Some(GitUiAction::CloseOverlay);
     };
@@ -566,24 +640,18 @@ pub fn diff_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<Git
             return;
         }
 
-        ui.columns(2, |columns| {
-            diff_column(
-                &mut columns[0],
-                theme,
-                "Original",
-                &view.original,
-                &view.modified,
-                theme.colors.error,
-            );
-            diff_column(
-                &mut columns[1],
-                theme,
-                "Modified",
-                &view.modified,
-                &view.original,
-                theme.colors.success,
-            );
-        });
+        state.diff.editable = false;
+        let action = crate::diff_view::show(
+            ui,
+            &view.original,
+            &view.modified,
+            "",
+            theme,
+            &mut state.diff,
+        );
+        if action == crate::diff_view::DiffAction::Close {
+            close = true;
+        }
     });
 
     if modal.backdrop_response.clicked() {
@@ -593,49 +661,6 @@ pub fn diff_modal(ctx: &Context, app: &Application, theme: &Theme) -> Option<Git
         return Some(GitUiAction::CloseOverlay);
     }
     None
-}
-
-fn diff_column(
-    ui: &mut Ui,
-    theme: &Theme,
-    heading: &str,
-    text: &str,
-    other: &str,
-    tint: tavryne_theme::Color,
-) {
-    ui.label(
-        RichText::new(heading)
-            .strong()
-            .size(10.5)
-            .color(color32(tint)),
-    );
-    ui.separator();
-    let other_lines: Vec<&str> = other.split('\n').collect();
-    ScrollArea::vertical()
-        .id_salt(("git-diff-column", heading))
-        .max_height(460.0)
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            for (index, line) in text.split('\n').enumerate() {
-                let changed = other_lines.get(index).is_none_or(|other| *other != line);
-                ui.horizontal(|ui| {
-                    ui.label(
-                        RichText::new(format!("{:>4}", index + 1))
-                            .monospace()
-                            .size(9.5)
-                            .color(color32(theme.colors.muted)),
-                    );
-                    let mut rich = RichText::new(line)
-                        .monospace()
-                        .size(10.0)
-                        .color(color32(theme.colors.foreground));
-                    if changed {
-                        rich = rich.background_color(color32_alpha(tint, 28));
-                    }
-                    ui.label(rich);
-                });
-            }
-        });
 }
 
 fn short_hash(hash: &str) -> String {
