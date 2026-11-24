@@ -1,19 +1,17 @@
 //! The global tab strip.
 //!
-//! Tabs are global; each pane shows one of them. The strip lists every open
-//! document and marks which pane currently owns the tab. Geometry follows the
-//! reference: 36px tall, 12px inline padding, a 2px top marker on the active
-//! tab, a 5px dirty dot and a dimmed close glyph.
+//! Tabs are global; each pane shows one of them. Geometry follows the
+//! reference: 35px tall, 14px left and 6px right padding, an 8px gap, a 16px
+//! file icon, a 2px accent marker on the active tab and a 20px close button
+//! that turns into the dirty dot while the document has unsaved changes.
 
 use egui::{Align2, CornerRadius, Pos2, Rect, Sense, Stroke, Ui, Vec2};
 use tavryne_app::{Application, TabId};
-use tavryne_filesystem::GitStatus;
 use tavryne_theme::Theme;
 
 use crate::design;
 use crate::file_icons::{self, FileIcon};
-use crate::git;
-use crate::util::{color32, color32_alpha, truncate_middle};
+use crate::util::{color32, truncate_middle};
 
 /// A tab-strip action for the application shell to apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,13 +28,13 @@ pub enum TabAction {
     },
     ViewBlame(std::path::PathBuf),
     ViewHistory,
+    PreviewDocument(TabId),
 }
 
 struct TabGeometry {
     id: TabId,
     title: String,
     dirty: bool,
-    git: Option<GitStatus>,
     icon: Option<FileIcon>,
     selected: bool,
     width: f32,
@@ -47,8 +45,6 @@ struct TabGeometry {
 pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> {
     let tabs = app.tabs();
     let active = app.active_tab_id();
-    let primary = app.primary_tab_id();
-    let secondary = app.secondary_tab_id();
     let mut action = None;
 
     let rect = ui.max_rect();
@@ -67,61 +63,49 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
     let accent = color32(theme.colors.accent);
     let bg = color32(theme.colors.background);
     let panel = color32(theme.colors.panel);
-    let font = design::mono(design::TAB_FONT);
-
-    let split_width = if app.is_split() { 26.0 } else { 0.0 };
-    let viewport_right = rect.right() - 34.0 - split_width;
+    let font = design::ui(design::TAB_FONT);
+    let viewport_right = rect.right();
 
     // Measure first so the active tab can be scrolled into view. Welcome and
     // Walkthroughs are virtual tabs, so they are listed before the documents.
     let mut entries = Vec::new();
     if let Some(id) = app.welcome_tab_id() {
-        entries.push((id, "Welcome".to_string(), false, None, None));
+        entries.push((id, "Welcome".to_string(), false, None));
     }
     if let Some(id) = app.walkthrough_tab_id() {
-        entries.push((id, "Walkthroughs".to_string(), false, None, None));
+        entries.push((id, "Walkthroughs".to_string(), false, None));
     }
     entries.extend(tabs.iter().map(|tab| {
         (
             tab.id(),
             tab.title(),
             tab.is_dirty(),
-            tab.path().and_then(|path| app.git_status_for(path)),
             tab.path().map(file_icons::for_path),
         )
     }));
 
     let mut geometries = Vec::new();
     let mut x = 0.0;
-    for (id, title, dirty, git, icon) in entries {
+    for (id, title, dirty, icon) in entries {
         let selected = Some(id) == active;
-        let title = truncate_middle(&title, 28);
+        let title = truncate_middle(&title, 32);
         let text_w = design::text_width(&painter, &font, &title);
-        let status_width = if git.and_then(GitStatus::badge).is_some() {
-            design::TAB_DIRTY_DOT + 5.0
-        } else {
-            0.0
-        };
         let icon_width = if icon.is_some() {
-            design::TAB_ICON + 5.0
+            design::TAB_ICON + 8.0
         } else {
             0.0
         };
-        let width = design::TAB_PADDING * 2.0
+        let width = (design::TAB_PADDING_LEFT
             + icon_width
-            + if dirty {
-                design::TAB_DIRTY_DOT + 6.0
-            } else {
-                0.0
-            }
             + text_w
-            + status_width
-            + if selected { 6.0 + 5.0 } else { 0.0 };
+            + 8.0
+            + design::TAB_CLOSE
+            + design::TAB_PADDING_RIGHT)
+            .max(design::TAB_MIN_WIDTH);
         geometries.push(TabGeometry {
             id,
             title,
             dirty,
-            git,
             icon,
             selected,
             width,
@@ -179,10 +163,17 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             ui.id().with(("tab", tab.id.get())),
             Sense::click(),
         );
+        let hovered = response.hovered();
         painter.rect_filled(
             tab_rect,
             CornerRadius::ZERO,
-            if tab.selected { bg } else { panel },
+            if tab.selected {
+                bg
+            } else if hovered {
+                color32(theme.colors.panel2)
+            } else {
+                panel
+            },
         );
         if tab.selected {
             painter.rect_filled(
@@ -197,7 +188,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             Stroke::new(1.0_f32, line),
         );
 
-        let mut cursor = tab_rect.left() + design::TAB_PADDING;
+        let mut cursor = tab_rect.left() + design::TAB_PADDING_LEFT;
         if let Some(icon) = tab.icon {
             file_icons::draw(
                 &painter,
@@ -207,71 +198,55 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
                 ),
                 icon,
             );
-            cursor += design::TAB_ICON + 5.0;
-        }
-        if tab.dirty {
-            painter.circle_filled(
-                Pos2::new(cursor + design::TAB_DIRTY_DOT * 0.5, tab_rect.center().y),
-                design::TAB_DIRTY_DOT * 0.5,
-                accent,
-            );
-            cursor += design::TAB_DIRTY_DOT + 6.0;
+            cursor += design::TAB_ICON + 8.0;
         }
         painter.text(
             Pos2::new(cursor, tab_rect.center().y),
             Align2::LEFT_CENTER,
             &tab.title,
             font.clone(),
-            tab.git
-                .map(|status| git::status_color(theme, status))
-                .unwrap_or(if tab.selected { text } else { muted }),
+            if tab.selected { text } else { muted },
         );
 
-        if let Some(status) = tab.git {
-            if let Some(badge) = status.badge() {
-                let status_x = if tab.selected {
-                    tab_rect.right() - design::TAB_PADDING - 15.0
-                } else {
-                    tab_rect.right() - design::TAB_PADDING
-                };
-                painter.text(
-                    Pos2::new(status_x, tab_rect.center().y),
-                    Align2::RIGHT_CENTER,
-                    badge.to_string(),
-                    design::mono(9.0),
-                    git::status_color(theme, status),
-                );
-            }
+        let close_rect = Rect::from_center_size(
+            Pos2::new(
+                tab_rect.right() - design::TAB_PADDING_RIGHT - design::TAB_CLOSE * 0.5,
+                tab_rect.center().y,
+            ),
+            Vec2::splat(design::TAB_CLOSE),
+        );
+        let close_response = ui.interact(
+            close_rect,
+            ui.id().with(("tab-close", tab.id.get())),
+            Sense::click(),
+        );
+        let close_hovered = close_response.hovered();
+        if close_hovered {
+            painter.rect_filled(close_rect, CornerRadius::same(4), design::hover_overlay());
         }
-
-        let mut close_clicked = false;
-        if tab.selected {
-            let close_rect = Rect::from_center_size(
-                Pos2::new(tab_rect.right() - design::TAB_PADDING, tab_rect.center().y),
-                Vec2::new(14.0, 20.0),
-            );
-            let close_response = ui.interact(
-                close_rect,
-                ui.id().with(("tab-close", tab.id.get())),
-                Sense::click(),
-            );
-            let close_color = if close_response.hovered() {
-                text
-            } else {
-                color32_alpha(theme.colors.muted, 128)
-            };
-            painter.text(
-                close_rect.center(),
-                Align2::CENTER_CENTER,
-                "\u{00D7}",
-                design::mono(10.5),
-                close_color,
-            );
-            close_clicked = close_response.clicked();
-            if close_clicked {
-                action = Some(TabAction::Close(tab.id));
-            }
+        let close_color = if close_hovered {
+            text
+        } else if tab.dirty {
+            accent
+        } else {
+            muted
+        };
+        painter.text(
+            close_rect.center(),
+            Align2::CENTER_CENTER,
+            if tab.dirty { "\u{25CF}" } else { "\u{00D7}" },
+            design::ui(if tab.dirty { 8.0 } else { 13.0 }),
+            close_color,
+        );
+        let close_clicked = close_response.clicked();
+        if close_clicked {
+            action = Some(TabAction::Close(tab.id));
         }
+        close_response.on_hover_text(if tab.dirty {
+            "Unsaved changes \u{2014} close"
+        } else {
+            "Close"
+        });
 
         if response.clicked() && !close_clicked {
             action = Some(TabAction::Select(tab.id));
@@ -291,6 +266,10 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
             }
             if ui.button("Open in Other Pane").clicked() {
                 action = Some(TabAction::OpenInOtherPane(id));
+                ui.close();
+            }
+            if ui.button("Preview Document").clicked() {
+                action = Some(TabAction::PreviewDocument(id));
                 ui.close();
             }
             if let Some(path) = app.tab(id).and_then(|tab| tab.path()) {
@@ -319,64 +298,6 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<TabAction> 
                 }
             }
         });
-
-        // A quiet marker when a tab lives in a split pane.
-        if app.is_split() {
-            if Some(id) == secondary {
-                painter.text(
-                    Pos2::new(tab_rect.right() - 6.0, tab_rect.center().y),
-                    Align2::RIGHT_CENTER,
-                    "\u{25E7}",
-                    design::mono(8.0),
-                    color32_alpha(theme.colors.muted, 150),
-                );
-            } else if Some(id) == primary {
-                painter.text(
-                    Pos2::new(tab_rect.right() - 6.0, tab_rect.center().y),
-                    Align2::RIGHT_CENTER,
-                    "\u{25E8}",
-                    design::mono(8.0),
-                    color32_alpha(theme.colors.muted, 150),
-                );
-            }
-        }
-    }
-
-    // Add button after the last tab.
-    let add_rect = Rect::from_min_size(
-        Pos2::new(rect.left() + total - offset, rect.top()),
-        Vec2::new(34.0, rect.height()),
-    );
-    let add_response = ui.interact(add_rect, ui.id().with("tab-add"), Sense::click());
-    painter.text(
-        add_rect.center(),
-        Align2::CENTER_CENTER,
-        "+",
-        design::mono(design::TAB_ADD_FONT),
-        if add_response.hovered() { text } else { muted },
-    );
-    if add_response.clicked() {
-        action = Some(TabAction::NewFile);
-    }
-    add_response.on_hover_text("New file");
-
-    if app.is_split() {
-        let close_rect = Rect::from_min_size(
-            Pos2::new(rect.right() - 26.0, rect.top()),
-            Vec2::new(26.0, rect.height()),
-        );
-        let response = ui.interact(close_rect, ui.id().with("tab-close-split"), Sense::click());
-        painter.text(
-            close_rect.center(),
-            Align2::CENTER_CENTER,
-            "\u{25EB}",
-            design::mono(13.0),
-            if response.hovered() { text } else { muted },
-        );
-        if response.clicked() {
-            action = Some(TabAction::CloseSplit);
-        }
-        response.on_hover_text("Close split");
     }
 
     action

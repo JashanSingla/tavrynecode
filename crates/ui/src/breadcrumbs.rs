@@ -1,9 +1,8 @@
 //! Path breadcrumbs above an editor pane.
 //!
 //! Breadcrumbs are a projection of the active tab: the file path split into
-//! clickable directory segments plus the CodeRun affordance on the right.
-//! Clicking a directory reveals it in the explorer; the file itself is not a
-//! navigation target.
+//! clickable directory segments. Clicking a directory reveals it in the
+//! explorer; the file itself is not a navigation target.
 
 use std::path::{Path, PathBuf};
 
@@ -14,7 +13,6 @@ use tavryne_theme::Theme;
 use crate::design;
 use crate::file_icons;
 use crate::git;
-use crate::icons;
 use crate::util::{color32, truncate_middle};
 
 struct Segment {
@@ -50,20 +48,12 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
 
     let rect = ui.max_rect();
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 0.0, color32(theme.colors.panel));
-    design::panel_line(
-        &painter,
-        rect,
-        design::Edge::Bottom,
-        color32(theme.colors.border),
-    );
 
     let muted = color32(theme.colors.muted);
-    let comment = color32(theme.syntax.comment);
     let foreground = color32(theme.colors.foreground);
-    let font = design::mono(design::CRUMB_FONT);
-    let strong = design::mono_medium(design::CRUMB_FONT);
-    let separator = " / ";
+    let font = design::ui(design::CRUMB_FONT);
+    let strong = design::ui(design::CRUMB_FONT);
+    let separator = "\u{203A}";
     let separator_width = design::text_width(&painter, &font, separator);
 
     let mut x = rect.left() + design::CRUMBS_PADDING;
@@ -132,14 +122,15 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
         }
         x += width;
         if !is_last {
+            x += 4.0;
             painter.text(
                 Pos2::new(x, rect.center().y),
                 Align2::LEFT_CENTER,
                 separator,
                 font.clone(),
-                comment,
+                muted,
             );
-            x += separator_width;
+            x += separator_width + 4.0;
         }
     }
 
@@ -149,67 +140,9 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme, pane: Pane) {
                 Pos2::new(x + 5.0, rect.center().y),
                 Align2::LEFT_CENTER,
                 badge.to_string(),
-                design::mono(design::CRUMB_FONT),
+                design::ui(design::CRUMB_FONT),
                 git::status_color(theme, status),
             );
-        }
-    }
-
-    // Run affordance, right aligned.
-    let runnable = app.can_run_active();
-    let run_color = if runnable {
-        color32(theme.colors.accent)
-    } else {
-        muted
-    };
-    let run_font = design::mono(design::CRUMB_FONT);
-    let label = "Run";
-    let label_width = design::text_width(&painter, &run_font, label);
-    let run_width = design::CRUMB_ICON + 4.0 + label_width;
-    let run_left = rect.right() - design::CRUMBS_PADDING - run_width;
-    let run_rect = Rect::from_min_max(
-        Pos2::new(run_left - 4.0, rect.top()),
-        Pos2::new(rect.right() - design::CRUMBS_PADDING + 4.0, rect.bottom()),
-    );
-    let response = ui
-        .interact(run_rect, ui.id().with("crumb-run"), Sense::click())
-        .on_hover_cursor(if runnable {
-            egui::CursorIcon::PointingHand
-        } else {
-            egui::CursorIcon::Default
-        });
-    icons::play(
-        &painter,
-        Rect::from_center_size(
-            Pos2::new(run_left + design::CRUMB_ICON * 0.5, rect.center().y),
-            Vec2::splat(design::CRUMB_ICON),
-        ),
-        run_color,
-    );
-    painter.text(
-        Pos2::new(run_left + design::CRUMB_ICON + 4.0, rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        run_font,
-        run_color,
-    );
-    let run_hint = if !app.settings().tools.coderun.enabled {
-        "CodeRun is disabled in Settings".to_string()
-    } else if app.coderun_state().install.is_none() {
-        "CodeRun is not installed yet. Install it from Settings.".to_string()
-    } else if path.is_none() {
-        "Save the file before running it".to_string()
-    } else {
-        "CodeRun does not support this file type".to_string()
-    };
-    let response = if runnable {
-        response.on_hover_text(format!("Run {title} with CodeRun (Ctrl+F5)"))
-    } else {
-        response.on_hover_text(run_hint)
-    };
-    if response.clicked() && runnable {
-        if let Err(error) = app.run_active_file() {
-            log::debug!("run request was not started: {error}");
         }
     }
 

@@ -7,60 +7,67 @@
 use egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect};
 
 // Window chrome ------------------------------------------------------------
-pub const TITLEBAR_HEIGHT: f32 = 36.0;
-pub const STATUS_HEIGHT: f32 = 25.0;
+pub const TITLEBAR_HEIGHT: f32 = 34.0;
+pub const STATUS_HEIGHT: f32 = 24.0;
 pub const STATUS_PADDING: f32 = 12.0;
-pub const STATUS_FONT: f32 = 8.5;
+pub const STATUS_FONT: f32 = 12.0;
 
 // Activity rail ------------------------------------------------------------
-pub const RAIL_WIDTH: f32 = 42.0;
-pub const RAIL_PADDING: f32 = 9.0;
-pub const RAIL_ITEM: f32 = 30.0;
+pub const RAIL_WIDTH: f32 = 40.0;
+pub const RAIL_PADDING: f32 = 0.0;
+pub const RAIL_ITEM: f32 = 40.0;
 pub const RAIL_RADIUS: u8 = 4;
-pub const RAIL_ICON: f32 = 16.0;
+pub const RAIL_ICON: f32 = 17.0;
 pub const ACTIVE_BAR: f32 = 2.0;
 
 // Explorer ----------------------------------------------------------------
-pub const EXPLORER_WIDTH: f32 = 172.0;
+pub const EXPLORER_WIDTH: f32 = 260.0;
 /// The narrowest the primary sidebar may become before it collapses.
 pub const EXPLORER_MIN_WIDTH: f32 = 170.0;
-pub const EXPLORER_PADDING: f32 = 9.0;
-pub const EXPLORER_HEADER_FONT: f32 = 8.5;
-pub const TREE_ROW_HEIGHT: f32 = 24.0;
-pub const TREE_FONT: f32 = 10.5;
-pub const TREE_ROOT_FONT: f32 = 9.0;
-pub const TREE_PADDING_START: f32 = 10.0;
-pub const TREE_INDENT: f32 = 12.0;
-pub const TREE_CHEVRON: f32 = 11.0;
-pub const TREE_FILE_GLYPH: egui::Vec2 = egui::vec2(14.0, 14.0);
-pub const TREE_STATUS_FONT: f32 = 9.0;
+pub const EXPLORER_PADDING: f32 = 12.0;
+pub const EXPLORER_HEADER_HEIGHT: f32 = 35.0;
+pub const EXPLORER_HEADER_FONT: f32 = 12.0;
+pub const TREE_ROW_HEIGHT: f32 = 20.0;
+pub const TREE_FONT: f32 = 11.5;
+pub const TREE_PADDING_START: f32 = 6.0;
+pub const TREE_INDENT: f32 = 10.0;
+pub const TREE_GAP: f32 = 4.0;
+pub const TREE_CHEVRON: f32 = 12.0;
+pub const TREE_FILE_GLYPH: egui::Vec2 = egui::vec2(13.0, 13.0);
+pub const TREE_STATUS_FONT: f32 = 11.0;
 
 // Tabs --------------------------------------------------------------------
-pub const TABS_HEIGHT: f32 = 36.0;
-pub const TAB_PADDING: f32 = 12.0;
-pub const TAB_FONT: f32 = 10.5;
-pub const TAB_ICON: f32 = 13.0;
+pub const TABS_HEIGHT: f32 = 35.0;
+pub const TAB_PADDING_LEFT: f32 = 14.0;
+pub const TAB_PADDING_RIGHT: f32 = 6.0;
+pub const TAB_MIN_WIDTH: f32 = 96.0;
+pub const TAB_FONT: f32 = 14.0;
+pub const TAB_ICON: f32 = 16.0;
+pub const TAB_CLOSE: f32 = 20.0;
 pub const TAB_DIRTY_DOT: f32 = 5.0;
 pub const TAB_ADD_FONT: f32 = 15.0;
 
 // Breadcrumbs -------------------------------------------------------------
-pub const CRUMBS_HEIGHT: f32 = 29.0;
+pub const CRUMBS_HEIGHT: f32 = 28.0;
 pub const CRUMBS_PADDING: f32 = 14.0;
-pub const CRUMB_FONT: f32 = 9.5;
-pub const CRUMB_ICON: f32 = 11.0;
+pub const CRUMB_FONT: f32 = 12.0;
+pub const CRUMB_ICON: f32 = 13.0;
 
 // Code --------------------------------------------------------------------
 /// Space the editor keeps when the primary sidebar is dragged wide.
 pub const EDITOR_MIN_WIDTH: f32 = 220.0;
 pub const GUTTER_WIDTH: f32 = 45.0;
 pub const GUTTER_PADDING_RIGHT: f32 = 12.0;
-pub const GUTTER_FONT: f32 = 10.5;
-pub const CODE_FONT: f32 = 11.5;
-pub const CODE_LINE_HEIGHT: f32 = 19.55;
+pub const GUTTER_FONT: f32 = 13.0;
+/// The editor's default face size and line advance. The live editor uses the
+/// configured font size; these constants keep diff/minimap proportions in step.
+pub const CODE_FONT: f32 = 15.0;
+pub const CODE_LINE_HEIGHT: f32 = 24.0;
 pub const CODE_PADDING_BLOCK: f32 = 12.0;
 
 // Minimap -----------------------------------------------------------------
 pub const MINIMAP_WIDTH: f32 = 78.0;
+pub const AGENT_DOCK_WIDTH: f32 = 380.0;
 pub const MINIMAP_PADDING: egui::Vec2 = egui::vec2(9.0, 13.0);
 pub const MINIMAP_BAR_HEIGHT: f32 = 2.0;
 pub const MINIMAP_BAR_GAP: f32 = 3.0;
@@ -69,10 +76,10 @@ pub const MINIMAP_OPACITY: f32 = 0.55;
 // Find --------------------------------------------------------------------
 pub const FIND_TOP: f32 = 10.0;
 pub const FIND_RIGHT: f32 = 92.0;
-pub const FIND_FONT: f32 = 9.5;
+pub const FIND_FONT: f32 = 12.0;
 
 // Terminal ----------------------------------------------------------------
-pub const TERMINAL_HEAD_HEIGHT: f32 = 29.0;
+pub const TERMINAL_HEAD_HEIGHT: f32 = 35.0;
 /// Smallest useful terminal height, including the tab strip.
 pub const TERMINAL_MIN_HEIGHT: f32 = 96.0;
 /// Space kept for tabs, breadcrumbs and code when the terminal is tallest.
@@ -86,9 +93,11 @@ pub fn mono(size: f32) -> FontId {
     FontId::new(size, FontFamily::Monospace)
 }
 
-/// The medium cut, used for the final breadcrumb and strong labels.
-pub fn mono_medium(size: f32) -> FontId {
-    FontId::new(size, FontFamily::Name("jetbrains-mono-medium".into()))
+/// The chrome face. The reference uses its default UI sans for menus, the
+/// title bar, the sidebar, tabs and the status bar; only the editor, diff and
+/// terminal use the monospace face.
+pub fn ui(size: f32) -> FontId {
+    FontId::new(size, FontFamily::Proportional)
 }
 
 /// Width of a single line of text, without laying out a full paragraph.

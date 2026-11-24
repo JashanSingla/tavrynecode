@@ -88,6 +88,7 @@ pub fn show(
     state: &mut EditorUiState,
     focused: bool,
     interactive: bool,
+    ghost: Option<&str>,
 ) -> EditorResponse {
     let size = ui.available_size();
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -355,6 +356,40 @@ pub fn show(
     // Text.
     for line in &rendered {
         painter.galley(line.origin, line.galley.clone(), color32(colors.foreground));
+    }
+
+    // Copilot ghost text. It is drawn over the line without changing layout,
+    // and only when the caret is the sole, empty selection.
+    if focused && let Some(ghost) = ghost.filter(|ghost| !ghost.is_empty()) {
+        let document = tab.editor().document();
+        let cursor = tab.editor().primary_cursor();
+        if cursor.selection().is_empty() && tab.editor().cursors().len() == 1 {
+            let line_index = document.char_to_line(cursor.position());
+            let line_start = document.line_start(line_index);
+            if let Some(line) = rendered.iter().find(|line| line.line == line_index) {
+                let column = cursor.position().saturating_sub(line_start);
+                let caret = line.cursor_rect(column);
+                let ghost_color = color32_alpha(theme.syntax.comment, 210);
+                for (index, segment) in ghost.split('\n').enumerate() {
+                    let segment = segment.replace('\t', &" ".repeat(tab_size));
+                    if segment.is_empty() {
+                        continue;
+                    }
+                    let x = if index == 0 {
+                        line.origin.x + caret.left()
+                    } else {
+                        line.origin.x
+                    };
+                    painter.text(
+                        Pos2::new(x, line.top + caret.top() + index as f32 * line_height),
+                        Align2::LEFT_TOP,
+                        segment,
+                        font.clone(),
+                        ghost_color,
+                    );
+                }
+            }
+        }
     }
 
     // Carets.

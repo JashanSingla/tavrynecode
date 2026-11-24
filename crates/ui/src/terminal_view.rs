@@ -7,8 +7,10 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use egui::{Align2, Color32, CursorIcon, EventFilter, Id, Pos2, Rect, Sense, Stroke, Ui, Vec2};
-use tavryne_app::Application;
+use egui::{
+    Align2, Color32, CursorIcon, EventFilter, Id, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2,
+};
+use tavryne_app::{Application, NotificationLevel, PanelTab};
 use tavryne_terminal::{
     CursorShape, NamedColor, ScrollDirection, TerminalCell, TerminalColor, TerminalSize,
     TerminalSnapshot,
@@ -114,7 +116,11 @@ pub fn show(
     interactive: bool,
 ) -> TerminalResponse {
     let mut result = TerminalResponse::default();
-    terminal_tabs(ui, app, theme, &mut result);
+    panel_tabs(ui, app, theme, &mut result);
+    if app.panel_tab() == PanelTab::Output {
+        output_view(ui, app, theme);
+        return result;
+    }
     let active_id = app.active_terminal_id();
     state.retain_sessions(
         &app.terminal_tabs()
@@ -561,9 +567,7 @@ pub fn show(
     result
 }
 
-fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut TerminalResponse) {
-    let tabs = app.terminal_tabs();
-    let active = app.active_terminal_id();
+fn panel_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut TerminalResponse) {
     let width = ui.available_width();
     let (rect, _) = ui.allocate_exact_size(
         Vec2::new(width, design::TERMINAL_HEAD_HEIGHT),
@@ -580,9 +584,95 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
 
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
+    let border = color32(theme.colors.border);
     let accent = color32(theme.colors.accent);
-    let font = design::mono(9.0);
-    let close_font = design::mono(9.5);
+    let tab = app.panel_tab();
+    let font = design::ui(14.0);
+    let mut select = None;
+    let mut x = rect.left() + 12.0;
+    for (label, value) in [
+        (tavryne_i18n::tr("Terminal"), PanelTab::Terminal),
+        (tavryne_i18n::tr("Output"), PanelTab::Output),
+    ] {
+        let active = tab == value;
+        let text_w = design::text_width(&painter, &font, label);
+        let tab_width = text_w + 8.0;
+        let tab_rect = Rect::from_min_size(
+            Pos2::new(x, rect.top()),
+            Vec2::new(tab_width, rect.height()),
+        );
+        let response = ui.interact(tab_rect, ui.id().with(("panel-tab", label)), Sense::click());
+        painter.text(
+            Pos2::new(x + 4.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            label,
+            font.clone(),
+            if active { foreground } else { muted },
+        );
+        if active {
+            painter.hline(
+                (x + 4.0)..=(x + 4.0 + text_w),
+                rect.bottom() - 0.5,
+                Stroke::new(1.0_f32, accent),
+            );
+        }
+        if response.clicked() {
+            select = Some(value);
+        }
+        x += tab_width + 16.0;
+    }
+
+    painter.vline(
+        x + 4.0,
+        (rect.top() + 6.0)..=(rect.bottom() - 6.0),
+        Stroke::new(1.0_f32, border),
+    );
+    if tab == PanelTab::Output {
+        let clear_rect = Rect::from_center_size(
+            Pos2::new(rect.right() - 28.0, rect.center().y),
+            Vec2::new(48.0, rect.height()),
+        );
+        let response = ui.interact(clear_rect, ui.id().with("output-clear"), Sense::click());
+        painter.text(
+            clear_rect.center(),
+            Align2::CENTER_CENTER,
+            "Clear",
+            design::ui(12.0),
+            if response.hovered() {
+                foreground
+            } else {
+                muted
+            },
+        );
+        if response.clicked() {
+            app.clear_output();
+        }
+        response.on_hover_text("Clear the output log");
+    } else {
+        terminal_strip(ui, app, theme, rect, x + 12.0, result);
+    }
+    if let Some(value) = select {
+        app.set_panel_tab(value);
+    }
+}
+
+fn terminal_strip(
+    ui: &mut Ui,
+    app: &mut Application,
+    theme: &Theme,
+    rect: Rect,
+    strip_left: f32,
+    result: &mut TerminalResponse,
+) {
+    let tabs = app.terminal_tabs();
+    let active = app.active_terminal_id();
+    let painter = ui.painter_at(rect);
+
+    let muted = color32(theme.colors.muted);
+    let foreground = color32(theme.colors.foreground);
+    let accent = color32(theme.colors.accent);
+    let font = design::ui(12.0);
+    let close_font = design::ui(12.0);
     let mut select = None;
     let mut close = None;
     let mut new_tab = false;
@@ -596,7 +686,7 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
         offset: f32,
     }
 
-    let left_padding = 12.0;
+    let left_padding = (strip_left - rect.left()).max(4.0);
     let add_controls = 34.0;
     let overflow_controls = 22.0;
     let mut metrics = Vec::with_capacity(tabs.len());
@@ -733,7 +823,7 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
         add_rect.center(),
         Align2::CENTER_CENTER,
         "+",
-        design::mono(12.0),
+        design::ui(13.0),
         if add_response.hovered() {
             foreground
         } else {
@@ -760,7 +850,7 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
             overflow_rect.center(),
             Align2::CENTER_CENTER,
             "\u{00BB}",
-            design::mono(12.0),
+            design::ui(13.0),
             if response.hovered() {
                 foreground
             } else {
@@ -773,7 +863,7 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
     if let Some(snapshot) = app.terminal_snapshot() {
         if snapshot.display_offset > 0 && !overflow {
             let label = format!("scrollback +{}", snapshot.display_offset);
-            let scroll_font = design::mono(8.5);
+            let scroll_font = design::ui(11.0);
             let label_width = design::text_width(&painter, &scroll_font, &label);
             if total + label_width + 8.0 <= tab_area_width {
                 painter.text(
@@ -816,6 +906,78 @@ fn terminal_tabs(ui: &mut Ui, app: &mut Application, theme: &Theme, result: &mut
     }
     if next {
         app.next_terminal();
+    }
+}
+
+fn output_view(ui: &mut Ui, app: &mut Application, theme: &Theme) {
+    let muted = color32(theme.colors.muted);
+    let foreground = color32(theme.colors.foreground);
+    let lines = app.output_lines();
+    if lines.is_empty() {
+        ui.add_space(14.0);
+        ui.vertical_centered(|ui| {
+            ui.label(
+                RichText::new("Nothing logged yet.")
+                    .size(10.5)
+                    .color(foreground),
+            );
+            ui.label(
+                RichText::new(
+                    "Command results and notifications appear here. Running a file opens its terminal.",
+                )
+                .size(9.5)
+                .color(muted),
+            );
+        });
+        return;
+    }
+
+    let mut copy = None;
+    egui::ScrollArea::vertical()
+        .id_salt("panel-output")
+        .stick_to_bottom(true)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.add_space(4.0);
+            for line in lines {
+                let (glyph, tint) = match line.level {
+                    NotificationLevel::Info => ("\u{203a}", muted),
+                    NotificationLevel::Success => ("\u{2714}", color32(theme.colors.success)),
+                    NotificationLevel::Warning => ("\u{25b2}", color32(theme.colors.warning)),
+                    NotificationLevel::Error => ("\u{2716}", color32(theme.colors.error)),
+                };
+                ui.horizontal_top(|ui| {
+                    ui.add_space(10.0);
+                    ui.label(
+                        RichText::new(line.clock())
+                            .monospace()
+                            .size(8.5)
+                            .color(muted),
+                    );
+                    ui.add_space(2.0);
+                    ui.label(RichText::new(glyph).monospace().size(9.0).color(tint));
+                    let text = ui.add(
+                        egui::Label::new(
+                            RichText::new(&line.message)
+                                .monospace()
+                                .size(10.0)
+                                .color(foreground),
+                        )
+                        .selectable(true)
+                        .wrap(),
+                    );
+                    text.context_menu(|ui| {
+                        if ui.button("Copy Line").clicked() {
+                            copy = Some(line.message.clone());
+                            ui.close();
+                        }
+                    });
+                });
+            }
+            ui.add_space(6.0);
+        });
+    if let Some(text) = copy {
+        app.push_request(tavryne_app::AppRequest::CopyToClipboard(text));
     }
 }
 

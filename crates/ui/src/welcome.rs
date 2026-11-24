@@ -8,8 +8,8 @@ use std::hash::Hash;
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Align, Align2, Button, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin, Pos2, Rect,
-    Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2,
+    Align, Align2, Button, Color32, CornerRadius, CursorIcon, Frame, Id, Key, Layout, Margin, Pos2,
+    Rect, Response, RichText, ScrollArea, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 use tavryne_app::{Application, CloneStatus, WalkthroughId};
 use tavryne_theme::Theme;
@@ -20,10 +20,8 @@ use crate::util::{color32, color32_alpha, truncate_middle};
 /// A request produced by the Welcome page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WelcomeAction {
-    NewFile,
     OpenFile,
     OpenFolder,
-    CloneRepository,
     RetryClone(String),
     DismissClone,
     OpenRecent(PathBuf),
@@ -34,11 +32,25 @@ pub enum WelcomeAction {
 }
 
 const MAX_CONTENT_WIDTH: f32 = 860.0;
-const TWO_COLUMN_WIDTH: f32 = 720.0;
+/// The recent projects and walkthroughs column under the hero.
+const HERO_COLUMN_WIDTH: f32 = 520.0;
+const SHORTCUT_WIDTH: f32 = 320.0;
+const SHORTCUT_ROW_HEIGHT: f32 = 24.0;
 const INITIAL_RECENT: usize = 10;
-const RECENT_ROW_HEIGHT: f32 = 38.0;
+const RECENT_ROW_HEIGHT: f32 = 40.0;
 /// Height reserved below the scrolling content for the startup checkbox.
 const FOOTER_HEIGHT: f32 = 48.0;
+
+/// The keyboard cheatsheet under the hero buttons.
+const SHORTCUTS: [(&str, &str); 7] = [
+    ("Find in files", "Ctrl+Shift+F"),
+    ("Toggle terminal", "Ctrl+`"),
+    ("Run file", "F5"),
+    ("AI agent", "Ctrl+L"),
+    ("Next color theme", "Ctrl+K Ctrl+T"),
+    ("Extensions", "Ctrl+Shift+X"),
+    ("Settings", "Ctrl+,"),
+];
 
 /// Stable id for the Welcome row that currently owns the keyboard.
 ///
@@ -59,7 +71,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<WelcomeActi
     let visible_recent = visible_recent_count(ui, app, expanded_id);
     let has_more = app.recent_workspaces().len() > INITIAL_RECENT;
     let has_clone = app.clone_state().is_some();
-    let estimate = content_height_estimate(available.x, visible_recent, has_more, has_clone);
+    let estimate = content_height_estimate(visible_recent, has_more, has_clone);
     let top_space = ((scroll_height - estimate) * 0.5).max(24.0);
 
     ui.allocate_ui_with_layout(
@@ -80,37 +92,21 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<WelcomeActi
                         ui.add_space(side);
                         ui.vertical(|ui| {
                             ui.set_width(content);
-                            header(ui, theme);
+                            hero(ui, theme);
+                            ui.add_space(20.0);
+                            hero_actions(ui, theme, &mut action);
+                            ui.add_space(16.0);
+                            shortcuts(ui, theme);
                             ui.add_space(24.0);
-
-                            if content >= TWO_COLUMN_WIDTH {
-                                ui.horizontal_top(|ui| {
-                                    ui.spacing_mut().item_spacing.x = 0.0;
-                                    let gap = 28.0;
-                                    let left_width = ((content - gap) * 0.56).floor();
-                                    let right_width = (content - gap - left_width).max(1.0);
-                                    ui.vertical(|ui| {
-                                        ui.set_width(left_width);
-                                        start(ui, theme, &mut action);
-                                        clone_status(ui, app, theme, &mut action);
-                                        ui.add_space(24.0);
-                                        recent(ui, app, theme, expanded_id, &mut action);
-                                    });
-                                    ui.add_space(gap);
-                                    ui.vertical(|ui| {
-                                        ui.set_width(right_width);
-                                        walkthroughs(ui, app, theme, &mut action);
-                                    });
-                                });
-                            } else {
-                                start(ui, theme, &mut action);
-                                clone_status(ui, app, theme, &mut action);
-                                ui.add_space(24.0);
+                            centered_column(ui, content, |ui| {
+                                if has_clone {
+                                    clone_status(ui, app, theme, &mut action);
+                                    ui.add_space(20.0);
+                                }
                                 recent(ui, app, theme, expanded_id, &mut action);
-                                ui.add_space(24.0);
+                                ui.add_space(20.0);
                                 walkthroughs(ui, app, theme, &mut action);
-                            }
-
+                            });
                             ui.add_space(24.0);
                         });
                     });
@@ -125,19 +121,235 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<WelcomeActi
     action
 }
 
-fn header(ui: &mut Ui, theme: &Theme) {
-    ui.label(
-        RichText::new("Tavryne Code")
-            .size(28.0)
-            .strong()
-            .color(color32(theme.colors.foreground)),
-    );
-    ui.add_space(3.0);
-    ui.label(
-        RichText::new("Editing evolved")
+/// The mark, product name and tagline, centred over the actions.
+fn hero(ui: &mut Ui, theme: &Theme) {
+    ui.with_layout(Layout::top_down(Align::Center), |ui| {
+        hero_mark(ui, theme);
+        ui.add_space(14.0);
+        ui.label(
+            RichText::new("Tavryne Code")
+                .size(32.0)
+                .strong()
+                .color(color32(theme.colors.foreground)),
+        );
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new(tavryne_i18n::tr(
+                "A native code editor that runs as one process.",
+            ))
             .size(13.0)
             .color(color32(theme.colors.muted)),
+        );
+    });
+}
+
+/// The application mark at 72px, drawn from the raster master in
+/// `assets/icons` and uploaded once per egui context.
+fn hero_mark(ui: &mut Ui, theme: &Theme) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(72.0), Sense::hover());
+    match logo_texture(ui) {
+        Some(texture) => {
+            ui.painter().image(
+                texture.id(),
+                rect,
+                Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+        None => fallback_mark(ui, rect, theme),
+    }
+}
+
+/// Decode and cache the icon. `None` only if the embedded PNG is unreadable,
+/// in which case the hand-drawn mark keeps the page presentable.
+pub(crate) fn logo_texture(ui: &Ui) -> Option<egui::TextureHandle> {
+    let ctx = ui.ctx().clone();
+    let id = Id::new("tavryne-logo-texture");
+    // Read and write the cache outside a single `data` lock: `load_texture`
+    // takes the texture manager's lock, and holding both in the opposite
+    // order to egui deadlocks the frame.
+    if let Some(texture) = ctx.data(|data| data.get_temp::<egui::TextureHandle>(id)) {
+        return Some(texture);
+    }
+    let image = image::load_from_memory(include_bytes!(
+        "../../../assets/icons/tavryne-512.png"
+    ))
+    .ok()?
+    .into_rgba8();
+    let size = [image.width() as usize, image.height() as usize];
+    let pixels = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+    let texture = ctx.load_texture("tavryne-logo", pixels, egui::TextureOptions::LINEAR);
+    ctx.data_mut(|data| data.insert_temp(id, texture.clone()));
+    Some(texture)
+}
+
+/// A hand-drawn stand-in used only if the embedded raster cannot be decoded.
+fn fallback_mark(ui: &mut Ui, rect: Rect, theme: &Theme) {
+    let painter = ui.painter();
+
+    painter.rect_stroke(
+        rect.shrink(0.75),
+        CornerRadius::same(17),
+        Stroke::new(1.5_f32, color32_alpha(theme.colors.foreground, 84)),
+        StrokeKind::Inside,
     );
+    // A second, offset pass keeps the outline from looking machine-perfect.
+    painter.rect_stroke(
+        rect.shrink(2.5).translate(Vec2::new(0.75, 0.5)),
+        CornerRadius::same(15),
+        Stroke::new(0.75_f32, color32_alpha(theme.colors.accent, 64)),
+        StrokeKind::Inside,
+    );
+
+    let ink = color32(theme.colors.foreground);
+    let bar_y = rect.top() + 26.0;
+    painter.line_segment(
+        [
+            Pos2::new(rect.left() + 20.0, bar_y),
+            Pos2::new(rect.right() - 20.0, bar_y),
+        ],
+        Stroke::new(2.7_f32, ink),
+    );
+    painter.line_segment(
+        [
+            Pos2::new(rect.center().x, bar_y),
+            Pos2::new(rect.center().x, rect.bottom() - 22.0),
+        ],
+        Stroke::new(2.7_f32, ink),
+    );
+    painter.rect_filled(
+        Rect::from_min_size(
+            Pos2::new(rect.right() - 28.0, rect.bottom() - 28.0),
+            Vec2::splat(7.0),
+        ),
+        CornerRadius::same(1),
+        color32(theme.colors.accent),
+    );
+}
+
+/// The primary and plain actions under the hero.
+fn hero_actions(ui: &mut Ui, theme: &Theme, action: &mut Option<WelcomeAction>) {
+    let font = design::ui(12.5);
+    let pad = 14.0;
+    let primary_label = tavryne_i18n::tr("Open folder");
+    let plain_label = tavryne_i18n::tr("Open file");
+    let primary_width = design::text_width(ui.painter(), &font, primary_label) + pad * 2.0;
+    let plain_width = design::text_width(ui.painter(), &font, plain_label) + pad * 2.0;
+    let gap = 8.0;
+    let total = primary_width + gap + plain_width;
+    let side = ((ui.available_width() - total) * 0.5).max(0.0);
+
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.spacing_mut().button_padding = Vec2::new(pad, 0.0);
+        ui.add_space(side);
+        let primary = Button::new(
+            RichText::new(primary_label)
+                .size(12.5)
+                .strong()
+                .color(color32(theme.colors.background)),
+        )
+        .fill(color32(theme.colors.accent))
+        .stroke(Stroke::NONE)
+        .corner_radius(CornerRadius::same(6))
+        .min_size(Vec2::new(primary_width, 30.0));
+        if ui.add(primary).clicked() {
+            *action = Some(WelcomeAction::OpenFolder);
+        }
+        ui.add_space(gap);
+        let plain = Button::new(
+            RichText::new(plain_label)
+                .size(12.5)
+                .color(color32(theme.colors.foreground)),
+        )
+        .fill(color32(theme.colors.panel2))
+        .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
+        .corner_radius(CornerRadius::same(6))
+        .min_size(Vec2::new(plain_width, 30.0));
+        if ui.add(plain).clicked() {
+            *action = Some(WelcomeAction::OpenFile);
+        }
+    });
+}
+
+fn shortcuts(ui: &mut Ui, theme: &Theme) {
+    let full = ui.available_width();
+    let width = SHORTCUT_WIDTH.min(full);
+    let side = ((full - width) * 0.5).max(0.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(side);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 0.0;
+            for (label, keys) in SHORTCUTS {
+                shortcut_row(ui, theme, label, keys);
+            }
+        });
+    });
+}
+
+fn shortcut_row(ui: &mut Ui, theme: &Theme, label: &'static str, keys: &'static str) {
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, SHORTCUT_ROW_HEIGHT), Sense::hover());
+    let painter = ui.painter();
+    painter.text(
+        Pos2::new(rect.left(), rect.center().y),
+        Align2::LEFT_CENTER,
+        tavryne_i18n::tr(label),
+        design::ui(12.5),
+        color32(theme.colors.muted),
+    );
+
+    let font = design::ui(11.0);
+    let cap_height = 18.0;
+    let cap_pad = 5.0;
+    let cap_gap = 3.0;
+    let caps: Vec<&str> = keys
+        .split(|c: char| c == '+' || c == ' ')
+        .filter(|cap| !cap.is_empty())
+        .collect();
+    let widths: Vec<f32> = caps
+        .iter()
+        .map(|cap| design::text_width(painter, &font, *cap) + cap_pad * 2.0)
+        .collect();
+    let total = widths.iter().sum::<f32>() + cap_gap * (caps.len().saturating_sub(1) as f32);
+    let mut x = rect.right() - total;
+    for (cap, cap_width) in caps.iter().zip(widths) {
+        let cap_rect = Rect::from_min_size(
+            Pos2::new(x, rect.center().y - cap_height * 0.5),
+            Vec2::new(cap_width, cap_height),
+        );
+        painter.rect(
+            cap_rect,
+            CornerRadius::same(3),
+            color32(theme.colors.panel2),
+            Stroke::new(1.0_f32, color32(theme.colors.border)),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            cap_rect.center(),
+            Align2::CENTER_CENTER,
+            *cap,
+            font.clone(),
+            color32(theme.colors.foreground),
+        );
+        x += cap_width + cap_gap;
+    }
+}
+
+/// A column of fixed width, centred inside the page.
+fn centered_column(ui: &mut Ui, page_width: f32, add: impl FnOnce(&mut Ui)) {
+    let width = HERO_COLUMN_WIDTH.min(page_width);
+    let side = ((page_width - width) * 0.5).max(0.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        ui.add_space(side);
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            add(ui);
+        });
+    });
 }
 
 fn section_heading(ui: &mut Ui, theme: &Theme, title: &str) {
@@ -157,27 +369,6 @@ fn section_heading(ui: &mut Ui, theme: &Theme, title: &str) {
     ui.add_space(7.0);
 }
 
-fn start(ui: &mut Ui, theme: &Theme, action: &mut Option<WelcomeAction>) {
-    section_heading(ui, theme, "Start");
-    if action_row(ui, theme, "new-file", "New File\u{2026}") {
-        *action = Some(WelcomeAction::NewFile);
-    }
-    if action_row(ui, theme, "open-file", "Open File\u{2026}") {
-        *action = Some(WelcomeAction::OpenFile);
-    }
-    if action_row(ui, theme, "open-folder", "Open Folder\u{2026}") {
-        *action = Some(WelcomeAction::OpenFolder);
-    }
-    if action_row(
-        ui,
-        theme,
-        "clone-repository",
-        "Clone Git Repository\u{2026}",
-    ) {
-        *action = Some(WelcomeAction::CloneRepository);
-    }
-}
-
 /// A clickable row that also responds to Enter and Space when focused.
 fn action_row(ui: &mut Ui, theme: &Theme, id_salt: &str, label: &str) -> bool {
     let width = ui.available_width();
@@ -193,7 +384,7 @@ fn action_row(ui: &mut Ui, theme: &Theme, id_salt: &str, label: &str) -> bool {
         Pos2::new(rect.left() + 2.0, rect.center().y),
         Align2::LEFT_CENTER,
         label,
-        design::mono(11.5),
+        design::ui(11.5),
         color32(if hovered || response.has_focus() {
             theme.colors.foreground
         } else {
@@ -210,12 +401,12 @@ fn recent(
     expanded_id: Id,
     action: &mut Option<WelcomeAction>,
 ) {
-    section_heading(ui, theme, "Recent");
+    section_heading(ui, theme, tavryne_i18n::tr("Recent"));
     let workspaces = app.recent_workspaces();
     if workspaces.is_empty() {
         ui.label(
-            RichText::new("Projects you open will appear here.")
-                .size(9.5)
+            RichText::new(tavryne_i18n::tr("Projects you open will appear here."))
+                .size(11.5)
                 .italics()
                 .color(color32(theme.colors.muted)),
         );
@@ -305,18 +496,18 @@ fn recent_row(
         theme.colors.muted
     };
     ui.painter().text(
-        Pos2::new(main_rect.left() + 2.0, rect.center().y - 7.0),
+        Pos2::new(main_rect.left() + 2.0, rect.center().y - 8.0),
         Align2::LEFT_CENTER,
         truncate_middle(&name, 34),
-        design::mono(11.0),
+        design::ui(13.0),
         color32(name_color),
     );
     if !detail.is_empty() {
         ui.painter().text(
-            Pos2::new(main_rect.left() + 2.0, rect.center().y + 7.0),
+            Pos2::new(main_rect.left() + 2.0, rect.center().y + 8.0),
             Align2::LEFT_CENTER,
             truncate_middle(&detail, 46),
-            design::mono(8.5),
+            design::ui(11.5),
             color32(detail_color),
         );
     }
@@ -338,7 +529,7 @@ fn recent_row(
             new_window_rect.center(),
             Align2::CENTER_CENTER,
             "\u{2197}",
-            design::mono(11.0),
+            design::ui(11.0),
             color32(if new_window.hovered() || new_window.has_focus() {
                 theme.colors.foreground
             } else {
@@ -362,7 +553,7 @@ fn recent_row(
         remove_rect.center(),
         Align2::CENTER_CENTER,
         "\u{00D7}",
-        design::mono(10.5),
+        design::ui(11.0),
         if remove.hovered() || remove.has_focus() {
             color32(theme.colors.foreground)
         } else {
@@ -378,7 +569,6 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
     let Some(state) = app.clone_state() else {
         return;
     };
-    ui.add_space(14.0);
     let failed = matches!(state.status, CloneStatus::Failed(_));
     Frame::new()
         .fill(if failed {
@@ -402,7 +592,7 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
                 if failed {
                     ui.label(
                         RichText::new("CLONE FAILED")
-                            .size(7.5)
+                            .size(11.0)
                             .strong()
                             .color(color32(theme.colors.error)),
                     );
@@ -410,7 +600,7 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
                     ui.add(egui::Spinner::new().size(10.0));
                     ui.label(
                         RichText::new("CLONING REPOSITORY")
-                            .size(7.5)
+                            .size(11.0)
                             .strong()
                             .color(color32(theme.colors.accent)),
                     );
@@ -419,13 +609,13 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
             ui.add_space(3.0);
             ui.label(
                 RichText::new(truncate_middle(&state.url, 52))
-                    .size(9.5)
+                    .size(12.0)
                     .color(color32(theme.colors.foreground)),
             )
             .on_hover_text(&state.url);
             ui.label(
                 RichText::new(truncate_middle(&state.target.display().to_string(), 58))
-                    .size(8.5)
+                    .size(11.5)
                     .color(color32(theme.colors.muted)),
             )
             .on_hover_text(state.target.display().to_string());
@@ -435,7 +625,7 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
                     ui.add_space(3.0);
                     ui.label(
                         RichText::new("Git is downloading the repository in the background.")
-                            .size(8.5)
+                            .size(11.5)
                             .italics()
                             .color(color32(theme.colors.muted)),
                     );
@@ -444,19 +634,19 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(message)
-                            .size(8.5)
+                            .size(11.5)
                             .color(color32(theme.colors.error)),
                     );
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
                         if ui
-                            .add(Button::new(RichText::new("Retry").size(9.5)))
+                            .add(Button::new(RichText::new("Retry").size(11.5)))
                             .clicked()
                         {
                             *action = Some(WelcomeAction::RetryClone(state.url.clone()));
                         }
                         if ui
-                            .add(Button::new(RichText::new("Dismiss").size(9.5)).frame(false))
+                            .add(Button::new(RichText::new("Dismiss").size(11.5)).frame(false))
                             .clicked()
                         {
                             *action = Some(WelcomeAction::DismissClone);
@@ -468,7 +658,7 @@ fn clone_status(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
 }
 
 fn walkthroughs(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<WelcomeAction>) {
-    section_heading(ui, theme, "Walkthroughs");
+    section_heading(ui, theme, tavryne_i18n::tr("Walkthroughs"));
     let state = app.walkthrough_state();
     for guide in WalkthroughId::ALL {
         let (done, total) = state.progress(guide);
@@ -481,14 +671,14 @@ fn walkthroughs(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
                 ui.set_width(ui.available_width());
                 ui.label(
                     RichText::new(guide.title())
-                        .size(10.5)
+                        .size(12.5)
                         .strong()
                         .color(color32(theme.colors.foreground)),
                 );
                 ui.add_space(2.0);
                 ui.label(
                     RichText::new(guide.description())
-                        .size(8.5)
+                        .size(11.5)
                         .color(color32(theme.colors.muted)),
                 );
                 ui.add_space(6.0);
@@ -501,7 +691,7 @@ fn walkthroughs(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Opti
                     } else {
                         (format!("{done} of {total} steps"), theme.colors.muted)
                     };
-                    ui.label(RichText::new(label).size(7.5).color(color32(color)));
+                    ui.label(RichText::new(label).size(11.0).color(color32(color)));
                 });
             })
             .response;
@@ -558,7 +748,7 @@ fn startup_preference(
         let response = ui.checkbox(
             &mut enabled,
             RichText::new("Show welcome page on startup")
-                .size(10.0)
+                .size(11.5)
                 .color(color32(theme.colors.muted)),
         );
         if response.changed() {
@@ -612,24 +802,18 @@ fn visible_recent_count(ui: &Ui, app: &Application, expanded_id: Id) -> usize {
 }
 
 /// Rough height of the main content, used only to balance short pages.
-fn content_height_estimate(
-    width: f32,
-    visible_recent: usize,
-    has_more: bool,
-    has_clone: bool,
-) -> f32 {
-    let content = (width - 32.0).clamp(1.0, MAX_CONTENT_WIDTH);
-    let left = 174.0
+fn content_height_estimate(visible_recent: usize, has_more: bool, has_clone: bool) -> f32 {
+    // Mark, name and tagline.
+    let hero = 136.0;
+    let shortcuts = SHORTCUTS.len() as f32 * SHORTCUT_ROW_HEIGHT;
+    let mut below = 27.0
         + visible_recent as f32 * RECENT_ROW_HEIGHT
-        + if has_more { 25.0 } else { 0.0 }
-        + if has_clone { 104.0 } else { 0.0 };
-    let right = 25.0 + WalkthroughId::ALL.len() as f32 * 74.0;
-    let columns = if content >= TWO_COLUMN_WIDTH {
-        left.max(right)
-    } else {
-        left + 24.0 + right
-    };
-    51.0 + 24.0 + columns + 24.0
+        + if has_more { 25.0 } else { 0.0 };
+    below += 20.0 + 27.0 + WalkthroughId::ALL.len() as f32 * 77.0;
+    if has_clone {
+        below += 104.0 + 20.0;
+    }
+    hero + 20.0 + 30.0 + 16.0 + shortcuts + 28.0 + below + 24.0
 }
 
 fn project_name(path: &Path) -> String {

@@ -42,13 +42,12 @@ pub fn install_fonts(ctx: &egui::Context) {
         FontData::from_static(JETBRAINS_BOLD).into(),
     );
 
-    // The reference uses the mono face for every label inside the window.
-    // Keep the built-in families as fallbacks for emoji and missing glyphs.
-    for family in [FontFamily::Proportional, FontFamily::Monospace] {
-        let list = fonts.families.entry(family).or_default();
-        if !list.iter().any(|name| name == "jetbrains-mono") {
-            list.insert(0, "jetbrains-mono".to_owned());
-        }
+    // The reference uses its default sans for chrome and JetBrains Mono for
+    // code. Keep the built-in proportional family (and its emoji fallbacks)
+    // for labels, and put the embedded mono face first only in Monospace.
+    let mono = fonts.families.entry(FontFamily::Monospace).or_default();
+    if !mono.iter().any(|name| name == "jetbrains-mono") {
+        mono.insert(0, "jetbrains-mono".to_owned());
     }
     fonts.families.insert(
         FontFamily::Name("jetbrains-mono-medium".into()),
@@ -146,14 +145,14 @@ pub fn apply(ctx: &egui::Context, theme: &Theme, ui_scale: f32, editor_font_size
     style.visuals = visuals;
 
     style.text_styles = [
-        (TextStyle::Heading, FontId::new(16.0, FontFamily::Monospace)),
-        (TextStyle::Body, FontId::new(12.0, FontFamily::Monospace)),
+        (TextStyle::Heading, FontId::new(16.0, FontFamily::Proportional)),
+        (TextStyle::Body, FontId::new(13.0, FontFamily::Proportional)),
         (
             TextStyle::Monospace,
             FontId::new(editor_font_size.max(6.0), FontFamily::Monospace),
         ),
-        (TextStyle::Button, FontId::new(11.0, FontFamily::Monospace)),
-        (TextStyle::Small, FontId::new(9.5, FontFamily::Monospace)),
+        (TextStyle::Button, FontId::new(12.0, FontFamily::Proportional)),
+        (TextStyle::Small, FontId::new(11.0, FontFamily::Proportional)),
     ]
     .into();
 

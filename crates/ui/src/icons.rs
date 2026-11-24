@@ -341,3 +341,61 @@ pub fn close(painter: &Painter, rect: Rect, color: Color32) {
     painter.line_segment([p(rect, 7.0, 7.0), p(rect, 17.0, 17.0)], stroke);
     painter.line_segment([p(rect, 17.0, 7.0), p(rect, 7.0, 17.0)], stroke);
 }
+
+/// Four-point sparkle with a smaller companion: the agent workspace.
+pub fn agent(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    let star = |cx: f32, cy: f32, r: f32| {
+        [
+            p(rect, cx, cy - r),
+            p(rect, cx + r * 0.28, cy - r * 0.28),
+            p(rect, cx + r, cy),
+            p(rect, cx + r * 0.28, cy + r * 0.28),
+            p(rect, cx, cy + r),
+            p(rect, cx - r * 0.28, cy + r * 0.28),
+            p(rect, cx - r, cy),
+            p(rect, cx - r * 0.28, cy - r * 0.28),
+            p(rect, cx, cy - r),
+        ]
+    };
+    painter.add(Shape::line(star(10.5, 9.5, 6.2).to_vec(), stroke));
+    painter.add(Shape::line(star(18.0, 17.0, 3.0).to_vec(), stroke));
+}
+
+/// Four rounded squares: the extensions marketplace.
+pub fn extensions(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = Stroke::new(1.5 * rect.width() / 24.0, color);
+    for (x, y) in [(5.0, 5.0), (14.0, 5.0), (5.0, 14.0), (14.0, 14.0)] {
+        painter.rect_stroke(
+            Rect::from_min_max(p(rect, x, y), p(rect, x + 5.0, y + 5.0)),
+            CornerRadius::same(1),
+            stroke,
+            StrokeKind::Middle,
+        );
+    }
+}
+
+/// An open book: rendered documents and guides.
+pub fn book(painter: &Painter, rect: Rect, color: Color32) {
+    let stroke = stroke(rect, color);
+    polyline(
+        painter,
+        rect,
+        &[
+            (4.0, 5.0),
+            (4.0, 19.0),
+            (11.0, 21.0),
+            (12.0, 20.0),
+            (13.0, 21.0),
+            (20.0, 19.0),
+            (20.0, 5.0),
+            (13.0, 7.0),
+            (12.0, 8.0),
+            (11.0, 7.0),
+            (4.0, 5.0),
+        ],
+        color,
+    );
+    let _ = stroke;
+    polyline(painter, rect, &[(12.0, 8.0), (12.0, 20.0)], color);
+}
