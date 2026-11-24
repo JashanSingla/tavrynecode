@@ -142,6 +142,8 @@ pub struct EditorSettings {
     pub highlight_current_line: bool,
     pub bracket_matching: bool,
     pub cursor_blink: bool,
+    /// Ask GitHub Copilot for inline suggestions at the caret.
+    pub copilot: bool,
     pub font_size: f32,
     pub font_family: String,
     pub max_width: usize,
@@ -165,7 +167,8 @@ impl Default for EditorSettings {
             highlight_current_line: false,
             bracket_matching: true,
             cursor_blink: true,
-            font_size: 11.5,
+            copilot: true,
+            font_size: 15.0,
             font_family: "monospace".to_string(),
             max_width: 100,
             line_ending: LineEndingSetting::Auto,
@@ -177,7 +180,7 @@ impl EditorSettings {
     fn normalize(&mut self) {
         self.tab_size = self.tab_size.clamp(1, 16);
         self.max_width = self.max_width.clamp(20, 500);
-        self.font_size = finite(self.font_size, 11.5).clamp(6.0, 72.0);
+        self.font_size = finite(self.font_size, 15.0).clamp(6.0, 72.0);
         self.font_family = non_empty(&self.font_family, "monospace");
     }
 
@@ -232,6 +235,13 @@ pub struct AppearanceSettings {
     pub ui_scale: f32,
     pub show_status_bar: bool,
     pub show_sidebar: bool,
+    /// Animated backdrop drawn behind the editor surface.
+    pub background_scene: String,
+    pub background_motion: bool,
+    /// Scrim opacity over the backdrop (0 = none, 1 = opaque editor).
+    pub background_dim: f32,
+    /// Interface language tag: `en`, `fr` or `ms`.
+    pub language: String,
 }
 
 impl Default for AppearanceSettings {
@@ -241,6 +251,10 @@ impl Default for AppearanceSettings {
             ui_scale: 1.0,
             show_status_bar: true,
             show_sidebar: true,
+            background_scene: "sky".to_string(),
+            background_motion: false,
+            background_dim: 0.35,
+            language: "en".to_string(),
         }
     }
 }
@@ -249,6 +263,13 @@ impl AppearanceSettings {
     fn normalize(&mut self) {
         self.theme = non_empty(&self.theme, "obsidian");
         self.ui_scale = finite(self.ui_scale, 1.0).clamp(0.5, 3.0);
+        self.background_scene = non_empty(&self.background_scene, "sky");
+        self.background_dim = finite(self.background_dim, 0.35).clamp(0.0, 1.0);
+        self.language = match self.language.trim().to_ascii_lowercase().as_str() {
+            "fr" | "fr-fr" | "french" => "fr".to_string(),
+            "ms" | "id" | "malay" | "indonesian" => "ms".to_string(),
+            _ => "en".to_string(),
+        };
     }
 }
 
@@ -367,7 +388,7 @@ impl Default for TerminalSettings {
             shell: None,
             args: Vec::new(),
             environment: BTreeMap::new(),
-            font_size: 10.0,
+            font_size: 13.0,
             scrollback: 10_000,
             cursor_blink: true,
         }
@@ -376,7 +397,7 @@ impl Default for TerminalSettings {
 
 impl TerminalSettings {
     fn normalize(&mut self) {
-        self.font_size = finite(self.font_size, 10.0).clamp(6.0, 72.0);
+        self.font_size = finite(self.font_size, 13.0).clamp(6.0, 72.0);
         self.scrollback = self.scrollback.clamp(100, 1_000_000);
         self.shell = self
             .shell
@@ -571,12 +592,15 @@ impl SessionSettings {
 pub struct UpdateSettings {
     /// Check GitHub Releases for a newer version after launch.
     pub check_on_startup: bool,
+    /// Version whose release notes have already been shown.
+    pub last_seen_version: String,
 }
 
 impl Default for UpdateSettings {
     fn default() -> Self {
         Self {
             check_on_startup: true,
+            last_seen_version: String::new(),
         }
     }
 }
@@ -789,7 +813,7 @@ recent_limit = 0
 
         assert_eq!(settings.editor.tab_size, 1);
         assert_eq!(settings.editor.max_width, 20);
-        assert_eq!(settings.editor.font_size, 11.5);
+        assert_eq!(settings.editor.font_size, 15.0);
         assert_eq!(settings.editor.font_family, "monospace");
         assert_eq!(settings.appearance.theme, "obsidian");
         assert_eq!(settings.appearance.ui_scale, 3.0);
