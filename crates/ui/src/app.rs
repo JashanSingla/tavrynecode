@@ -44,6 +44,7 @@ use crate::statusbar::{self, StatusAction};
 use crate::style;
 use crate::tabs::{self, TabAction};
 use crate::terminal_view::{self, TerminalUiState};
+use crate::theme_menu::{self, ThemeMenuAction};
 use crate::titlebar::{self, TitleAction};
 use crate::util::{color32, open_external, relative_display, text_edit_focused};
 use crate::walkthrough::{self, WalkthroughUiAction};
@@ -89,7 +90,23 @@ struct UiState {
     last_title: String,
     /// Screen rectangle of the active code pane, used to place the find bar.
     find_anchor: Rect,
+    /// Whether the floating theme picker above the status bar is open.
+    theme_menu: bool,
+    /// Screen rectangle of the status bar, used to anchor the theme picker.
+    theme_anchor: Rect,
+    /// Palette cross-fade in flight after a theme change.
+    theme_fade: Option<ThemeFade>,
 }
+
+/// A theme change eased over a few frames instead of snapping.
+struct ThemeFade {
+    from: Theme,
+    to: Theme,
+    started: Instant,
+}
+
+/// Duration of the palette cross-fade in seconds.
+const THEME_FADE_SECONDS: f32 = 0.28;
 
 /// Whether an egui key event should be encoded for the terminal.
 ///
@@ -218,6 +235,9 @@ impl TavryneApp {
                 last_overlay,
                 last_title: String::new(),
                 find_anchor: Rect::NOTHING,
+                theme_menu: false,
+                theme_anchor: Rect::NOTHING,
+                theme_fade: None,
             },
             quitting: false,
             last_tick: Instant::now(),
@@ -371,13 +391,35 @@ impl TavryneApp {
         }
 
         if theme_changed {
-            self.ui.theme = self.app.themes().active().clone();
+            self.ui.theme_fade = Some(ThemeFade {
+                from: self.ui.theme.clone(),
+                to: self.app.themes().active().clone(),
+                started: Instant::now(),
+            });
             self.ui.applied_theme = theme_name;
         }
         if self.ui.editor_options != settings.editor {
             self.ui.editor_options = settings.editor.clone();
         }
-        if theme_changed
+        // Palette changes cross-fade. The frame in flight keeps the active
+        // theme's name and note, while its colours ease from the old palette.
+        let mut animating = false;
+        if let Some(fade) = self.ui.theme_fade.take() {
+            let t = (fade.started.elapsed().as_secs_f32() / THEME_FADE_SECONDS).clamp(0.0, 1.0);
+            if t >= 1.0 {
+                self.ui.theme = fade.to;
+            } else {
+                let eased = 1.0 - (1.0 - t).powi(3);
+                let mut blended = fade.from.blend(&fade.to, eased);
+                blended.meta = fade.to.meta.clone();
+                self.ui.theme = blended;
+                self.ui.theme_fade = Some(fade);
+                animating = true;
+                ctx.request_repaint_after(Duration::from_millis(16));
+            }
+        }
+        if animating
+            || theme_changed
             || (scale - self.ui.applied_scale).abs() > 0.001
             || (font_size - self.ui.applied_font_size).abs() > 0.001
         {
@@ -1295,7 +1337,7 @@ impl TavryneApp {
             StatusAction::ShowGit => self.app.set_sidebar(SidebarView::Git),
             StatusAction::Sync => self.app.git_sync(),
             StatusAction::Agent => self.app.toggle_agent_dock(),
-            StatusAction::OpenTheme => self.app.set_overlay(Overlay::Settings),
+            StatusAction::OpenTheme => self.ui.theme_menu = !self.ui.theme_menu,
         }
     }
 
@@ -1835,14 +1877,43 @@ impl TavryneApp {
         }
         let theme = &self.ui.theme;
         let mut action = None;
-        egui::TopBottomPanel::bottom("status-bar")
+        let panel = egui::TopBottomPanel::bottom("status-bar")
             .exact_height(design::STATUS_HEIGHT)
             .frame(Frame::new().fill(color32(theme.colors.panel)))
             .show(ctx, |ui| {
                 action = statusbar::show(ui, &self.app, theme);
             });
+        self.ui.theme_anchor = panel.response.rect;
         if let Some(action) = action {
             self.apply_status_action(action);
+        }
+    }
+
+    /// Floating palette picker anchored above the status bar.
+    fn theme_picker(&mut self, ctx: &Context) {
+        if !self.ui.theme_menu {
+            return;
+        }
+        if self.app.overlay() != Overlay::None {
+            self.ui.theme_menu = false;
+            return;
+        }
+        let anchor = self.ui.theme_anchor;
+        match theme_menu::show(ctx, anchor, &self.app, &self.ui.theme) {
+            Some(ThemeMenuAction::Close) => self.ui.theme_menu = false,
+            Some(ThemeMenuAction::Select(name)) => {
+                self.ui.theme_menu = false;
+                if let Err(error) = self.app.set_theme(&name) {
+                    self.app
+                        .notify_error(format!("Could not switch theme: {error}"));
+                }
+            }
+            Some(ThemeMenuAction::OpenSettings) => {
+                self.ui.theme_menu = false;
+                self.app.set_overlay(Overlay::Settings);
+                dialogs::request_settings_page(ctx, dialogs::SettingsPage::Appearance);
+            }
+            None => {}
         }
     }
 
@@ -2682,6 +2753,7 @@ impl eframe::App for TavryneApp {
             ctx.request_repaint();
         }
         self.overlays(ctx);
+        self.theme_picker(ctx);
         self.update_title(ctx);
         self.schedule_repaint(ctx);
         self.advance_startup(ctx);

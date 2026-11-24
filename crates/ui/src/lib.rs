@@ -32,6 +32,7 @@ mod statusbar;
 mod style;
 mod tabs;
 mod terminal_view;
+mod theme_menu;
 mod titlebar;
 mod util;
 mod viewer_view;

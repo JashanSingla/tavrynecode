@@ -23,7 +23,9 @@ use tavryne_theme::Theme;
 
 use crate::design;
 use crate::icons;
-use crate::util::{color32, color32_alpha, open_external, split_arguments, truncate_middle};
+use crate::util::{
+    color32, color32_alpha, open_external, split_arguments, truncate_end, truncate_middle,
+};
 
 /// Focus bookkeeping for the non-modal find bar.
 #[derive(Debug, Default, Clone)]
@@ -2431,13 +2433,57 @@ fn theme_cards(ui: &mut Ui, themes: &[Theme], selected: &mut String, theme: &The
         ui.spacing_mut().item_spacing = Vec2::new(10.0, 10.0);
         for candidate in themes {
             let (rect, response) =
-                ui.allocate_exact_size(Vec2::new(card_width, 64.0), Sense::click());
+                ui.allocate_exact_size(Vec2::new(card_width, 88.0), Sense::click());
             let is_selected = theme_is_selected(candidate.name(), selected);
+            let corners = CornerRadius::same(7);
+            let preview = egui::Rect::from_min_size(
+                rect.min,
+                Vec2::new(rect.width(), (rect.height() * 0.57).round()),
+            );
+            let body = egui::Rect::from_min_max(Pos2::new(rect.left(), preview.bottom()), rect.max);
+            let top = CornerRadius {
+                nw: 7,
+                ne: 7,
+                sw: 0,
+                se: 0,
+            };
+            let bottom = CornerRadius {
+                nw: 0,
+                ne: 0,
+                sw: 7,
+                se: 7,
+            };
             ui.painter()
-                .rect_filled(rect, CornerRadius::same(7), color32(candidate.colors.panel));
+                .rect_filled(preview, top, color32(candidate.colors.editor));
+            ui.painter().rect_filled(
+                egui::Rect::from_min_size(preview.min, Vec2::new(36.0, preview.height())),
+                top,
+                color32(candidate.colors.sidebar),
+            );
+            ui.painter()
+                .rect_filled(body, bottom, color32(theme.colors.panel2));
+            // A miniature editor: text lines in the palette's own colours.
+            let line = |x: f32, y: f32, width: f32, color: egui::Color32| {
+                ui.painter().rect_filled(
+                    egui::Rect::from_min_size(
+                        Pos2::new(preview.left() + x, preview.top() + y),
+                        Vec2::new(width, 3.0),
+                    ),
+                    CornerRadius::same(1),
+                    color,
+                );
+            };
+            line(48.0, 12.0, 72.0, color32(candidate.colors.foreground));
+            line(48.0, 21.0, 48.0, color32(candidate.colors.accent));
+            line(
+                48.0,
+                30.0,
+                94.0,
+                color32_alpha(candidate.colors.foreground, 150),
+            );
             ui.painter().rect_stroke(
                 rect,
-                CornerRadius::same(7),
+                corners,
                 Stroke::new(
                     if is_selected { 2.0_f32 } else { 1.0_f32 },
                     if is_selected {
@@ -2448,36 +2494,35 @@ fn theme_cards(ui: &mut Ui, themes: &[Theme], selected: &mut String, theme: &The
                 ),
                 egui::StrokeKind::Inside,
             );
-            let swatch = egui::Rect::from_min_size(
-                Pos2::new(rect.left() + 10.0, rect.top() + 10.0),
-                Vec2::new((rect.width() - 20.0).max(20.0), 12.0),
-            );
-            let palette = [
-                candidate.colors.background,
-                candidate.colors.editor,
-                candidate.colors.accent,
-                candidate.colors.foreground,
-            ];
-            let width = swatch.width() / palette.len() as f32;
-            for (index, color) in palette.into_iter().enumerate() {
-                let cell = egui::Rect::from_min_size(
-                    Pos2::new(swatch.left() + width * index as f32, swatch.top()),
-                    Vec2::new(width, swatch.height()),
-                );
-                ui.painter()
-                    .rect_filled(cell, CornerRadius::same(3), color32(color));
-            }
+            let name = truncate_middle(candidate.name(), 22);
             ui.painter().text(
-                Pos2::new(rect.left() + 10.0, rect.bottom() - 9.0),
-                Align2::LEFT_BOTTOM,
-                candidate.name(),
+                Pos2::new(rect.left() + 10.0, preview.bottom() + 8.0),
+                Align2::LEFT_TOP,
+                name,
                 design::ui(11.5),
-                color32(if is_selected {
-                    candidate.colors.foreground
-                } else {
-                    theme.colors.muted
-                }),
+                color32(theme.colors.foreground),
             );
+            let note = if candidate.meta.note.is_empty() {
+                "Custom theme"
+            } else {
+                candidate.meta.note.as_str()
+            };
+            ui.painter().text(
+                Pos2::new(rect.left() + 10.0, preview.bottom() + 23.0),
+                Align2::LEFT_TOP,
+                truncate_end(note, 30),
+                design::ui(10.0),
+                color32(theme.colors.muted),
+            );
+            if is_selected {
+                ui.painter().text(
+                    Pos2::new(rect.right() - 9.0, preview.bottom() + 9.0),
+                    Align2::RIGHT_TOP,
+                    "Active",
+                    design::ui(10.0),
+                    color32(theme.colors.accent),
+                );
+            }
             if response.clicked() && !is_selected {
                 *selected = candidate.name().to_string();
             }
