@@ -77,6 +77,8 @@ struct UiState {
     background_image_path: String,
     background_image: Option<egui::TextureHandle>,
     background_image_failed: bool,
+    /// A configured picture being read and decoded on a worker thread.
+    background_image_load: Option<BackgroundImageLoad>,
     fluxdoc: crate::fluxdoc_view::FluxdocUi,
     viewer: crate::viewer_view::ViewerUi,
     settings_draft: Option<Settings>,
@@ -96,6 +98,11 @@ struct UiState {
     theme_anchor: Rect,
     /// Palette cross-fade in flight after a theme change.
     theme_fade: Option<ThemeFade>,
+}
+
+/// A background picture being read and decoded off the UI thread.
+struct BackgroundImageLoad {
+    receiver: std::sync::mpsc::Receiver<Option<egui::ColorImage>>,
 }
 
 /// A theme change eased over a few frames instead of snapping.
@@ -221,6 +228,7 @@ impl TavryneApp {
                 background_image_path: String::new(),
                 background_image: None,
                 background_image_failed: false,
+                background_image_load: None,
                 fluxdoc: crate::fluxdoc_view::FluxdocUi::default(),
                 viewer: crate::viewer_view::ViewerUi::default(),
                 settings_draft: None,
@@ -2213,41 +2221,92 @@ impl TavryneApp {
     /// cleared. PNG, JPEG and WebP decode through the workspace `image` crate;
     /// the format is sniffed from the bytes, so the extension does not matter.
     fn refresh_background_image(&mut self, ctx: &Context) {
-        let path = self
+        // Upload a worker result before looking at the setting, so a picture
+        // that finished decoding appears in this frame.
+        if let Some(load) = self.ui.background_image_load.take() {
+            match load.receiver.try_recv() {
+                Ok(Some(image)) => {
+                    self.ui.background_image = Some(ctx.load_texture(
+                        "workbench-background",
+                        image,
+                        egui::TextureOptions::LINEAR,
+                    ));
+                    self.ui.background_image_failed = false;
+                }
+                Ok(None) => self.ui.background_image_failed = true,
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    self.ui.background_image_load = Some(load);
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.ui.background_image_failed = true;
+                }
+            }
+        }
+
+        let current = self
             .app
             .settings()
             .appearance
             .background_image
-            .clone()
-            .unwrap_or_default();
-        if path == self.ui.background_image_path {
+            .as_deref()
+            .unwrap_or("");
+        if current == self.ui.background_image_path {
             return;
         }
-        self.ui.background_image_path = path.clone();
+        let path = current.to_string();
+        self.ui.background_image_path = path;
         self.ui.background_image = None;
         self.ui.background_image_failed = false;
-        if path.is_empty() {
+        self.ui.background_image_load = None;
+        if self.ui.background_image_path.is_empty() {
             return;
         }
-        let loaded = std::fs::read(&path).ok().and_then(|bytes| {
-            image::load_from_memory(&bytes)
-                .ok()
-                .map(|image| image.into_rgba8())
-        });
-        match loaded {
-            Some(rgba) => {
-                let (width, height) = rgba.dimensions();
-                let pixels = egui::ColorImage::from_rgba_unmultiplied(
-                    [width as usize, height as usize],
-                    rgba.as_raw(),
-                );
-                self.ui.background_image = Some(ctx.load_texture(
-                    "workbench-background",
-                    pixels,
-                    egui::TextureOptions::LINEAR,
-                ));
-            }
-            None => self.ui.background_image_failed = true,
+
+        // Decoding an 8K photo can take hundreds of milliseconds. Read and
+        // resize it on a worker so the window keeps painting; only the final
+        // texture upload runs on the UI thread.
+        //
+        // Without the cap an 8K photo otherwise costs tens of megabytes of
+        // texture memory for pixels no display can show. 4096 px still covers
+        // 4K screens pixel for pixel.
+        let max_side = ctx.input(|input| input.max_texture_side).clamp(256, 4096);
+        let repaint = ctx.clone();
+        let file = self.ui.background_image_path.clone();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("background-image".into())
+            .spawn(move || {
+                let image = std::fs::read(&file)
+                    .ok()
+                    .and_then(|bytes| image::load_from_memory(&bytes).ok())
+                    .map(|image| image.into_rgba8())
+                    .map(|rgba| {
+                        let (width, height) = rgba.dimensions();
+                        let rgba = if width.max(height) as usize > max_side {
+                            let factor = max_side as f32 / width.max(height) as f32;
+                            let width = ((width as f32 * factor).round() as u32).max(1);
+                            let height = ((height as f32 * factor).round() as u32).max(1);
+                            image::imageops::resize(
+                                &rgba,
+                                width,
+                                height,
+                                image::imageops::FilterType::Lanczos3,
+                            )
+                        } else {
+                            rgba
+                        };
+                        let (width, height) = rgba.dimensions();
+                        egui::ColorImage::from_rgba_unmultiplied(
+                            [width as usize, height as usize],
+                            rgba.as_raw(),
+                        )
+                    });
+                let _ = sender.send(image);
+                repaint.request_repaint();
+            });
+        match spawned {
+            Ok(_) => self.ui.background_image_load = Some(BackgroundImageLoad { receiver }),
+            Err(_) => self.ui.background_image_failed = true,
         }
     }
 
