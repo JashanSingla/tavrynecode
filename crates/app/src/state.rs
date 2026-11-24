@@ -433,6 +433,9 @@ pub struct GitBlameView {
 }
 
 /// A snapshot of the status bar, assembled without borrowing the application.
+///
+/// Everything here is either `Copy` or a static string: the status bar is drawn
+/// every frame, so building this snapshot must not allocate.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Status {
     /// One-based cursor line.
@@ -443,37 +446,12 @@ pub struct Status {
     pub selected: usize,
     /// Number of active cursors.
     pub cursors: usize,
-    pub language: String,
-    pub line_ending: String,
-    pub dirty: bool,
-    pub path: Option<PathBuf>,
-    pub workspace: Option<PathBuf>,
-    pub theme: String,
-    pub terminal_sessions: usize,
-    pub code_run: String,
-    /// Whether CodeRun is installed and ready to run.
-    pub code_run_ready: bool,
-    /// Version, executable path or error shown in the status-bar tooltip.
-    pub code_run_detail: String,
+    pub language: &'static str,
+    pub line_ending: &'static str,
     /// Git state of the active file, when the workspace is a repository.
     pub git: Option<GitStatus>,
-    /// Current git branch for the workspace, when known.
-    pub branch: Option<String>,
-    /// Upstream branch, for example `origin/main`.
-    pub git_upstream: Option<String>,
-    /// Commits ahead of the upstream.
-    pub git_ahead: usize,
-    /// Commits behind the upstream.
-    pub git_behind: usize,
-    /// Whether `HEAD` is detached.
-    pub git_detached: bool,
-    /// A merge/rebase/cherry-pick in progress.
-    pub git_operation: Option<String>,
-    /// The Git command currently running, if any.
-    pub git_task: Option<String>,
-    /// Number of staged and unstaged paths.
-    pub git_staged: usize,
-    pub git_changed: usize,
+    /// Label of the Git command currently running, if any.
+    pub git_task: Option<&'static str>,
 }
 
 /// Outcome of asking the application to close a tab.

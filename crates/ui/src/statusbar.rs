@@ -99,10 +99,10 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
         if !status.line_ending.is_empty() {
             right.push(RightItem {
                 id: "line-ending",
-                width: PAD_X * 2.0 + design::text_width(&painter, &font, &status.line_ending),
+                width: PAD_X * 2.0 + design::text_width(&painter, &font, status.line_ending),
                 kind: RightKind::LineEnding,
                 action: None,
-                label: status.line_ending.clone(),
+                label: status.line_ending.to_string(),
             });
         }
     }
@@ -118,10 +118,10 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
     if !status.language.is_empty() {
         right.push(RightItem {
             id: "language",
-            width: PAD_X * 2.0 + design::text_width(&painter, &font, &status.language),
+            width: PAD_X * 2.0 + design::text_width(&painter, &font, status.language),
             kind: RightKind::Language,
             action: None,
-            label: status.language.clone(),
+            label: status.language.to_string(),
         });
     }
 

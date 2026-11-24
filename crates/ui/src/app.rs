@@ -571,37 +571,35 @@ impl TavryneApp {
     }
 
     fn update_title(&mut self, ctx: &Context) {
-        let status = self.app.status();
-        let active = self.app.active_tab_id();
-        let virtual_name = if active.is_some() && active == self.app.welcome_tab_id() {
+        let active_id = self.app.active_tab_id();
+        let tab = self.app.active_tab();
+        let virtual_name = if active_id.is_some() && active_id == self.app.welcome_tab_id() {
             Some("Welcome")
-        } else if active.is_some() && active == self.app.walkthrough_tab_id() {
+        } else if active_id.is_some() && active_id == self.app.walkthrough_tab_id() {
             Some("Walkthroughs")
         } else {
             None
         };
         let name = if let Some(name) = virtual_name {
             name.to_string()
+        } else if let Some(tab) = tab {
+            match tab.path().and_then(|path| path.file_name()) {
+                Some(file) => file.to_string_lossy().into_owned(),
+                None => tab.title(),
+            }
         } else {
-            status
-                .path
-                .as_ref()
-                .and_then(|path| path.file_name())
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_else(|| {
-                    self.app
-                        .active_tab()
-                        .map(|tab| tab.title())
-                        .unwrap_or_else(|| "Tavryne Code".to_string())
-                })
+            "Tavryne Code".to_string()
         };
-        let marker = if status.dirty { "\u{25CF} " } else { "" };
-        let title =
-            if virtual_name.is_some() || status.path.is_some() || self.app.active_tab().is_some() {
-                format!("{marker}{name} \u{2014} Tavryne Code")
-            } else {
-                "Tavryne Code".to_string()
-            };
+        let marker = if tab.is_some_and(|tab| tab.is_dirty()) {
+            "\u{25CF} "
+        } else {
+            ""
+        };
+        let title = if virtual_name.is_some() || tab.is_some() {
+            format!("{marker}{name} \u{2014} Tavryne Code")
+        } else {
+            "Tavryne Code".to_string()
+        };
         if title != self.ui.last_title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.ui.last_title = title;

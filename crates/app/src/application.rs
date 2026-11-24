@@ -4748,64 +4748,19 @@ impl Application {
     pub fn status(&self) -> Status {
         let tab = self.active_tab();
         let (line, column, selected, cursors) = tab.map(Tab::cursor_status).unwrap_or((1, 1, 0, 0));
-        let code_run_ready = self.coderun.availability == CodeRunAvailability::Available;
-        let code_run_detail = match &self.coderun.availability {
-            CodeRunAvailability::Available => {
-                let mut lines = Vec::new();
-                match &self.coderun.version {
-                    Some(version) => lines.push(version.clone()),
-                    None => lines.push("CodeRun ready".to_string()),
-                }
-                if let Some(install) = &self.coderun.install {
-                    lines.push(install.executable().display().to_string());
-                }
-                lines.push("Click to check again".to_string());
-                lines.join("\n")
-            }
-            CodeRunAvailability::Unavailable(error) => {
-                format!("{error}\nClick to check again")
-            }
-            CodeRunAvailability::Checking => "Finding CodeRun…".to_string(),
-            CodeRunAvailability::Installing => {
-                "Downloading the latest CodeRun release…".to_string()
-            }
-            CodeRunAvailability::Disabled => "CodeRun is disabled in settings".to_string(),
-            CodeRunAvailability::Unknown => "Click to check for CodeRun".to_string(),
-        };
         Status {
             line,
             column,
             selected,
             cursors,
-            language: tab
-                .map(|tab| tab.language().label().to_string())
-                .unwrap_or_default(),
+            language: tab.map(|tab| tab.language().label()).unwrap_or_default(),
             line_ending: tab
-                .map(|tab| tab.editor().document().line_ending().label().to_string())
+                .map(|tab| tab.editor().document().line_ending().label())
                 .unwrap_or_default(),
-            dirty: tab.map(Tab::is_dirty).unwrap_or(false),
-            path: tab.and_then(|tab| tab.path().map(Path::to_path_buf)),
             git: tab
                 .and_then(Tab::path)
                 .and_then(|path| self.git.status_for(path)),
-            branch: self.git.branch.clone(),
-            git_upstream: self.git.upstream.clone(),
-            git_ahead: self.git.ahead,
-            git_behind: self.git.behind,
-            git_detached: self.git.detached,
-            git_operation: self
-                .git
-                .operation
-                .map(|operation| operation.label().to_string()),
-            git_task: self.git_task.map(|task| task.label().to_string()),
-            git_staged: self.git.staged_count(),
-            git_changed: self.git.unstaged_count(),
-            workspace: self.workspace.as_ref().map(|w| w.root().to_path_buf()),
-            theme: self.themes.active_name().to_string(),
-            terminal_sessions: self.terminals.len(),
-            code_run: self.coderun.label(),
-            code_run_ready,
-            code_run_detail,
+            git_task: self.git_task.map(|task| task.label()),
         }
     }
 
