@@ -5,7 +5,7 @@ repository without an explicit instruction from the human.**
 
 Last updated: 2026-11-24
 
-Release: **v1.5.2** was published on 2026-11-24. The release workflow passed,
+Release: **v1.5.3** was published on 2026-11-24. The release workflow passed,
 all platform assets are under 50 MB, and `README.md`/`INSTALL.md` point at the
 published files.
 
