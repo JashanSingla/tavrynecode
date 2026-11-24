@@ -7,7 +7,7 @@ Windows installer, macOS DMG and Debian package.
 To build locally:
 
 ```bash
-VERSION=1.5.0
+VERSION=1.5.1
 git archive --format=tar.gz --prefix="tavryne-code-$VERSION/" \
   -o "tavryne-code-$VERSION.tar.gz" HEAD
 rpmbuild -ta "tavryne-code-$VERSION.tar.gz"
