@@ -53,6 +53,7 @@ pub struct TerminalUiState {
     dragging: Option<u64>,
     last_wakeup: Option<Instant>,
     bell_at: Option<Instant>,
+    dismissed_failure: Option<(u64, String, u64)>,
 }
 
 impl TerminalUiState {
@@ -94,6 +95,25 @@ impl TerminalUiState {
 
     fn retain_sessions(&mut self, ids: &[u64]) {
         self.selections.retain(|session, _| ids.contains(session));
+        if self
+            .dismissed_failure
+            .as_ref()
+            .is_some_and(|(session, _, _)| !ids.contains(session))
+        {
+            self.dismissed_failure = None;
+        }
+    }
+
+    fn failure_dismissed(&self, session: u64, signature: &str, hash: u64) -> bool {
+        self.dismissed_failure.as_ref().is_some_and(
+            |(dismissed_session, dismissed, dismissed_hash)| {
+                *dismissed_session == session && dismissed == signature && *dismissed_hash == hash
+            },
+        )
+    }
+
+    fn dismiss_failure(&mut self, session: u64, signature: String, hash: u64) {
+        self.dismissed_failure = Some((session, signature, hash));
     }
 }
 
@@ -217,6 +237,14 @@ pub fn show(
             ),
             Vec2::new(cell_width, cell_height),
         )
+    };
+    let command_modifier = ui.input(|input| input.modifiers.command || input.modifiers.ctrl);
+    let hovered_link = if interactive && command_modifier {
+        ui.input(|input| input.pointer.hover_pos())
+            .and_then(|pointer| hit_cell(pointer, origin, cell_width, cell_height, &snapshot))
+            .and_then(|(row, column)| link_at(&snapshot, row, column))
+    } else {
+        None
     };
 
     // Cell backgrounds, batched by colour.
@@ -453,6 +481,23 @@ pub fn show(
         );
     }
 
+    // Hovered link: underline it and show the hand cursor. Ctrl/Cmd is
+    // required so plain clicks keep selecting text.
+    if let Some(link) = &hovered_link {
+        let rect = Rect::from_min_max(
+            cell_rect(link.row, link.start).min,
+            cell_rect(link.row, link.end).max,
+        );
+        ui.painter().line_segment(
+            [
+                Pos2::new(rect.left(), rect.bottom() - 2.0),
+                Pos2::new(rect.right(), rect.bottom() - 2.0),
+            ],
+            Stroke::new(1.0_f32, color32(theme.colors.accent)),
+        );
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+
     // Cursor.
     if let Some(cursor) = snapshot.cursor {
         if cursor.row < rows && cursor.column < columns {
@@ -516,30 +561,75 @@ pub fn show(
         ui.ctx().request_repaint_after(Duration::from_millis(160));
     }
 
+    // A failed command gets a short explanation, the location to open and,
+    // when known, the command that fixes it. The card is dismissible and the
+    // dismissal follows the failure signature rather than this frame.
+    let mut banner_rect = None;
+    if interactive {
+        if let Some(session) = active_id {
+            if let Some(failure) = screen_failure(&snapshot) {
+                let signature = failure_signature(&failure);
+                let hash = failure_hash(&snapshot);
+                if !state.failure_dismissed(session, &signature, hash) {
+                    banner_rect = failure_banner(
+                        ui, app, theme, body, &failure, &signature, hash, session, state,
+                    );
+                }
+            }
+        }
+    }
+
     // Input.
     if interactive {
-        if body_response.clicked() || body_response.drag_started() {
-            result.focus_requested = true;
-            ui.memory_mut(|memory| memory.stop_text_input());
-            body_response.request_focus();
-        }
-        if let (Some(pointer), Some(session)) = (body_response.interact_pointer_pos(), active_id) {
-            if body_response.drag_started() || body_response.clicked() {
-                if let Some(cell) = hit_cell(pointer, origin, cell_width, cell_height, &snapshot) {
-                    state.set_selection(
-                        session,
-                        Some(TerminalSelection {
-                            start: cell,
-                            end: cell,
-                        }),
-                    );
-                    state.dragging = Some(session);
+        let pointer_in_banner = banner_rect.is_some_and(|rect| {
+            ui.input(|input| input.pointer.hover_pos())
+                .is_some_and(|pointer| rect.contains(pointer))
+        });
+        let mut link_clicked = false;
+        if body_response.clicked() && command_modifier && !pointer_in_banner {
+            if let Some(link) = &hovered_link {
+                link_clicked = true;
+                match &link.target {
+                    LinkTarget::Url(url) => {
+                        app.push_request(AppRequest::OpenUrl(url.clone()));
+                        result.focus_requested = true;
+                    }
+                    LinkTarget::File { path, line, column } => {
+                        app.open_location(path, line.unwrap_or(1), *column);
+                    }
                 }
-            } else if body_response.dragged() && state.dragging == Some(session) {
-                if let Some(cell) = hit_cell(pointer, origin, cell_width, cell_height, &snapshot) {
-                    if let Some(mut selection) = state.selection(session) {
-                        selection.end = cell;
-                        state.set_selection(session, Some(selection));
+            }
+        }
+        if !link_clicked && !pointer_in_banner {
+            if body_response.clicked() || body_response.drag_started() {
+                result.focus_requested = true;
+                ui.memory_mut(|memory| memory.stop_text_input());
+                body_response.request_focus();
+            }
+            if let (Some(pointer), Some(session)) =
+                (body_response.interact_pointer_pos(), active_id)
+            {
+                if body_response.drag_started() || body_response.clicked() {
+                    if let Some(cell) =
+                        hit_cell(pointer, origin, cell_width, cell_height, &snapshot)
+                    {
+                        state.set_selection(
+                            session,
+                            Some(TerminalSelection {
+                                start: cell,
+                                end: cell,
+                            }),
+                        );
+                        state.dragging = Some(session);
+                    }
+                } else if body_response.dragged() && state.dragging == Some(session) {
+                    if let Some(cell) =
+                        hit_cell(pointer, origin, cell_width, cell_height, &snapshot)
+                    {
+                        if let Some(mut selection) = state.selection(session) {
+                            selection.end = cell;
+                            state.set_selection(session, Some(selection));
+                        }
                     }
                 }
             }
@@ -1077,6 +1167,322 @@ fn output_view(ui: &mut Ui, app: &mut Application, theme: &Theme) {
     }
 }
 
+/// A link under the pointer: its grid range and what it opens.
+#[derive(Debug, Clone)]
+struct HoverLink {
+    row: usize,
+    start: usize,
+    end: usize,
+    target: LinkTarget,
+}
+
+/// Find the link covering a grid cell.
+///
+/// OSC 8 hyperlinks are attached to cells, so they work in full-screen
+/// programs too. Plain text links are only scanned on the normal screen; an
+/// editor or pager drawing its own UI should not sprout file links.
+fn link_at(snapshot: &TerminalSnapshot, row: usize, column: usize) -> Option<HoverLink> {
+    if let Some(uri) = snapshot
+        .cell(row, column)
+        .and_then(|cell| cell.hyperlink.clone())
+    {
+        let mut start = column;
+        while start > 0
+            && snapshot
+                .cell(row, start - 1)
+                .and_then(|cell| cell.hyperlink.as_deref())
+                == Some(uri.as_str())
+        {
+            start -= 1;
+        }
+        let mut end = column;
+        while end + 1 < snapshot.columns
+            && snapshot
+                .cell(row, end + 1)
+                .and_then(|cell| cell.hyperlink.as_deref())
+                == Some(uri.as_str())
+        {
+            end += 1;
+        }
+        return Some(HoverLink {
+            row,
+            start,
+            end,
+            target: link_target_for_uri(&uri),
+        });
+    }
+    if snapshot.alternate_screen {
+        return None;
+    }
+    row_links(snapshot, row)
+        .into_iter()
+        .find(|link| column >= link.start && column <= link.end)
+}
+
+fn link_target_for_uri(uri: &str) -> LinkTarget {
+    let lower = uri.to_ascii_lowercase();
+    if lower.starts_with("file://") {
+        if let Some(path) = file_url_path(uri) {
+            return LinkTarget::File {
+                path,
+                line: None,
+                column: None,
+            };
+        }
+    }
+    LinkTarget::Url(uri.to_string())
+}
+
+/// Scan one row for plain-text URLs and file positions.
+fn row_links(snapshot: &TerminalSnapshot, row: usize) -> Vec<HoverLink> {
+    let Some(cells) = snapshot.row(row) else {
+        return Vec::new();
+    };
+    let text: String = cells.iter().map(|cell| cell.text.as_str()).collect();
+    let text = text.trim_end();
+    if text.is_empty() {
+        return Vec::new();
+    }
+    links(text)
+        .into_iter()
+        .map(|link| {
+            let start = byte_column(cells, link.start);
+            let end = byte_column(cells, link.end.saturating_sub(1)).max(start);
+            HoverLink {
+                row,
+                start,
+                end,
+                target: link.target,
+            }
+        })
+        .collect()
+}
+
+/// Map a byte offset in a row to its grid column.
+fn byte_column(cells: &[TerminalCell], offset: usize) -> usize {
+    let mut bytes = 0;
+    for (index, cell) in cells.iter().enumerate() {
+        if bytes >= offset {
+            return index;
+        }
+        bytes += cell.text.len();
+    }
+    cells.len().saturating_sub(1)
+}
+
+/// Build the failure card for the visible screen, if the last command failed.
+fn screen_failure(snapshot: &TerminalSnapshot) -> Option<Failure> {
+    if snapshot.alternate_screen {
+        return None;
+    }
+    let text = snapshot.text();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let tail_start = lines.len().saturating_sub(80);
+    let tail = &lines[tail_start..];
+    let cwd = snapshot.cwd.as_deref()?;
+    let python = if cfg!(windows) { "python" } else { "python3" };
+    let failure = failure(tail, None, python, cwd)?;
+    let anchor = match failure.title.as_str() {
+        "Command not found" => "command not found".to_string(),
+        "Command failed" => failure.message.trim().to_string(),
+        title => title.to_string(),
+    };
+    if anchor.is_empty() || !tail.iter().rev().take(2).any(|line| line.contains(&anchor)) {
+        return None;
+    }
+    Some(failure)
+}
+
+/// Hash the visible text so a dismissal only applies to the output it saw.
+fn failure_hash(snapshot: &TerminalSnapshot) -> u64 {
+    use std::hash::{Hash, Hasher};
+
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    snapshot.text().hash(&mut hasher);
+    hasher.finish()
+}
+
+fn failure_signature(failure: &Failure) -> String {
+    let mut signature = format!("{}|{}", failure.title, failure.message);
+    if let Some(location) = &failure.location {
+        signature.push('|');
+        signature.push_str(&location.path.display().to_string());
+        signature.push(':');
+        signature.push_str(&location.line.to_string());
+    }
+    signature
+}
+
+/// Draw the failure card. Returns its rectangle so terminal clicks under it
+/// can be ignored.
+#[allow(clippy::too_many_arguments)]
+fn failure_banner(
+    ui: &mut Ui,
+    app: &mut Application,
+    theme: &Theme,
+    body: Rect,
+    failure: &Failure,
+    signature: &str,
+    hash: u64,
+    session: u64,
+    state: &mut TerminalUiState,
+) -> Option<Rect> {
+    let hint = failure.hint.as_deref();
+    let fix = failure.fix.as_deref();
+    let height = if hint.is_some() { 88.0 } else { 68.0 };
+    if body.height() < height + 20.0 || body.width() < 240.0 {
+        return None;
+    }
+    let rect = Rect::from_min_max(
+        Pos2::new(body.left() + 12.0, body.bottom() - height - 10.0),
+        Pos2::new(body.right() - 12.0, body.bottom() - 10.0),
+    );
+    let painter = ui.painter().with_clip_rect(rect);
+    let panel = color32(theme.colors.panel);
+    let danger = color32(theme.colors.error);
+    let accent = color32(theme.colors.accent);
+    let accent_hover = color32(theme.colors.accent_secondary);
+    let foreground = color32(theme.colors.foreground);
+    let muted = color32(theme.colors.muted);
+    painter.rect_filled(rect, 6.0, panel);
+    painter.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(1.0_f32, danger),
+        egui::StrokeKind::Inside,
+    );
+
+    let title_font = design::ui(12.0);
+    let small_font = design::ui(11.0);
+    let close_rect = Rect::from_center_size(
+        Pos2::new(rect.right() - 15.0, rect.top() + 15.0),
+        Vec2::new(20.0, 20.0),
+    );
+    let close = ui.interact(
+        close_rect,
+        ui.id().with(("terminal-failure-close", session)),
+        Sense::click(),
+    );
+    if close.hovered() {
+        ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+    }
+    painter.text(
+        close_rect.center(),
+        Align2::CENTER_CENTER,
+        "\u{00D7}",
+        small_font.clone(),
+        if close.hovered() { foreground } else { muted },
+    );
+    if close.clicked() {
+        state.dismiss_failure(session, signature.to_string(), hash);
+        return Some(rect);
+    }
+
+    let text_right = close_rect.left() - 6.0;
+    let title_area = Rect::from_min_max(
+        Pos2::new(rect.left() + 12.0, rect.top() + 8.0),
+        Pos2::new(text_right, rect.top() + 26.0),
+    );
+    ui.painter().with_clip_rect(title_area).text(
+        title_area.left_top(),
+        Align2::LEFT_TOP,
+        format!("{}: {}", failure.title, failure.message),
+        title_font,
+        foreground,
+    );
+    if let Some(hint) = hint {
+        let hint_area = Rect::from_min_max(
+            Pos2::new(rect.left() + 12.0, rect.top() + 28.0),
+            Pos2::new(text_right, rect.top() + 50.0),
+        );
+        ui.painter().with_clip_rect(hint_area).text(
+            hint_area.left_top(),
+            Align2::LEFT_TOP,
+            hint,
+            small_font.clone(),
+            muted,
+        );
+    }
+
+    let footer_top = rect.bottom() - 28.0;
+    let footer_bottom = rect.bottom() - 7.0;
+    let fix_rect = fix.map(|_| {
+        Rect::from_min_max(
+            Pos2::new(rect.right() - 88.0, footer_top),
+            Pos2::new(rect.right() - 10.0, footer_bottom),
+        )
+    });
+    if let (Some(command), Some(fix_rect)) = (fix, fix_rect) {
+        let response = ui.interact(
+            fix_rect,
+            ui.id().with(("terminal-failure-fix", session)),
+            Sense::click(),
+        );
+        if response.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+        painter.rect_filled(
+            fix_rect,
+            4.0,
+            if response.hovered() {
+                accent_hover
+            } else {
+                accent
+            },
+        );
+        painter.text(
+            fix_rect.center(),
+            Align2::CENTER_CENTER,
+            "Run fix",
+            small_font.clone(),
+            color32(theme.colors.terminal_background),
+        );
+        if response.clicked() {
+            app.run_terminal_command(command);
+        }
+    }
+
+    if let Some(location) = &failure.location {
+        let right = fix_rect.map_or(rect.right() - 10.0, |rect| rect.left() - 8.0);
+        let available = (right - (rect.left() + 12.0)).max(0.0);
+        let max_chars = (available / 6.0).floor() as usize;
+        if max_chars >= 8 {
+            let label = format!("{}:{}", location.path.display(), location.line);
+            let label = crate::util::truncate_middle(&label, max_chars);
+            let width = design::text_width(&painter, &small_font, &label);
+            let location_rect = Rect::from_min_max(
+                Pos2::new(rect.left() + 12.0, footer_top),
+                Pos2::new((rect.left() + 12.0 + width).min(right), footer_bottom),
+            );
+            let response = ui.interact(
+                location_rect,
+                ui.id().with(("terminal-failure-location", session)),
+                Sense::click(),
+            );
+            if response.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            painter.text(
+                Pos2::new(location_rect.left(), location_rect.center().y),
+                Align2::LEFT_CENTER,
+                label,
+                small_font,
+                if response.hovered() { accent } else { muted },
+            );
+            if response.clicked() {
+                app.open_location(&location.path, location.line, location.column);
+            }
+        }
+    }
+    Some(rect)
+}
+
 fn hit_cell(
     pointer: Pos2,
     origin: Pos2,
@@ -1255,5 +1661,60 @@ mod tests {
         assert!(!state.bell_flash());
         state.ring_bell();
         assert!(state.bell_flash());
+    }
+
+    fn write_row(snapshot: &mut TerminalSnapshot, row: usize, text: &str) {
+        for (column, ch) in text.chars().enumerate() {
+            if let Some(cell) = snapshot.cells.get_mut(row * snapshot.columns + column) {
+                cell.text = ch.to_string();
+            }
+        }
+    }
+
+    #[test]
+    fn maps_link_offsets_to_grid_columns() {
+        let mut snapshot = TerminalSnapshot::blank(40, 1);
+        write_row(&mut snapshot, 0, "error: src/main.rs:12:5: bad");
+        let found = row_links(&snapshot, 0);
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].start, found[0].end), (7, 22));
+        assert!(matches!(
+            &found[0].target,
+            LinkTarget::File {
+                line: Some(12),
+                column: Some(5),
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn builds_a_failure_card_for_a_python_traceback() {
+        let mut snapshot = TerminalSnapshot::blank(80, 8);
+        let lines = [
+            "Traceback (most recent call last):",
+            "  File \"/work/app.py\", line 4, in <module>",
+            "    main()",
+            "ModuleNotFoundError: No module named 'requests'",
+        ];
+        for (row, text) in lines.iter().enumerate() {
+            write_row(&mut snapshot, row, text);
+        }
+        snapshot.cwd = Some(std::path::PathBuf::from("/work"));
+        let failure = screen_failure(&snapshot).unwrap();
+        assert_eq!(failure.title, "ModuleNotFoundError");
+        assert_eq!(
+            failure
+                .location
+                .as_ref()
+                .map(|location| location.path.clone()),
+            Some(std::path::PathBuf::from("/work/app.py"))
+        );
+        assert!(
+            failure
+                .fix
+                .as_deref()
+                .is_some_and(|fix| fix.contains("pip install requests"))
+        );
     }
 }
