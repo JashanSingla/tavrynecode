@@ -224,10 +224,7 @@ fn marketplace_list(
     ui.horizontal(|ui| {
         ui.set_height(20.0);
         let (text, color) = match &state_.error {
-            Some(_) => (
-                "Couldn't reach the Marketplace".to_string(),
-                error,
-            ),
+            Some(_) => ("Couldn't reach the Marketplace".to_string(), error),
             None => (
                 format!("{} results", format_thousands(count as u64)),
                 color32_alpha(theme.colors.muted, 220),
@@ -254,10 +251,7 @@ fn marketplace_list(
                 ui.add_space(12.0);
                 let (text, color) = match &state_.error {
                     Some(message) => (format!("Couldn't reach the Marketplace: {message}"), error),
-                    None => (
-                        "No Marketplace extension matches.".to_string(),
-                        muted,
-                    ),
+                    None => ("No Marketplace extension matches.".to_string(), muted),
                 };
                 ui.label(RichText::new(text).font(design::ui(11.5)).color(color));
             }
@@ -284,12 +278,9 @@ fn installed_list(
     ui.horizontal(|ui| {
         ui.set_height(20.0);
         ui.label(
-            RichText::new(format!(
-                "{} installed",
-                format_thousands(shown as u64)
-            ))
-            .font(design::ui(11.5))
-            .color(color32_alpha(theme.colors.muted, 220)),
+            RichText::new(format!("{} installed", format_thousands(shown as u64)))
+                .font(design::ui(11.5))
+                .color(color32_alpha(theme.colors.muted, 220)),
         );
     });
     hairline(ui, theme);
@@ -427,10 +418,8 @@ fn result_row(
                         meta.push_str(&format!("  \u{00b7}  \u{2605} {rating:.1}"));
                     }
                     ui.add(
-                        egui::Label::new(
-                            RichText::new(meta).font(design::ui(11.0)).color(dim),
-                        )
-                        .truncate(),
+                        egui::Label::new(RichText::new(meta).font(design::ui(11.0)).color(dim))
+                            .truncate(),
                     );
                 });
             });
@@ -573,7 +562,9 @@ fn detail_header(
             );
             ui.add_space(4.0);
             detail_meta(ui, item, theme);
-            if let Some(short) = item.map(|item| item.short.as_str()).filter(|short| !short.is_empty())
+            if let Some(short) = item
+                .map(|item| item.short.as_str())
+                .filter(|short| !short.is_empty())
             {
                 ui.add_space(8.0);
                 ui.label(
@@ -614,9 +605,9 @@ fn detail_header(
                 }
             } else {
                 let item_id = item.map(|item| item.id());
-                let installing = item_id.as_deref().is_some_and(|id| {
-                    app.extensions().installing.as_deref() == Some(id)
-                });
+                let installing = item_id
+                    .as_deref()
+                    .is_some_and(|id| app.extensions().installing.as_deref() == Some(id));
                 if installing {
                     ui.add(egui::Spinner::new().size(16.0));
                 } else if let Some(item) = item {
@@ -663,13 +654,13 @@ fn detail_meta(ui: &mut Ui, item: Option<&Item>, theme: &Theme) {
             .map(|item| item.publisher_display.as_str())
             .filter(|publisher| !publisher.is_empty());
         if let Some(publisher) = publisher {
-            ui.label(
-                RichText::new(publisher)
-                    .font(design::ui(12.0))
-                    .color(muted),
-            );
+            ui.label(RichText::new(publisher).font(design::ui(12.0)).color(muted));
             if !parts.is_empty() {
-                ui.label(RichText::new("\u{00b7}").font(design::ui(12.0)).color(muted));
+                ui.label(
+                    RichText::new("\u{00b7}")
+                        .font(design::ui(12.0))
+                        .color(muted),
+                );
             }
         }
         if !parts.is_empty() {
@@ -793,10 +784,7 @@ fn detail_sections(
 }
 
 fn detail_row(ui: &mut Ui, label: &str, value: &str, last: bool, theme: &Theme) {
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 34.0),
-        Sense::hover(),
-    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 34.0), Sense::hover());
     let painter = ui.painter();
     let label_font = design::ui(12.5);
     let value_font = design::ui(12.5);
@@ -899,7 +887,11 @@ fn markdown_preview(ui: &mut Ui, body: &str, theme: &Theme) {
             .or_else(|| trimmed.strip_prefix("* "))
         {
             ui.horizontal_top(|ui| {
-                ui.label(RichText::new("\u{2022}").font(design::ui(12.5)).color(muted));
+                ui.label(
+                    RichText::new("\u{2022}")
+                        .font(design::ui(12.5))
+                        .color(muted),
+                );
                 ui.add_space(4.0);
                 ui.label(
                     RichText::new(strip_inline(text))
@@ -1004,7 +996,10 @@ fn search_field(
             });
         });
 
-    (response.expect("search field always adds a text edit"), cleared)
+    (
+        response.expect("search field always adds a text edit"),
+        cleared,
+    )
 }
 
 /// A compact chip; the selected state uses the theme selection fill.
@@ -1027,8 +1022,7 @@ fn chip(
         Color32::TRANSPARENT
     };
     if fill != Color32::TRANSPARENT {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(4), fill);
+        ui.painter().rect_filled(rect, CornerRadius::same(4), fill);
     }
     ui.painter().text(
         rect.center(),
@@ -1061,9 +1055,13 @@ fn ghost_button(ui: &mut Ui, label: &str, height: f32, theme: &Theme) -> egui::R
     let font = design::ui(11.5);
     let width = design::text_width(ui.painter(), &font, label) + 16.0;
     ui.add(
-        Button::new(RichText::new(label).font(font).color(color32(theme.colors.muted)))
-            .frame(false)
-            .min_size(Vec2::new(width, height)),
+        Button::new(
+            RichText::new(label)
+                .font(font)
+                .color(color32(theme.colors.muted)),
+        )
+        .frame(false)
+        .min_size(Vec2::new(width, height)),
     )
     .on_hover_cursor(egui::CursorIcon::PointingHand)
 }
@@ -1094,14 +1092,11 @@ fn detail_button(
 ) -> egui::Response {
     let font = design::ui(12.5);
     let width = design::text_width(ui.painter(), &font, label) + 28.0;
-    let text = RichText::new(label)
-        .font(font)
-        .strong()
-        .color(if primary {
-            color32(theme.colors.background)
-        } else {
-            color32(theme.colors.foreground)
-        });
+    let text = RichText::new(label).font(font).strong().color(if primary {
+        color32(theme.colors.background)
+    } else {
+        color32(theme.colors.foreground)
+    });
     let button = if primary {
         Button::new(text)
             .fill(color32(theme.colors.accent))
@@ -1150,21 +1145,13 @@ fn letter_tile(
 }
 
 fn hairline(ui: &mut Ui, theme: &Theme) {
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(ui.available_width(), 1.0),
-        Sense::hover(),
-    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
     ui.painter()
         .rect_filled(rect, 0.0, color32(theme.colors.border));
 }
 
 /// Truncate with an ellipsis so painted table values never leave their column.
-fn fit_text(
-    painter: &egui::Painter,
-    font: &egui::FontId,
-    text: &str,
-    max_width: f32,
-) -> String {
+fn fit_text(painter: &egui::Painter, font: &egui::FontId, text: &str, max_width: f32) -> String {
     if max_width <= 0.0 || design::text_width(painter, font, text) <= max_width {
         return text.to_string();
     }

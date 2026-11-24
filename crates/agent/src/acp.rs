@@ -1092,14 +1092,9 @@ mod tests {
 
     #[test]
     fn missing_programs_are_a_normal_error() {
-        let error = AcpClient::spawn(
-            "tavryne-no-such-agent-xyz",
-            &[],
-            std::env::temp_dir(),
-            &[],
-        )
-        .err()
-        .expect("a missing program must fail");
+        let error = AcpClient::spawn("tavryne-no-such-agent-xyz", &[], std::env::temp_dir(), &[])
+            .err()
+            .expect("a missing program must fail");
         assert!(error.to_string().contains("could not start"), "{error}");
     }
 
@@ -1173,9 +1168,13 @@ done
         let script = dir.path().join("agent.sh");
         std::fs::write(&script, AGENT).unwrap();
         std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let client =
-            AcpClient::spawn("sh", &[script.to_string_lossy().into_owned()], dir.path(), &[])
-                .unwrap();
+        let client = AcpClient::spawn(
+            "sh",
+            &[script.to_string_lossy().into_owned()],
+            dir.path(),
+            &[],
+        )
+        .unwrap();
 
         client.initialize().unwrap();
         assert!(

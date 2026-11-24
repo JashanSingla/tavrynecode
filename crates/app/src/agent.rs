@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 use tavryne_agent::{
     AcpClient, AcpEvent, AgentSettings, Chat, ChatStore, ChatView, Item, PermissionRequest, Status,
-    UsageReport, worktree::{self, Account},
+    UsageReport,
+    worktree::{self, Account},
 };
 
 /// Runtime state for the AI agent panel.
@@ -415,9 +416,12 @@ impl crate::Application {
 
     /// Handle a completed sign-in from the background watcher.
     pub(crate) fn agent_account_signed_in(&mut self, account: Account) {
-        if self.agent.account_wait.as_ref().is_some_and(|waiting| {
-            waiting.name == account.name && waiting.family == account.family
-        }) {
+        if self
+            .agent
+            .account_wait
+            .as_ref()
+            .is_some_and(|waiting| waiting.name == account.name && waiting.family == account.family)
+        {
             self.agent.account_wait = None;
         }
         if !self

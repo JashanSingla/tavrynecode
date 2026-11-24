@@ -353,9 +353,7 @@ fn body_column(
             Frame::new()
                 .inner_margin(Margin::same(BODY_PADDING))
                 .show(ui, |ui| {
-                    ui.set_width(
-                        (width - f32::from(BODY_PADDING) * 2.0).max(120.0),
-                    );
+                    ui.set_width((width - f32::from(BODY_PADDING) * 2.0).max(120.0));
                     ui.spacing_mut().item_spacing = Vec2::new(8.0, 4.0);
                     ScrollArea::vertical()
                         .id_salt("agent-settings-scroll")
@@ -410,11 +408,7 @@ fn model_body(ui: &mut Ui, app: &mut Application, theme: &Theme) {
             "No ACP agent was found on PATH. Install one to start chatting.",
         );
     } else {
-        muted(
-            ui,
-            theme,
-            format!("Detected: {}", names(&installed)),
-        );
+        muted(ui, theme, format!("Detected: {}", names(&installed)));
     }
     ui.add_space(8.0);
     muted(
@@ -476,7 +470,9 @@ fn session_body(ui: &mut Ui, app: &mut Application, theme: &Theme) {
         ui,
         theme,
         "Token saver",
-        Some("How tersely the agent answers. The level sets the style instruction sent with each prompt."),
+        Some(
+            "How tersely the agent answers. The level sets the style instruction sent with each prompt.",
+        ),
         |ui| {
             segmented(ui, theme, &saver::LEVELS, &current_level, |id| {
                 app.agent_settings_mut().saver_level = id.to_string();
@@ -494,11 +490,7 @@ fn session_body(ui: &mut Ui, app: &mut Application, theme: &Theme) {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(14.0, 6.0);
                 for (id, label) in saver::pack_labels().iter().copied() {
-                    let mut active = app
-                        .agent()
-                        .settings
-                        .saver_packs
-                        .contains(&id.to_string());
+                    let mut active = app.agent().settings.saver_packs.contains(&id.to_string());
                     if ui
                         .checkbox(&mut active, RichText::new(label).font(design::ui(12.0)))
                         .changed()
@@ -611,11 +603,7 @@ fn session_body(ui: &mut Ui, app: &mut Application, theme: &Theme) {
 
 fn browser_body(ui: &mut Ui, theme: &Theme) {
     ui.add_space(8.0);
-    muted(
-        ui,
-        theme,
-        "The agent's browser uses the system default.",
-    );
+    muted(ui, theme, "The agent's browser uses the system default.");
     ui.add_space(4.0);
     muted(
         ui,
@@ -670,9 +658,7 @@ fn agent_body(ui: &mut Ui, app: &mut Application, theme: &Theme) {
             Some(if *signed { "Signed in" } else { "Signed out" }),
             |ui| {
                 if ui
-                    .add(
-                        egui::Button::new(RichText::new("Remove").font(design::ui(12.0))).small(),
-                    )
+                    .add(egui::Button::new(RichText::new("Remove").font(design::ui(12.0))).small())
                     .clicked()
                 {
                     app.agent_remove_account(name);
@@ -709,12 +695,7 @@ fn agent_body(ui: &mut Ui, app: &mut Application, theme: &Theme) {
             }
         });
     } else if ui
-        .add(
-            egui::Button::new(
-                RichText::new("Add account\u{2026}").font(design::ui(12.0)),
-            )
-            .small(),
-        )
+        .add(egui::Button::new(RichText::new("Add account\u{2026}").font(design::ui(12.0))).small())
         .clicked()
     {
         app.agent_add_account();
@@ -880,13 +861,7 @@ fn radio(ui: &mut Ui, theme: &Theme, selected: bool) -> egui::Response {
 
 // Small pieces -------------------------------------------------------------
 
-fn row(
-    ui: &mut Ui,
-    theme: &Theme,
-    title: &str,
-    desc: Option<&str>,
-    add: impl FnOnce(&mut Ui),
-) {
+fn row(ui: &mut Ui, theme: &Theme, title: &str, desc: Option<&str>, add: impl FnOnce(&mut Ui)) {
     ui.add_space(8.0);
     let full = ui.available_width();
     if full < 380.0 {
@@ -951,8 +926,7 @@ fn row_text(ui: &mut Ui, theme: &Theme, title: &str, desc: Option<&str>) {
 }
 
 fn divider(ui: &mut Ui, theme: &Theme) {
-    let (rect, _) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
     ui.painter()
         .rect_filled(rect, CornerRadius::ZERO, color32(theme.colors.border));
 }
@@ -983,14 +957,7 @@ fn banner(ui: &mut Ui, tint: Color32, text: &str) {
         .corner_radius(CornerRadius::same(6))
         .inner_margin(Margin::symmetric(10, 8))
         .show(ui, |ui| {
-            ui.add(
-                egui::Label::new(
-                    RichText::new(text)
-                        .font(design::ui(12.0))
-                        .color(tint),
-                )
-                .wrap(),
-            );
+            ui.add(egui::Label::new(RichText::new(text).font(design::ui(12.0)).color(tint)).wrap());
         });
 }
 

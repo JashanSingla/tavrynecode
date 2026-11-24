@@ -171,11 +171,9 @@ pub(crate) fn logo_texture(ui: &Ui) -> Option<egui::TextureHandle> {
     if let Some(texture) = ctx.data(|data| data.get_temp::<egui::TextureHandle>(id)) {
         return Some(texture);
     }
-    let image = image::load_from_memory(include_bytes!(
-        "../../../assets/icons/tavryne-512.png"
-    ))
-    .ok()?
-    .into_rgba8();
+    let image = image::load_from_memory(include_bytes!("../../../assets/icons/tavryne-512.png"))
+        .ok()?
+        .into_rgba8();
     let size = [image.width() as usize, image.height() as usize];
     let pixels = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
     let texture = ctx.load_texture("tavryne-logo", pixels, egui::TextureOptions::LINEAR);
@@ -806,9 +804,8 @@ fn content_height_estimate(visible_recent: usize, has_more: bool, has_clone: boo
     // Mark, name and tagline.
     let hero = 136.0;
     let shortcuts = SHORTCUTS.len() as f32 * SHORTCUT_ROW_HEIGHT;
-    let mut below = 27.0
-        + visible_recent as f32 * RECENT_ROW_HEIGHT
-        + if has_more { 25.0 } else { 0.0 };
+    let mut below =
+        27.0 + visible_recent as f32 * RECENT_ROW_HEIGHT + if has_more { 25.0 } else { 0.0 };
     below += 20.0 + 27.0 + WalkthroughId::ALL.len() as f32 * 77.0;
     if has_clone {
         below += 104.0 + 20.0;

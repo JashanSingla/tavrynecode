@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Align, Align2, Area, Button, Color32, ComboBox, Context, CornerRadius, DragValue, Frame,
-    Id, Key, Layout, Margin, Modal, Order, Pos2, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
+    Align, Align2, Area, Button, Color32, ComboBox, Context, CornerRadius, DragValue, Frame, Id,
+    Key, Layout, Margin, Modal, Order, Pos2, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
     Vec2,
 };
 use tavryne_app::{
@@ -749,7 +749,6 @@ impl SettingsPage {
             SettingsPage::About => "About Tavryne Code",
         }
     }
-
 }
 
 /// Draw the settings workspace over a draft copy of the settings.
@@ -826,10 +825,8 @@ pub fn settings_modal(
                         ui.add_space(8.0);
                         for candidate in SettingsPage::ALL {
                             let width = ui.available_width();
-                            let (rect, response) = ui.allocate_exact_size(
-                                Vec2::new(width, 30.0),
-                                Sense::click(),
-                            );
+                            let (rect, response) =
+                                ui.allocate_exact_size(Vec2::new(width, 30.0), Sense::click());
                             let item = rect.shrink2(Vec2::new(8.0, 0.0));
                             let selected = candidate == page;
                             if selected {
@@ -1025,8 +1022,7 @@ fn page_body(
                 "Font size of the editor and terminal, in pixels.",
                 false,
                 |ui| {
-                    let change =
-                        stepper(ui, theme, &format!("{}", draft.editor.font_size as i32));
+                    let change = stepper(ui, theme, &format!("{}", draft.editor.font_size as i32));
                     if change != 0 {
                         draft.editor.font_size =
                             (draft.editor.font_size + change as f32).clamp(8.0, 32.0);
@@ -1243,98 +1239,96 @@ fn page_body(
     }
 
     section_if(agents, ui, "GitHub Copilot", |ui| {
-                    let status_color = match &copilot.status {
-                        CopilotStatus::Ready => color32(theme.colors.success),
-                        CopilotStatus::Starting => color32(theme.colors.muted),
-                        CopilotStatus::Off => color32(theme.colors.muted),
-                        _ => color32(theme.colors.warning),
-                    };
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(
-                            RichText::new(copilot.status.label())
-                                .size(11.5)
-                                .strong()
-                                .color(status_color),
-                        );
-                        if copilot.enabled {
-                            ui.label(
-                                RichText::new(copilot.account())
-                                    .size(11.5)
-                                    .color(color32(theme.colors.muted)),
-                            );
-                        }
-                    });
-                    if let Some(detail) = copilot.status.detail() {
-                        ui.label(
-                            RichText::new(detail)
-                                .size(11.5)
-                                .color(color32(theme.colors.muted)),
-                        );
+        let status_color = match &copilot.status {
+            CopilotStatus::Ready => color32(theme.colors.success),
+            CopilotStatus::Starting => color32(theme.colors.muted),
+            CopilotStatus::Off => color32(theme.colors.muted),
+            _ => color32(theme.colors.warning),
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(copilot.status.label())
+                    .size(11.5)
+                    .strong()
+                    .color(status_color),
+            );
+            if copilot.enabled {
+                ui.label(
+                    RichText::new(copilot.account())
+                        .size(11.5)
+                        .color(color32(theme.colors.muted)),
+                );
+            }
+        });
+        if let Some(detail) = copilot.status.detail() {
+            ui.label(
+                RichText::new(detail)
+                    .size(11.5)
+                    .color(color32(theme.colors.muted)),
+            );
+        }
+        if let Some(code) = &copilot.user_code {
+            ui.label(
+                RichText::new(format!("Device code: {code}"))
+                    .size(11.5)
+                    .monospace()
+                    .color(color32(theme.colors.accent)),
+            );
+        }
+        if let Some(notice) = &copilot.notice {
+            ui.label(
+                RichText::new(notice)
+                    .size(11.5)
+                    .color(color32(theme.colors.muted)),
+            );
+        }
+        if !copilot.enabled {
+            ui.label(
+                RichText::new("Enable inline suggestions in the Editor section to use Copilot.")
+                    .size(11.5)
+                    .color(color32(theme.colors.muted)),
+            );
+        } else {
+            ui.horizontal_wrapped(|ui| {
+                let signed_in = matches!(
+                    copilot.status,
+                    CopilotStatus::Ready | CopilotStatus::Warning(_)
+                );
+                if !signed_in
+                    && ui
+                        .button(if copilot.signing_in {
+                            "Signing in…"
+                        } else {
+                            "Sign in"
+                        })
+                        .clicked()
+                {
+                    *action = Some(SettingsAction::CopilotSignIn);
+                }
+                if signed_in && ui.button("Sign out").clicked() {
+                    *action = Some(SettingsAction::CopilotSignOut);
+                }
+                if matches!(copilot.status, CopilotStatus::NotInstalled)
+                    || matches!(copilot.status, CopilotStatus::Error(_))
+                {
+                    if copilot.npm
+                        && ui
+                            .button(if copilot.installing {
+                                "Installing…"
+                            } else {
+                                "Install server"
+                            })
+                            .clicked()
+                    {
+                        *action = Some(SettingsAction::CopilotInstall);
                     }
-                    if let Some(code) = &copilot.user_code {
-                        ui.label(
-                            RichText::new(format!("Device code: {code}"))
-                                .size(11.5)
-                                .monospace()
-                                .color(color32(theme.colors.accent)),
-                        );
+                    if ui.button("Retry").clicked() {
+                        *action = Some(SettingsAction::CopilotRetry);
                     }
-                    if let Some(notice) = &copilot.notice {
-                        ui.label(
-                            RichText::new(notice)
-                                .size(11.5)
-                                .color(color32(theme.colors.muted)),
-                        );
-                    }
-                    if !copilot.enabled {
-                        ui.label(
-                            RichText::new(
-                                "Enable inline suggestions in the Editor section to use Copilot.",
-                            )
-                            .size(11.5)
-                            .color(color32(theme.colors.muted)),
-                        );
-                    } else {
-                        ui.horizontal_wrapped(|ui| {
-                            let signed_in = matches!(
-                                copilot.status,
-                                CopilotStatus::Ready | CopilotStatus::Warning(_)
-                            );
-                            if !signed_in
-                                && ui
-                                    .button(if copilot.signing_in {
-                                        "Signing in…"
-                                    } else {
-                                        "Sign in"
-                                    })
-                                    .clicked()
-                            {
-                                *action = Some(SettingsAction::CopilotSignIn);
-                            }
-                            if signed_in && ui.button("Sign out").clicked() {
-                                *action = Some(SettingsAction::CopilotSignOut);
-                            }
-                            if matches!(copilot.status, CopilotStatus::NotInstalled)
-                                || matches!(copilot.status, CopilotStatus::Error(_))
-                            {
-                                if copilot.npm
-                                    && ui
-                                        .button(if copilot.installing {
-                                            "Installing…"
-                                        } else {
-                                            "Install server"
-                                        })
-                                        .clicked()
-                                {
-                                    *action = Some(SettingsAction::CopilotInstall);
-                                }
-                                if ui.button("Retry").clicked() {
-                                    *action = Some(SettingsAction::CopilotRetry);
-                                }
-                            }
-                        });
-                    }
-                });
+                }
+            });
+        }
+    });
 
     if appearance {
         settings_card(ui, theme, |ui| {
@@ -1615,11 +1609,8 @@ fn page_body(
                 "Terminal text size, in pixels.",
                 false,
                 |ui| {
-                    let change = stepper(
-                        ui,
-                        theme,
-                        &format!("{}", draft.terminal.font_size as i32),
-                    );
+                    let change =
+                        stepper(ui, theme, &format!("{}", draft.terminal.font_size as i32));
                     if change != 0 {
                         draft.terminal.font_size =
                             (draft.terminal.font_size + change as f32).clamp(8.0, 32.0);
@@ -1798,11 +1789,7 @@ fn page_body(
                     if ui
                         .add_enabled(
                             !update.is_busy(),
-                            Button::new(if checking {
-                                "Checking…"
-                            } else {
-                                "Check now"
-                            }),
+                            Button::new(if checking { "Checking…" } else { "Check now" }),
                         )
                         .clicked()
                     {

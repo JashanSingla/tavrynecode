@@ -141,75 +141,75 @@ pub fn show_full(
     theme: &Theme,
 ) -> Option<AgentAction> {
     let mut action = None;
-    Frame::new()
-        .inner_margin(Margin::same(10))
-        .show(ui, |ui| {
-            let height = ui.available_height();
-            let total = ui.available_width();
-            let viewport = ui.ctx().screen_rect().width();
-            let show_chats = state.show_chats && viewport >= 860.0;
-            let show_changes = state.show_changes && viewport >= 1180.0;
-            let gaps = if show_chats && show_changes {
-                COLUMN_GAP * 2.0
-            } else if show_chats || show_changes {
-                COLUMN_GAP
-            } else {
-                0.0
-            };
-            let max_right = if show_chats {
-                (total - gaps - state.chats_width - MIN_CENTER).max(MIN_COLUMN)
-            } else {
-                MAX_COLUMN
-            };
-            state.changes_width = state
-                .changes_width
-                .clamp(MIN_COLUMN, MAX_COLUMN.min(max_right));
-            let max_left = if show_changes {
-                (total - gaps - state.changes_width - MIN_CENTER).max(MIN_COLUMN)
-            } else {
-                MAX_COLUMN
-            };
-            state.chats_width = state.chats_width.clamp(MIN_COLUMN, MAX_COLUMN.min(max_left));
-            let rail = if show_chats {
-                state.chats_width + COLUMN_GAP
-            } else {
-                0.0
-            };
-            let changes = if show_changes {
-                state.changes_width + COLUMN_GAP
-            } else {
-                0.0
-            };
-            let center_w = (total - rail - changes).max(320.0);
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = 0.0;
-                if show_chats {
-                    rail_column(ui, app, state, theme, height, &mut action);
-                    column_edge(
-                        ui,
-                        theme,
-                        height,
-                        &mut state.chats_width,
-                        MIN_COLUMN,
-                        MAX_COLUMN.min(max_left),
-                        false,
-                    );
-                }
-                center_column(ui, app, state, theme, height, center_w, &mut action);
-                if show_changes {
-                    column_edge(
-                        ui,
-                        theme,
-                        height,
-                        &mut state.changes_width,
-                        MIN_COLUMN,
-                        MAX_COLUMN.min(max_right),
-                        true,
-                    );
-                    changes_column(ui, app, state, theme, height, &mut action);
-                }
-            });
+    Frame::new().inner_margin(Margin::same(10)).show(ui, |ui| {
+        let height = ui.available_height();
+        let total = ui.available_width();
+        let viewport = ui.ctx().screen_rect().width();
+        let show_chats = state.show_chats && viewport >= 860.0;
+        let show_changes = state.show_changes && viewport >= 1180.0;
+        let gaps = if show_chats && show_changes {
+            COLUMN_GAP * 2.0
+        } else if show_chats || show_changes {
+            COLUMN_GAP
+        } else {
+            0.0
+        };
+        let max_right = if show_chats {
+            (total - gaps - state.chats_width - MIN_CENTER).max(MIN_COLUMN)
+        } else {
+            MAX_COLUMN
+        };
+        state.changes_width = state
+            .changes_width
+            .clamp(MIN_COLUMN, MAX_COLUMN.min(max_right));
+        let max_left = if show_changes {
+            (total - gaps - state.changes_width - MIN_CENTER).max(MIN_COLUMN)
+        } else {
+            MAX_COLUMN
+        };
+        state.chats_width = state
+            .chats_width
+            .clamp(MIN_COLUMN, MAX_COLUMN.min(max_left));
+        let rail = if show_chats {
+            state.chats_width + COLUMN_GAP
+        } else {
+            0.0
+        };
+        let changes = if show_changes {
+            state.changes_width + COLUMN_GAP
+        } else {
+            0.0
+        };
+        let center_w = (total - rail - changes).max(320.0);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            if show_chats {
+                rail_column(ui, app, state, theme, height, &mut action);
+                column_edge(
+                    ui,
+                    theme,
+                    height,
+                    &mut state.chats_width,
+                    MIN_COLUMN,
+                    MAX_COLUMN.min(max_left),
+                    false,
+                );
+            }
+            center_column(ui, app, state, theme, height, center_w, &mut action);
+            if show_changes {
+                column_edge(
+                    ui,
+                    theme,
+                    height,
+                    &mut state.changes_width,
+                    MIN_COLUMN,
+                    MAX_COLUMN.min(max_right),
+                    true,
+                );
+                changes_column(ui, app, state, theme, height, &mut action);
+            }
         });
+    });
     action
 }
 
@@ -235,7 +235,15 @@ fn sidebar_header(
                     AgentAction::CloseDock
                 });
             }
-            if icon_button(ui, "\u{2922}", "Open the full agent workspace", theme, false).clicked() {
+            if icon_button(
+                ui,
+                "\u{2922}",
+                "Open the full agent workspace",
+                theme,
+                false,
+            )
+            .clicked()
+            {
                 *action = Some(AgentAction::OpenFull);
             }
             if icon_button(ui, "\u{2b}", "Start a new chat", theme, false).clicked() {
@@ -320,8 +328,14 @@ fn dock_header(
                 if icon_button(ui, "\u{2699}", "Agent settings", theme, false).clicked() {
                     *action = Some(AgentAction::Settings);
                 }
-                if icon_button(ui, "\u{2922}", "Open the full agent workspace", theme, false)
-                    .clicked()
+                if icon_button(
+                    ui,
+                    "\u{2922}",
+                    "Open the full agent workspace",
+                    theme,
+                    false,
+                )
+                .clicked()
                 {
                     *action = Some(AgentAction::OpenFull);
                 }
@@ -461,10 +475,8 @@ fn column_edge(
     max: f32,
     right_edge: bool,
 ) {
-    let (rect, response) = ui.allocate_exact_size(
-        Vec2::new(COLUMN_GAP, height),
-        Sense::click_and_drag(),
-    );
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(COLUMN_GAP, height), Sense::click_and_drag());
     let response = response.on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
     let active = response.dragged();
     if active {
@@ -580,8 +592,7 @@ fn rail_new_chat(ui: &mut Ui, theme: &Theme) -> bool {
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(8), fill);
+    ui.painter().rect_filled(rect, CornerRadius::same(8), fill);
     ui.painter().text(
         Pos2::new(rect.left() + 10.0, rect.center().y),
         Align2::LEFT_CENTER,
@@ -627,12 +638,7 @@ fn chat_list(
             if groups.is_empty() {
                 ui.add_space(12.0);
                 ui.label(
-                    chrome(
-                        "No chats yet. Each answer is saved here.",
-                        SMALL,
-                        muted,
-                    )
-                    .italics(),
+                    chrome("No chats yet. Each answer is saved here.", SMALL, muted).italics(),
                 );
                 return;
             }
@@ -698,8 +704,7 @@ fn chat_row(
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(8), fill);
+    ui.painter().rect_filled(rect, CornerRadius::same(8), fill);
     if selected {
         ui.painter().rect_stroke(
             rect,
@@ -746,7 +751,10 @@ fn chat_row(
         *action = Some(AgentAction::Select(chat.id));
     }
     response.context_menu(|ui| {
-        if ui.button(chrome("Rename\u{2026}", 12.5, foreground)).clicked() {
+        if ui
+            .button(chrome("Rename\u{2026}", 12.5, foreground))
+            .clicked()
+        {
             state.rename = Some((chat.id, chat.title.clone()));
             ui.close();
         }
@@ -796,12 +804,7 @@ struct Change {
     removed: usize,
 }
 
-fn changes_header(
-    ui: &mut Ui,
-    app: &Application,
-    state: &mut AgentUi,
-    theme: &Theme,
-) {
+fn changes_header(ui: &mut Ui, app: &Application, state: &mut AgentUi, theme: &Theme) {
     let foreground = color32(theme.colors.foreground);
     let muted = color32(theme.colors.muted);
     let count = changes_for(app).len();
@@ -830,13 +833,11 @@ fn changes_body(ui: &mut Ui, app: &Application, state: &mut AgentUi, theme: &The
         Frame::new()
             .inner_margin(Margin::symmetric(12, 12))
             .show(ui, |ui| {
-                ui.label(
-                    chrome(
-                        "Files the agent edits show up here, with a diff a click away.",
-                        12.5,
-                        muted,
-                    ),
-                );
+                ui.label(chrome(
+                    "Files the agent edits show up here, with a diff a click away.",
+                    12.5,
+                    muted,
+                ));
             });
         return;
     }
@@ -1043,13 +1044,11 @@ fn transcript(
             .inner_margin(Margin::symmetric(12, 8))
             .corner_radius(CornerRadius::same(8))
             .show(ui, |ui| {
-                ui.label(
-                    chrome(
-                        "The agent hit a usage limit. Try again when it resets.",
-                        12.0,
-                        color32(theme.colors.warning),
-                    ),
-                );
+                ui.label(chrome(
+                    "The agent hit a usage limit. Try again when it resets.",
+                    12.0,
+                    color32(theme.colors.warning),
+                ));
             });
     }
     let sticky = app.agent().busy;
@@ -1118,26 +1117,30 @@ fn empty_state(ui: &mut Ui, app: &Application, theme: &Theme, full: bool) {
         ui.add_space(if full { 90.0 } else { 24.0 });
         ui.label(chrome("\u{2726}", 30.0, color32(theme.colors.accent)));
         ui.add_space(8.0);
-        ui.label(chrome("Ask the agent to change this workspace", 15.0, foreground));
+        ui.label(chrome(
+            "Ask the agent to change this workspace",
+            15.0,
+            foreground,
+        ));
         ui.add_space(6.0);
         let installed = tavryne_agent::catalog::installed();
         if installed.is_empty() {
             ui.label(chrome("No ACP agent was found on PATH.", 12.5, muted));
-            ui.label(
-                chrome("Install OpenCode, Claude Agent or Codex to begin.", 12.0, muted),
-            );
+            ui.label(chrome(
+                "Install OpenCode, Claude Agent or Codex to begin.",
+                12.0,
+                muted,
+            ));
         } else {
             ui.label(chrome(format!("Using {}", agent_name(app)), 12.5, muted));
         }
         if !app.agent().busy {
             ui.add_space(10.0);
-            ui.label(
-                chrome(
-                    "Ctrl+Shift+A focuses this panel; Ctrl+Shift+L docks it.",
-                    12.0,
-                    muted,
-                ),
-            );
+            ui.label(chrome(
+                "Ctrl+Shift+A focuses this panel; Ctrl+Shift+L docks it.",
+                12.0,
+                muted,
+            ));
         }
     });
 }
@@ -1219,13 +1222,11 @@ fn transcript_item(
             rich_body(ui, text, theme);
         }
         Item::Thought(text) => {
-            egui::CollapsingHeader::new(
-                chrome("Thinking", 12.0, muted).italics(),
-            )
-            .id_salt(("agent-thought", index, text.len()))
-            .show(ui, |ui| {
-                ui.label(chrome(text, 12.5, muted).italics());
-            });
+            egui::CollapsingHeader::new(chrome("Thinking", 12.0, muted).italics())
+                .id_salt(("agent-thought", index, text.len()))
+                .show(ui, |ui| {
+                    ui.label(chrome(text, 12.5, muted).italics());
+                });
         }
         Item::Tool {
             title,
@@ -1288,16 +1289,22 @@ fn transcript_item(
         }
         Item::Usage(report) => {
             if !report.is_empty() {
-                ui.label(chrome(format!("{} {}", report.plan, report.cost), 12.0, muted));
+                ui.label(chrome(
+                    format!("{} {}", report.plan, report.cost),
+                    12.0,
+                    muted,
+                ));
             }
         }
         Item::Image { name, .. } => {
             ui.label(chrome(format!("\u{1f5bc} {name}"), 12.0, muted));
         }
         Item::Diff { path, text } => {
-            egui::CollapsingHeader::new(
-                chrome(format!("Diff \u{2014} {path}"), 12.0, color32(theme.colors.accent_secondary)),
-            )
+            egui::CollapsingHeader::new(chrome(
+                format!("Diff \u{2014} {path}"),
+                12.0,
+                color32(theme.colors.accent_secondary),
+            ))
             .id_salt(("agent-diff", index, path.len(), text.len()))
             .show(ui, |ui| {
                 ScrollArea::both()
@@ -1305,7 +1312,11 @@ fn transcript_item(
                     .max_height(240.0)
                     .show(ui, |ui| {
                         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-                        ui.label(RichText::new(text).font(design::mono(11.0)).color(foreground));
+                        ui.label(
+                            RichText::new(text)
+                                .font(design::mono(11.0))
+                                .color(foreground),
+                        );
                     });
             });
         }
@@ -1340,18 +1351,22 @@ fn rich_body(ui: &mut Ui, text: &str, theme: &Theme) -> Response {
                         design::ui(BODY),
                         color32(theme.colors.muted),
                     );
-                    last = Some(ui.add(
-                        egui::Label::new(body_job(body, theme))
-                            .selectable(true)
-                            .wrap(),
-                    ));
+                    last = Some(
+                        ui.add(
+                            egui::Label::new(body_job(body, theme))
+                                .selectable(true)
+                                .wrap(),
+                        ),
+                    );
                 });
             } else {
-                last = Some(ui.add(
-                    egui::Label::new(body_job(line, theme))
-                        .selectable(true)
-                        .wrap(),
-                ));
+                last = Some(
+                    ui.add(
+                        egui::Label::new(body_job(line, theme))
+                            .selectable(true)
+                            .wrap(),
+                    ),
+                );
             }
         }
     });
@@ -1431,7 +1446,10 @@ fn push_inline(
 
 fn list_marker(line: &str) -> Option<(&str, &str)> {
     let bytes = line.as_bytes();
-    let digits = bytes.iter().take_while(|byte| byte.is_ascii_digit()).count();
+    let digits = bytes
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
     if digits == 0 || digits > 2 {
         return None;
     }
@@ -1495,13 +1513,24 @@ fn permission_card(
 ) {
     Frame::new()
         .fill(color32_alpha(theme.colors.warning, 20))
-        .stroke(Stroke::new(1.0_f32, color32_alpha(theme.colors.warning, 90)))
+        .stroke(Stroke::new(
+            1.0_f32,
+            color32_alpha(theme.colors.warning, 90),
+        ))
         .corner_radius(CornerRadius::same(8))
         .inner_margin(Margin::symmetric(12, 9))
         .show(ui, |ui| {
-            ui.label(chrome(&request.title, 13.0, color32(theme.colors.foreground)));
+            ui.label(chrome(
+                &request.title,
+                13.0,
+                color32(theme.colors.foreground),
+            ));
             if let Some(detail) = &request.detail {
-                ui.label(RichText::new(detail).font(design::ui(12.5)).color(color32(theme.colors.muted)));
+                ui.label(
+                    RichText::new(detail)
+                        .font(design::ui(12.5))
+                        .color(color32(theme.colors.muted)),
+                );
             }
             ui.add_space(4.0);
             ui.horizontal(|ui| {
@@ -1510,7 +1539,10 @@ fn permission_card(
                     .map(|option| option.name.as_str())
                     .unwrap_or("Allow");
                 if ui
-                    .add(egui::Button::new(chrome(allow, 12.0, color32(theme.colors.foreground))).small())
+                    .add(
+                        egui::Button::new(chrome(allow, 12.0, color32(theme.colors.foreground)))
+                            .small(),
+                    )
                     .clicked()
                 {
                     *action = Some(AgentAction::Permission(true));
@@ -1520,7 +1552,10 @@ fn permission_card(
                     .map(|option| option.name.as_str())
                     .unwrap_or("Reject");
                 if ui
-                    .add(egui::Button::new(chrome(reject, 12.0, color32(theme.colors.muted))).small())
+                    .add(
+                        egui::Button::new(chrome(reject, 12.0, color32(theme.colors.muted)))
+                            .small(),
+                    )
                     .clicked()
                 {
                     *action = Some(AgentAction::Permission(false));
@@ -1546,9 +1581,11 @@ fn usage_row(ui: &mut Ui, report: &UsageReport, theme: &Theme) {
             } else {
                 theme.colors.success
             };
-            ui.label(
-                chrome(format!("{} {}%", limit.name, limit.pct), 12.0, color32(tint)),
-            );
+            ui.label(chrome(
+                format!("{} {}%", limit.name, limit.pct),
+                12.0,
+                color32(tint),
+            ));
         }
     });
 }
@@ -1579,7 +1616,10 @@ fn composer(
                         .unwrap_or(folder.as_str());
                     Frame::new()
                         .fill(color32_alpha(theme.colors.foreground, 8))
-                        .stroke(Stroke::new(1.0_f32, color32_alpha(theme.colors.border, 200)))
+                        .stroke(Stroke::new(
+                            1.0_f32,
+                            color32_alpha(theme.colors.border, 200),
+                        ))
                         .corner_radius(CornerRadius::same(6))
                         .inner_margin(Margin::symmetric(8, 4))
                         .show(ui, |ui| {
@@ -1591,9 +1631,8 @@ fn composer(
                                     12.0,
                                     color32(theme.colors.foreground),
                                 ));
-                                ui.label(chrome("\u{2715}", 9.0, muted)).on_hover_text(
-                                    "The workspace stays attached to this chat",
-                                );
+                                ui.label(chrome("\u{2715}", 9.0, muted))
+                                    .on_hover_text("The workspace stays attached to this chat");
                             });
                         })
                         .response
@@ -1638,9 +1677,7 @@ fn composer(
                                     .corner_radius(CornerRadius::same(6))
                                     .inner_margin(Margin::symmetric(7, 3))
                                     .show(ui, |ui| {
-                                        ui.label(
-                                            chrome(compact_count(total), SMALL, muted),
-                                        );
+                                        ui.label(chrome(compact_count(total), SMALL, muted));
                                     })
                                     .response
                                     .on_hover_text("Tokens reported by the agent");
@@ -1667,8 +1704,7 @@ fn send_button(ui: &mut Ui, enabled: bool, busy: bool, theme: &Theme) -> Respons
     } else {
         color32_alpha(theme.colors.foreground, 18)
     };
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(15), fill);
+    ui.painter().rect_filled(rect, CornerRadius::same(15), fill);
     let (glyph, color) = if busy {
         ("\u{25a0}", color32(theme.colors.error))
     } else if enabled {
@@ -1827,8 +1863,7 @@ fn icon_button(ui: &mut Ui, glyph: &str, tip: &str, theme: &Theme, active: bool)
     } else {
         Color32::TRANSPARENT
     };
-    ui.painter()
-        .rect_filled(rect, CornerRadius::same(7), fill);
+    ui.painter().rect_filled(rect, CornerRadius::same(7), fill);
     let color = if active {
         color32(theme.colors.accent)
     } else if response.hovered() {

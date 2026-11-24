@@ -475,19 +475,11 @@ impl GitAction {
                     }),
                     CommitAfter::Push => {
                         let pushed = push(root)?;
-                        Ok(join_summaries(
-                            &committed,
-                            &pushed,
-                            "Committed and pushed",
-                        ))
+                        Ok(join_summaries(&committed, &pushed, "Committed and pushed"))
                     }
                     CommitAfter::Sync => {
                         let synced = sync(root)?;
-                        Ok(join_summaries(
-                            &committed,
-                            &synced,
-                            "Committed and synced",
-                        ))
+                        Ok(join_summaries(&committed, &synced, "Committed and synced"))
                     }
                 }
             }

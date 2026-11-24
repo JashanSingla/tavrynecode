@@ -130,10 +130,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
     let theme_name = theme.meta.name.as_str();
     right.push(RightItem {
         id: "theme",
-        width: PAD_X * 2.0
-            + THEME_DOT
-            + 5.0
-            + design::text_width(&painter, &font, theme_name),
+        width: PAD_X * 2.0 + THEME_DOT + 5.0 + design::text_width(&painter, &font, theme_name),
         kind: RightKind::Theme,
         action: Some(StatusAction::OpenTheme),
         label: theme_name.to_string(),
@@ -185,10 +182,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
             }
             icons::git(
                 &painter,
-                Rect::from_center_size(
-                    Pos2::new(x + PAD_X + ICON * 0.5, y),
-                    Vec2::splat(ICON),
-                ),
+                Rect::from_center_size(Pos2::new(x + PAD_X + ICON * 0.5, y), Vec2::splat(ICON)),
                 muted,
             );
             painter.text(
@@ -222,10 +216,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
             }
             icons::refresh(
                 &painter,
-                Rect::from_center_size(
-                    Pos2::new(x + PAD_X + ICON * 0.5, y),
-                    Vec2::splat(ICON),
-                ),
+                Rect::from_center_size(Pos2::new(x + PAD_X + ICON * 0.5, y), Vec2::splat(ICON)),
                 muted,
             );
             painter.text(
@@ -253,10 +244,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
             }
             icons::git(
                 &painter,
-                Rect::from_center_size(
-                    Pos2::new(x + PAD_X + ICON * 0.5, y),
-                    Vec2::splat(ICON),
-                ),
+                Rect::from_center_size(Pos2::new(x + PAD_X + ICON * 0.5, y), Vec2::splat(ICON)),
                 warning,
             );
             painter.text(
@@ -274,11 +262,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
     if app.coderun_state().running {
         let label = "Running";
         let width = PAD_X + DOT + 4.0 + design::text_width(&painter, &font, label) + PAD_X;
-        painter.circle_filled(
-            Pos2::new(x + PAD_X + DOT * 0.5, y),
-            DOT * 0.5,
-            success,
-        );
+        painter.circle_filled(Pos2::new(x + PAD_X + DOT * 0.5, y), DOT * 0.5, success);
         painter.text(
             Pos2::new(x + PAD_X + DOT + 4.0, y),
             Align2::LEFT_CENTER,
@@ -309,10 +293,7 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
         }
         draw_circle_x(
             &painter,
-            Rect::from_center_size(
-                Pos2::new(x + PAD_X + ICON * 0.5, y),
-                Vec2::splat(ICON),
-            ),
+            Rect::from_center_size(Pos2::new(x + PAD_X + ICON * 0.5, y), Vec2::splat(ICON)),
             error,
         );
         painter.text(
@@ -330,7 +311,8 @@ pub fn show(ui: &mut Ui, app: &Application, theme: &Theme) -> Option<StatusActio
         let start = x + PAD_X;
         let end = left_limit - PAD_X;
         if end > start {
-            let clip = Rect::from_min_max(Pos2::new(start, rect.top()), Pos2::new(end, rect.bottom()));
+            let clip =
+                Rect::from_min_max(Pos2::new(start, rect.top()), Pos2::new(end, rect.bottom()));
             painter.with_clip_rect(clip).text(
                 Pos2::new(start, y),
                 Align2::LEFT_CENTER,
@@ -520,6 +502,18 @@ fn is_image_path(path: &Path) -> bool {
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase());
     matches!(
         extension.as_deref(),
-        Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "tif" | "tiff" | "avif" | "svg")
+        Some(
+            "png"
+                | "jpg"
+                | "jpeg"
+                | "gif"
+                | "webp"
+                | "bmp"
+                | "ico"
+                | "tif"
+                | "tiff"
+                | "avif"
+                | "svg"
+        )
     )
 }

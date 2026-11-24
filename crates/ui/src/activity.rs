@@ -4,9 +4,7 @@
 //! at the top in reference order; Settings is pinned to the bottom. The rail is
 //! always visible, even when the explorer itself is collapsed.
 
-use egui::{
-    Align2, Color32, CornerRadius, Key, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2,
-};
+use egui::{Align2, Color32, CornerRadius, Key, Pos2, Rect, Sense, Shape, Stroke, Ui, Vec2};
 use tavryne_app::{Application, Overlay, SidebarView};
 use tavryne_theme::Theme;
 
@@ -19,7 +17,10 @@ use crate::util::{color32, color32_alpha};
 pub enum ActivityAction {
     ShowView(SidebarView),
     /// Move a view to the left or right side of the workbench.
-    MoveView { view: SidebarView, right: bool },
+    MoveView {
+        view: SidebarView,
+        right: bool,
+    },
     /// Open the Live Share overlay.
     LiveShare,
     Settings,
@@ -131,7 +132,10 @@ pub fn show(
         response.context_menu(|ui| {
             ui.set_min_width(190.0);
             if docked_right == Some(view) {
-                if ui.button(tavryne_i18n::tr("Move to the left side")).clicked() {
+                if ui
+                    .button(tavryne_i18n::tr("Move to the left side"))
+                    .clicked()
+                {
                     action = Some(ActivityAction::MoveView { view, right: false });
                     ui.close();
                 }
@@ -152,8 +156,11 @@ pub fn show(
 
     // Live Share sits after the agent, before the flexible gap.
     let live_share_item = Rect::from_min_size(Pos2::new(item_x, y), Vec2::splat(item_size));
-    let live_share_response =
-        ui.interact(live_share_item, ui.id().with("rail-live-share"), Sense::click());
+    let live_share_response = ui.interact(
+        live_share_item,
+        ui.id().with("rail-live-share"),
+        Sense::click(),
+    );
     let live_share_active = app.overlay() == Overlay::LiveShare;
     paint_active_bar(&painter, live_share_item, live_share_active, accent);
     users(
@@ -175,13 +182,11 @@ pub fn show(
 
     // Settings sits at the bottom of the rail.
     let settings_item = Rect::from_min_size(
-        Pos2::new(
-            item_x,
-            rect.bottom() - SETTINGS_INSET_BOTTOM - item_size,
-        ),
+        Pos2::new(item_x, rect.bottom() - SETTINGS_INSET_BOTTOM - item_size),
         Vec2::splat(item_size),
     );
-    let settings_response = ui.interact(settings_item, ui.id().with("rail-settings"), Sense::click());
+    let settings_response =
+        ui.interact(settings_item, ui.id().with("rail-settings"), Sense::click());
     let settings_active = app.overlay() == Overlay::Settings;
     paint_active_bar(&painter, settings_item, settings_active, accent);
     icons::settings(
@@ -253,16 +258,8 @@ fn paint_git_badge(
 /// Two heads and shoulders, matching the reference Live Share glyph.
 fn users(painter: &egui::Painter, rect: Rect, color: Color32) {
     let stroke = Stroke::new(1.7 * rect.width() / 24.0, color);
-    painter.circle_stroke(
-        point(rect, 9.0, 8.0),
-        rect.width() * 3.2 / 24.0,
-        stroke,
-    );
-    painter.circle_stroke(
-        point(rect, 16.6, 9.2),
-        rect.width() * 2.5 / 24.0,
-        stroke,
-    );
+    painter.circle_stroke(point(rect, 9.0, 8.0), rect.width() * 3.2 / 24.0, stroke);
+    painter.circle_stroke(point(rect, 16.6, 9.2), rect.width() * 2.5 / 24.0, stroke);
     polyline(
         painter,
         rect,
@@ -281,7 +278,13 @@ fn users(painter: &egui::Painter, rect: Rect, color: Color32) {
     polyline(
         painter,
         rect,
-        &[(15.6, 14.9), (17.6, 14.9), (19.6, 16.0), (20.4, 18.0), (20.4, 20.0)],
+        &[
+            (15.6, 14.9),
+            (17.6, 14.9),
+            (19.6, 16.0),
+            (20.4, 18.0),
+            (20.4, 20.0),
+        ],
         color,
     );
 }

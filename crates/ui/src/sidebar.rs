@@ -112,16 +112,7 @@ pub fn show(
     agent: &mut AgentUi,
     extensions: &mut ExtensionsUi,
 ) -> Option<SidebarAction> {
-    show_view(
-        ui,
-        app,
-        theme,
-        scm,
-        agent,
-        extensions,
-        app.sidebar(),
-        false,
-    )
+    show_view(ui, app, theme, scm, agent, extensions, app.sidebar(), false)
 }
 
 /// Draw one named view. The shell calls this for the primary sidebar and for
@@ -182,7 +173,9 @@ fn header(
     let foreground = color32(theme.colors.foreground);
     let git_view = view == SidebarView::Git;
     let search_view = view == SidebarView::Search;
-    let root = app.workspace().map(|workspace| workspace.root().to_path_buf());
+    let root = app
+        .workspace()
+        .map(|workspace| workspace.root().to_path_buf());
     let title = match view {
         SidebarView::Explorer => root
             .as_deref()
@@ -710,10 +703,8 @@ fn tree_row(
     let indent = design::TREE_PADDING_START + row.depth as f32 * design::TREE_INDENT;
     let glyph_x = rect.left() + indent;
     let chevron_x = glyph_x + design::TREE_CHEVRON * 0.5;
-    let icon_x = glyph_x
-        + design::TREE_CHEVRON
-        + design::TREE_GAP
-        + design::TREE_FILE_GLYPH.x * 0.5;
+    let icon_x =
+        glyph_x + design::TREE_CHEVRON + design::TREE_GAP + design::TREE_FILE_GLYPH.x * 0.5;
 
     if row.is_dir {
         icons::chevron(
@@ -727,10 +718,7 @@ fn tree_row(
         );
         file_icons::folder(
             &painter,
-            Rect::from_center_size(
-                Pos2::new(icon_x, rect.center().y),
-                design::TREE_FILE_GLYPH,
-            ),
+            Rect::from_center_size(Pos2::new(icon_x, rect.center().y), design::TREE_FILE_GLYPH),
             folder,
             row.expanded,
         );
@@ -738,10 +726,7 @@ fn tree_row(
         // Files keep the chevron column so their icons line up with folders.
         file_icons::draw(
             &painter,
-            Rect::from_center_size(
-                Pos2::new(icon_x, rect.center().y),
-                design::TREE_FILE_GLYPH,
-            ),
+            Rect::from_center_size(Pos2::new(icon_x, rect.center().y), design::TREE_FILE_GLYPH),
             file_icons::for_name(&row.name),
         );
     }
@@ -1842,7 +1827,10 @@ fn commit_button(
         }
         ui.separator();
         if ui
-            .add_enabled(enabled, Button::new(if amend { "Commit (Amend)" } else { "Commit" }))
+            .add_enabled(
+                enabled,
+                Button::new(if amend { "Commit (Amend)" } else { "Commit" }),
+            )
             .on_hover_text("Commit the staged changes")
             .clicked()
         {
@@ -2400,7 +2388,11 @@ fn search(ui: &mut Ui, app: &mut Application, theme: &Theme, action: &mut Option
             let summary = match (&results, status) {
                 (Some(results), SearchStatus::Done) if !results.is_empty() => {
                     let files = results.by_file().len();
-                    let result_label = if results.len() == 1 { "result" } else { "results" };
+                    let result_label = if results.len() == 1 {
+                        "result"
+                    } else {
+                        "results"
+                    };
                     let file_label = if files == 1 { "file" } else { "files" };
                     format!("{} {result_label} in {files} {file_label}", results.len())
                 }
@@ -2613,8 +2605,10 @@ fn search_group_row(
     let name_available = (text_right - name_x).max(0.0);
     let name_width = design::text_width(&painter, &name_font, &file_name);
     // The file name always wins; the directory label gives up room instead.
-    let name_chars =
-        (name_available / ui.fonts(|fonts| fonts.glyph_width(&name_font, 'M')).max(1.0)).floor();
+    let name_chars = (name_available
+        / ui.fonts(|fonts| fonts.glyph_width(&name_font, 'M'))
+            .max(1.0))
+    .floor();
     let name = if name_width <= name_available {
         file_name.clone()
     } else {
@@ -2640,7 +2634,9 @@ fn search_group_row(
     let directory_x = name_x + name_width + 6.0;
     let directory_available = (text_right - directory_x).max(0.0);
     if !directory.is_empty() && directory_available > 8.0 {
-        let char_width = ui.fonts(|fonts| fonts.glyph_width(&small_font, 'M')).max(1.0);
+        let char_width = ui
+            .fonts(|fonts| fonts.glyph_width(&small_font, 'M'))
+            .max(1.0);
         let chars = (directory_available / char_width).floor().max(1.0) as usize;
         painter.text(
             Pos2::new(directory_x, rect.center().y),

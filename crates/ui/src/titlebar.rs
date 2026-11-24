@@ -241,8 +241,7 @@ pub fn show(ui: &mut Ui, ctx: &Context, app: &Application, theme: &Theme) -> Opt
         wordmark_font.clone(),
         foreground,
     );
-    let mut cursor_x =
-        wordmark_left + design::text_width(&painter, &wordmark_font, wordmark) + 8.0;
+    let mut cursor_x = wordmark_left + design::text_width(&painter, &wordmark_font, wordmark) + 8.0;
 
     let badge_font = design::ui(BADGE_FONT);
     let badge_width = design::text_width(&painter, &badge_font, "DEV") + 8.0;
@@ -298,11 +297,7 @@ pub fn show(ui: &mut Ui, ctx: &Context, app: &Application, theme: &Theme) -> Opt
         if pill.right() < controls_left - 12.0 {
             let response = ui.interact(pill, ui.id().with("titlebar-update"), Sense::click());
             if response.hovered() {
-                painter.rect_filled(
-                    pill,
-                    CornerRadius::same(4),
-                    color32(theme.colors.panel2),
-                );
+                painter.rect_filled(pill, CornerRadius::same(4), color32(theme.colors.panel2));
             }
             painter.rect(
                 pill,
@@ -399,11 +394,8 @@ fn menu(
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     let hovered = response.hovered();
     if hovered {
-        ui.painter().rect_filled(
-            rect,
-            CornerRadius::same(3),
-            color32(theme.colors.panel2),
-        );
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(3), color32(theme.colors.panel2));
     }
     let color = if hovered {
         color32(theme.colors.foreground)

@@ -229,13 +229,8 @@ pub fn quick_open(
                         .unwrap_or_default()
                         .trim_end_matches(['/', '\\'])
                         .to_string();
-                    let response = file_row(
-                        ui,
-                        theme,
-                        index == state.selected,
-                        &entry.name,
-                        &detail,
-                    );
+                    let response =
+                        file_row(ui, theme, index == state.selected, &entry.name, &detail);
                     if response.clicked() {
                         state.selected = index;
                         action = Some(PaletteAction::OpenFile(entry.path.clone()));
@@ -283,9 +278,9 @@ pub fn go_to_line(
         let parsed = state.go_to_line.trim().parse::<usize>().ok();
         let message = match parsed {
             Some(line) => format!("Go to line {}.", line.clamp(1, line_count)),
-            None => format!(
-                "Current line: {current} of {line_count}. Type a line number to go there."
-            ),
+            None => {
+                format!("Current line: {current} of {line_count}. Type a line number to go there.")
+            }
         };
         empty_row(ui, theme, &message);
 
@@ -304,12 +299,7 @@ pub fn go_to_line(
 
 /// Draw the shared scrim and floating panel. Returns true when the user asked
 /// to dismiss the overlay by clicking away or pressing Escape.
-fn palette_shell(
-    ctx: &egui::Context,
-    theme: &Theme,
-    id: &str,
-    body: impl FnOnce(&mut Ui),
-) -> bool {
+fn palette_shell(ctx: &egui::Context, theme: &Theme, id: &str, body: impl FnOnce(&mut Ui)) -> bool {
     let screen = ctx.screen_rect();
     let width = PANEL_WIDTH.min((screen.width() * 0.92).max(280.0));
     let position = Pos2::new(
@@ -475,13 +465,7 @@ fn command_row(
     response
 }
 
-fn file_row(
-    ui: &mut Ui,
-    theme: &Theme,
-    selected: bool,
-    name: &str,
-    directory: &str,
-) -> Response {
+fn file_row(ui: &mut Ui, theme: &Theme, selected: bool, name: &str, directory: &str) -> Response {
     let (rect, response) = row_background(ui, theme, selected, FILE_ROW);
     let painter = ui.painter();
     let icon_center = Pos2::new(rect.left() + 15.0, rect.center().y);
@@ -514,13 +498,21 @@ fn file_row(
     response
 }
 
-fn row_background(ui: &mut Ui, theme: &Theme, selected: bool, height: f32) -> (egui::Rect, Response) {
+fn row_background(
+    ui: &mut Ui,
+    theme: &Theme,
+    selected: bool,
+    height: f32,
+) -> (egui::Rect, Response) {
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
     let rect = rect.shrink2(Vec2::new(4.0, 0.0));
     if selected {
-        ui.painter()
-            .rect_filled(rect, CornerRadius::same(4), color32(theme.colors.menu_hover));
+        ui.painter().rect_filled(
+            rect,
+            CornerRadius::same(4),
+            color32(theme.colors.menu_hover),
+        );
     } else if response.hovered() {
         ui.painter()
             .rect_filled(rect, CornerRadius::same(4), design::hover_overlay());

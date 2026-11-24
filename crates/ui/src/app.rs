@@ -1285,16 +1285,13 @@ impl TavryneApp {
             GitUiAction::Pull => self.app.git_pull(),
             GitUiAction::Push => self.app.git_push(),
             GitUiAction::Sync => self.app.git_sync(),
-            GitUiAction::RemoveRepository => self
-                .ui
-                .prompt
-                .open(PromptKind::RemoveGit {
-                    root: self
-                        .app
-                        .git_root()
-                        .map(Path::to_path_buf)
-                        .unwrap_or_default(),
-                }),
+            GitUiAction::RemoveRepository => self.ui.prompt.open(PromptKind::RemoveGit {
+                root: self
+                    .app
+                    .git_root()
+                    .map(Path::to_path_buf)
+                    .unwrap_or_default(),
+            }),
             GitUiAction::Ignore(path) => self.app.git_ignore_path(path),
             GitUiAction::OpenBranches => self.app.open_git_branches(),
             GitUiAction::OpenHistory => self.app.open_git_history(),
@@ -2438,7 +2435,6 @@ impl TavryneApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }
     }
-
 }
 
 impl eframe::App for TavryneApp {

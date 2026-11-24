@@ -11,9 +11,7 @@
 
 use std::f32::consts::TAU;
 
-use egui::{
-    Align2, Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2,
-};
+use egui::{Align2, Color32, Mesh, Painter, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, Vec2};
 use tavryne_theme::Theme;
 
 /// Upper bounds that keep a scene inside a predictable frame budget.
@@ -652,7 +650,12 @@ pub fn scene_grid(ui: &mut egui::Ui, scene: &mut String, theme: &Theme) -> bool 
                 } else {
                     (1.0_f32, border)
                 };
-                painter.rect_stroke(card, RADIUS, Stroke::new(thickness, color), StrokeKind::Inside);
+                painter.rect_stroke(
+                    card,
+                    RADIUS,
+                    Stroke::new(thickness, color),
+                    StrokeKind::Inside,
+                );
 
                 if response.clicked() && !selected {
                     *scene = id;

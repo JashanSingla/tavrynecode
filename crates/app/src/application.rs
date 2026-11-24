@@ -5192,14 +5192,14 @@ mod tests {
         app.open_workspace(project.path()).unwrap();
         wait_for(&mut app, |app| {
             app.git_status_for(&tracked) == Some(GitStatus::Modified)
-                && app
-                    .git_status_for(&project.path().join("new.rs"))
-                    == Some(GitStatus::Untracked)
+                && app.git_status_for(&project.path().join("new.rs")) == Some(GitStatus::Untracked)
         });
 
         app.set_git_commit_message("commit all".to_string());
         app.git_commit();
-        wait_for(&mut app, |app| !app.git_busy() && app.git_statuses().is_empty());
+        wait_for(&mut app, |app| {
+            !app.git_busy() && app.git_statuses().is_empty()
+        });
 
         let output = std::process::Command::new("git")
             .current_dir(project.path())

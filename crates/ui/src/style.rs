@@ -145,14 +145,23 @@ pub fn apply(ctx: &egui::Context, theme: &Theme, ui_scale: f32, editor_font_size
     style.visuals = visuals;
 
     style.text_styles = [
-        (TextStyle::Heading, FontId::new(16.0, FontFamily::Proportional)),
+        (
+            TextStyle::Heading,
+            FontId::new(16.0, FontFamily::Proportional),
+        ),
         (TextStyle::Body, FontId::new(13.0, FontFamily::Proportional)),
         (
             TextStyle::Monospace,
             FontId::new(editor_font_size.max(6.0), FontFamily::Monospace),
         ),
-        (TextStyle::Button, FontId::new(12.0, FontFamily::Proportional)),
-        (TextStyle::Small, FontId::new(11.0, FontFamily::Proportional)),
+        (
+            TextStyle::Button,
+            FontId::new(12.0, FontFamily::Proportional),
+        ),
+        (
+            TextStyle::Small,
+            FontId::new(11.0, FontFamily::Proportional),
+        ),
     ]
     .into();
 
