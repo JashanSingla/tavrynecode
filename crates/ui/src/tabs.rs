@@ -20,8 +20,6 @@ pub enum TabAction {
     Close(TabId),
     CloseOthers(TabId),
     OpenInOtherPane(TabId),
-    NewFile,
-    CloseSplit,
     ViewDiff {
         path: std::path::PathBuf,
         staged: bool,

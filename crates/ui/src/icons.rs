@@ -145,28 +145,6 @@ pub fn terminal(painter: &Painter, rect: Rect, color: Color32) {
     polyline(painter, rect, &[(13.0, 15.0), (17.0, 15.0)], color);
 }
 
-/// Layout template: an outer window with a left sidebar and a bottom panel.
-pub fn layout(painter: &Painter, rect: Rect, color: Color32) {
-    let stroke = stroke(rect, color);
-    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
-    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
-    let split = body.left() + body.width() * 0.38;
-    painter.vline(split, body.y_range(), stroke);
-    painter.hline(
-        split..=body.right(),
-        body.top() + body.height() * 0.66,
-        stroke,
-    );
-}
-
-/// Secondary pane: a window with the right column marked.
-pub fn sidebar_right(painter: &Painter, rect: Rect, color: Color32) {
-    let stroke = stroke(rect, color);
-    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
-    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
-    painter.vline(body.left() + body.width() * 0.66, body.y_range(), stroke);
-}
-
 /// Back navigation: a shaft with a left chevron.
 pub fn arrow_left(painter: &Painter, rect: Rect, color: Color32) {
     painter.line_segment(
@@ -179,36 +157,6 @@ pub fn arrow_left(painter: &Painter, rect: Rect, color: Color32) {
         &[(11.0, 6.5), (5.0, 12.0), (11.0, 17.5)],
         color,
     );
-}
-
-/// Forward navigation: a shaft with a right chevron.
-pub fn arrow_right(painter: &Painter, rect: Rect, color: Color32) {
-    painter.line_segment(
-        [p(rect, 4.0, 12.0), p(rect, 18.0, 12.0)],
-        stroke(rect, color),
-    );
-    polyline(
-        painter,
-        rect,
-        &[(13.0, 6.5), (19.0, 12.0), (13.0, 17.5)],
-        color,
-    );
-}
-
-/// Primary sidebar: a window with the left column marked.
-pub fn sidebar(painter: &Painter, rect: Rect, color: Color32) {
-    let stroke = stroke(rect, color);
-    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
-    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
-    painter.vline(body.left() + body.width() * 0.34, body.y_range(), stroke);
-}
-
-/// Bottom panel: a window with the lower strip marked.
-pub fn panel(painter: &Painter, rect: Rect, color: Color32) {
-    let stroke = stroke(rect, color);
-    let body = Rect::from_min_max(p(rect, 3.0, 4.0), p(rect, 21.0, 20.0));
-    painter.rect_stroke(body, CornerRadius::same(1), stroke, StrokeKind::Inside);
-    painter.hline(body.x_range(), body.top() + body.height() * 0.66, stroke);
 }
 
 /// Plus, used to stage a change.
@@ -373,29 +321,4 @@ pub fn extensions(painter: &Painter, rect: Rect, color: Color32) {
             StrokeKind::Middle,
         );
     }
-}
-
-/// An open book: rendered documents and guides.
-pub fn book(painter: &Painter, rect: Rect, color: Color32) {
-    let stroke = stroke(rect, color);
-    polyline(
-        painter,
-        rect,
-        &[
-            (4.0, 5.0),
-            (4.0, 19.0),
-            (11.0, 21.0),
-            (12.0, 20.0),
-            (13.0, 21.0),
-            (20.0, 19.0),
-            (20.0, 5.0),
-            (13.0, 7.0),
-            (12.0, 8.0),
-            (11.0, 7.0),
-            (4.0, 5.0),
-        ],
-        color,
-    );
-    let _ = stroke;
-    polyline(painter, rect, &[(12.0, 8.0), (12.0, 20.0)], color);
 }

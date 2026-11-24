@@ -193,7 +193,7 @@ struct SharedDoc {
 }
 
 impl SharedDoc {
-    fn host(path: &str, text: String) -> Self {
+    fn host(_path: &str, text: String) -> Self {
         Self {
             text: text.clone(),
             rev: 0,
@@ -203,7 +203,7 @@ impl SharedDoc {
         }
     }
 
-    fn peer(path: &str, text: String, rev: u64) -> Self {
+    fn peer(_path: &str, text: String, rev: u64) -> Self {
         Self {
             text,
             rev,
@@ -1538,11 +1538,11 @@ mod tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(3);
         let mut text = peer.text(path).unwrap_or_default();
         while std::time::Instant::now() < deadline {
-            if let Some(event) = peer.recv_timeout(Duration::from_millis(50)) {
-                if let SessionEvent::Applied { path: changed, .. } = &event {
-                    if changed == path {
-                        text = peer.text(path).unwrap_or_default();
-                    }
+            if let Some(SessionEvent::Applied { path: changed, .. }) =
+                peer.recv_timeout(Duration::from_millis(50))
+            {
+                if changed == path {
+                    text = peer.text(path).unwrap_or_default();
                 }
             }
             if text != "one" {
@@ -1556,11 +1556,11 @@ mod tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(3);
         let mut text = host.text(path).unwrap_or_default();
         while std::time::Instant::now() < deadline {
-            if let Some(event) = host.recv_timeout(Duration::from_millis(50)) {
-                if let SessionEvent::Applied { path: changed, .. } = &event {
-                    if changed == path {
-                        text = host.text(path).unwrap_or_default();
-                    }
+            if let Some(SessionEvent::Applied { path: changed, .. }) =
+                host.recv_timeout(Duration::from_millis(50))
+            {
+                if changed == path {
+                    text = host.text(path).unwrap_or_default();
                 }
             }
             if text == "one two three" {

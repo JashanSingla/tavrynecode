@@ -24,7 +24,7 @@ pub struct ExtensionDetail {
 /// One asynchronous extension result.
 enum ExtEvent {
     Search(Result<(Vec<Item>, usize), String>),
-    Detail(Result<(Item, String), String>),
+    Detail(Result<(Box<Item>, String), String>),
     Install(Result<String, String>),
 }
 
@@ -134,7 +134,7 @@ impl crate::Application {
             .spawn(move || {
                 let result = Marketplace::new()
                     .detail(&item)
-                    .map(|body| (item.clone(), body))
+                    .map(|body| (Box::new(item.clone()), body))
                     .map_err(|error| error.to_string());
                 let _ = sender.send(ExtEvent::Detail(result));
             })
@@ -196,7 +196,7 @@ impl crate::Application {
                         id: item.id(),
                         title: item.display.clone(),
                         body,
-                        item: Some(item),
+                        item: Some(*item),
                     });
                     self.extensions.detail_loading = false;
                 }

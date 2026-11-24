@@ -25,8 +25,6 @@ pub struct InlineCompletion {
 pub(crate) struct PendingCompletion {
     pub generation: u64,
     pub tab: TabId,
-    pub revision: u64,
-    pub offset: usize,
     pub started: Instant,
 }
 

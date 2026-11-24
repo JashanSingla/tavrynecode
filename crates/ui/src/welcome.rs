@@ -304,12 +304,12 @@ fn shortcut_row(ui: &mut Ui, theme: &Theme, label: &'static str, keys: &'static 
     let cap_pad = 5.0;
     let cap_gap = 3.0;
     let caps: Vec<&str> = keys
-        .split(|c: char| c == '+' || c == ' ')
+        .split(['+', ' '])
         .filter(|cap| !cap.is_empty())
         .collect();
     let widths: Vec<f32> = caps
         .iter()
-        .map(|cap| design::text_width(painter, &font, *cap) + cap_pad * 2.0)
+        .map(|cap| design::text_width(painter, &font, cap) + cap_pad * 2.0)
         .collect();
     let total = widths.iter().sum::<f32>() + cap_gap * (caps.len().saturating_sub(1) as f32);
     let mut x = rect.right() - total;

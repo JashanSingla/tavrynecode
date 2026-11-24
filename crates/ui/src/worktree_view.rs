@@ -21,7 +21,6 @@ pub enum WorktreeAction {
     Create,
     SetBranch(String),
     SetPath(String),
-    NewBranchChanged,
     SetCreateBranch(bool),
     SetForceRemove(bool),
     Open(PathBuf),

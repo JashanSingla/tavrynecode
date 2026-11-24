@@ -680,6 +680,7 @@ fn chat_list(
         });
 }
 
+#[allow(clippy::too_many_arguments)]
 fn chat_row(
     ui: &mut Ui,
     app: &Application,

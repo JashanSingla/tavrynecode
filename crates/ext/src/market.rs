@@ -406,7 +406,7 @@ pub fn format_thousands(number: u64) -> String {
     let digits = number.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
     for (index, character) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+        if index > 0 && (digits.len() - index) % 3 == 0 {
             out.push(',');
         }
         out.push(character);
@@ -585,7 +585,7 @@ fn finish(result: std::result::Result<ureq::Response, ureq::Error>) -> Result<ur
             status,
             message: response.status_text().to_string(),
         }),
-        Err(error) => Err(Error::Network(error)),
+        Err(error) => Err(Error::Network(Box::new(error))),
     }
 }
 

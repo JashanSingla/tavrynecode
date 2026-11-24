@@ -2714,8 +2714,6 @@ impl Application {
         self.copilot.pending = Some(PendingCompletion {
             generation,
             tab: id,
-            revision,
-            offset,
             started: Instant::now(),
         });
         self.tasks.copilot_complete(

@@ -775,7 +775,7 @@ impl Canvas<'_> {
     fn grad(&self, from: f32, to: f32, stops: &[(f32, Color32)]) {
         let top = self.rect.top() + self.height() * from;
         let bottom = self.rect.top() + self.height() * to;
-        if !(bottom > top) {
+        if bottom.partial_cmp(&top) != Some(std::cmp::Ordering::Greater) {
             return;
         }
         if stops.len() < 2 {
@@ -924,6 +924,7 @@ impl Canvas<'_> {
 
     // -- clouds ------------------------------------------------------------
 
+    #[allow(clippy::too_many_arguments)]
     fn cloud(&self, cx: f32, cy: f32, size: f32, shade: Color32, lit: Color32, a: f32, seed: u32) {
         if size <= 0.1 {
             return;

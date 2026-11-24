@@ -975,16 +975,12 @@ impl TavryneApp {
                 self.app.close_others(id);
             }
             TabAction::OpenInOtherPane(id) => self.open_in_other_pane(id),
-            TabAction::NewFile => {
-                self.app.new_file();
-            }
-            TabAction::CloseSplit => self.app.close_split(),
             TabAction::ViewDiff { path, staged } => self.app.git_view_diff(path, staged),
             TabAction::ViewBlame(path) => self.app.git_view_blame(path),
             TabAction::ViewHistory => self.app.open_git_history(),
             TabAction::PreviewDocument(id) => {
                 self.app.reveal_tab(id);
-                let _ = self.app.execute(Command::PreviewDocument);
+                self.app.execute(Command::PreviewDocument);
             }
         }
     }
@@ -1017,7 +1013,6 @@ impl TavryneApp {
     fn apply_sidebar_action(&mut self, action: SidebarAction) {
         match action {
             SidebarAction::OpenFile(path) => self.open_path(path),
-            SidebarAction::OpenTab(id) => self.app.reveal_tab(id),
             SidebarAction::CloneRepository => {
                 self.app.execute(Command::CloneRepository);
             }
@@ -1196,9 +1191,6 @@ impl TavryneApp {
             ExtensionsAction::SetCategory(category) => {
                 self.app.extension_search(query, sort, category, 1);
             }
-            ExtensionsAction::Page(page) => {
-                self.app.extension_search(query, sort, category, page);
-            }
             ExtensionsAction::Install(item) => self.app.extension_install(item),
             ExtensionsAction::Uninstall(id) => {
                 self.app.extension_uninstall(&id);
@@ -1256,10 +1248,8 @@ impl TavryneApp {
                     self.app.notify_error(error.to_string());
                 }
             }
-            StatusAction::OpenBranches => self.app.open_git_branches(),
             StatusAction::ShowGit => self.app.set_sidebar(SidebarView::Git),
             StatusAction::Sync => self.app.git_sync(),
-            StatusAction::CopilotSettings => self.app.set_overlay(Overlay::Settings),
             StatusAction::Agent => self.app.toggle_agent_dock(),
             StatusAction::OpenTheme => self.app.set_overlay(Overlay::Settings),
         }
@@ -2310,7 +2300,6 @@ impl TavryneApp {
                             self.app.worktree_suggest_path();
                         }
                         WorktreeAction::SetPath(path) => self.app.worktree_set_path(path),
-                        WorktreeAction::NewBranchChanged => self.app.worktree_suggest_path(),
                         WorktreeAction::SetCreateBranch(create) => {
                             self.app.worktree_set_create_branch(create);
                         }

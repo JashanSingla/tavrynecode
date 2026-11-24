@@ -752,8 +752,6 @@ impl Editor {
         struct BlockEdit {
             first: usize,
             last: usize,
-            block_start: usize,
-            block_end: usize,
             indent_len: usize,
             edit: TextEdit,
         }
@@ -776,8 +774,6 @@ impl Editor {
             block_edits.push(BlockEdit {
                 first,
                 last,
-                block_start,
-                block_end,
                 indent_len,
                 edit: TextEdit::insert(at, text),
             });

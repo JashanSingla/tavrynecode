@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use egui::{Align, Button, Context, Id, Layout, Modal, RichText, ScrollArea, TextEdit};
 use tavryne_app::Application;
-use tavryne_filesystem::{GitStatus, GitStatuses};
+use tavryne_filesystem::GitStatus;
 use tavryne_theme::Theme;
 
 use crate::design;
@@ -87,25 +87,6 @@ pub fn status_color(theme: &Theme, status: GitStatus) -> egui::Color32 {
         GitStatus::Deleted | GitStatus::Conflicted => color32(theme.colors.error),
         GitStatus::Ignored => color32(theme.colors.muted),
     }
-}
-
-/// Number of conflicted paths, used by the status bar's error count.
-pub fn conflict_count(statuses: &GitStatuses) -> usize {
-    statuses
-        .files
-        .values()
-        .filter(|status| status.is_conflicted())
-        .count()
-}
-
-/// Number of paths with an unstaged change that is not a conflict, used as the
-/// warning count. Conflicts are reported separately as errors.
-pub fn warning_count(statuses: &GitStatuses) -> usize {
-    statuses
-        .files
-        .values()
-        .filter(|status| status.is_unstaged() && !status.is_conflicted())
-        .count()
 }
 
 /// Draw the branch picker.

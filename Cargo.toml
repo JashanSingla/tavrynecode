@@ -92,10 +92,7 @@ socket2 = "0.6"
 zip = { version = "2.4", default-features = false, features = ["deflate"] }
 flate2 = "1"
 tar = "0.4"
-sha1_smol = "1"
 base64 = "0.22"
-miniz_oxide = "0.8"
-lzma-rs = "0.3"
 image = { version = "0.25", default-features = false, features = ["png"] }
 egui_kittest = "0.32.3"
 rfd = "0.15.4"

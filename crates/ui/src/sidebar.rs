@@ -12,7 +12,7 @@ use egui::{
     Align, Align2, Button, Color32, CornerRadius, Frame, Label, Layout, Margin, Pos2, Rect,
     RichText, ScrollArea, Sense, Stroke, TextEdit, TextFormat, Ui, Vec2,
 };
-use tavryne_app::{Application, SearchStatus, SidebarView, TabId, Workspace};
+use tavryne_app::{Application, SearchStatus, SidebarView, Workspace};
 use tavryne_filesystem::{GitCommit, GitFileStatus, GitRef, GitRefKind, GitStatus, SearchMatch};
 use tavryne_theme::Theme;
 
@@ -29,7 +29,6 @@ use crate::util::{color32, color32_alpha, relative_display, shade, truncate_end,
 #[derive(Debug, Clone, PartialEq)]
 pub enum SidebarAction {
     OpenFile(PathBuf),
-    OpenTab(TabId),
     OpenFolder,
     CloneRepository,
     NewFile(PathBuf),
@@ -192,9 +191,7 @@ fn header(
     let explorer_tools = view == SidebarView::Explorer && root.is_some() && !docked_right;
     let reserved = if docked_right {
         2.0 * 24.0
-    } else if explorer_tools {
-        3.0 * 24.0
-    } else if search_view {
+    } else if explorer_tools || search_view {
         3.0 * 24.0
     } else {
         24.0
@@ -1048,7 +1045,7 @@ fn git(
                             }
                         }
                         let mut top: Vec<(String, usize)> = by.into_iter().collect();
-                        top.sort_by(|left, right| right.1.cmp(&left.1));
+                        top.sort_by_key(|entry| std::cmp::Reverse(entry.1));
                         top.truncate(6);
                         ui.add_space(3.0);
                         Frame::new()

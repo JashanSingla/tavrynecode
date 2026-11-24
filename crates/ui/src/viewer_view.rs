@@ -15,16 +15,10 @@ const VIEWER_WIDTH: f32 = 980.0;
 const VIEWER_HEIGHT: f32 = 700.0;
 
 /// Transient presentation choices for the viewer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ViewerUi {
     /// Wrap long projection lines instead of scrolling sideways.
     pub wrap: bool,
-}
-
-impl Default for ViewerUi {
-    fn default() -> Self {
-        Self { wrap: false }
-    }
 }
 
 /// Draw the viewer window. Returns true when it should close.

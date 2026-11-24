@@ -2119,15 +2119,6 @@ fn interface_size(ui: &mut Ui, scale: &mut f32, theme: &Theme) {
     });
 }
 
-fn update_color(update: &UpdateState, theme: &Theme) -> Color32 {
-    match update.status {
-        UpdateStatus::Available | UpdateStatus::Installed => color32(theme.colors.success),
-        UpdateStatus::Downloading | UpdateStatus::Installing => color32(theme.colors.accent),
-        UpdateStatus::Failed => color32(theme.colors.error),
-        _ => color32(theme.colors.muted),
-    }
-}
-
 fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
     ui.add_space(2.0);
     ui.label(

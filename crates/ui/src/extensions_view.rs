@@ -55,7 +55,6 @@ pub enum ExtensionsAction {
     Search(String),
     SetSort(Sort),
     SetCategory(Option<String>),
-    Page(usize),
     Install(Item),
     Uninstall(String),
     Detail(Item),

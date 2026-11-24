@@ -379,7 +379,7 @@ fn token_color(value: &Value) -> Option<TokenColor> {
         .map(str::trim)
         .filter(|style| !style.is_empty())
         .map(String::from);
-    (foreground.is_some() || background.is_some() || font_style.is_some()).then(|| TokenColor {
+    (foreground.is_some() || background.is_some() || font_style.is_some()).then_some(TokenColor {
         scopes,
         foreground,
         background,

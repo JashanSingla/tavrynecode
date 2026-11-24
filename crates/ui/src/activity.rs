@@ -68,7 +68,7 @@ pub fn show(
 
     // The panel width is the rail width. Use it directly instead of assuming a
     // fixed 42px so the strip still lays out correctly when the shell changes.
-    let item_size = rect.width().min(ITEM_SIZE).max(1.0);
+    let item_size = rect.width().clamp(1.0, ITEM_SIZE);
     let item_x = rect.left() + (rect.width() - item_size) * 0.5;
     let mut y = rect.top();
     let mut action = None;

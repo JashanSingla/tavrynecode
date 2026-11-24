@@ -40,13 +40,10 @@ fn zip_listing(bytes: &[u8], size: &str) -> Option<View> {
         }
         let uncompressed = file.size();
         let compressed = file.compressed_size();
-        let saved = if uncompressed > 0 {
-            100u64
-                .saturating_sub(compressed.saturating_mul(100) / uncompressed)
-                .min(100)
-        } else {
-            0
-        };
+        let saved = compressed
+            .saturating_mul(100)
+            .checked_div(uncompressed)
+            .map_or(0, |ratio| 100u64.saturating_sub(ratio).min(100));
         let date = file
             .last_modified()
             .filter(|date| date.year() >= 1980)

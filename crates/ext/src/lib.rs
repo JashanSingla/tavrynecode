@@ -30,7 +30,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub enum Error {
     /// The request could not be made or the response could not be read.
     #[error("network request failed: {0}")]
-    Network(#[from] ureq::Error),
+    Network(Box<ureq::Error>),
 
     /// The server answered with a non-success status.
     #[error("the server answered HTTP {status}: {message}")]

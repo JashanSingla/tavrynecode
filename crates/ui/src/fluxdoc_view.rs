@@ -126,7 +126,7 @@ pub fn show(ctx: &egui::Context, app: &Application, state: &mut FluxdocUi, theme
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     let available = ui.available_width();
-                    let width = available.min(CONTENT_WIDTH).max(240.0);
+                    let width = available.clamp(240.0, CONTENT_WIDTH);
                     let side = ((available - width) * 0.5).max(0.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
@@ -460,7 +460,7 @@ fn kind_style(kind: Kind, theme: &Theme) -> (Color32, &'static str) {
     }
 }
 
-fn image_label<'a>(source: &'a str, span: Span) -> &'a str {
+fn image_label(source: &str, span: Span) -> &str {
     let text = tavryne_fluxdoc::text(source, span).trim();
     let args = tavryne_fluxdoc::args(source, span);
     tavryne_fluxdoc::arg(source, &args, "caption")
@@ -704,16 +704,4 @@ fn render_flow(ui: &mut Ui, flow: &tavryne_fluxdoc::flow::Flow, theme: &Theme) {
         );
     }
     ui.add_space(10.0);
-}
-
-/// The file extension this module can preview.
-pub fn is_previewable(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| {
-            matches!(
-                extension.to_ascii_lowercase().as_str(),
-                "flux" | "md" | "markdown"
-            )
-        })
 }

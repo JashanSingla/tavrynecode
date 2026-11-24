@@ -166,6 +166,7 @@ pub fn diff_lines(old: &str, new: &str) -> FileDiff {
 ///
 /// Returns `(added, removed)`. For truncated inputs the counts describe the
 /// rows that were actually produced.
+#[cfg(test)]
 pub fn diff_stats(old: &str, new: &str) -> (usize, usize) {
     let diff = diff_lines(old, new);
     (diff.added, diff.removed)
@@ -777,7 +778,7 @@ fn segment_count(text: &str, width: usize) -> usize {
         return 1;
     }
     let chars = text.chars().take(MAX_WRAP_CHARS + 1).count();
-    chars.min(MAX_WRAP_CHARS).max(1).div_ceil(width)
+    chars.clamp(1, MAX_WRAP_CHARS).div_ceil(width)
 }
 
 /// Whether the segment that starts at `start` is the last one and the text

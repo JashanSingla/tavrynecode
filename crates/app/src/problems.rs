@@ -186,12 +186,10 @@ pub fn parse(text: &str, root: Option<&Path>) -> Vec<Problem> {
             .or_else(|| hint.as_ref().map(|(severity, _)| *severity))
             .unwrap_or(ProblemSeverity::Error);
         let mut message = clean_message(&suffix);
-        if message.is_empty() {
-            if arrow {
-                if let Some((severity_hint, message_hint)) = &hint {
-                    severity = *severity_hint;
-                    message = message_hint.clone();
-                }
+        if message.is_empty() && arrow {
+            if let Some((severity_hint, message_hint)) = &hint {
+                severity = *severity_hint;
+                message = message_hint.clone();
             }
         }
         if message.is_empty() {
@@ -288,7 +286,7 @@ fn severity_of(text: &str) -> Option<ProblemSeverity> {
 fn clean_message(suffix: &str) -> String {
     suffix
         .trim()
-        .trim_start_matches(|ch: char| ch == ':' || ch == ',' || ch == '-')
+        .trim_start_matches([':', ',', '-'])
         .trim()
         .to_string()
 }
@@ -307,7 +305,7 @@ fn location(line: &str) -> Option<(String, u32, Option<u32>, String)> {
             let after = after.trim_start_matches(',').trim_start();
             if let Some(rest) = after.strip_prefix("line ") {
                 let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-                if let Some(number) = digits.parse().ok() {
+                if let Ok(number) = digits.parse() {
                     return Some((path.to_string(), number, None, String::new()));
                 }
             }
@@ -388,7 +386,7 @@ fn location(line: &str) -> Option<(String, u32, Option<u32>, String)> {
         }
         let suffix = line[end..]
             .trim()
-            .trim_start_matches(|ch: char| ch == ':' || ch == ',' || ch == '-')
+            .trim_start_matches([':', ',', '-'])
             .trim();
         return Some((
             prefix.trim_matches('(').to_string(),

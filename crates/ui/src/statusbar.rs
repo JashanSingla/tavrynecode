@@ -23,10 +23,8 @@ use crate::util::{color32, color32_alpha};
 pub enum StatusAction {
     GoToLine,
     GoToProblem,
-    OpenBranches,
     ShowGit,
     Sync,
-    CopilotSettings,
     /// Toggle the docked agent chat (Ctrl+L).
     Agent,
     /// Open the theme picker.

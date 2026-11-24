@@ -333,7 +333,7 @@ fn hex(value: &str) -> Option<u32> {
         3 => {
             let short = u32::from_str_radix(value, 16).ok()?;
             let (r, g, b) = ((short >> 8) & 0xf, (short >> 4) & 0xf, short & 0xf);
-            Some((r * 17) << 16 | (g * 17) << 8 | b * 17)
+            Some((r * 17) << 16 | (g * 17) << 8 | (b * 17))
         }
         _ => None,
     }

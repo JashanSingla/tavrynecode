@@ -690,7 +690,7 @@ mod tests {
 
     #[test]
     fn archive_is_its_own_view() {
-        let mut history = vec![chat(1, 10 * DAY), chat(2, 1 * DAY), chat(3, 2 * DAY)];
+        let mut history = vec![chat(1, 10 * DAY), chat(2, DAY), chat(3, 2 * DAY)];
         history[2].keep = true;
         assert!(auto_archive(&mut history, 10 * DAY + 1, None));
         assert!(!history[0].archived && history[1].archived && !history[2].archived);

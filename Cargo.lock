@@ -4058,7 +4058,6 @@ dependencies = [
 name = "tavryne-copilot"
 version = "1.4.0"
 dependencies = [
- "log",
  "serde_json",
 ]
 

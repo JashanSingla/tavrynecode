@@ -80,6 +80,7 @@ impl RenderedLine {
 }
 
 /// Draw one editor pane.
+#[allow(clippy::too_many_arguments)]
 pub fn show(
     ui: &mut Ui,
     tab: &mut Tab,

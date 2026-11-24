@@ -553,8 +553,6 @@ impl Command {
             | Self::ReloadPreview
             | Self::GithubAccount
             | Self::GitWorktrees
-            | Self::WhatsNew
-            | Self::CheckForUpdates
             | Self::LiveShare
             | Self::ZoomIn
             | Self::ZoomOut

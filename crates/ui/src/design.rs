@@ -9,22 +9,15 @@ use egui::{Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect};
 // Window chrome ------------------------------------------------------------
 pub const TITLEBAR_HEIGHT: f32 = 34.0;
 pub const STATUS_HEIGHT: f32 = 24.0;
-pub const STATUS_PADDING: f32 = 12.0;
 pub const STATUS_FONT: f32 = 12.0;
 
 // Activity rail ------------------------------------------------------------
 pub const RAIL_WIDTH: f32 = 40.0;
-pub const RAIL_PADDING: f32 = 0.0;
-pub const RAIL_ITEM: f32 = 40.0;
-pub const RAIL_RADIUS: u8 = 4;
-pub const RAIL_ICON: f32 = 17.0;
-pub const ACTIVE_BAR: f32 = 2.0;
 
 // Explorer ----------------------------------------------------------------
 pub const EXPLORER_WIDTH: f32 = 260.0;
 /// The narrowest the primary sidebar may become before it collapses.
 pub const EXPLORER_MIN_WIDTH: f32 = 170.0;
-pub const EXPLORER_PADDING: f32 = 12.0;
 pub const EXPLORER_HEADER_HEIGHT: f32 = 35.0;
 pub const EXPLORER_HEADER_FONT: f32 = 12.0;
 pub const TREE_ROW_HEIGHT: f32 = 20.0;
@@ -44,8 +37,6 @@ pub const TAB_MIN_WIDTH: f32 = 96.0;
 pub const TAB_FONT: f32 = 14.0;
 pub const TAB_ICON: f32 = 16.0;
 pub const TAB_CLOSE: f32 = 20.0;
-pub const TAB_DIRTY_DOT: f32 = 5.0;
-pub const TAB_ADD_FONT: f32 = 15.0;
 
 // Breadcrumbs -------------------------------------------------------------
 pub const CRUMBS_HEIGHT: f32 = 28.0;

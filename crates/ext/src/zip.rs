@@ -96,7 +96,7 @@ pub fn read(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
     read_entry(file, Limits::default().max_entry).ok()
 }
 
-fn read_entry<R: Read>(mut file: ::zip::read::ZipFile<'_, R>, limit: u64) -> Result<Vec<u8>> {
+fn read_entry<R: Read>(file: ::zip::read::ZipFile<'_, R>, limit: u64) -> Result<Vec<u8>> {
     let name = file.name().to_string();
     let size = file.size();
     if size > limit {
