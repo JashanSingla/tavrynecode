@@ -4080,7 +4080,6 @@ name = "tavryne-ext"
 version = "1.5.0"
 dependencies = [
  "base64 0.22.1",
- "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
