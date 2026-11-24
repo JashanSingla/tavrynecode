@@ -49,7 +49,14 @@ impl ThemeManager {
         manager
     }
 
-    pub fn insert(&mut self, theme: Theme) {
+    pub fn insert(&mut self, mut theme: Theme) {
+        // A theme file may predate the `note` field or simply omit it. Keep the
+        // built-in one-line description when the name matches.
+        if theme.meta.note.is_empty()
+            && let Some(existing) = self.themes.get(&theme.meta.name)
+        {
+            theme.meta.note = existing.meta.note.clone();
+        }
         self.themes.insert(theme.meta.name.clone(), theme);
     }
 
@@ -175,12 +182,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn contains_four_blueprint_themes() {
+    fn ships_the_reference_palette_family() {
         let manager = ThemeManager::new();
-        assert!(manager.get("Tavryne Midnight").is_some());
-        assert!(manager.get("Tavryne Obsidian").is_some());
-        assert!(manager.get("Tavryne Light").is_some());
-        assert!(manager.get("Tavryne Ocean").is_some());
+        for name in [
+            "Tavryne Midnight",
+            "Tavryne Obsidian",
+            "Tavryne Cream",
+            "Tavryne Mono",
+            "Tavryne Oxblood",
+            "Tavryne Muara",
+            "Tavryne Muara Dark",
+            "Tavryne Sky",
+            "Tavryne Light",
+            "Tavryne Ocean",
+        ] {
+            let theme = manager
+                .get(name)
+                .unwrap_or_else(|| panic!("missing {name}"));
+            assert!(!theme.meta.note.is_empty(), "{name} has no note");
+            for surface in [
+                theme.colors.background,
+                theme.colors.sidebar,
+                theme.colors.editor,
+                theme.colors.panel,
+                theme.colors.panel2,
+            ] {
+                let ratio = theme.colors.foreground.contrast_ratio(surface);
+                assert!(ratio >= 4.5, "{name}: foreground contrast is {ratio:.2}");
+            }
+        }
     }
 
     #[test]
@@ -192,6 +222,22 @@ mod tests {
         assert_ne!(first, "Tavryne Ocean");
         manager.previous_theme();
         assert_eq!(manager.active_name(), "Tavryne Ocean");
+    }
+
+    #[test]
+    fn theme_files_inherit_builtin_notes() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("obsidian.toml"),
+            "[meta]\nname = \"Tavryne Obsidian\"\nauthor = \"Me\"\n[colors]\nbackground = \"#000000\"\n",
+        )
+        .unwrap();
+        let mut manager = ThemeManager::new();
+        let errors = manager.load_dir(dir.path());
+        assert!(errors.is_empty());
+        let theme = manager.get("Tavryne Obsidian").unwrap();
+        assert_eq!(theme.colors.background.to_hex(), "#000000");
+        assert!(!theme.meta.note.is_empty());
     }
 
     #[test]

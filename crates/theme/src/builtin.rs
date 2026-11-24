@@ -2,14 +2,304 @@ use crate::color::Color;
 use crate::theme::{FontSettings, SyntaxColors, Theme, ThemeMeta, UiColors};
 
 pub fn builtin_themes() -> Vec<Theme> {
-    vec![default_theme(), midnight(), obsidian(), light(), ocean()]
+    vec![
+        midnight(),
+        obsidian(),
+        cream(),
+        mono(),
+        oxblood(),
+        muara(),
+        muara_dark(),
+        sky(),
+        light(),
+        ocean(),
+    ]
 }
 
-pub fn default_theme() -> Theme {
-    let mut theme = obsidian();
-    theme.meta.name = "Default".to_string();
-    theme.meta.author = "Tavryne".to_string();
-    theme
+/// The compact palette description the reference uses for its built-ins.
+///
+/// One spec expands into a complete [`Theme`]: UI surfaces, derived syntax
+/// colours and a matching 16-colour terminal palette.
+struct PaletteSpec {
+    name: &'static str,
+    note: &'static str,
+    dark: bool,
+    title: u32,
+    side: u32,
+    editor: u32,
+    elevated: u32,
+    hover: u32,
+    border: u32,
+    border_strong: u32,
+    fg: u32,
+    strong: u32,
+    muted: u32,
+    dim: u32,
+    accent: u32,
+    accent_text: u32,
+    blue: u32,
+    green: u32,
+    warn: u32,
+    danger: u32,
+    selection: u32,
+}
+
+fn c(hex: u32) -> Color {
+    Color::rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
+}
+
+fn palette_theme(spec: PaletteSpec) -> Theme {
+    let editor = c(spec.editor);
+    let elevated = c(spec.elevated);
+    let foreground = c(spec.fg);
+    let strong = c(spec.strong);
+    let lift = if spec.dark {
+        Color::WHITE
+    } else {
+        Color::BLACK
+    };
+    let bright = |color: Color| color.blend(lift, 0.25);
+    let syntax = SyntaxColors {
+        keyword: c(spec.accent),
+        string: c(spec.green),
+        function: if spec.dark { foreground } else { c(spec.blue) },
+        number: if spec.dark {
+            c(spec.accent_text)
+        } else {
+            c(spec.warn)
+        },
+        comment: c(spec.dim),
+        type_: c(spec.blue),
+        constant: c(spec.accent_text),
+        variable: foreground,
+        operator: c(spec.muted),
+        punctuation: c(spec.muted),
+        attribute: c(spec.accent_text),
+        tag: c(spec.danger),
+        macro_: if spec.dark { foreground } else { c(spec.blue) },
+        lifetime: c(spec.accent),
+        plain: foreground,
+    };
+    Theme {
+        meta: ThemeMeta {
+            name: spec.name.to_string(),
+            author: "Tavryne".to_string(),
+            note: spec.note.to_string(),
+        },
+        colors: UiColors {
+            background: editor,
+            sidebar: c(spec.side),
+            editor,
+            panel: c(spec.title),
+            panel2: elevated,
+            border: c(spec.border),
+            foreground,
+            muted: c(spec.muted),
+            accent: c(spec.accent),
+            accent_secondary: c(spec.accent_text),
+            success: c(spec.green),
+            error: c(spec.danger),
+            warning: c(spec.warn),
+            info: c(spec.blue),
+            selection: c(spec.selection),
+            selection_inactive: c(spec.selection).blend(editor, 0.6),
+            cursor: c(spec.accent),
+            line_highlight: editor.blend(elevated, 0.45),
+            active_line_number: strong,
+            scrollbar: c(spec.border),
+            scrollbar_hover: c(spec.border_strong),
+            tab_active: editor,
+            tab_inactive: c(spec.side),
+            input_background: elevated,
+            menu_background: elevated,
+            menu_hover: c(spec.hover),
+            overlay: if spec.dark {
+                Color::rgba(0, 0, 0, 160)
+            } else {
+                Color::rgba(15, 20, 30, 90)
+            },
+            terminal_background: c(spec.title),
+            terminal_foreground: foreground,
+            terminal_cursor: c(spec.accent),
+            terminal_selection: c(spec.selection),
+            terminal_ansi: [
+                c(spec.title).blend(elevated, 0.5),
+                c(spec.danger),
+                c(spec.green),
+                c(spec.warn),
+                c(spec.blue),
+                c(spec.accent_text),
+                c(spec.blue).blend(c(spec.green), 0.5),
+                foreground,
+                c(spec.muted),
+                bright(c(spec.danger)),
+                bright(c(spec.green)),
+                bright(c(spec.warn)),
+                bright(c(spec.blue)),
+                bright(c(spec.accent_text)),
+                bright(c(spec.blue).blend(c(spec.green), 0.5)),
+                strong,
+            ],
+        },
+        syntax,
+        font: FontSettings::default(),
+    }
+}
+
+pub fn cream() -> Theme {
+    palette_theme(PaletteSpec {
+        name: "Tavryne Cream",
+        note: "Paper and ink, umber accent",
+        dark: false,
+        title: 0xE6E1D6,
+        side: 0xEDE9E0,
+        editor: 0xF6F3EC,
+        elevated: 0xFFFFFF,
+        hover: 0xE2DDD1,
+        border: 0xD5CFC2,
+        border_strong: 0xC2BBAB,
+        fg: 0x2B2925,
+        strong: 0x15130F,
+        muted: 0x534E46,
+        dim: 0x58534A,
+        accent: 0x7D5230,
+        accent_text: 0x6C4526,
+        blue: 0x2A5282,
+        green: 0x285C33,
+        warn: 0x6B4C0E,
+        danger: 0x95322A,
+        selection: 0xE5D5BB,
+    })
+}
+
+pub fn mono() -> Theme {
+    palette_theme(PaletteSpec {
+        name: "Tavryne Mono",
+        note: "Grey UI, red only for errors",
+        dark: true,
+        title: 0x0B0B0B,
+        side: 0x121212,
+        editor: 0x161616,
+        elevated: 0x202020,
+        hover: 0x282828,
+        border: 0x383838,
+        border_strong: 0x444444,
+        fg: 0xE6E6E6,
+        strong: 0xFFFFFF,
+        muted: 0xA9A9A9,
+        dim: 0xA2A2A2,
+        accent: 0xE2E2E2,
+        accent_text: 0xFFFFFF,
+        blue: 0xC4C4C4,
+        green: 0xD4D4D4,
+        warn: 0xD9C38C,
+        danger: 0xFF6670,
+        selection: 0x3D3D3D,
+    })
+}
+
+pub fn oxblood() -> Theme {
+    palette_theme(PaletteSpec {
+        name: "Tavryne Oxblood",
+        note: "Dark oxblood, clay accent",
+        dark: true,
+        title: 0x150F10,
+        side: 0x1B1314,
+        editor: 0x1F1617,
+        elevated: 0x2A1F20,
+        hover: 0x35282A,
+        border: 0x3D2E2F,
+        border_strong: 0x4B393A,
+        fg: 0xE6DAD6,
+        strong: 0xF7EFEC,
+        muted: 0xB7A7A2,
+        dim: 0xAE9E99,
+        accent: 0xC26E62,
+        accent_text: 0xDC8F83,
+        blue: 0x9BB8D8,
+        green: 0x9CC79F,
+        warn: 0xDCBC7A,
+        danger: 0xF0A27A,
+        selection: 0x55393A,
+    })
+}
+
+pub fn muara() -> Theme {
+    palette_theme(PaletteSpec {
+        name: "Tavryne Muara",
+        note: "Mist canvas, river-blue accent",
+        dark: false,
+        title: 0xEAF3F9,
+        side: 0xF0F7FB,
+        editor: 0xFFFFFF,
+        elevated: 0xFFFFFF,
+        hover: 0xF0F7FB,
+        border: 0xD9E5ED,
+        border_strong: 0xB9CFE0,
+        fg: 0x072033,
+        strong: 0x031A28,
+        muted: 0x3B5A70,
+        dim: 0x47627A,
+        accent: 0x0369A1,
+        accent_text: 0x0369A1,
+        blue: 0x075985,
+        green: 0x0F766E,
+        warn: 0x9A3412,
+        danger: 0xBE123C,
+        selection: 0xDCEBF5,
+    })
+}
+
+pub fn muara_dark() -> Theme {
+    palette_theme(PaletteSpec {
+        name: "Tavryne Muara Dark",
+        note: "Night water, river-blue accent",
+        dark: true,
+        title: 0x0E1922,
+        side: 0x111E2A,
+        editor: 0x131B26,
+        elevated: 0x1A2836,
+        hover: 0x223140,
+        border: 0x263848,
+        border_strong: 0x354B5E,
+        fg: 0xCDD6F4,
+        strong: 0xE8EEFB,
+        muted: 0x9AABC0,
+        dim: 0x8DA0B4,
+        accent: 0x358FCC,
+        accent_text: 0x7CC7EF,
+        blue: 0x7DD3FC,
+        green: 0x5FC9AB,
+        warn: 0xE8B06A,
+        danger: 0xEF7D92,
+        selection: 0x28496B,
+    })
+}
+
+pub fn sky() -> Theme {
+    palette_theme(PaletteSpec {
+        name: "Tavryne Sky",
+        note: "Dusk sky and clouds, peach accent",
+        dark: true,
+        title: 0x15131F,
+        side: 0x191626,
+        editor: 0x1C1929,
+        elevated: 0x252136,
+        hover: 0x2E2942,
+        border: 0x332D47,
+        border_strong: 0x433B5A,
+        fg: 0xE4DEF0,
+        strong: 0xF6F2FC,
+        muted: 0xB3ABC6,
+        dim: 0xA9A1BD,
+        accent: 0xE9A07C,
+        accent_text: 0xF2B896,
+        blue: 0x9FB6EC,
+        green: 0x93CFA8,
+        warn: 0xE8C27A,
+        danger: 0xF08A9A,
+        selection: 0x4A3A58,
+    })
 }
 
 pub fn midnight() -> Theme {
@@ -17,6 +307,7 @@ pub fn midnight() -> Theme {
         meta: ThemeMeta {
             name: "Tavryne Midnight".to_string(),
             author: "Tavryne".to_string(),
+            note: "Blueprint navy with a violet accent".to_string(),
         },
         colors: UiColors::default(),
         syntax: SyntaxColors::default(),
@@ -29,6 +320,7 @@ pub fn obsidian() -> Theme {
         meta: ThemeMeta {
             name: "Tavryne Obsidian".to_string(),
             author: "Tavryne".to_string(),
+            note: "Ink and ivory, ochre accent".to_string(),
         },
         colors: UiColors {
             background: Color::rgb(0x18, 0x19, 0x1C),
@@ -112,6 +404,7 @@ pub fn light() -> Theme {
         meta: ThemeMeta {
             name: "Tavryne Light".to_string(),
             author: "Tavryne".to_string(),
+            note: "Paper white, violet accent".to_string(),
         },
         colors: UiColors {
             background: Color::rgb(0xFA, 0xFA, 0xFB),
@@ -190,6 +483,7 @@ pub fn ocean() -> Theme {
         meta: ThemeMeta {
             name: "Tavryne Ocean".to_string(),
             author: "Tavryne".to_string(),
+            note: "Deep water, cyan accent".to_string(),
         },
         colors: UiColors {
             background: Color::rgb(0x07, 0x10, 0x18),

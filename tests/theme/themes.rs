@@ -22,6 +22,11 @@ fn every_shipped_theme_parses_and_round_trips() {
         let serialized = theme.to_toml().expect("serialize theme");
         let reparsed = Theme::from_toml(&serialized).expect("reparse theme");
         assert_eq!(theme, reparsed, "{} did not round-trip", path.display());
+        assert!(
+            !theme.meta.note.is_empty(),
+            "{} has no one-line note",
+            path.display()
+        );
         count += 1;
     }
 
