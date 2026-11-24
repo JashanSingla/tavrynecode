@@ -1,7 +1,7 @@
 //! Small shared helpers: clocks, home directories and crash-safe writes.
 
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -98,22 +98,65 @@ pub fn write_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> io::Result<(
 }
 
 /// Read and parse JSON, returning `None` for a missing or empty file.
+///
+/// The file is streamed into the deserializer instead of being read into a
+/// `String` first. A large chat history otherwise keeps both the raw text and
+/// the parsed chats in memory at the same time.
 pub fn read_json<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };
-    let text = text.trim_start_matches('\u{feff}');
-    if text.trim().is_empty() {
-        return Ok(None);
+    let mut reader = BufReader::new(file);
+    // A UTF-8 BOM is legal at the start of a JSON file but `serde_json` does
+    // not skip it. Read only the first three bytes so the rest can still be
+    // streamed.
+    let mut prefix = [0_u8; 3];
+    let mut filled = 0;
+    while filled < prefix.len() {
+        match reader.read(&mut prefix[filled..]) {
+            Ok(0) => break,
+            Ok(read) => filled += read,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) => return Err(error),
+        }
     }
-    serde_json::from_str(text).map(Some).map_err(|e| {
-        io::Error::new(
+    let skip = if filled == prefix.len() && prefix == [0xEF, 0xBB, 0xBF] {
+        prefix.len()
+    } else {
+        0
+    };
+    let mut source = TrackingReader {
+        inner: io::Cursor::new(prefix[skip..filled].to_vec()).chain(reader),
+        content: false,
+    };
+    match serde_json::from_reader(&mut source) {
+        Ok(value) => Ok(Some(value)),
+        // Whitespace-only files used to be treated as absent.
+        Err(error) if !source.content && error.is_eof() => Ok(None),
+        Err(error) => Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("{}: {e}", path.display()),
-        )
-    })
+            format!("{}: {error}", path.display()),
+        )),
+    }
+}
+
+/// Wraps a reader and records whether the parser ever saw a non-whitespace
+/// byte, so a blank file can be distinguished from a truncated one.
+struct TrackingReader<R> {
+    inner: R,
+    content: bool,
+}
+
+impl<R: Read> Read for TrackingReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        if !self.content && buf[..read].iter().any(|byte| !byte.is_ascii_whitespace()) {
+            self.content = true;
+        }
+        Ok(read)
+    }
 }
 
 #[cfg(test)]
@@ -141,7 +184,19 @@ mod tests {
         let path = dir.path().join("empty.json");
         std::fs::write(&path, "").unwrap();
         assert_eq!(read_json::<Vec<u8>>(&path).unwrap(), None);
+        std::fs::write(&path, " \n\t ").unwrap();
+        assert_eq!(read_json::<Vec<u8>>(&path).unwrap(), None);
+        std::fs::write(&path, "\u{feff}[1, 2]").unwrap();
+        assert_eq!(read_json::<Vec<u8>>(&path).unwrap(), Some(vec![1, 2]));
         write_json(&path, &vec![1u8, 2, 3]).unwrap();
         assert_eq!(read_json::<Vec<u8>>(&path).unwrap(), Some(vec![1, 2, 3]));
+    }
+
+    #[test]
+    fn json_helpers_reject_truncated_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("broken.json");
+        std::fs::write(&path, "[1, 2").unwrap();
+        assert!(read_json::<Vec<u8>>(&path).is_err());
     }
 }
