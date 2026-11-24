@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use egui::{
     Align2, Color32, CursorIcon, EventFilter, Id, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2,
 };
-use tavryne_app::{Application, NotificationLevel, PanelTab};
+use tavryne_app::{AppRequest, Application, NotificationLevel, PanelTab};
 use tavryne_terminal::{
-    CursorShape, NamedColor, ScrollDirection, TerminalCell, TerminalColor, TerminalSize,
-    TerminalSnapshot,
+    CursorShape, Failure, LinkTarget, NamedColor, ScrollDirection, TerminalCell, TerminalColor,
+    TerminalSize, TerminalSnapshot, failure, file_url_path, fit_path_left, links, short_cwd,
 };
 use tavryne_theme::Theme;
 
@@ -671,6 +671,7 @@ fn terminal_strip(
     let muted = color32(theme.colors.muted);
     let foreground = color32(theme.colors.foreground);
     let accent = color32(theme.colors.accent);
+    let success = color32(theme.colors.success);
     let font = design::ui(12.0);
     let close_font = design::ui(12.0);
     let mut select = None;
@@ -678,6 +679,8 @@ fn terminal_strip(
     let mut new_tab = false;
     let mut next = false;
     let mut previous = false;
+    let mut copy_snippet = None;
+    let shell_snippet = app.terminal_shell_integration();
 
     struct TabMetric {
         id: u64,
@@ -710,6 +713,21 @@ fn terminal_strip(
     let controls = add_controls + if overflow { overflow_controls } else { 0.0 };
     let tab_area_right = (rect.right() - controls).max(rect.left() + left_padding);
     let tab_area_width = (tab_area_right - (rect.left() + left_padding)).max(1.0);
+
+    // The Python badge only appears after Python-shaped output and only when
+    // the tabs leave room for it. The probe itself is cached in Application.
+    let python = if overflow {
+        None
+    } else {
+        app.terminal_python()
+    };
+    let badge_font = design::ui(11.0);
+    let badge_label = python.as_deref().map(|label| fit_path_left(label, 30));
+    let badge_width = badge_label.as_ref().map_or(0.0, |label| {
+        design::text_width(&painter, &badge_font, label) + 12.0
+    });
+    let show_badge = badge_label.is_some() && total + badge_width + 8.0 <= tab_area_width;
+    let badge_reserve = if show_badge { badge_width + 8.0 } else { 0.0 };
     let tab_clip = Rect::from_min_max(
         Pos2::new(rect.left() + left_padding, rect.top()),
         Pos2::new(tab_area_right, rect.bottom()),
@@ -811,6 +829,17 @@ fn terminal_strip(
                     ui.close();
                 }
             }
+            if let Some(snippet) = shell_snippet {
+                ui.separator();
+                let response = ui.button("Copy OSC 7 snippet");
+                if response.clicked() {
+                    copy_snippet = Some(snippet);
+                    ui.close();
+                }
+                response.on_hover_text(
+                    "Add this to your shell startup file so new terminals track cd.",
+                );
+            }
         });
     }
 
@@ -861,18 +890,81 @@ fn terminal_strip(
     }
 
     if let Some(snapshot) = app.terminal_snapshot() {
-        if snapshot.display_offset > 0 && !overflow {
-            let label = format!("scrollback +{}", snapshot.display_offset);
-            let scroll_font = design::ui(11.0);
-            let label_width = design::text_width(&painter, &scroll_font, &label);
-            if total + label_width + 8.0 <= tab_area_width {
-                painter.text(
-                    Pos2::new(tab_area_right - 4.0, rect.center().y),
-                    Align2::RIGHT_CENTER,
-                    label,
-                    scroll_font,
-                    muted,
-                );
+        if !overflow {
+            let mut label = None;
+            let mut tooltip = None;
+            let mut label_width = 0.0;
+            if snapshot.display_offset > 0 {
+                label = Some(format!("scrollback +{}", snapshot.display_offset));
+            } else if let Some(cwd) = snapshot.cwd.as_deref() {
+                let root = app
+                    .workspace()
+                    .map(|workspace| workspace.root().to_path_buf());
+                let short = short_cwd(cwd, root.as_deref());
+                let available = (tab_area_width - total - badge_reserve - 12.0).max(0.0);
+                let max_chars = (available / 6.0).floor() as usize;
+                if max_chars >= 8 {
+                    label = Some(fit_path_left(&short, max_chars));
+                    tooltip = Some(cwd.display().to_string());
+                }
+            }
+            if let Some(label) = label {
+                let scroll_font = design::ui(11.0);
+                let width = design::text_width(&painter, &scroll_font, &label);
+                if total + width + 8.0 + badge_reserve <= tab_area_width {
+                    label_width = width;
+                    let label_rect = Rect::from_min_max(
+                        Pos2::new(tab_area_right - 4.0 - width, rect.top()),
+                        Pos2::new(tab_area_right - 4.0, rect.bottom()),
+                    );
+                    painter.text(
+                        Pos2::new(tab_area_right - 4.0, rect.center().y),
+                        Align2::RIGHT_CENTER,
+                        label,
+                        scroll_font,
+                        muted,
+                    );
+                    let response =
+                        ui.interact(label_rect, ui.id().with("terminal-cwd"), Sense::hover());
+                    if let Some(tooltip) = tooltip {
+                        response.on_hover_text(tooltip);
+                    }
+                }
+            }
+            if show_badge && snapshot.display_offset == 0 {
+                if let Some(label) = &badge_label {
+                    let text_width = design::text_width(&painter, &badge_font, label);
+                    let right = tab_area_right
+                        - 4.0
+                        - if label_width > 0.0 {
+                            label_width + 10.0
+                        } else {
+                            0.0
+                        };
+                    let left = right - text_width - 10.0;
+                    if left >= rect.left() + left_padding + total + 4.0 {
+                        painter.circle_filled(Pos2::new(left + 3.0, rect.center().y), 2.5, success);
+                        painter.text(
+                            Pos2::new(left + 9.0, rect.center().y),
+                            Align2::LEFT_CENTER,
+                            label,
+                            badge_font.clone(),
+                            muted,
+                        );
+                        let badge_rect = Rect::from_min_max(
+                            Pos2::new(left, rect.top()),
+                            Pos2::new(right, rect.bottom()),
+                        );
+                        let response = ui.interact(
+                            badge_rect,
+                            ui.id().with("terminal-python"),
+                            Sense::hover(),
+                        );
+                        if let Some(python) = python.as_deref() {
+                            response.on_hover_text(format!("Python for this project: {python}"));
+                        }
+                    }
+                }
             }
         }
     }
@@ -889,6 +981,10 @@ fn terminal_strip(
         });
     }
 
+    if let Some(snippet) = copy_snippet {
+        app.push_request(AppRequest::CopyToClipboard(snippet.to_string()));
+        app.notify_success("Shell integration snippet copied");
+    }
     if let Some(id) = select {
         app.set_active_terminal(id);
         result.focus_requested = true;
