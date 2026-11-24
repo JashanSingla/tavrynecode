@@ -1,0 +1,18 @@
+[package]
+name = "tavryne-viewer"
+description = "Read-only viewers for binary, archive, database and Office files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+flate2.workspace = true
+image.workspace = true
+tar.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
