@@ -30,6 +30,7 @@ mod tab;
 mod update;
 mod walkthrough;
 mod workspace;
+mod workspace_context;
 mod worktrees;
 
 pub use agent::{AgentCommand, AgentState, chats_path};
