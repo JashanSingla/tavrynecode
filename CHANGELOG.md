@@ -4,6 +4,24 @@ All notable changes to Tavryne Code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.3] - 2026-11-24
+
+### Added
+
+- Ten built-in colour themes: Midnight, Obsidian, Cream, Mono, Oxblood, Muara,
+  Muara Dark, Sky, Light and Ocean, each with a one-line note.
+- A floating theme picker above the status bar with miniature editor previews,
+  notes and an active marker, replacing the jump straight to Settings.
+- Miniature editor previews, notes and an Active badge on the Settings
+  Appearance theme cards.
+- PNG, JPEG and WebP background pictures; the format is read from the bytes.
+
+### Changed
+
+- Theme changes cross-fade over 280 ms instead of snapping, while the status
+  bar label updates immediately.
+- Theme files that omit a note inherit the built-in description for that name.
+
 ## [1.5.2] - 2026-11-24
 
 ### Added

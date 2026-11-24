@@ -1,3 +1,15 @@
+tavryne-code (1.5.3) unstable; urgency=medium
+
+  * Add ten built-in colour themes (Midnight, Obsidian, Cream, Mono, Oxblood,
+    Muara, Muara Dark, Sky, Light and Ocean), each with a one-line note.
+  * Add a floating status-bar theme picker with miniature previews, notes and
+    an active marker, plus preview cards in Settings > Appearance.
+  * Cross-fade palette changes over 280 ms instead of snapping.
+  * Accept PNG, JPEG and WebP background pictures, sniffing the format from
+    the bytes.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Tue, 24 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.5.2) unstable; urgency=medium
 
   * Complete the global Settings surface: Appearance theme cards, language

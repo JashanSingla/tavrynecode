@@ -3943,7 +3943,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "clap",
  "embed-resource",
@@ -3958,7 +3958,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-agent"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3972,7 +3972,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-app"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "criterion",
  "crossbeam-channel",
@@ -4004,7 +4004,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-buffer"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "criterion",
  "ropey",
@@ -4014,7 +4014,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-coderun"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "log",
  "tempfile",
@@ -4023,7 +4023,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-collab"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "base64 0.22.1",
  "chacha20poly1305",
@@ -4042,7 +4042,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-commands"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "serde",
  "tavryne-i18n",
@@ -4052,7 +4052,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-config"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "directories",
  "serde",
@@ -4069,14 +4069,14 @@ dependencies = [
 
 [[package]]
 name = "tavryne-copilot"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "tavryne-editor"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "regex",
  "smallvec",
@@ -4090,7 +4090,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-ext"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "base64 0.22.1",
  "serde_json",
@@ -4102,7 +4102,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-filesystem"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "criterion",
  "crossbeam-channel",
@@ -4117,11 +4117,11 @@ dependencies = [
 
 [[package]]
 name = "tavryne-fluxdoc"
-version = "1.5.2"
+version = "1.5.3"
 
 [[package]]
 name = "tavryne-formatter"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "insta",
  "serde",
@@ -4133,11 +4133,11 @@ dependencies = [
 
 [[package]]
 name = "tavryne-i18n"
-version = "1.5.2"
+version = "1.5.3"
 
 [[package]]
 name = "tavryne-indent"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "serde",
  "tempfile",
@@ -4145,7 +4145,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-remote"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -4155,7 +4155,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-syntax"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "criterion",
  "syntect",
@@ -4165,7 +4165,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-terminal"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "alacritty_terminal",
  "crossbeam-channel",
@@ -4177,7 +4177,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-theme"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "serde",
  "tempfile",
@@ -4187,7 +4187,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-ui"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "arboard",
  "eframe",
@@ -4215,7 +4215,7 @@ dependencies = [
 
 [[package]]
 name = "tavryne-viewer"
-version = "1.5.2"
+version = "1.5.3"
 dependencies = [
  "flate2",
  "image",

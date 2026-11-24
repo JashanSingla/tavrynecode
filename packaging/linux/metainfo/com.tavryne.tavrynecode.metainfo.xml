@@ -51,6 +51,15 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.5.3" date="2026-11-24">
+      <description>
+        <p>
+          Adds ten built-in colour themes with notes, a floating theme picker
+          with miniature previews, cross-faded theme changes, and PNG, JPEG and
+          WebP background pictures.
+        </p>
+      </description>
+    </release>
     <release version="1.5.2" date="2026-11-24">
       <description>
         <p>
