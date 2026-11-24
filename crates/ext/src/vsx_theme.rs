@@ -728,7 +728,7 @@ mod tests {
         );
         assert!(parsed.resolve_style("entity.name.type").unwrap().italic);
         assert_eq!(parsed.resolve_style("keywords"), None);
-        let rules = vec![
+        let rules = [
             serde_json::json!({ "scope": "string", "settings": { "foreground": "#111111" } }),
             serde_json::json!({ "scope": "string", "settings": { "foreground": "#222222" } }),
             serde_json::json!({ "scope": "string.quoted", "settings": { "fontStyle": "bold" } }),
