@@ -1,0 +1,21 @@
+[package]
+name = "tavryne-remote"
+description = "Remote workspace protocol, client and server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "tavryne-remote-helper"
+path = "src/bin/helper.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
