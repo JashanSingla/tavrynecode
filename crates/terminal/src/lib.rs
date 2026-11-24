@@ -10,14 +10,23 @@
 
 mod error;
 mod input;
+mod inspect;
+mod integration;
 mod manager;
+mod python;
 mod session;
 mod size;
 mod snapshot;
 
 pub use error::{Result, TerminalError};
 pub use input::{KeyModifiers, TerminalKey, TerminalModes, encode_key};
+pub use inspect::{
+    CwdScanner, Failure, LineKind, Link, LinkTarget, Location, classify, failure, file_url_path,
+    fit_path_left, last_folder, links, pip_package, python_failure, ran_python, short_cwd,
+};
+pub use integration::shell_integration;
 pub use manager::TerminalManager;
+pub use python::{PythonInfo, detect_python, python_candidates};
 pub use session::{ScrollDirection, TerminalOptions, TerminalSession, default_shell};
 pub use size::{MIN_COLUMNS, MIN_ROWS, TerminalSize};
 pub use snapshot::{
