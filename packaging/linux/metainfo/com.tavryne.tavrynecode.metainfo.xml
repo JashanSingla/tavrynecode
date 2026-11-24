@@ -51,6 +51,16 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.5.2" date="2026-11-24">
+      <description>
+        <p>
+          Completes the global Settings surface with appearance, editor,
+          desktop, agent, instruction, shortcut, update and about pages, and
+          keeps CodeRun configuration and installation under Settings &gt;
+          Editor.
+        </p>
+      </description>
+    </release>
     <release version="1.5.1" date="2026-11-24">
       <description>
         <p>

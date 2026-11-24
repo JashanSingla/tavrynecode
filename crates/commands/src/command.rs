@@ -678,7 +678,7 @@ impl Command {
             Self::PreviousTerminal => "Switch to the previous terminal",
             Self::NextTheme => "Switch to the next theme",
             Self::PreviousTheme => "Switch to the previous theme",
-            Self::OpenSettings => "Open settings.toml",
+            Self::OpenSettings => "Open the Settings surface",
             Self::OpenKeybindings => "Open keybindings.toml",
             Self::KeyboardShortcuts => "Show all keyboard shortcuts",
             Self::Welcome => "Open the Welcome page",

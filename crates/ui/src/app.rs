@@ -72,6 +72,10 @@ struct UiState {
     extensions: ExtensionsUi,
     liveshare: LiveShareUi,
     background: crate::background::Background,
+    /// Path of the picture currently loaded behind the workbench.
+    background_image_path: String,
+    background_image: Option<egui::TextureHandle>,
+    background_image_failed: bool,
     fluxdoc: crate::fluxdoc_view::FluxdocUi,
     viewer: crate::viewer_view::ViewerUi,
     settings_draft: Option<Settings>,
@@ -174,8 +178,13 @@ impl TavryneApp {
         if let Some(scene) = crate::background::Scene::from_id(&appearance.background_scene) {
             background.set_scene(scene);
         }
-        tavryne_i18n::set_language(&appearance.language);
+        tavryne_i18n::set_language(appearance.resolved_language());
         let last_overlay = app.overlay();
+        // `TAVRYNE_OPEN_SETTINGS=1` opens the Settings surface on the first
+        // frame, for the screenshot diagnostic below.
+        if std::env::var_os("TAVRYNE_OPEN_SETTINGS").is_some() {
+            app.set_overlay(Overlay::Settings);
+        }
         Self {
             app,
             ui: UiState {
@@ -194,13 +203,16 @@ impl TavryneApp {
                 extensions: ExtensionsUi::default(),
                 liveshare: LiveShareUi::default(),
                 background,
+                background_image_path: String::new(),
+                background_image: None,
+                background_image_failed: false,
                 fluxdoc: crate::fluxdoc_view::FluxdocUi::default(),
                 viewer: crate::viewer_view::ViewerUi::default(),
                 settings_draft: None,
                 theme,
                 editor_options,
                 applied_theme: String::new(),
-                applied_language: appearance.language.clone(),
+                applied_language: appearance.resolved_language().to_string(),
                 applied_scale: f32::NAN,
                 applied_font_size: f32::NAN,
                 last_overlay,
@@ -328,8 +340,16 @@ impl TavryneApp {
         self.handle_requests(ctx);
     }
 
+    /// Push the current draft into the application. Used by controls that
+    /// preview a change without closing the Settings surface.
+    fn apply_settings_draft(&mut self) {
+        if let Some(settings) = self.ui.settings_draft.clone() {
+            self.app.apply_settings(settings);
+        }
+    }
+
     fn refresh_caches(&mut self, ctx: &Context) {
-        let settings = self.app.settings();
+        let settings = self.app.settings().clone();
         if let Some(scene) =
             crate::background::Scene::from_id(&settings.appearance.background_scene)
         {
@@ -339,13 +359,15 @@ impl TavryneApp {
         }
         self.ui.background.animate = settings.appearance.background_motion;
         self.ui.background.dim = settings.appearance.background_dim;
+        self.refresh_background_image(ctx);
         let scale = settings.appearance.ui_scale;
         let font_size = settings.editor.font_size;
         let theme_name = self.app.themes().active_name().to_string();
         let theme_changed = theme_name != self.ui.applied_theme;
-        if settings.appearance.language != self.ui.applied_language {
-            tavryne_i18n::set_language(&settings.appearance.language);
-            self.ui.applied_language = settings.appearance.language.clone();
+        let language = settings.appearance.resolved_language();
+        if language != self.ui.applied_language {
+            tavryne_i18n::set_language(language);
+            self.ui.applied_language = language.to_string();
         }
 
         if theme_changed {
@@ -488,6 +510,13 @@ impl TavryneApp {
             }
             Overlay::Find | Overlay::Replace => self.ui.find.request_focus(),
             Overlay::Settings => {
+                // Diagnostic deep link: `TAVRYNE_OPEN_SETTINGS=updates`
+                // opens the surface on that page for screenshot review.
+                if let Ok(name) = std::env::var("TAVRYNE_OPEN_SETTINGS")
+                    && let Some(page) = dialogs::settings_page_from_name(&name)
+                {
+                    dialogs::request_settings_page(ctx, page);
+                }
                 self.ui.settings_draft = Some(self.app.settings().clone());
             }
             _ => {}
@@ -680,6 +709,13 @@ impl TavryneApp {
                         if prompt_open {
                             self.ui.prompt.close();
                             ctx.memory_mut(|memory| memory.stop_text_input());
+                        } else if self.app.overlay() == Overlay::Settings {
+                            // Escape keeps the edits: there is no cancel path in
+                            // the settings surface, so closing applies the draft.
+                            if !egui::Popup::is_any_open(ctx) {
+                                self.apply_settings_draft();
+                                self.app.close_overlay();
+                            }
                         } else if self.app.overlay() != Overlay::None
                             || !self.app.pending_chords().is_empty()
                         {
@@ -947,10 +983,13 @@ impl TavryneApp {
 
     // Actions -------------------------------------------------------------
 
-    fn apply_palette_action(&mut self, action: PaletteAction) {
+    fn apply_palette_action(&mut self, ctx: &Context, action: PaletteAction) {
         match action {
             PaletteAction::Command(command) => {
                 self.app.close_overlay();
+                if command == Command::CheckForUpdates {
+                    dialogs::request_settings_page(ctx, dialogs::SettingsPage::Updates);
+                }
                 self.app.execute(command);
             }
             PaletteAction::OpenFile(path) => {
@@ -1554,7 +1593,12 @@ impl TavryneApp {
             }
             Some(TitleAction::Close) => self.app.execute(Command::Exit),
             Some(TitleAction::InstallUpdate) => self.app.install_update(),
-            Some(TitleAction::Command(command)) => self.app.execute(command),
+            Some(TitleAction::Command(command)) => {
+                if command == Command::CheckForUpdates {
+                    dialogs::request_settings_page(ctx, dialogs::SettingsPage::Updates);
+                }
+                self.app.execute(command);
+            }
             None => {}
         }
     }
@@ -2029,6 +2073,8 @@ impl TavryneApp {
             self.ui.find_anchor = code_rect;
         }
 
+        self.paint_backdrop(parent.painter(), editor_rect);
+        let surface_alpha = self.editor_surface_alpha();
         let theme = &self.ui.theme;
         let options = &self.ui.editor_options;
         let state = self.ui.editors.entry(id).or_default();
@@ -2049,6 +2095,7 @@ impl TavryneApp {
                 focused,
                 true,
                 ghost.as_deref(),
+                surface_alpha,
             ),
             None => return,
         };
@@ -2075,9 +2122,93 @@ impl TavryneApp {
         }
     }
 
-    /// Paint the configured animated backdrop behind transparent surfaces.
+    /// Load the configured picture once, or release it when the setting is
+    /// cleared. PNG is the supported format because the workspace `image`
+    /// dependency ships only that decoder.
+    fn refresh_background_image(&mut self, ctx: &Context) {
+        let path = self
+            .app
+            .settings()
+            .appearance
+            .background_image
+            .clone()
+            .unwrap_or_default();
+        if path == self.ui.background_image_path {
+            return;
+        }
+        self.ui.background_image_path = path.clone();
+        self.ui.background_image = None;
+        self.ui.background_image_failed = false;
+        if path.is_empty() {
+            return;
+        }
+        let loaded = std::fs::read(&path).ok().and_then(|bytes| {
+            image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+                .ok()
+                .map(|image| image.into_rgba8())
+        });
+        match loaded {
+            Some(rgba) => {
+                let (width, height) = rgba.dimensions();
+                let pixels = egui::ColorImage::from_rgba_unmultiplied(
+                    [width as usize, height as usize],
+                    rgba.as_raw(),
+                );
+                self.ui.background_image = Some(ctx.load_texture(
+                    "workbench-background",
+                    pixels,
+                    egui::TextureOptions::LINEAR,
+                ));
+            }
+            None => self.ui.background_image_failed = true,
+        }
+    }
+
+    /// Whether a picture or scene is currently available behind the editor.
+    fn backdrop_active(&self) -> bool {
+        self.ui.background_image.is_some()
+            || crate::background::Scene::from_id(&self.app.settings().appearance.background_scene)
+                .is_some()
+    }
+
+    /// Alpha of the editor fill. A lower value lets more of the picture show.
+    fn editor_surface_alpha(&self) -> u8 {
+        if !self.backdrop_active() {
+            return 255;
+        }
+        let appearance = &self.app.settings().appearance;
+        let mut alpha = appearance.background_visibility.surface_alpha();
+        if appearance.glass {
+            alpha = alpha.saturating_sub(26).max(140);
+        }
+        alpha
+    }
+
+    /// Paint the configured picture or animated backdrop behind transparent
+    /// surfaces. A picture always wins over a scene.
     fn paint_backdrop(&self, painter: &egui::Painter, rect: Rect) {
         let settings = self.app.settings();
+        if let Some(texture) = &self.ui.background_image {
+            let size = texture.size_vec2();
+            if size.x > 0.0 && size.y > 0.0 {
+                let scale = (rect.width() / size.x).max(rect.height() / size.y);
+                let uv_width = (rect.width() / (size.x * scale)).min(1.0);
+                let uv_height = (rect.height() / (size.y * scale)).min(1.0);
+                let u0 = (1.0 - uv_width) * 0.5;
+                let v0 = (1.0 - uv_height) * 0.5;
+                painter.image(
+                    texture.id(),
+                    rect,
+                    Rect::from_min_max(Pos2::new(u0, v0), Pos2::new(u0 + uv_width, v0 + uv_height)),
+                    Color32::WHITE,
+                );
+                let dim = settings.appearance.background_visibility.dim();
+                if dim > 0.0 {
+                    painter.rect_filled(rect, 0.0, Color32::from_black_alpha((dim * 210.0) as u8));
+                }
+                return;
+            }
+        }
         if crate::background::Scene::from_id(&settings.appearance.background_scene).is_none() {
             return;
         }
@@ -2140,7 +2271,7 @@ impl TavryneApp {
                     &mut self.ui.palette,
                     &self.ui.theme,
                 ) {
-                    self.apply_palette_action(action);
+                    self.apply_palette_action(ctx, action);
                 }
             }
             Overlay::QuickOpen => {
@@ -2150,7 +2281,7 @@ impl TavryneApp {
                     &mut self.ui.palette,
                     &self.ui.theme,
                 ) {
-                    self.apply_palette_action(action);
+                    self.apply_palette_action(ctx, action);
                 }
             }
             Overlay::GoToLine => {
@@ -2160,28 +2291,52 @@ impl TavryneApp {
                     &mut self.ui.palette,
                     &self.ui.theme,
                 ) {
-                    self.apply_palette_action(action);
+                    self.apply_palette_action(ctx, action);
                 }
             }
             Overlay::Settings => {
-                let theme_names = self.app.themes().names();
                 if self.ui.settings_draft.is_none() {
                     self.ui.settings_draft = Some(self.app.settings().clone());
                 }
+                let themes: Vec<tavryne_theme::Theme> =
+                    self.app.themes().themes().cloned().collect();
                 let theme = &self.ui.theme;
                 let code_run = self.app.coderun_state().clone();
                 let update = self.app.update_state();
                 let copilot = self.app.copilot_snapshot();
-                let draft = self.ui.settings_draft.as_mut().expect("draft was set");
-                if let Some(action) = dialogs::settings_modal(
-                    ctx,
-                    draft,
-                    &theme_names,
-                    theme,
-                    &code_run,
+                let settings_path = self.app.config().paths.settings_file();
+                let github_login = self
+                    .app
+                    .github()
+                    .account
+                    .as_ref()
+                    .map(|account| account.login.as_str());
+                let github_source = self
+                    .app
+                    .github()
+                    .account
+                    .as_ref()
+                    .map(|account| account.source.as_str());
+                let workspace = self.app.workspace().map(|workspace| workspace.root());
+                let shell_registered = self.app.shell_registered();
+                let context = dialogs::SettingsContext {
+                    themes: &themes,
+                    current: self.app.settings(),
+                    keymap: self.app.keymap(),
+                    agent: &self.app.agent().settings,
+                    agent_docked: self.app.agent_docked(),
+                    github_login,
+                    github_source,
+                    workspace,
+                    code_run: &code_run,
                     update,
-                    &copilot,
-                ) {
+                    copilot: &copilot,
+                    shell_registered,
+                    background_image_failed: self.ui.background_image_failed,
+                    settings_path: &settings_path,
+                };
+                let draft = self.ui.settings_draft.as_mut().expect("draft was set");
+                if let Some(action) = dialogs::settings_modal(ctx, draft, &context, theme) {
                     match action {
                         SettingsAction::Apply => {
                             if let Some(settings) = self.ui.settings_draft.clone() {
@@ -2196,6 +2351,61 @@ impl TavryneApp {
                         SettingsAction::CopilotSignOut => self.app.copilot_sign_out(),
                         SettingsAction::CopilotInstall => self.app.copilot_install(),
                         SettingsAction::CopilotRetry => self.app.copilot_retry(),
+                        SettingsAction::ChooseBackgroundImage => {
+                            if let Some(path) = rfd::FileDialog::new()
+                                .set_title("Choose a background image")
+                                .add_filter("PNG image", &["png"])
+                                .pick_file()
+                            {
+                                if let Some(draft) = self.ui.settings_draft.as_mut() {
+                                    draft.appearance.background_image =
+                                        Some(path.display().to_string());
+                                }
+                                self.apply_settings_draft();
+                            }
+                        }
+                        SettingsAction::RemoveBackgroundImage => {
+                            if let Some(draft) = self.ui.settings_draft.as_mut() {
+                                draft.appearance.background_image = None;
+                            }
+                            self.apply_settings_draft();
+                        }
+                        SettingsAction::SetAgentAccess(access) => self.app.set_agent_access(access),
+                        SettingsAction::SetAgentIdle(minutes) => {
+                            self.app.agent_settings_mut().idle_min = minutes;
+                            self.app.save_agent_settings();
+                        }
+                        SettingsAction::SetAgentDocked(docked) => {
+                            if let Some(draft) = self.ui.settings_draft.as_mut() {
+                                draft.workbench.agent_docked = docked;
+                            }
+                            self.apply_settings_draft();
+                        }
+                        SettingsAction::SetAgentFollow(follow) => {
+                            self.app.agent_settings_mut().follow_edits = follow;
+                            self.app.save_agent_settings();
+                        }
+                        SettingsAction::ManageGitHub => self.app.set_overlay(Overlay::Github),
+                        SettingsAction::GitHubSignOut => self.app.github_logout(),
+                        SettingsAction::OpenInstruction(path) => {
+                            self.app.open_instruction_file(path, false);
+                        }
+                        SettingsAction::CreateInstruction(path) => {
+                            self.app.open_instruction_file(path, true);
+                        }
+                        SettingsAction::ShowWhatsNew => self.app.open_whats_new(),
+                        SettingsAction::SetShellIntegration(enabled) => {
+                            match self.app.set_shell_integration(enabled) {
+                                Ok(()) => self.app.notify_success(if enabled {
+                                    "Added Tavryne Code to the file manager"
+                                } else {
+                                    "Removed Tavryne Code from the file manager"
+                                }),
+                                Err(error) => self
+                                    .app
+                                    .notify_error(format!("Could not change integration: {error}")),
+                            }
+                        }
                     }
                 }
             }

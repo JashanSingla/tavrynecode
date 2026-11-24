@@ -16,7 +16,8 @@ mod settings;
 pub use error::{ConfigError, Result};
 pub use paths::{ConfigPaths, PortableMode, is_writable};
 pub use settings::{
-    AppearanceSettings, CodeRunSettings, Config, DirectorySetting, EditorSettings, FileSettings,
-    FormatterSettings, LineEndingSetting, SearchSettings, SessionSettings, Settings,
-    TerminalSettings, ToolsSettings, WorkbenchSettings, WorkingDirectoryPreset,
+    AppearanceSettings, BackgroundVisibility, CodeRunSettings, Config, DirectorySetting,
+    EditorSettings, FileSettings, FormatterSettings, LineEndingSetting, SearchSettings,
+    SessionSettings, Settings, TerminalSettings, ToolsSettings, WorkbenchSettings,
+    WorkingDirectoryPreset, WslSettings,
 };

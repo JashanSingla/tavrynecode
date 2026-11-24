@@ -5,6 +5,7 @@
 //! forwarded here and the UI only reads the projection.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use tavryne_agent::{
     AcpClient, AcpEvent, AgentSettings, Chat, ChatStore, ChatView, Item, PermissionRequest, Status,
@@ -50,6 +51,8 @@ pub struct AgentState {
     workspace_signature: u64,
     /// Where settings are written; `None` means the platform default.
     settings_path: Option<PathBuf>,
+    /// Last time the agent was working or was sent a message.
+    last_activity: Instant,
 }
 
 impl Default for AgentState {
@@ -73,6 +76,7 @@ impl Default for AgentState {
             workspace_context: true,
             workspace_signature: 0,
             settings_path: None,
+            last_activity: Instant::now(),
         }
     }
 }
@@ -530,6 +534,23 @@ impl crate::Application {
         }
     }
 
+    /// Stop an idle agent process so it does not keep several hundred MB
+    /// resident. The next message restarts it and resumes the same chat.
+    pub(crate) fn agent_idle_tick(&mut self) {
+        if self.agent.busy {
+            self.agent.last_activity = Instant::now();
+            return;
+        }
+        let minutes = self.agent.settings.idle_min;
+        if minutes == 0 || self.agent.client.is_none() {
+            return;
+        }
+        if self.agent.last_activity.elapsed() >= Duration::from_secs(u64::from(minutes) * 60) {
+            self.agent_restart_client();
+            self.agent.last_activity = Instant::now();
+        }
+    }
+
     /// Drop the ACP child so the next turn starts with the new environment.
     fn agent_restart_client(&mut self) {
         self.agent.client = None;
@@ -669,6 +690,42 @@ impl crate::Application {
         Some((overview, signature))
     }
 
+    /// Standing instruction files, assembled into one prompt prefix.
+    fn agent_instructions(&self) -> Option<String> {
+        let mut candidates: Vec<(&str, PathBuf)> = Vec::new();
+        if let Some(root) = self.workspace() {
+            candidates.push(("Workspace", root.root().join("AGENTS.md")));
+            candidates.push(("Project", root.root().join(".tavryne").join("agent.md")));
+        }
+        candidates.push((
+            "User",
+            tavryne_agent::settings::config_dir().join("AGENTS.md"),
+        ));
+
+        let mut blocks = Vec::new();
+        for (label, path) in candidates {
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let text = text.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let mut cut = text.len().min(16_384);
+            while cut > 0 && !text.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            blocks.push(format!("## {label}: {}\n{}", path.display(), &text[..cut]));
+        }
+        if blocks.is_empty() {
+            return None;
+        }
+        Some(format!(
+            "Standing instructions from the user. Follow them for this task.\n\n{}",
+            blocks.join("\n\n")
+        ))
+    }
+
     /// Paths of open documents, active tab first.
     fn agent_workspace_tabs(&self, root: &Path) -> Vec<String> {
         let active = self.active_tab_id();
@@ -704,10 +761,14 @@ impl crate::Application {
             return;
         }
         let mut prompt = text.clone();
+        self.agent.last_activity = Instant::now();
+        if let Some(instructions) = self.agent_instructions() {
+            prompt = format!("{instructions}\n\n---\n\n{prompt}");
+        }
         let mut pending_signature = None;
         if self.agent.workspace_context {
             if let Some((overview, signature)) = self.agent_workspace_context() {
-                prompt = format!("{overview}\n\n---\n\n{text}");
+                prompt = format!("{overview}\n\n---\n\n{prompt}");
                 pending_signature = Some(signature);
             }
         }

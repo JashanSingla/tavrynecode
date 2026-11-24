@@ -412,6 +412,7 @@ impl Application {
         let storage = Storage::new(config.paths.clone());
         let recent = storage.load_recent();
         let sidebar_visible = config.settings.appearance.show_sidebar;
+        let agent_docked = config.settings.workbench.agent_docked;
         let copilot_enabled = config.settings.editor.copilot;
 
         let mut app = Self {
@@ -431,7 +432,7 @@ impl Application {
             focus: Focus::Editor,
             sidebar: SidebarView::Explorer,
             sidebar_visible,
-            agent_docked: false,
+            agent_docked,
             terminal_visible: false,
             panel: crate::panel::PanelState::default(),
             problems: crate::problems::ProblemsState::default(),
@@ -630,6 +631,7 @@ impl Application {
         {
             let _ = self.themes.set_active(&name);
         }
+        self.agent_docked = self.config.settings.workbench.agent_docked;
         self.coderun.availability = if self.config.settings.tools.coderun.enabled {
             if self.coderun.install.is_some() {
                 CodeRunAvailability::Available
@@ -656,6 +658,36 @@ impl Application {
     pub fn save_settings(&self) -> Result<()> {
         self.config.save()?;
         Ok(())
+    }
+
+    /// Whether the current user can open files from the desktop's file manager.
+    pub fn shell_registered(&self) -> bool {
+        crate::shell::is_registered()
+    }
+
+    /// Add or remove the current user's file-manager entries.
+    pub fn set_shell_integration(&mut self, enabled: bool) -> std::io::Result<()> {
+        crate::shell::set_registered(enabled)
+    }
+
+    /// Open one of the agent instruction files, creating it first when asked.
+    pub fn open_instruction_file(&mut self, path: PathBuf, create: bool) {
+        if create && !path.is_file() {
+            if let Some(parent) = path.parent() {
+                if let Err(error) = fs::create_dir_all(parent) {
+                    self.notify_error(format!("Could not create {}: {error}", parent.display()));
+                    return;
+                }
+            }
+            if let Err(error) = fs::write(&path, "") {
+                self.notify_error(format!("Could not create {}: {error}", path.display()));
+                return;
+            }
+        }
+        match self.open_file(&path) {
+            Ok(_) => self.close_overlay(),
+            Err(error) => self.notify_error(error.to_string()),
+        }
     }
 
     /// Reload `keybindings.toml`, falling back to defaults for a missing file.
@@ -3225,7 +3257,11 @@ impl Application {
         let Some(release) = self.available_update.clone() else {
             return;
         };
-        if self.update.status != UpdateStatus::Available {
+        // A failed download or install can be retried from the same release.
+        if !matches!(
+            self.update.status,
+            UpdateStatus::Available | UpdateStatus::Failed
+        ) {
             return;
         }
         self.update.status = UpdateStatus::Downloading;
@@ -3431,6 +3467,7 @@ impl Application {
     pub fn tick(&mut self) {
         self.poll_background();
         self.poll_watcher();
+        self.agent_idle_tick();
         self.expire_notifications();
         // Exited sessions stay visible with their final output. The user
         // closes the tab explicitly; the CodeRun badge just stops running.

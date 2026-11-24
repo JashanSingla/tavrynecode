@@ -15,6 +15,10 @@ use crate::viewport::Viewport;
 pub struct EditorSettings {
     pub auto_close_brackets: bool,
     pub auto_close_quotes: bool,
+    /// Lines kept visible above and below the caret.
+    pub cursor_padding: usize,
+    /// Leave blank rows below the last line.
+    pub scroll_past_end: bool,
 }
 
 impl Default for EditorSettings {
@@ -22,6 +26,8 @@ impl Default for EditorSettings {
         Self {
             auto_close_brackets: true,
             auto_close_quotes: true,
+            cursor_padding: 0,
+            scroll_past_end: false,
         }
     }
 }
@@ -141,6 +147,8 @@ impl Editor {
 
     pub fn set_settings(&mut self, settings: EditorSettings) {
         self.settings = settings;
+        self.viewport.set_cursor_padding(settings.cursor_padding);
+        self.viewport.set_scroll_past_end(settings.scroll_past_end);
     }
 
     // Cursor access -------------------------------------------------------
@@ -602,6 +610,18 @@ mod tests {
 
     fn editor(text: &str) -> Editor {
         Editor::new(Document::new(text))
+    }
+
+    #[test]
+    fn settings_reach_the_viewport() {
+        let mut editor = editor("a\nb");
+        editor.set_settings(EditorSettings {
+            cursor_padding: 4,
+            scroll_past_end: true,
+            ..EditorSettings::default()
+        });
+        assert_eq!(editor.viewport().cursor_padding(), 4);
+        assert!(editor.viewport().scroll_past_end());
     }
 
     #[test]

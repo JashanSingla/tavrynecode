@@ -5,12 +5,14 @@
 //! editor engine; every text mutation still happens through
 //! [`tavryne_app::Application`] and its editor.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use egui::text::LayoutJob;
 use egui::{
-    Align, Align2, Color32, CursorIcon, FontId, Galley, Pos2, Rect, Sense, TextFormat, Ui, Vec2,
+    Align, Align2, Color32, CursorIcon, FontId, Galley, Pos2, Rect, Sense, Stroke, TextFormat, Ui,
+    Vec2,
 };
 use tavryne_app::Tab;
 use tavryne_config::EditorSettings as EditorOptions;
@@ -35,6 +37,8 @@ pub struct EditorUiState {
     last_width: f32,
     /// Last document revision seen by the view.
     last_revision: u64,
+    /// Folded blocks, keyed by their first line and ending at the stored line.
+    folded: BTreeMap<usize, usize>,
 }
 
 /// What the widget observed during a frame.
@@ -52,6 +56,7 @@ struct RenderedLine {
     height: f32,
     galley: Arc<Galley>,
     origin: Pos2,
+    text: String,
     source_len: usize,
     source_to_display: Vec<usize>,
     display_to_source: Vec<usize>,
@@ -79,6 +84,55 @@ impl RenderedLine {
     }
 }
 
+fn indent_width(text: &str, tab_size: usize) -> usize {
+    let mut width = 0usize;
+    for ch in text.chars() {
+        match ch {
+            ' ' => width += 1,
+            '\t' => width += tab_size - (width % tab_size.max(1)),
+            _ => break,
+        }
+    }
+    width
+}
+
+/// The last line of the indented block starting at `start`, when there is one.
+fn fold_end(tab: &Tab, start: usize) -> Option<usize> {
+    if start + 1 >= tab.line_count() {
+        return None;
+    }
+    let first = tab.line_text(start);
+    if first.trim().is_empty() {
+        return None;
+    }
+    let tab_size = tab.editor().tab_width().max(1);
+    let base = indent_width(&first, tab_size);
+    let next = tab.line_text(start + 1);
+    if next.trim().is_empty() || indent_width(&next, tab_size) <= base {
+        return None;
+    }
+    let mut end = start;
+    let limit = (start + 5_000).min(tab.line_count());
+    for line in start + 1..limit {
+        let text = tab.line_text(line);
+        if text.trim().is_empty() {
+            end = line;
+            continue;
+        }
+        if indent_width(&text, tab_size) <= base {
+            break;
+        }
+        end = line;
+    }
+    (end > start).then_some(end)
+}
+
+fn hidden_by_fold(folded: &BTreeMap<usize, usize>, line: usize) -> bool {
+    folded
+        .iter()
+        .any(|(start, end)| line > *start && line <= *end)
+}
+
 /// Draw one editor pane.
 #[allow(clippy::too_many_arguments)]
 pub fn show(
@@ -90,6 +144,7 @@ pub fn show(
     focused: bool,
     interactive: bool,
     ghost: Option<&str>,
+    surface_alpha: u8,
 ) -> EditorResponse {
     let size = ui.available_size();
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
@@ -149,6 +204,9 @@ pub fn show(
         }
         state.last_cursor = Some(cursor_position);
         state.last_width = rect.width();
+        if state.last_revision != tab.revision() {
+            state.folded.clear();
+        }
         state.last_revision = tab.revision();
     }
 
@@ -190,6 +248,15 @@ pub fn show(
     };
     let text_origin_x = text_left - scroll_x;
 
+    // A caret inside a folded block brings the block back, so typing never
+    // hides the line it is editing.
+    if focused && options.folding {
+        let cursor_line = tab.editor().document().char_to_line(cursor_position);
+        state
+            .folded
+            .retain(|start, end| !(cursor_line > *start && cursor_line <= *end));
+    }
+
     let mut rendered: Vec<RenderedLine> = Vec::new();
     let mut y = rect.top() + padding;
     for line in top_line..line_count {
@@ -198,6 +265,9 @@ pub fn show(
         }
         if rendered.len() >= 800 {
             break;
+        }
+        if options.folding && hidden_by_fold(&state.folded, line) {
+            continue;
         }
         let line_text = tab.line_text(line);
         let spans: Vec<TokenSpan> = tab.spans(line).to_vec();
@@ -222,7 +292,8 @@ pub fn show(
             height,
             galley,
             origin: Pos2::new(text_origin_x, y),
-            source_len: line_text.chars().count(),
+            text: line_text,
+            source_len: source_to_display.len().saturating_sub(1),
             source_to_display,
             display_to_source,
         });
@@ -242,7 +313,8 @@ pub fn show(
 
     let painter = ui.painter_at(rect);
     let colors = &theme.colors;
-    painter.rect_filled(rect, 0.0, color32(colors.editor));
+    let surface = color32_alpha(colors.editor, surface_alpha);
+    painter.rect_filled(rect, 0.0, surface);
 
     let selection_color = if focused {
         color32(colors.selection)
@@ -359,6 +431,47 @@ pub fn show(
         painter.galley(line.origin, line.galley.clone(), color32(colors.foreground));
     }
 
+    // Whitespace marks. Spaces get a centred dot and tabs a small arrow, both
+    // faint enough to sit behind the code.
+    if options.show_whitespace {
+        let mark = color32_alpha(theme.syntax.comment, 120);
+        let mut drawn = 0usize;
+        for line in &rendered {
+            for (column, ch) in line.text.chars().take(line.source_len).enumerate() {
+                if ch != ' ' && ch != '\t' {
+                    continue;
+                }
+                if drawn >= 6000 {
+                    break;
+                }
+                let caret = line.cursor_rect(column);
+                let next = line.cursor_rect(column + 1);
+                let x = line.origin.x + (caret.left() + next.left()) * 0.5;
+                let y = line.top + caret.top() + line_height * 0.5;
+                if ch == ' ' {
+                    painter.circle_filled(Pos2::new(x, y), 0.9, mark);
+                } else {
+                    painter.line_segment(
+                        [Pos2::new(x - 2.0, y), Pos2::new(x + 2.0, y)],
+                        Stroke::new(1.0_f32, mark),
+                    );
+                    painter.line_segment(
+                        [Pos2::new(x + 0.5, y - 1.5), Pos2::new(x + 2.0, y)],
+                        Stroke::new(1.0_f32, mark),
+                    );
+                    painter.line_segment(
+                        [Pos2::new(x + 0.5, y + 1.5), Pos2::new(x + 2.0, y)],
+                        Stroke::new(1.0_f32, mark),
+                    );
+                }
+                drawn += 1;
+            }
+            if drawn >= 6000 {
+                break;
+            }
+        }
+    }
+
     // Copilot ghost text. It is drawn over the line without changing layout,
     // and only when the caret is the sole, empty selection.
     if focused && let Some(ghost) = ghost.filter(|ghost| !ghost.is_empty()) {
@@ -419,10 +532,11 @@ pub fn show(
         }
     }
 
-    // Line numbers.
+    // Line numbers and fold arrows.
     if options.line_numbers {
         let number_font = design::mono(design::GUTTER_FONT);
         let number_height = ui.fonts(|fonts| fonts.row_height(&number_font));
+        let mut toggle: Option<(usize, usize)> = None;
         for line in &rendered {
             let y = line.top + (line.height - number_height).max(0.0) * 0.5;
             painter.text(
@@ -435,6 +549,43 @@ pub fn show(
                 number_font.clone(),
                 color32(theme.syntax.comment),
             );
+            if options.folding {
+                let Some(end) = fold_end(tab, line.line) else {
+                    continue;
+                };
+                let arrow = Rect::from_min_size(
+                    Pos2::new(rect.left() + 4.0, line.top),
+                    Vec2::new(16.0, line.height),
+                );
+                let response = ui.interact(
+                    arrow,
+                    ui.id().with(("fold-arrow", tab.id().get(), line.line)),
+                    Sense::click(),
+                );
+                let folded = state.folded.get(&line.line) == Some(&end);
+                let glyph = if folded { "\u{25B8}" } else { "\u{25BE}" };
+                painter.text(
+                    arrow.center(),
+                    Align2::CENTER_CENTER,
+                    glyph,
+                    design::ui(9.0),
+                    if response.hovered() {
+                        color32(theme.colors.foreground)
+                    } else {
+                        color32(theme.syntax.comment)
+                    },
+                );
+                if response.clicked() {
+                    toggle = Some((line.line, end));
+                }
+            }
+        }
+        if let Some((start, end)) = toggle {
+            if state.folded.get(&start) == Some(&end) {
+                state.folded.remove(&start);
+            } else {
+                state.folded.insert(start, end);
+            }
         }
     }
 
@@ -442,43 +593,47 @@ pub fn show(
     let mut result = EditorResponse::default();
     if interactive {
         if let Some(pointer) = response.interact_pointer_pos() {
-            if response.clicked() || response.drag_started() {
-                result.clicked = true;
-                ui.memory_mut(|memory| memory.stop_text_input());
-            }
-            if response.drag_started() {
-                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
-                    let add = ui.input(|input| input.modifiers.alt || input.modifiers.command);
-                    if add {
-                        result.add_cursor = Some(offset);
-                    } else {
-                        tab.editor_mut().set_cursor(offset);
-                        state.drag_anchor = Some(offset);
-                    }
+            // The gutter belongs to line numbers and fold arrows, not to the
+            // text hit-test.
+            if pointer.x >= text_left {
+                if response.clicked() || response.drag_started() {
+                    result.clicked = true;
+                    ui.memory_mut(|memory| memory.stop_text_input());
                 }
-            } else if response.dragged() {
-                if let Some(anchor) = state.drag_anchor {
+                if response.drag_started() {
                     if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
-                        tab.editor_mut().set_selection(anchor, offset);
+                        let add = ui.input(|input| input.modifiers.alt || input.modifiers.command);
+                        if add {
+                            result.add_cursor = Some(offset);
+                        } else {
+                            tab.editor_mut().set_cursor(offset);
+                            state.drag_anchor = Some(offset);
+                        }
                     }
-                }
-            } else if response.double_clicked() {
-                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
-                    tab.editor_mut().set_cursor(offset);
-                    tab.editor_mut().select_word();
-                }
-            } else if response.triple_clicked() {
-                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
-                    tab.editor_mut().set_cursor(offset);
-                    tab.editor_mut().select_line();
-                }
-            } else if response.clicked() {
-                if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
-                    let add = ui.input(|input| input.modifiers.alt || input.modifiers.command);
-                    if add {
-                        result.add_cursor = Some(offset);
-                    } else {
+                } else if response.dragged() {
+                    if let Some(anchor) = state.drag_anchor {
+                        if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                            tab.editor_mut().set_selection(anchor, offset);
+                        }
+                    }
+                } else if response.double_clicked() {
+                    if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
                         tab.editor_mut().set_cursor(offset);
+                        tab.editor_mut().select_word();
+                    }
+                } else if response.triple_clicked() {
+                    if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                        tab.editor_mut().set_cursor(offset);
+                        tab.editor_mut().select_line();
+                    }
+                } else if response.clicked() {
+                    if let Some(offset) = hit_test(tab, &rendered, pointer, text_right) {
+                        let add = ui.input(|input| input.modifiers.alt || input.modifiers.command);
+                        if add {
+                            result.add_cursor = Some(offset);
+                        } else {
+                            tab.editor_mut().set_cursor(offset);
+                        }
                     }
                 }
             }
@@ -715,7 +870,7 @@ fn vertical_scrollbar(
     let thumb_height = (track.height() * visible as f32 / line_count as f32)
         .max(24.0)
         .min(track.height());
-    let max_top = line_count.saturating_sub(visible);
+    let max_top = tab.editor().viewport().max_top(line_count);
     let top_line = tab.editor().viewport().top_line().min(max_top);
     let fraction = top_line as f32 / max_top.max(1) as f32;
     let thumb = Rect::from_min_size(

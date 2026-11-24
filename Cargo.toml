@@ -26,7 +26,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.5.1"
+version = "1.5.2"
 edition = "2024"
 license = "MIT"
 rust-version = "1.85"
@@ -34,27 +34,27 @@ authors = ["Tavryne"]
 repository = "https://github.com/pjprogrammers/tavrynecode"
 
 [workspace.dependencies]
-tavryne-agent = { path = "crates/agent", version = "1.5.1" }
-tavryne-app = { path = "crates/app", version = "1.5.1" }
-tavryne-buffer = { path = "crates/buffer", version = "1.5.1" }
-tavryne-collab = { path = "crates/collab", version = "1.5.1" }
-tavryne-ext = { path = "crates/ext", version = "1.5.1" }
-tavryne-fluxdoc = { path = "crates/fluxdoc", version = "1.5.1" }
-tavryne-i18n = { path = "crates/i18n", version = "1.5.1" }
-tavryne-remote = { path = "crates/remote", version = "1.5.1" }
-tavryne-viewer = { path = "crates/viewer", version = "1.5.1" }
-tavryne-coderun = { path = "crates/coderun", version = "1.5.1" }
-tavryne-commands = { path = "crates/commands", version = "1.5.1" }
-tavryne-copilot = { path = "crates/copilot", version = "1.5.1" }
-tavryne-config = { path = "crates/config", version = "1.5.1" }
-tavryne-editor = { path = "crates/editor", version = "1.5.1" }
-tavryne-filesystem = { path = "crates/filesystem", version = "1.5.1" }
-tavryne-formatter = { path = "crates/formatter", version = "1.5.1" }
-tavryne-indent = { path = "crates/indent", version = "1.5.1" }
-tavryne-syntax = { path = "crates/syntax", version = "1.5.1" }
-tavryne-terminal = { path = "crates/terminal", version = "1.5.1" }
-tavryne-theme = { path = "crates/theme", version = "1.5.1" }
-tavryne-ui = { path = "crates/ui", version = "1.5.1" }
+tavryne-agent = { path = "crates/agent", version = "1.5.2" }
+tavryne-app = { path = "crates/app", version = "1.5.2" }
+tavryne-buffer = { path = "crates/buffer", version = "1.5.2" }
+tavryne-collab = { path = "crates/collab", version = "1.5.2" }
+tavryne-ext = { path = "crates/ext", version = "1.5.2" }
+tavryne-fluxdoc = { path = "crates/fluxdoc", version = "1.5.2" }
+tavryne-i18n = { path = "crates/i18n", version = "1.5.2" }
+tavryne-remote = { path = "crates/remote", version = "1.5.2" }
+tavryne-viewer = { path = "crates/viewer", version = "1.5.2" }
+tavryne-coderun = { path = "crates/coderun", version = "1.5.2" }
+tavryne-commands = { path = "crates/commands", version = "1.5.2" }
+tavryne-copilot = { path = "crates/copilot", version = "1.5.2" }
+tavryne-config = { path = "crates/config", version = "1.5.2" }
+tavryne-editor = { path = "crates/editor", version = "1.5.2" }
+tavryne-filesystem = { path = "crates/filesystem", version = "1.5.2" }
+tavryne-formatter = { path = "crates/formatter", version = "1.5.2" }
+tavryne-indent = { path = "crates/indent", version = "1.5.2" }
+tavryne-syntax = { path = "crates/syntax", version = "1.5.2" }
+tavryne-terminal = { path = "crates/terminal", version = "1.5.2" }
+tavryne-theme = { path = "crates/theme", version = "1.5.2" }
+tavryne-ui = { path = "crates/ui", version = "1.5.2" }
 
 ropey = "1.6"
 serde = { version = "1", features = ["derive"] }

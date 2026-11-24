@@ -1,3 +1,17 @@
+tavryne-code (1.5.2) unstable; urgency=medium
+
+  * Complete the global Settings surface: Appearance theme cards, language
+    and background picture controls, Editor whitespace/folding/cursor and
+    scroll options, WSL helper, desktop integration, AI agents, agent
+    instructions, shortcuts, Updates and About.
+  * Add update retry, a release-notes link and What's New to Settings, and
+    keep CodeRun configuration and installation under Settings > Editor.
+  * Add per-user Linux desktop integration, agent instruction-file prompts,
+    idle agent shutdown and PNG backgrounds behind a translucent editor.
+  * Fix repeated Copilot status text and cramped About links.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Tue, 24 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.5.1) unstable; urgency=medium
 
   * Add terminal depth: clickable file, compiler, traceback and URL links,

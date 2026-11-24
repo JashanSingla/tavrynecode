@@ -31,6 +31,7 @@ pub struct Settings {
     pub tools: ToolsSettings,
     pub session: SessionSettings,
     pub updates: UpdateSettings,
+    pub wsl: WslSettings,
 }
 
 impl Settings {
@@ -105,6 +106,7 @@ impl Settings {
         self.terminal.normalize();
         self.tools.normalize();
         self.session.normalize();
+        self.wsl.normalize();
     }
 }
 
@@ -114,12 +116,15 @@ impl Settings {
 pub struct WorkbenchSettings {
     /// Open the Welcome tab when a window starts without a workspace or files.
     pub show_welcome_on_startup: bool,
+    /// Dock the compact agent chat on the right edge.
+    pub agent_docked: bool,
 }
 
 impl Default for WorkbenchSettings {
     fn default() -> Self {
         Self {
             show_welcome_on_startup: true,
+            agent_docked: false,
         }
     }
 }
@@ -142,6 +147,14 @@ pub struct EditorSettings {
     pub highlight_current_line: bool,
     pub bracket_matching: bool,
     pub cursor_blink: bool,
+    /// Draw a faint dot for every space and an arrow for every tab.
+    pub show_whitespace: bool,
+    /// Show fold arrows in the gutter for indented blocks.
+    pub folding: bool,
+    /// Lines kept visible above and below the caret while scrolling.
+    pub cursor_padding: usize,
+    /// Leave room below the last line so it can sit mid-screen.
+    pub scroll_past_end: bool,
     /// Ask GitHub Copilot for inline suggestions at the caret.
     pub copilot: bool,
     pub font_size: f32,
@@ -167,6 +180,10 @@ impl Default for EditorSettings {
             highlight_current_line: false,
             bracket_matching: true,
             cursor_blink: true,
+            show_whitespace: false,
+            folding: true,
+            cursor_padding: 0,
+            scroll_past_end: false,
             copilot: true,
             font_size: 15.0,
             font_family: "monospace".to_string(),
@@ -180,6 +197,7 @@ impl EditorSettings {
     fn normalize(&mut self) {
         self.tab_size = self.tab_size.clamp(1, 16);
         self.max_width = self.max_width.clamp(20, 500);
+        self.cursor_padding = self.cursor_padding.min(12);
         self.font_size = finite(self.font_size, 15.0).clamp(6.0, 72.0);
         self.font_family = non_empty(&self.font_family, "monospace");
     }
@@ -199,6 +217,8 @@ impl EditorSettings {
         EngineEditorSettings {
             auto_close_brackets: self.auto_close_brackets,
             auto_close_quotes: self.auto_close_quotes,
+            cursor_padding: self.cursor_padding,
+            scroll_past_end: self.scroll_past_end,
         }
     }
 
@@ -238,9 +258,15 @@ pub struct AppearanceSettings {
     /// Animated backdrop drawn behind the editor surface.
     pub background_scene: String,
     pub background_motion: bool,
+    /// A PNG picture behind the panels. Empty means no picture.
+    pub background_image: Option<String>,
+    /// How much of the picture shows through the surfaces.
+    pub background_visibility: BackgroundVisibility,
     /// Scrim opacity over the backdrop (0 = none, 1 = opaque editor).
     pub background_dim: f32,
-    /// Interface language tag: `en`, `fr` or `ms`.
+    /// Translucent panels over a blurred backdrop.
+    pub glass: bool,
+    /// Interface language tag: `auto`, `en`, `fr` or `ms`.
     pub language: String,
 }
 
@@ -253,7 +279,10 @@ impl Default for AppearanceSettings {
             show_sidebar: true,
             background_scene: "sky".to_string(),
             background_motion: false,
+            background_image: None,
+            background_visibility: BackgroundVisibility::Balanced,
             background_dim: 0.35,
+            glass: false,
             language: "en".to_string(),
         }
     }
@@ -264,13 +293,140 @@ impl AppearanceSettings {
         self.theme = non_empty(&self.theme, "obsidian");
         self.ui_scale = finite(self.ui_scale, 1.0).clamp(0.5, 3.0);
         self.background_scene = non_empty(&self.background_scene, "sky");
-        self.background_dim = finite(self.background_dim, 0.35).clamp(0.0, 1.0);
+        self.background_image = self
+            .background_image
+            .as_deref()
+            .map(str::trim)
+            .filter(|path| !path.is_empty())
+            .map(ToOwned::to_owned);
+        // Older builds stored a 0..1 dim instead of a named visibility. Keep
+        // those files useful by translating the value once.
+        let old_dim = finite(self.background_dim, 0.35).clamp(0.0, 1.0);
+        if self.background_visibility == BackgroundVisibility::Balanced
+            && (old_dim - BackgroundVisibility::Balanced.dim()).abs() > 0.001
+        {
+            self.background_visibility = BackgroundVisibility::from_dim(old_dim);
+        }
+        self.background_dim = self.background_visibility.dim();
         self.language = match self.language.trim().to_ascii_lowercase().as_str() {
+            "auto" | "system" | "automatic" => "auto".to_string(),
             "fr" | "fr-fr" | "french" => "fr".to_string(),
             "ms" | "id" | "malay" | "indonesian" => "ms".to_string(),
             _ => "en".to_string(),
         };
     }
+
+    /// The language to hand to the translation layer. `auto` follows the
+    /// desktop locale and falls back to English.
+    pub fn resolved_language(&self) -> &'static str {
+        if self.language == "auto" {
+            for key in ["LC_ALL", "LANG", "LC_MESSAGES"] {
+                let Ok(value) = std::env::var(key) else {
+                    continue;
+                };
+                let base = value
+                    .split(['.', '@'])
+                    .next()
+                    .unwrap_or("")
+                    .split(['_', '-'])
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                match base.as_str() {
+                    "fr" => return "fr",
+                    "ms" | "id" => return "ms",
+                    _ => {}
+                }
+            }
+            "en"
+        } else {
+            match self.language.as_str() {
+                "fr" => "fr",
+                "ms" => "ms",
+                _ => "en",
+            }
+        }
+    }
+
+    /// Whether a backdrop (scene or picture) should be drawn.
+    pub fn has_backdrop(&self) -> bool {
+        self.background_image.is_some() || scene_id_is_valid(&self.background_scene)
+    }
+}
+
+/// How strongly a background picture shows through the editor surfaces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum BackgroundVisibility {
+    /// Quiet: the picture is a hint behind the text.
+    Subtle,
+    /// The reference default.
+    #[default]
+    Balanced,
+    /// The picture is clearly visible.
+    Strong,
+}
+
+impl BackgroundVisibility {
+    pub const ALL: [BackgroundVisibility; 3] = [
+        BackgroundVisibility::Subtle,
+        BackgroundVisibility::Balanced,
+        BackgroundVisibility::Strong,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            BackgroundVisibility::Subtle => "Subtle",
+            BackgroundVisibility::Balanced => "Balanced",
+            BackgroundVisibility::Strong => "Strong",
+        }
+    }
+
+    /// Scrim opacity over the picture.
+    pub fn dim(self) -> f32 {
+        match self {
+            BackgroundVisibility::Subtle => 0.55,
+            BackgroundVisibility::Balanced => 0.35,
+            BackgroundVisibility::Strong => 0.15,
+        }
+    }
+
+    /// Alpha of the editor fill over the picture. Higher is more opaque.
+    pub fn surface_alpha(self) -> u8 {
+        match self {
+            BackgroundVisibility::Subtle => 246,
+            BackgroundVisibility::Balanced => 226,
+            BackgroundVisibility::Strong => 190,
+        }
+    }
+
+    fn from_dim(dim: f32) -> Self {
+        if dim >= 0.45 {
+            BackgroundVisibility::Subtle
+        } else if dim <= 0.25 {
+            BackgroundVisibility::Strong
+        } else {
+            BackgroundVisibility::Balanced
+        }
+    }
+}
+
+fn scene_id_is_valid(id: &str) -> bool {
+    const SCENES: [&str; 12] = [
+        "sky",
+        "ocean",
+        "mountains",
+        "aurora",
+        "forest",
+        "river",
+        "beach",
+        "desert",
+        "anime",
+        "rain",
+        "snow",
+        "space",
+    ];
+    SCENES.contains(&id)
 }
 
 /// Explorer and document lifecycle settings.
@@ -423,6 +579,19 @@ impl TerminalSettings {
                 .collect(),
         }
     }
+}
+
+/// Windows Subsystem for Linux preferences.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct WslSettings {
+    /// Read WSL folders through a helper inside the distribution instead of
+    /// Windows' slower `\\wsl.localhost` share.
+    pub helper: bool,
+}
+
+impl WslSettings {
+    fn normalize(&mut self) {}
 }
 
 /// Settings for external tools.
@@ -674,7 +843,18 @@ mod tests {
         assert!(!settings.editor.format_on_save);
         assert!(!settings.editor.word_wrap);
         assert!(settings.editor.line_numbers);
+        assert!(!settings.editor.show_whitespace);
+        assert!(settings.editor.folding);
+        assert_eq!(settings.editor.cursor_padding, 0);
+        assert!(!settings.editor.scroll_past_end);
         assert_eq!(settings.appearance.theme, "obsidian");
+        assert_eq!(
+            settings.appearance.background_visibility,
+            BackgroundVisibility::Balanced
+        );
+        assert!(!settings.appearance.glass);
+        assert!(!settings.workbench.agent_docked);
+        assert!(!settings.wsl.helper);
         assert!(settings.tools.coderun.enabled);
         assert!(settings.files.auto_save);
         assert_eq!(settings.tools.coderun.executable, "coderun");
@@ -776,6 +956,65 @@ enabled = true
         )
         .unwrap();
         assert_eq!(settings.editor, EditorSettings::default());
+    }
+
+    #[test]
+    fn parses_the_new_editor_and_appearance_controls() {
+        let settings = Settings::parse(
+            r#"
+[workbench]
+agent_docked = true
+
+[editor]
+show_whitespace = true
+folding = false
+cursor_padding = 4
+scroll_past_end = true
+
+[appearance]
+background_image = " /tmp/wall.png "
+background_visibility = "strong"
+glass = true
+language = "system"
+
+[wsl]
+helper = true
+"#,
+        )
+        .unwrap();
+        assert!(settings.workbench.agent_docked);
+        assert!(settings.editor.show_whitespace);
+        assert!(!settings.editor.folding);
+        assert_eq!(settings.editor.cursor_padding, 4);
+        assert!(settings.editor.scroll_past_end);
+        assert_eq!(
+            settings.appearance.background_image.as_deref(),
+            Some("/tmp/wall.png")
+        );
+        assert_eq!(
+            settings.appearance.background_visibility,
+            BackgroundVisibility::Strong
+        );
+        assert!((settings.appearance.background_dim - 0.15).abs() < 0.001);
+        assert!(settings.appearance.glass);
+        assert_eq!(settings.appearance.language, "auto");
+        assert!(settings.wsl.helper);
+    }
+
+    #[test]
+    fn maps_the_legacy_background_dim_to_a_visibility_name() {
+        let settings = Settings::parse("[appearance]\nbackground_dim = 0.8\n").unwrap();
+        assert_eq!(
+            settings.appearance.background_visibility,
+            BackgroundVisibility::Subtle
+        );
+        assert!((settings.appearance.background_dim - 0.55).abs() < 0.001);
+    }
+
+    #[test]
+    fn cursor_padding_is_clamped() {
+        let settings = Settings::parse("[editor]\ncursor_padding = 99\n").unwrap();
+        assert_eq!(settings.editor.cursor_padding, 12);
     }
 
     #[test]

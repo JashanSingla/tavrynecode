@@ -24,6 +24,7 @@ mod panel;
 mod preview;
 mod problems;
 mod remote;
+mod shell;
 mod state;
 mod storage;
 mod tab;

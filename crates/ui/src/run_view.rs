@@ -65,7 +65,7 @@ pub fn show(ui: &mut Ui, app: &mut Application, theme: &Theme) -> Option<RunActi
     match state.availability {
         CodeRunAvailability::Disabled => {
             ui.label(
-                RichText::new("CodeRun is disabled in Settings › Tools.")
+                RichText::new("CodeRun is disabled in Settings › Editor › CodeRun.")
                     .size(10.0)
                     .color(muted),
             );

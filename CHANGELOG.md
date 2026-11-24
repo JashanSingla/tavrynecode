@@ -4,6 +4,43 @@ All notable changes to Tavryne Code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.2] - 2026-11-24
+
+### Added
+
+- Full global Settings surface with the reference’s nine pages plus Updates:
+  Appearance theme cards, language pills, background scene or picture,
+  visibility and glass; Editor whitespace dots, code folding, cursor padding,
+  scroll past end and the CodeRun install/update card; WSL helper; Linux and
+  Windows desktop integration; AI agent access, idle shutdown, dock and
+  edit-following; GitHub and Copilot controls; agent instruction files; every
+  keyboard shortcut; Updates; and About.
+- Agent instruction files: workspace `AGENTS.md`, `.tavryne/agent.md` and the
+  per-user `AGENTS.md` can be opened or created in Settings and are prepended
+  to every agent prompt.
+- Updates page with check, download progress, errors, retry, a release-notes
+  link and What’s New. Check for Updates now lands on this page.
+- Per-user desktop entry on Linux and Explorer verbs on Windows, with a
+  Settings switch that writes or removes them.
+- PNG background pictures behind a translucent editor; the glass control lowers
+  the editor surface alpha further.
+
+### Changed
+
+- Escape applies the Settings draft and closes the surface; each page keeps its
+  own scroll position and the backdrop blocks clicks from reaching the editor.
+- The GitHub row shows the signed-in source and can sign out inline; Copilot
+  shows the device code with copy/open controls and its install state.
+- Failed update installs can be retried without running another check.
+- CodeRun configuration and installation stay under Settings › Editor.
+- The WSL helper preference is saved, though this build still reads WSL folders
+  through the share.
+
+### Fixed
+
+- Copilot no longer repeats its status when the account label is the same text.
+- About page links have proper spacing.
+
 ## [1.5.1] - 2026-11-24
 
 ### Added
