@@ -17,8 +17,8 @@ use tavryne_filesystem::{
 };
 use tavryne_formatter::{FormatEdit, FormatEngine};
 use tavryne_terminal::{
-    KeyModifiers, ScrollDirection, TerminalKey, TerminalManager, TerminalModes, TerminalSize,
-    TerminalSnapshot, default_shell,
+    KeyModifiers, PythonInfo, ScrollDirection, TerminalKey, TerminalManager, TerminalModes,
+    TerminalSize, TerminalSnapshot, default_shell, detect_python, ran_python, shell_integration,
 };
 use tavryne_theme::ThemeManager;
 
@@ -149,6 +149,18 @@ fn canonicalize_allow_missing(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
+/// Expand a leading `~` in a path using `$HOME` or `%USERPROFILE%`.
+fn expand_home(path: &Path) -> PathBuf {
+    let Ok(rest) = path.strip_prefix("~") else {
+        return path.to_path_buf();
+    };
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
+    match home {
+        Some(home) => PathBuf::from(home).join(rest),
+        None => path.to_path_buf(),
+    }
+}
+
 /// What the keymap decided for a key chord.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyHandling {
@@ -231,6 +243,11 @@ pub struct Application {
     last_recent_check: Instant,
     /// Last bell count observed per terminal session.
     terminal_bell_counts: HashMap<u64, u64>,
+    /// Python detected for the active terminal directory.
+    ///
+    /// The pair is the directory the probe ran in and its result, so a failed
+    /// probe is remembered too instead of spawning Python every frame.
+    python_status: Option<(PathBuf, Option<PythonInfo>)>,
     notifications: Vec<Notification>,
     requests: Vec<AppRequest>,
     closed: Vec<ClosedTab>,
@@ -448,6 +465,7 @@ impl Application {
             recent_check_pending: false,
             last_recent_check: Instant::now(),
             terminal_bell_counts: HashMap::new(),
+            python_status: None,
             notifications: Vec::new(),
             requests: Vec::new(),
             closed: Vec::new(),
@@ -1585,6 +1603,43 @@ impl Application {
             self.open_workspace(path)
         } else {
             self.open_any(path)
+        }
+    }
+
+    /// Open a file position produced by terminal output or a diagnostic.
+    ///
+    /// Relative paths resolve against the active terminal's working directory,
+    /// then the workspace root. A leading `~` expands to the home directory.
+    pub fn open_location(&mut self, path: impl AsRef<Path>, line: u32, column: Option<u32>) {
+        let path = expand_home(path.as_ref());
+        let resolved = if path.is_absolute() {
+            path
+        } else {
+            let base = self
+                .terminal_cwd()
+                .or_else(|| {
+                    self.workspace()
+                        .map(|workspace| workspace.root().to_path_buf())
+                })
+                .or_else(|| std::env::current_dir().ok())
+                .unwrap_or_default();
+            base.join(path)
+        };
+        match self.open_file(&resolved) {
+            Ok(id) => {
+                self.reveal_tab(id);
+                if let Some(tab) = self.active_tab_mut() {
+                    tab.set_cursor_line_col(
+                        line.saturating_sub(1) as usize,
+                        column.unwrap_or(1).saturating_sub(1) as usize,
+                    );
+                }
+                self.overlay = Overlay::None;
+                self.focus = Focus::Editor;
+            }
+            Err(error) => {
+                self.notify_error(format!("Could not open {}: {error}", resolved.display()))
+            }
         }
     }
 
@@ -2770,7 +2825,13 @@ impl Application {
 
     /// Spawn a fresh terminal session and make it active.
     fn spawn_terminal_session(&mut self) -> Option<u64> {
-        let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
+        // A new tab starts where the previous one is, so `cd` in one tab is
+        // not undone by opening another.
+        let working_directory = self
+            .terminal_cwd()
+            .filter(|path| path.is_dir())
+            .or_else(|| self.workspace.as_ref().map(|w| w.root().to_path_buf()))
+            .or_else(|| std::env::current_dir().ok());
         let options = self
             .config
             .settings
@@ -2932,6 +2993,28 @@ impl Application {
             .unwrap_or(false)
     }
 
+    /// The working directory of the active terminal shell.
+    pub fn terminal_cwd(&self) -> Option<PathBuf> {
+        self.terminals.active().and_then(|session| session.cwd())
+    }
+
+    /// Type a command into the active terminal and press Enter.
+    ///
+    /// Used by the failure card's fix button. The bytes go to the PTY like
+    /// typed input, so shell aliases, quoting and the current directory all
+    /// behave exactly as if the user had run it.
+    pub fn run_terminal_command(&mut self, command: &str) -> bool {
+        let command = command.trim();
+        if command.is_empty() {
+            return false;
+        }
+        self.show_terminal();
+        let mut text = String::with_capacity(command.len() + 1);
+        text.push_str(command);
+        text.push('\r');
+        self.terminal_write(&text)
+    }
+
     pub fn terminal_resize(&mut self, size: TerminalSize) -> bool {
         let Some(_) = self.ensure_terminal() else {
             return false;
@@ -2946,6 +3029,47 @@ impl Application {
         if let Some(session) = self.terminals.active() {
             session.scroll(direction);
         }
+    }
+
+    /// A startup snippet that makes the shell report its directory with OSC 7.
+    ///
+    /// Linux already falls back to `/proc`, but macOS and remote shells benefit
+    /// from adding this to their rc file.
+    pub fn terminal_shell_integration(&self) -> Option<&'static str> {
+        let configured = self
+            .config
+            .settings
+            .terminal
+            .shell
+            .as_deref()
+            .map(PathBuf::from);
+        let shell = configured.unwrap_or_else(default_shell);
+        shell_integration(&shell)
+    }
+
+    /// The Python version the active terminal's directory uses.
+    ///
+    /// The probe runs once per directory and only when the visible output looks
+    /// Python-shaped, so a session that never touches Python starts no process.
+    pub fn terminal_python(&mut self) -> Option<String> {
+        let (text, cwd) = {
+            let session = self.terminals.active()?;
+            (session.screen_text(), session.cwd()?)
+        };
+        if !ran_python(&text) {
+            return None;
+        }
+        if self
+            .python_status
+            .as_ref()
+            .is_none_or(|(directory, _)| directory != &cwd)
+        {
+            self.python_status = Some((cwd.clone(), detect_python(&cwd)));
+        }
+        self.python_status
+            .as_ref()
+            .and_then(|(_, info)| info.as_ref())
+            .map(|info| info.label.clone())
     }
 
     pub fn terminal_snapshot(&mut self) -> Option<TerminalSnapshot> {
@@ -5693,6 +5817,29 @@ mod tests {
         assert_eq!(app.welcome_tab_id(), Some(welcome));
         assert!(app.tabs().is_empty());
         assert_eq!(app.active_tab_id(), Some(welcome));
+    }
+
+    #[test]
+    fn opens_a_location_at_the_requested_line_and_column() {
+        let project = project();
+        let mut app = application(project.path());
+        let file = project.path().join("src").join("main.rs");
+        fs::write(&file, "fn main() {\n    let value = 1;\n}\n").unwrap();
+
+        app.open_location(&file, 2, Some(5));
+        assert_eq!(app.focus, Focus::Editor);
+        let (line, column, _, _) = app.active_tab().unwrap().cursor_status();
+        assert_eq!((line, column), (2, 5));
+    }
+
+    #[test]
+    fn expands_home_in_opened_locations() {
+        let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))
+        else {
+            return;
+        };
+        let expanded = expand_home(Path::new("~/projects/app.rs"));
+        assert_eq!(expanded, PathBuf::from(home).join("projects/app.rs"));
     }
 
     #[test]
