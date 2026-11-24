@@ -91,9 +91,12 @@ pub fn run_with_paths(
     )
 }
 
-/// The window icon, decoded from the single raster master in `assets/icons`.
+/// The window icon, decoded from the 128 px runtime cut in `assets/icons`.
+///
+/// Window managers request at most 128 px, so decoding the 512 px packaging
+/// master at launch only cost time and memory.
 fn app_icon() -> Option<egui::IconData> {
-    let image = image::load_from_memory(include_bytes!("../../../assets/icons/tavryne-512.png"))
+    let image = image::load_from_memory(include_bytes!("../../../assets/icons/tavryne-128.png"))
         .ok()?
         .into_rgba8();
     let (width, height) = image.dimensions();
