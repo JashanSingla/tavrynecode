@@ -170,6 +170,8 @@ pub struct TavryneApp {
     startup_focus_pending: bool,
     /// The first frame is painted before any startup work begins.
     startup_started: bool,
+    /// Set once the deferred profile state (chats, extensions) is loaded.
+    startup_loaded: bool,
     /// Set once session restore and command-line paths have been applied.
     startup_finished: bool,
     /// Set once a diagnostic screenshot has been requested.
@@ -182,10 +184,6 @@ impl TavryneApp {
     /// Build the shell around a loaded configuration.
     pub fn new(config: Config) -> Self {
         let mut app = Application::new_deferred(config);
-        app.init_agent();
-        app.init_extensions();
-        app.init_github();
-        app.init_whats_new();
         let theme = app.themes().active().clone();
         let editor_options = app.settings().editor.clone();
         let appearance = app.settings().appearance.clone();
@@ -245,6 +243,7 @@ impl TavryneApp {
             startup_run_file: None,
             startup_focus_pending: false,
             startup_started: false,
+            startup_loaded: false,
             startup_finished: false,
             screenshot_requested: false,
             screenshot_done: false,
@@ -286,6 +285,18 @@ impl TavryneApp {
             self.startup_started = true;
             // Paint the first frame before any disk work, then finish on the
             // next frame even when there is nothing to restore.
+            ctx.request_repaint();
+            return;
+        }
+        if !self.startup_loaded {
+            // Chat history, installed extension manifests and the seen-release
+            // marker are small on a fresh profile but can be large after
+            // months of use. They are not needed to paint the window.
+            self.startup_loaded = true;
+            self.app.init_agent();
+            self.app.init_extensions();
+            self.app.init_github();
+            self.app.init_whats_new();
             ctx.request_repaint();
             return;
         }
