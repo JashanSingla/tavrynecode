@@ -1,3 +1,32 @@
+tavryne-code (1.5.1) unstable; urgency=medium
+
+  * Add terminal depth: clickable file, compiler, traceback and URL links,
+    OSC 7 and /proc working-directory tracking, a Python/venv badge,
+    Python-specific failure hints with Run fix, and copyable shell snippets.
+  * Add a bounded agent workspace overview with manifests, README, layout, file
+    map, language counts, Git state and open tabs, gated by a workspace
+    signature and toggleable from the composer.
+  * Inherit the active terminal directory in new tabs and open linked files at
+    the reported line and column.
+  * Fix the PowerShell OSC 7 snippet for Windows PowerShell 5.1.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Tue, 24 Nov 2026 00:00:00 +0000
+
+tavryne-code (1.5.0) unstable; urgency=medium
+
+  * Agent workspace with an ACP client, chat history, token saver, usage
+    reporting, permission prompts and worktree support.
+  * GitHub Copilot inline completions, VS Code Marketplace extensions, Live
+    Share, remote workspaces and read-only binary, archive, database and
+    Office viewers.
+  * Fluxdoc preview, command palette, animated backgrounds, diff review,
+    GitHub pull requests and worktrees.
+  * Source Control commit-and-push/sync, amend, ignore, incoming refs, blame
+    and repository removal.
+  * Native window and title-bar icons from the shipped application asset.
+
+ -- Tavryne contributors <maintainers@tavryne.dev>  Tue, 24 Nov 2026 00:00:00 +0000
+
 tavryne-code (1.4.0) unstable; urgency=medium
 
   * Add lightweight file-type icons across the Explorer, Open Editors, tabs,

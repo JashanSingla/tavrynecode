@@ -51,6 +51,24 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.5.1" date="2026-11-24">
+      <description>
+        <p>
+          Adds terminal link navigation, OSC 7 and /proc working-directory
+          tracking, a Python/venv badge, failure guidance with Run fix, and a
+          bounded agent workspace overview with a composer toggle.
+        </p>
+      </description>
+    </release>
+    <release version="1.5.0" date="2026-11-24">
+      <description>
+        <p>
+          Adds an agent workspace with ACP chats, GitHub Copilot completions,
+          the VS Code Marketplace, Live Share, remote workspaces, read-only
+          viewers, Fluxdoc preview and refreshed workbench chrome.
+        </p>
+      </description>
+    </release>
     <release version="1.4.0" date="2026-11-22">
       <description>
         <p>

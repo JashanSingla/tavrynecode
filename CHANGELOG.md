@@ -4,6 +4,37 @@ All notable changes to Tavryne Code are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.1] - 2026-11-24
+
+### Added
+
+- Terminal depth: Ctrl/Cmd-clickable file, compiler, Python traceback and URL
+  links in terminal output (OSC 8 plus scanned text), working-directory
+  tracking through OSC 7 and Linux `/proc`, the current path in the terminal
+  header, a Python/venv badge, Python-specific failure hints with framework and
+  toolchain advice, one-click **Run fix**, and copyable OSC 7 startup snippets
+  for bash, zsh, fish and PowerShell. Terminal links open files at the reported
+  line and column.
+- Agent workspace overview/context: a bounded project summary with detected
+  manifests, a README excerpt, folder layout, file map, language counts, Git
+  state and open tabs. It is sent only when the workspace signature changes so
+  repeated turns stay cheap, and the composer **Workspace** chip toggles it.
+
+### Changed
+
+- New terminal tabs inherit the active shell's working directory.
+- Agent chats receive the workspace overview after new chats, chat switches,
+  agent restarts or workspace changes, while the transcript still shows only
+  the user's text.
+
+### Fixed
+
+- The PowerShell OSC 7 startup snippet now works in Windows PowerShell 5.1 by
+  using `[char]27` instead of the unsupported `` `e `` escape.
+- A workspace-context signature is committed only after the prompt is actually
+  handed to the agent, so cancelling during the session handshake no longer
+  skips the overview on the next message.
+
 ## [1.5.0] - 2026-11-24
 
 ### Added
