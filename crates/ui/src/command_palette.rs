@@ -1,19 +1,23 @@
-//! The command palette, quick open and go-to-line modals.
+//! The quick open, command palette and go-to-line surfaces.
 //!
-//! All three share the same shape: a query field, a filtered list, and a
-//! single result. The shell owns the overlay flag; this module owns the query
-//! and selection state so opening a modal always starts clean.
+//! The reference draws all three as one floating panel: a 600px card that
+//! hangs from the title bar, a borderless query field, and a list of compact
+//! rows. The shell still owns three overlay values, but they share this frame
+//! so switching between them only changes the query and the list.
 
 use std::path::PathBuf;
 
 use egui::{
-    Align2, FontFamily, FontId, Id, Key, Modal, Response, RichText, ScrollArea, Sense, TextEdit, Ui,
+    Align2, Area, Color32, CornerRadius, Frame, Id, Key, Margin, Order, Painter, Pos2, Response,
+    RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, Vec2,
 };
 use tavryne_app::{Application, Overlay, QUICK_OPEN_RESULT_LIMIT};
 use tavryne_commands::Command;
 use tavryne_theme::Theme;
 
-use crate::util::{color32, color32_alpha};
+use crate::design;
+use crate::file_icons;
+use crate::util::{color32, color32_alpha, truncate_end};
 
 /// A result chosen in one of the modals.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +53,13 @@ impl PaletteState {
     }
 }
 
+const PANEL_WIDTH: f32 = 600.0;
+const PANEL_TOP_GAP: f32 = 4.0;
+const PANEL_RADIUS: u8 = 8;
+const MAX_LIST_HEIGHT: f32 = 420.0;
+const COMMAND_ROW: f32 = 28.0;
+const FILE_ROW: f32 = 26.0;
+
 /// Draw the command palette.
 pub fn command_palette(
     ctx: &egui::Context,
@@ -57,24 +68,18 @@ pub fn command_palette(
     theme: &Theme,
 ) -> Option<PaletteAction> {
     let mut action = None;
-    let modal = Modal::new(Id::new("command-palette")).show(ctx, |ui| {
-        ui.set_width(540.0);
-        ui.label(
-            RichText::new("Command Palette")
-                .strong()
-                .size(13.0)
-                .color(color32(theme.colors.foreground)),
+    let mut close = false;
+    let result = palette_shell(ctx, theme, "command-palette", |ui| {
+        let input = query_field(
+            ui,
+            theme,
+            &mut state.command_query,
+            "> Run a command\u{2026}",
+            &mut state.focus_requested,
         );
-        let response = ui.add(
-            TextEdit::singleline(&mut state.command_query)
-                .hint_text("Type a command")
-                .desired_width(f32::INFINITY)
-                .font(egui::TextStyle::Monospace),
-        );
-        if response.changed() {
+        if input.changed() {
             state.selected = 0;
         }
-        focus_if_needed(&response, &mut state.focus_requested);
 
         let matches = app.command_matches(&state.command_query);
         clamp_selection(state, matches.len());
@@ -82,27 +87,22 @@ pub fn command_palette(
 
         ScrollArea::vertical()
             .id_salt("command-palette-list")
-            .max_height(340.0)
-            .auto_shrink([false, false])
+            .max_height(MAX_LIST_HEIGHT)
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 if matches.is_empty() {
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new("No matching commands")
-                            .italics()
-                            .size(11.5)
-                            .color(color32(theme.colors.muted)),
-                    );
+                    empty_row(ui, theme, "No command matches.");
                 }
                 for (index, def) in matches.iter().enumerate() {
                     let shortcut = app.keybinding_display(def.command);
-                    let detail = match shortcut {
-                        Some(shortcut) => format!("{}   {}", def.category.label(), shortcut),
-                        None => def.category.label().to_string(),
-                    };
-                    let response =
-                        palette_row(ui, index == state.selected, def.title, &detail, theme);
+                    let response = command_row(
+                        ui,
+                        theme,
+                        index == state.selected,
+                        def.title,
+                        shortcut.as_deref(),
+                    );
                     if response.clicked() {
                         state.selected = index;
                         action = Some(PaletteAction::Command(def.command));
@@ -115,11 +115,10 @@ pub fn command_palette(
                 action = Some(PaletteAction::Command(def.command));
             }
         }
-
-        hint_row(ui, theme, "Enter to run", "Esc to close");
     });
+    close |= result;
 
-    if modal.backdrop_response.clicked() {
+    if close {
         action = Some(PaletteAction::Close);
     }
     action
@@ -133,47 +132,95 @@ pub fn quick_open(
     theme: &Theme,
 ) -> Option<PaletteAction> {
     let mut action = None;
-    let modal = Modal::new(Id::new("quick-open")).show(ctx, |ui| {
-        ui.set_width(580.0);
-        ui.label(
-            RichText::new("Quick Open")
-                .strong()
-                .size(13.0)
-                .color(color32(theme.colors.foreground)),
+    let mut close = false;
+    let result = palette_shell(ctx, theme, "quick-open", |ui| {
+        let input = query_field(
+            ui,
+            theme,
+            &mut state.quick_open_query,
+            "Type part of a file name ( > commands, : a line, wsl: a distro )",
+            &mut state.focus_requested,
         );
-        let response = ui.add(
-            TextEdit::singleline(&mut state.quick_open_query)
-                .hint_text("Search files by name")
-                .desired_width(f32::INFINITY)
-                .font(egui::TextStyle::Monospace),
-        );
-        if response.changed() {
+        if input.changed() {
             state.selected = 0;
         }
-        focus_if_needed(&response, &mut state.focus_requested);
 
-        let matches = app.quick_open_matches(&state.quick_open_query, QUICK_OPEN_RESULT_LIMIT);
+        let query = state.quick_open_query.clone();
+        if let Some(term) = query.strip_prefix('>') {
+            let matches = app.command_matches(term.trim());
+            clamp_selection(state, matches.len());
+            navigate(ui, state, matches.len());
+            ScrollArea::vertical()
+                .id_salt("quick-open-commands")
+                .max_height(MAX_LIST_HEIGHT)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                    if matches.is_empty() {
+                        empty_row(ui, theme, "No command matches.");
+                    }
+                    for (index, def) in matches.iter().enumerate() {
+                        let shortcut = app.keybinding_display(def.command);
+                        let response = command_row(
+                            ui,
+                            theme,
+                            index == state.selected,
+                            def.title,
+                            shortcut.as_deref(),
+                        );
+                        if response.clicked() {
+                            state.selected = index;
+                            action = Some(PaletteAction::Command(def.command));
+                        }
+                    }
+                });
+            if ui.input(|input| input.key_pressed(Key::Enter)) {
+                if let Some(def) = matches.get(state.selected) {
+                    action = Some(PaletteAction::Command(def.command));
+                }
+            }
+            return;
+        }
+
+        if let Some(term) = query.strip_prefix(':') {
+            let line_count = app
+                .active_tab()
+                .map(|tab| tab.line_count().max(1))
+                .unwrap_or(1);
+            let current = app.status().line.clamp(1, line_count);
+            let parsed = term.trim().parse::<usize>().ok();
+            let message = match parsed {
+                Some(line) => format!("Go to line {}.", line.clamp(1, line_count)),
+                None => format!(
+                    "Current line: {current} of {line_count}. Type a line number to go there."
+                ),
+            };
+            empty_row(ui, theme, &message);
+            if ui.input(|input| input.key_pressed(Key::Enter)) {
+                action = Some(PaletteAction::GoToLine(
+                    parsed.unwrap_or(current).clamp(1, line_count),
+                ));
+            }
+            return;
+        }
+
+        let matches = app.quick_open_matches(&query, QUICK_OPEN_RESULT_LIMIT);
         clamp_selection(state, matches.len());
         navigate(ui, state, matches.len());
 
         ScrollArea::vertical()
             .id_salt("quick-open-list")
-            .max_height(360.0)
-            .auto_shrink([false, false])
+            .max_height(MAX_LIST_HEIGHT)
+            .auto_shrink([false, true])
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 if matches.is_empty() {
-                    ui.add_space(8.0);
-                    ui.label(
-                        RichText::new(if app.workspace().is_some() {
-                            "No matching files"
-                        } else {
-                            "Open a folder to use quick open"
-                        })
-                        .italics()
-                        .size(11.5)
-                        .color(color32(theme.colors.muted)),
-                    );
+                    let message = if app.workspace().is_some() {
+                        "No file matches. Try fewer letters."
+                    } else {
+                        "Open a folder to use quick open."
+                    };
+                    empty_row(ui, theme, message);
                 }
                 for (index, entry) in matches.iter().enumerate() {
                     let detail = entry
@@ -182,8 +229,13 @@ pub fn quick_open(
                         .unwrap_or_default()
                         .trim_end_matches(['/', '\\'])
                         .to_string();
-                    let response =
-                        palette_row(ui, index == state.selected, &entry.name, &detail, theme);
+                    let response = file_row(
+                        ui,
+                        theme,
+                        index == state.selected,
+                        &entry.name,
+                        &detail,
+                    );
                     if response.clicked() {
                         state.selected = index;
                         action = Some(PaletteAction::OpenFile(entry.path.clone()));
@@ -196,11 +248,10 @@ pub fn quick_open(
                 action = Some(PaletteAction::OpenFile(entry.path.clone()));
             }
         }
-
-        hint_row(ui, theme, "Enter to open", "Esc to close");
     });
+    close |= result;
 
-    if modal.backdrop_response.clicked() {
+    if close {
         action = Some(PaletteAction::Close);
     }
     action
@@ -214,56 +265,149 @@ pub fn go_to_line(
     theme: &Theme,
 ) -> Option<PaletteAction> {
     let mut action = None;
+    let mut close = false;
     let line_count = app
         .active_tab()
         .map(|tab| tab.line_count().max(1))
         .unwrap_or(1);
-    let modal = Modal::new(Id::new("go-to-line")).show(ctx, |ui| {
-        ui.set_width(300.0);
-        ui.label(
-            RichText::new("Go to Line")
-                .strong()
-                .size(13.0)
-                .color(color32(theme.colors.foreground)),
+    let current = app.status().line.clamp(1, line_count);
+    let result = palette_shell(ctx, theme, "go-to-line", |ui| {
+        query_field(
+            ui,
+            theme,
+            &mut state.go_to_line,
+            &format!("Type a line number (1 \u{2013} {line_count})"),
+            &mut state.focus_requested,
         );
-        let response = ui.add(
-            TextEdit::singleline(&mut state.go_to_line)
-                .hint_text(format!("1 – {line_count}"))
-                .desired_width(f32::INFINITY)
-                .font(egui::TextStyle::Monospace),
-        );
-        focus_if_needed(&response, &mut state.focus_requested);
 
-        let submitted = ui.input(|input| input.key_pressed(Key::Enter));
-        let mut go = false;
-        ui.horizontal(|ui| {
-            if ui.button("Go").clicked() {
-                go = true;
-            }
-            if ui.button("Cancel").clicked() {
-                action = Some(PaletteAction::Close);
-            }
-            ui.label(
-                RichText::new(format!("of {line_count} lines"))
-                    .size(10.5)
-                    .color(color32(theme.colors.muted)),
-            );
-        });
+        let parsed = state.go_to_line.trim().parse::<usize>().ok();
+        let message = match parsed {
+            Some(line) => format!("Go to line {}.", line.clamp(1, line_count)),
+            None => format!(
+                "Current line: {current} of {line_count}. Type a line number to go there."
+            ),
+        };
+        empty_row(ui, theme, &message);
 
-        if submitted || go {
-            let text = state.go_to_line.trim();
-            if text.is_empty() {
-                action = Some(PaletteAction::GoToLine(app.status().line));
-            } else if let Ok(line) = text.parse::<usize>() {
-                action = Some(PaletteAction::GoToLine(line.clamp(1, line_count)));
-            }
+        if ui.input(|input| input.key_pressed(Key::Enter)) {
+            let line = parsed.unwrap_or(current).clamp(1, line_count);
+            action = Some(PaletteAction::GoToLine(line));
         }
     });
+    close |= result;
 
-    if modal.backdrop_response.clicked() {
+    if close {
         action = Some(PaletteAction::Close);
     }
     action
+}
+
+/// Draw the shared scrim and floating panel. Returns true when the user asked
+/// to dismiss the overlay by clicking away or pressing Escape.
+fn palette_shell(
+    ctx: &egui::Context,
+    theme: &Theme,
+    id: &str,
+    body: impl FnOnce(&mut Ui),
+) -> bool {
+    let screen = ctx.screen_rect();
+    let width = PANEL_WIDTH.min((screen.width() * 0.92).max(280.0));
+    let position = Pos2::new(
+        screen.center().x - width * 0.5,
+        screen.top() + design::TITLEBAR_HEIGHT + PANEL_TOP_GAP,
+    );
+    let mut dismiss = false;
+    let mut clicked = None;
+
+    Area::new(Id::new((id, "scrim")))
+        .order(Order::Foreground)
+        .fixed_pos(screen.min)
+        .interactable(true)
+        .show(ctx, |ui| {
+            let (rect, response) = ui.allocate_exact_size(screen.size(), Sense::click());
+            ui.painter()
+                .rect_filled(rect, 0.0, Color32::from_black_alpha(97));
+            if response.clicked() {
+                clicked = ctx.input(|input| input.pointer.interact_pos());
+            }
+        });
+
+    let mut panel_rect = egui::Rect::NOTHING;
+    Area::new(Id::new((id, "panel")))
+        .order(Order::Foreground)
+        .fixed_pos(position)
+        .interactable(true)
+        .show(ctx, |ui| {
+            ui.set_width(width);
+            let inner = Frame::new()
+                .fill(color32(theme.colors.panel2))
+                .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
+                .corner_radius(CornerRadius::same(PANEL_RADIUS))
+                .shadow(egui::epaint::Shadow {
+                    offset: [0, 12],
+                    blur: 32,
+                    spread: 0,
+                    color: Color32::from_black_alpha(150),
+                })
+                .show(ui, |ui| {
+                    ui.set_width(width - 2.0);
+                    body(ui);
+                });
+            panel_rect = inner.response.rect;
+        });
+
+    if let Some(pos) = clicked {
+        if !panel_rect.contains(pos) {
+            dismiss = true;
+        }
+    }
+    if ctx.input(|input| input.key_pressed(Key::Escape)) {
+        dismiss = true;
+    }
+    dismiss
+}
+
+/// The rounded query field at the top of the panel.
+fn query_field(
+    ui: &mut Ui,
+    theme: &Theme,
+    text: &mut String,
+    hint: &str,
+    focus_requested: &mut bool,
+) -> Response {
+    ui.add_space(8.0);
+    let width = ui.available_width();
+    let mut response = None;
+    ui.horizontal(|ui| {
+        ui.add_space(8.0);
+        let frame = Frame::new()
+            .fill(color32(theme.colors.input_background))
+            .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
+            .corner_radius(CornerRadius::same(6))
+            .inner_margin(Margin::symmetric(8, 5));
+        let inner = frame.show(ui, |ui| {
+            ui.set_width((width - 18.0).max(1.0));
+            ui.add(
+                TextEdit::singleline(text)
+                    .frame(false)
+                    .hint_text(hint)
+                    .desired_width(f32::INFINITY)
+                    .font(design::ui(13.0)),
+            )
+        });
+        if inner.inner.has_focus() {
+            ui.painter().rect_stroke(
+                inner.response.rect,
+                CornerRadius::same(6),
+                Stroke::new(1.0_f32, color32(theme.colors.accent)),
+                StrokeKind::Inside,
+            );
+        }
+        focus_if_needed(&inner.inner, focus_requested);
+        response = Some(inner.inner);
+    });
+    ui.add_space(4.0);
+    response.expect("query field was drawn")
 }
 
 fn focus_if_needed(response: &Response, requested: &mut bool) {
@@ -303,53 +447,140 @@ fn navigate(ui: &Ui, state: &mut PaletteState, len: usize) {
     }
 }
 
-fn palette_row(ui: &mut Ui, selected: bool, title: &str, detail: &str, theme: &Theme) -> Response {
-    let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 24.0), Sense::click());
-    if selected || response.hovered() {
-        let fill = if selected {
-            color32_alpha(theme.colors.accent, 55)
-        } else {
-            color32_alpha(theme.colors.accent, 22)
-        };
-        ui.painter().rect_filled(rect, 3.0, fill);
-    }
-    let text_color = color32(theme.colors.foreground);
-    ui.painter().text(
-        rect.left_center() + egui::vec2(7.0, 0.0),
-        Align2::LEFT_CENTER,
-        title,
-        FontId::new(12.5, FontFamily::Proportional),
-        text_color,
+fn command_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    selected: bool,
+    title: &str,
+    shortcut: Option<&str>,
+) -> Response {
+    let (rect, response) = row_background(ui, theme, selected, COMMAND_ROW);
+    let painter = ui.painter();
+    let keys_width = shortcut
+        .map(|keys| draw_key_chips(painter, theme, rect, keys))
+        .unwrap_or(0.0);
+    let text_left = rect.left() + 8.0;
+    let text_right = rect.right() - 8.0 - keys_width - if keys_width > 0.0 { 8.0 } else { 0.0 };
+    let clip = egui::Rect::from_min_max(
+        Pos2::new(text_left, rect.top()),
+        Pos2::new(text_right.max(text_left), rect.bottom()),
     );
-    if !detail.is_empty() {
-        ui.painter().text(
-            rect.right_center() + egui::vec2(-7.0, 0.0),
-            Align2::RIGHT_CENTER,
-            detail,
-            FontId::new(10.5, FontFamily::Monospace),
-            color32(theme.colors.muted),
-        );
-    }
+    painter.with_clip_rect(clip).text(
+        Pos2::new(text_left, rect.center().y),
+        Align2::LEFT_CENTER,
+        truncate_end(title, 90),
+        design::ui(13.0),
+        color32(theme.colors.foreground),
+    );
     response
 }
 
-fn hint_row(ui: &mut Ui, theme: &Theme, left: &str, right: &str) {
-    ui.separator();
+fn file_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    selected: bool,
+    name: &str,
+    directory: &str,
+) -> Response {
+    let (rect, response) = row_background(ui, theme, selected, FILE_ROW);
+    let painter = ui.painter();
+    let icon_center = Pos2::new(rect.left() + 15.0, rect.center().y);
+    file_icons::draw(
+        painter,
+        egui::Rect::from_center_size(icon_center, Vec2::splat(14.0)),
+        file_icons::for_name(name),
+    );
+    let name_left = rect.left() + 28.0;
+    let dir_width = design::text_width(painter, &design::ui(11.0), directory);
+    let dir_left = rect.right() - 8.0 - dir_width;
+    let clip = egui::Rect::from_min_max(
+        Pos2::new(name_left, rect.top()),
+        Pos2::new((dir_left - 8.0).max(name_left), rect.bottom()),
+    );
+    painter.with_clip_rect(clip).text(
+        Pos2::new(name_left, rect.center().y),
+        Align2::LEFT_CENTER,
+        name,
+        design::ui(13.0),
+        color32(theme.colors.foreground),
+    );
+    painter.text(
+        Pos2::new(rect.right() - 8.0, rect.center().y),
+        Align2::RIGHT_CENTER,
+        directory,
+        design::ui(11.0),
+        color32(theme.colors.muted),
+    );
+    response
+}
+
+fn row_background(ui: &mut Ui, theme: &Theme, selected: bool, height: f32) -> (egui::Rect, Response) {
+    let width = ui.available_width();
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, height), Sense::click());
+    let rect = rect.shrink2(Vec2::new(4.0, 0.0));
+    if selected {
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(4), color32(theme.colors.menu_hover));
+    } else if response.hovered() {
+        ui.painter()
+            .rect_filled(rect, CornerRadius::same(4), design::hover_overlay());
+    }
+    (rect, response)
+}
+
+fn empty_row(ui: &mut Ui, theme: &Theme, message: &str) {
+    ui.add_space(6.0);
     ui.horizontal(|ui| {
+        ui.add_space(12.0);
         ui.label(
-            RichText::new(left)
-                .size(10.5)
+            RichText::new(message)
+                .size(13.0)
                 .color(color32(theme.colors.muted)),
         );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.label(
-                RichText::new(right)
-                    .size(10.5)
-                    .color(color32(theme.colors.muted)),
-            );
-        });
     });
+    ui.add_space(6.0);
+}
+
+/// Right-aligned keyboard chips, drawn like the reference's key caps.
+fn draw_key_chips(painter: &Painter, theme: &Theme, rect: egui::Rect, keys: &str) -> f32 {
+    let font = design::ui(11.0);
+    let border = color32(theme.colors.border);
+    let muted = color32(theme.colors.muted);
+    let mut right = rect.right() - 8.0;
+    let mut total = 0.0;
+    let parts: Vec<&str> = keys
+        .split([' ', '+'])
+        .filter(|part| !part.is_empty())
+        .collect();
+    for part in parts.iter().rev() {
+        let text_width = design::text_width(painter, &font, part);
+        let chip_width = (text_width + 10.0).max(18.0);
+        let chip = egui::Rect::from_min_size(
+            Pos2::new(right - chip_width, rect.center().y - 8.0),
+            Vec2::new(chip_width, 16.0),
+        );
+        painter.rect_filled(
+            chip,
+            CornerRadius::same(3),
+            color32_alpha(theme.colors.background, 120),
+        );
+        painter.rect_stroke(
+            chip,
+            CornerRadius::same(3),
+            Stroke::new(1.0_f32, border),
+            StrokeKind::Inside,
+        );
+        painter.text(
+            chip.center(),
+            Align2::CENTER_CENTER,
+            *part,
+            font.clone(),
+            muted,
+        );
+        right -= chip_width + 3.0;
+        total += chip_width + 3.0;
+    }
+    total
 }
 
 #[cfg(test)]
