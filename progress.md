@@ -47,7 +47,7 @@ published files.
 | Flux documents | Done | 90% | Parser, Markdown/HTML renderers, preview/source, flowcharts, callouts, columns, video, TOC. |
 | Markdown preview | Done | 90% | GFM rendering and local images. |
 | Viewer (binary/archive/database/Office) | Partial | 78% | Binary, archives, media, Office and SQLite. Other database formats are not covered. |
-| Themes, animated backgrounds, liquid glass | Done | 93% | Theme manager, 12 scenes, live five-column scene picker, glass style, PNG background pictures with visibility and glass controls. |
+| Themes, animated backgrounds, liquid glass | Done | 95% | Ten built-in palettes (Midnight, Obsidian, Cream, Mono, Oxblood, Muara, Muara Dark, Sky, Light, Ocean), a floating status-bar picker with previews and notes, cross-faded theme changes, 12 scenes, live five-column scene picker, glass style, PNG/JPEG/WebP background pictures with visibility and glass controls. |
 | Settings, keybindings, portable mode | Done | 96% | Full-workbench surface with nine pages plus Updates; card rows with On/Off pills, background controls, instruction files, GitHub/Copilot actions, shell integration and update install/retry; TOML keybindings. |
 | GitHub account, pull requests, Actions | Done | 85% | Token/CLI login, PR create/open, workflow runs, asynchronous actions. |
 | Worktrees | Done | 85% | Manager, modal, command and SCM entry; agent-specific worktrees still pending. |
@@ -121,9 +121,15 @@ published files.
   AI agents access, idle shutdown, dock, edit-following, GitHub and Copilot
   sign-in/install controls; instruction-file Open/Create rows; every shortcut;
   update status/progress/errors with retry, release-notes link and What’s New.
+- The theme system now ships the reference palette family (Cream, Mono, Oxblood,
+  Muara, Muara Dark, Sky plus Midnight, Obsidian, Light and Ocean), each with a
+  one-line note. Settings shows miniature editor previews with an Active badge,
+  the status-bar theme button opens a floating picker with thumbnails and notes,
+  and palette changes cross-fade over 280 ms instead of snapping. Background
+  pictures accept PNG, JPEG and WebP; the loader sniffs the format from bytes.
 - New settings are backed by real behaviour: whitespace marks, fold arrows and
   hidden lines, viewport cursor padding and scroll-past-end, translucent editor
-  over a scene or PNG picture, persisted agent dock, agent idle shutdown,
+  over a scene or picture, persisted agent dock, agent idle shutdown,
   workspace/user instruction prompts, per-user desktop entries on Linux and
   Explorer verbs on Windows. The WSL helper preference persists, but WSL
   folders are still read through the share on this build.
@@ -185,8 +191,6 @@ Ordered roughly by user-visible impact.
      the 50 MB binary ceiling in mind.
 8. **Workbench depth**
    - Multi-root workspaces and drag-a-folder-to-add.
-   - Background pictures are PNG-only because the workspace `image` dependency
-     enables just PNG; add JPEG/WebP if the reference’s formats are needed.
 9. **Platform polish**
    - Single-instance forwarding.
    - `--flux-to-md` and language selection for Flux documents.
