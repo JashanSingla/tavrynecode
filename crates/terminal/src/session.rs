@@ -5,13 +5,16 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use alacritty_terminal::event::{Event, EventListener};
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::grid::Scroll;
+use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::{Config, Term, TermMode};
 use alacritty_terminal::vte::ansi::{Processor, StdSyncHandler};
 use portable_pty::{Child, CommandBuilder, MasterPty, native_pty_system};
 
 use crate::error::{Result, TerminalError};
 use crate::input::{KeyModifiers, TerminalKey, TerminalModes, encode_key};
+use crate::inspect::CwdScanner;
 use crate::size::TerminalSize;
 use crate::snapshot::TerminalSnapshot;
 
@@ -93,6 +96,8 @@ struct SessionMetadata {
     title: Option<String>,
     bells: u64,
     clipboard: Option<String>,
+    cwd: Option<PathBuf>,
+    cwd_reported: bool,
 }
 
 /// Listener for Alacritty events that affect session state or require a write
@@ -138,12 +143,15 @@ pub struct TerminalSession {
     metadata: Arc<Mutex<SessionMetadata>>,
     wakeup: crossbeam_channel::Receiver<()>,
     exited: Arc<AtomicBool>,
+    start_directory: PathBuf,
+    pid: Option<u32>,
 }
 
 impl TerminalSession {
     /// Spawn a shell in a new pseudo-terminal.
     pub fn spawn(id: u64, options: TerminalOptions) -> Result<Self> {
         let size = options.size.clamped();
+        let start_directory = resolve_directory(options.working_directory.as_deref());
         let pty_system = native_pty_system();
         let pair = pty_system
             .openpty(size.pty_size())
@@ -158,8 +166,8 @@ impl TerminalSession {
         command.env("COLORTERM", "truecolor");
         command.env("TERM_PROGRAM", "TavryneCode");
         command.env("TERM_PROGRAM_VERSION", env!("CARGO_PKG_VERSION"));
-        if let Some(directory) = &options.working_directory {
-            command.cwd(directory);
+        if !start_directory.as_os_str().is_empty() {
+            command.cwd(&start_directory);
         }
         for (key, value) in &options.env {
             command.env(key, value);
@@ -172,6 +180,7 @@ impl TerminalSession {
                 shell: shell.display().to_string(),
                 message: error.to_string(),
             })?;
+        let pid = child.process_id();
         drop(pair.slave);
 
         let reader = pair
@@ -184,7 +193,10 @@ impl TerminalSession {
             .map_err(|error| TerminalError::Open(error.to_string()))?;
         let writer = Arc::new(Mutex::new(writer));
 
-        let metadata = Arc::new(Mutex::new(SessionMetadata::default()));
+        let metadata = Arc::new(Mutex::new(SessionMetadata {
+            cwd: (!start_directory.as_os_str().is_empty()).then(|| start_directory.clone()),
+            ..SessionMetadata::default()
+        }));
         let listener = TerminalListener {
             metadata: Arc::clone(&metadata),
             writer: Arc::clone(&writer),
@@ -201,6 +213,7 @@ impl TerminalSession {
             id,
             reader,
             Arc::clone(&term),
+            Arc::clone(&metadata),
             wake_sender,
             Arc::clone(&exited),
         )?;
@@ -215,6 +228,8 @@ impl TerminalSession {
             metadata,
             wakeup,
             exited,
+            start_directory,
+            pid,
         })
     }
 
@@ -235,6 +250,36 @@ impl TerminalSession {
 
     pub fn bells(&self) -> u64 {
         lock(&self.metadata).bells
+    }
+
+    /// The directory the shell last reported, falling back to the directory the
+    /// session was started in.
+    pub fn cwd(&self) -> Option<PathBuf> {
+        let (reported, cwd) = {
+            let metadata = lock(&self.metadata);
+            (metadata.cwd_reported, metadata.cwd.clone())
+        };
+        if reported {
+            return cwd;
+        }
+        // On Linux the kernel knows the shell's directory even when the shell
+        // has no OSC 7 integration, which is the common case for bash.
+        #[cfg(target_os = "linux")]
+        if !self.exited.load(Ordering::SeqCst) {
+            if let Some(pid) = self.pid {
+                if let Ok(path) = std::fs::read_link(format!("/proc/{pid}/cwd")) {
+                    if path.is_absolute() {
+                        return Some(path);
+                    }
+                }
+            }
+        }
+        cwd
+    }
+
+    /// The directory the session was spawned in.
+    pub fn start_directory(&self) -> &std::path::Path {
+        &self.start_directory
     }
 
     /// Take the most recent OSC 52 clipboard request, if any.
@@ -305,8 +350,55 @@ impl TerminalSession {
     }
 
     pub fn snapshot(&self) -> TerminalSnapshot {
+        let title = lock(&self.metadata)
+            .title
+            .clone()
+            .unwrap_or_else(|| "Terminal".to_string());
+        let cwd = self.cwd();
         let term = lock(&self.term);
-        TerminalSnapshot::from_term(&term, self.title())
+        TerminalSnapshot::from_term(&term, title, cwd)
+    }
+
+    /// The visible screen text, without colours or per-cell strings.
+    ///
+    /// The header uses this for cheap checks such as whether recent output came
+    /// from Python. It mirrors [`TerminalSnapshot::text`] but skips the work
+    /// needed to render cells.
+    pub fn screen_text(&self) -> String {
+        let term = lock(&self.term);
+        let content = term.renderable_content();
+        let columns = term.columns().max(1);
+        let rows = term.screen_lines().max(1);
+        let display_offset = content.display_offset as i32;
+        let mut lines = vec![String::with_capacity(columns); rows];
+        for indexed in content.display_iter {
+            let row = indexed.point.line.0 + display_offset;
+            let column = indexed.point.column.0;
+            if row < 0 || column >= columns {
+                continue;
+            }
+            let row = row as usize;
+            if row >= rows {
+                continue;
+            }
+            let cell = indexed.cell;
+            if cell
+                .flags
+                .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+            {
+                continue;
+            }
+            let line = &mut lines[row];
+            line.push(cell.c);
+            if let Some(zerowidth) = cell.zerowidth() {
+                line.extend(zerowidth);
+            }
+        }
+        for line in &mut lines {
+            let end = line.trim_end().len();
+            line.truncate(end);
+        }
+        lines.join("\n")
     }
 
     /// Whether the child is still running.
@@ -357,6 +449,7 @@ fn spawn_reader(
     id: u64,
     mut reader: Box<dyn Read + Send>,
     term: Arc<Mutex<Term<TerminalListener>>>,
+    metadata: Arc<Mutex<SessionMetadata>>,
     wakeup: crossbeam_channel::Sender<()>,
     exited: Arc<AtomicBool>,
 ) -> Result<()> {
@@ -364,11 +457,17 @@ fn spawn_reader(
         .name(format!("tavryne-terminal-{id}"))
         .spawn(move || {
             let mut processor: Processor<StdSyncHandler> = Processor::new();
+            let mut scanner = CwdScanner::default();
             let mut buffer = [0u8; 8192];
             loop {
                 match reader.read(&mut buffer) {
                     Ok(0) => break,
                     Ok(read) => {
+                        if let Some(cwd) = scanner.feed(&buffer[..read]) {
+                            let mut metadata = lock(&metadata);
+                            metadata.cwd = Some(cwd);
+                            metadata.cwd_reported = true;
+                        }
                         {
                             let mut term = lock(&term);
                             processor.advance(&mut *term, &buffer[..read]);
@@ -387,6 +486,15 @@ fn spawn_reader(
             message: error.to_string(),
         })?;
     Ok(())
+}
+
+fn resolve_directory(directory: Option<&std::path::Path>) -> PathBuf {
+    let current = std::env::current_dir().unwrap_or_default();
+    match directory {
+        Some(path) if path.is_absolute() => path.to_path_buf(),
+        Some(path) => current.join(path),
+        None => current,
+    }
 }
 
 /// The user's preferred shell, or a sensible platform default.
@@ -456,6 +564,24 @@ mod tests {
         assert!(wait_for_output(&session, "hello from pty"));
         assert_eq!(session.size().columns, 40);
         assert_eq!(session.title(), "Terminal");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn screen_text_matches_the_rendered_snapshot() {
+        let session = TerminalSession::spawn(
+            9,
+            TerminalOptions::default()
+                .with_shell("/bin/sh")
+                .with_args(["-c", "printf 'alpha\\nbeta\\n'"])
+                .with_size(TerminalSize::new(40, 10)),
+        )
+        .unwrap();
+        assert!(wait_for_output(&session, "beta"));
+        assert_eq!(
+            session.screen_text().trim_end(),
+            session.snapshot().text().trim_end()
+        );
     }
 
     #[cfg(unix)]
@@ -549,6 +675,59 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         panic!("shell did not create the file");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn tracks_the_directory_reported_with_osc_7() {
+        let workspace = TempDir::new().unwrap();
+        let inner = workspace.path().join("inner");
+        fs::create_dir(&inner).unwrap();
+        let session = TerminalSession::spawn(
+            7,
+            TerminalOptions::default()
+                .with_shell("/bin/sh")
+                .with_working_directory(workspace.path())
+                .with_size(TerminalSize::new(60, 15)),
+        )
+        .unwrap();
+        assert_eq!(session.cwd().as_deref(), Some(workspace.path()));
+        let uri = format!("file://{}", inner.display());
+        session
+            .write(format!("printf '\\033]7;{uri}\\007'\r").as_bytes())
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            if session.cwd().as_deref() == Some(inner.as_path()) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        panic!("session did not track OSC 7: {:?}", session.cwd());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn keeps_osc_8_hyperlinks_on_cells() {
+        let session = TerminalSession::spawn(
+            8,
+            TerminalOptions::default()
+                .with_shell("/bin/sh")
+                .with_args([
+                    "-c",
+                    "printf '\\033]8;;https://example.com\\007link\\033]8;;\\007\\n'",
+                ])
+                .with_size(TerminalSize::new(60, 15)),
+        )
+        .unwrap();
+        assert!(wait_for_output(&session, "link"));
+        assert!(
+            session
+                .snapshot()
+                .cells
+                .iter()
+                .any(|cell| cell.hyperlink.as_deref() == Some("https://example.com"))
+        );
     }
 
     #[test]

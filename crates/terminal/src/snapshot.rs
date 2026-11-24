@@ -2,6 +2,7 @@ use alacritty_terminal::event::EventListener;
 use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::{Cell, Flags};
+use std::path::PathBuf;
 
 pub use alacritty_terminal::vte::ansi::{CursorShape, NamedColor};
 
@@ -52,6 +53,8 @@ pub struct TerminalCell {
     pub style: CellStyle,
     pub wide: bool,
     pub wide_spacer: bool,
+    /// URI attached with an OSC 8 hyperlink sequence.
+    pub hyperlink: Option<String>,
 }
 
 impl Default for TerminalCell {
@@ -63,6 +66,7 @@ impl Default for TerminalCell {
             style: CellStyle::default(),
             wide: false,
             wide_spacer: false,
+            hyperlink: None,
         }
     }
 }
@@ -95,6 +99,7 @@ impl TerminalCell {
             },
             wide: flags.contains(Flags::WIDE_CHAR),
             wide_spacer,
+            hyperlink: cell.hyperlink().map(|link| link.uri().to_string()),
         }
     }
 }
@@ -122,6 +127,8 @@ pub struct TerminalSnapshot {
     pub display_offset: usize,
     pub alternate_screen: bool,
     pub title: String,
+    /// The directory the shell reported, falling back to the spawn directory.
+    pub cwd: Option<PathBuf>,
 }
 
 impl TerminalSnapshot {
@@ -136,10 +143,15 @@ impl TerminalSnapshot {
             display_offset: 0,
             alternate_screen: false,
             title: String::new(),
+            cwd: None,
         }
     }
 
-    pub(crate) fn from_term<T: EventListener>(term: &Term<T>, title: String) -> Self {
+    pub(crate) fn from_term<T: EventListener>(
+        term: &Term<T>,
+        title: String,
+        cwd: Option<PathBuf>,
+    ) -> Self {
         let columns = term.columns().max(1);
         let rows = term.screen_lines().max(1);
         let content = term.renderable_content();
@@ -183,6 +195,7 @@ impl TerminalSnapshot {
             display_offset,
             alternate_screen: mode.contains(alacritty_terminal::term::TermMode::ALT_SCREEN),
             title,
+            cwd,
         }
     }
 
