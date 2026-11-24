@@ -380,37 +380,45 @@ impl TavryneApp {
     }
 
     fn refresh_caches(&mut self, ctx: &Context) {
-        let settings = self.app.settings().clone();
-        if let Some(scene) =
-            crate::background::Scene::from_id(&settings.appearance.background_scene)
-        {
+        // Read only the handful of values this pass needs. Cloning the whole
+        // `Settings` tree every frame was measurable during animated scenes.
+        let (scene, motion, dim, scale, font_size, language, editor_options) = {
+            let settings = self.app.settings();
+            (
+                crate::background::Scene::from_id(&settings.appearance.background_scene),
+                settings.appearance.background_motion,
+                settings.appearance.background_dim,
+                settings.appearance.ui_scale,
+                settings.editor.font_size,
+                settings.appearance.resolved_language(),
+                (self.ui.editor_options != settings.editor).then(|| settings.editor.clone()),
+            )
+        };
+        if let Some(scene) = scene {
             if self.ui.background.scene() != scene {
                 self.ui.background.set_scene(scene);
             }
         }
-        self.ui.background.animate = settings.appearance.background_motion;
-        self.ui.background.dim = settings.appearance.background_dim;
+        self.ui.background.animate = motion;
+        self.ui.background.dim = dim;
         self.refresh_background_image(ctx);
-        let scale = settings.appearance.ui_scale;
-        let font_size = settings.editor.font_size;
-        let theme_name = self.app.themes().active_name().to_string();
-        let theme_changed = theme_name != self.ui.applied_theme;
-        let language = settings.appearance.resolved_language();
         if language != self.ui.applied_language {
             tavryne_i18n::set_language(language);
             self.ui.applied_language = language.to_string();
         }
+        if let Some(options) = editor_options {
+            self.ui.editor_options = options;
+        }
 
-        if theme_changed {
+        let theme_name = self.app.themes().active_name();
+        if theme_name != self.ui.applied_theme {
+            let target = self.app.themes().active().clone();
             self.ui.theme_fade = Some(ThemeFade {
                 from: self.ui.theme.clone(),
-                to: self.app.themes().active().clone(),
+                to: target,
                 started: Instant::now(),
             });
-            self.ui.applied_theme = theme_name;
-        }
-        if self.ui.editor_options != settings.editor {
-            self.ui.editor_options = settings.editor.clone();
+            self.ui.applied_theme = theme_name.to_string();
         }
         // Palette changes cross-fade. The frame in flight keeps the active
         // theme's name and note, while its colours ease from the old palette.
@@ -430,7 +438,6 @@ impl TavryneApp {
             }
         }
         if animating
-            || theme_changed
             || (scale - self.ui.applied_scale).abs() > 0.001
             || (font_size - self.ui.applied_font_size).abs() > 0.001
         {
