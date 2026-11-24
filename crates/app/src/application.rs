@@ -700,6 +700,7 @@ impl Application {
         }
         let canonical = workspace.root().to_path_buf();
         self.workspace = Some(workspace);
+        self.agent.reset_workspace_context();
         self.reset_git_state();
         let working_directory = self.workspace.as_ref().map(|w| w.root().to_path_buf());
         self.terminals.set_options(
@@ -719,6 +720,7 @@ impl Application {
 
     pub fn close_workspace(&mut self) {
         self.workspace = None;
+        self.agent.reset_workspace_context();
         self.search.clear();
         self.reset_git_state();
         self.terminals

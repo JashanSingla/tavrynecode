@@ -90,6 +90,7 @@ pub enum AgentAction {
     Delete(u64),
     Rename(u64, String),
     SetView(ChatView),
+    ToggleWorkspace,
 }
 
 /// Draw the agent view inside the primary sidebar.
@@ -1660,6 +1661,7 @@ fn composer(
                     .on_hover_text("Attachments are not available yet");
                 ui.label(chrome("@", 14.0, muted))
                     .on_hover_text("File mentions are not available yet");
+                workspace_chip(ui, app, theme, action);
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let busy = app.agent().busy;
                     let can_send = !state.draft.trim().is_empty();
@@ -1694,6 +1696,57 @@ fn composer(
                 *action = Some(AgentAction::Send);
             }
         });
+}
+
+/// Toggle whether the next message carries the workspace overview.
+///
+/// The chip is only shown when a folder is open; without one there is nothing
+/// to describe. The accent fill mirrors the reference's workspace button.
+fn workspace_chip(ui: &mut Ui, app: &Application, theme: &Theme, action: &mut Option<AgentAction>) {
+    if app.workspace().is_none() {
+        return;
+    }
+    let on = app.agent().workspace_context;
+    let tint = if on {
+        color32(theme.colors.accent)
+    } else {
+        color32(theme.colors.muted)
+    };
+    let text = if on {
+        color32(theme.colors.foreground)
+    } else {
+        color32(theme.colors.muted)
+    };
+    let response = Frame::new()
+        .fill(if on {
+            color32_alpha(theme.colors.accent, 26)
+        } else {
+            Color32::TRANSPARENT
+        })
+        .stroke(Stroke::new(
+            1.0_f32,
+            color32_alpha(theme.colors.border, 200),
+        ))
+        .corner_radius(CornerRadius::same(6))
+        .inner_margin(Margin::symmetric(7, 3))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                ui.label(chrome(if on { "\u{2713}" } else { "\u{25cb}" }, 9.0, tint));
+                ui.label(chrome("Workspace", SMALL, text));
+            });
+        })
+        .response
+        .interact(Sense::click())
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(if on {
+            "Workspace overview: on. The agent receives the folders and open files with your message. Click to leave it out."
+        } else {
+            "Workspace overview: off. Click to send the folders and open files with your message."
+        });
+    if response.clicked() {
+        *action = Some(AgentAction::ToggleWorkspace);
+    }
 }
 
 fn send_button(ui: &mut Ui, enabled: bool, busy: bool, theme: &Theme) -> Response {

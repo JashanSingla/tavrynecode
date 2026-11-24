@@ -1152,6 +1152,11 @@ impl TavryneApp {
                 let draft = std::mem::take(&mut self.ui.agent.draft);
                 self.app.agent_command(AgentCommand::Send(draft));
             }
+            agent_view::AgentAction::ToggleWorkspace => {
+                let enabled = !self.app.agent().workspace_context;
+                self.app
+                    .agent_command(AgentCommand::SetWorkspaceContext(enabled));
+            }
             agent_view::AgentAction::Cancel => {
                 self.app.agent_command(AgentCommand::Cancel);
             }

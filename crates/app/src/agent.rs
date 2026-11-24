@@ -12,6 +12,8 @@ use tavryne_agent::{
     worktree::{self, Account},
 };
 
+use crate::workspace_context::{self, Inputs};
+
 /// Runtime state for the AI agent panel.
 pub struct AgentState {
     pub settings: AgentSettings,
@@ -30,6 +32,8 @@ pub struct AgentState {
     pub usage: Option<UsageReport>,
     /// A prompt waiting for the session handshake to finish.
     pending: Option<String>,
+    /// Workspace signature belonging to `pending`, committed when it is sent.
+    pending_signature: Option<u64>,
     /// Session to re-open instead of creating a new one.
     load_after_ready: Option<String>,
     /// Whether the handshake has finished and a session is still needed.
@@ -40,6 +44,10 @@ pub struct AgentState {
     pub busy: bool,
     /// Set when the last turn ended with a usage-limit notice.
     pub limit_hit: bool,
+    /// Whether the next message may include a workspace overview.
+    pub workspace_context: bool,
+    /// Signature of the workspace overview last sent to this chat.
+    workspace_signature: u64,
     /// Where settings are written; `None` means the platform default.
     settings_path: Option<PathBuf>,
 }
@@ -56,17 +64,25 @@ impl Default for AgentState {
             permission: None,
             usage: None,
             pending: None,
+            pending_signature: None,
             load_after_ready: None,
             need_session: false,
             account_wait: None,
             busy: false,
             limit_hit: false,
+            workspace_context: true,
+            workspace_signature: 0,
             settings_path: None,
         }
     }
 }
 
 impl AgentState {
+    /// Force the next message to carry a fresh workspace overview.
+    pub(crate) fn reset_workspace_context(&mut self) {
+        self.workspace_signature = 0;
+    }
+
     /// Load settings and saved chats once.
     pub fn load(&mut self, chats: &Path) {
         if self.store.is_some() {
@@ -137,6 +153,9 @@ impl AgentState {
         };
         let id = store.create("New chat");
         self.active = Some(id);
+        // A new conversation should receive the current project shape even
+        // when the previous chat already sent the same workspace overview.
+        self.workspace_signature = 0;
         id
     }
 
@@ -217,11 +236,28 @@ pub enum AgentCommand {
     Delete(u64),
     Rename(u64, String),
     SetView(ChatView),
+    SetWorkspaceContext(bool),
 }
 
 /// Path of the persisted chat history.
 pub fn chats_path() -> PathBuf {
     tavryne_agent::settings::config_dir().join("chats.json")
+}
+
+/// One open tab as the workspace overview should name it.
+///
+/// Tabs inside the workspace are relative; tabs elsewhere keep their absolute
+/// path so the agent can still find them. The active tab carries its cursor
+/// line because that is often the reason the user is asking about it.
+fn agent_tab_label(tab: &crate::Tab, root: &Path, active: bool) -> Option<String> {
+    let path = tab.path()?;
+    let label = tavryne_filesystem::display_relative(root, path);
+    if active {
+        let (line, _, _, _) = tab.cursor_status();
+        Some(format!("{label} (active, line {line})"))
+    } else {
+        Some(label)
+    }
 }
 
 impl crate::Application {
@@ -501,7 +537,11 @@ impl crate::Application {
         self.agent.need_session = true;
         self.agent.busy = false;
         self.agent.pending = None;
+        self.agent.pending_signature = None;
         self.agent.permission = None;
+        // A fresh ACP process starts without the workspace overview, so the
+        // next message must carry it again.
+        self.agent.workspace_signature = 0;
         self.agent.load_after_ready = self
             .agent
             .active_chat()
@@ -519,6 +559,9 @@ impl crate::Application {
                 if self.agent.chat(id).is_some() {
                     self.agent.active = Some(id);
                     self.agent.limit_hit = false;
+                    // The signature belongs to one conversation. Another chat
+                    // may never have received the current overview.
+                    self.agent.workspace_signature = 0;
                 }
             }
             AgentCommand::Send(text) => self.agent_send(text),
@@ -530,6 +573,7 @@ impl crate::Application {
                 }
                 self.agent.busy = false;
                 self.agent.pending = None;
+                self.agent.pending_signature = None;
             }
             AgentCommand::Permission(allow) => {
                 let Some(request) = self.agent.permission.take() else {
@@ -571,7 +615,80 @@ impl crate::Application {
                 }
             }
             AgentCommand::SetView(view) => self.agent.set_view(view),
+            AgentCommand::SetWorkspaceContext(enabled) => {
+                // Re-enabling should include the overview on the next message,
+                // even when the workspace itself has not changed since the
+                // previous one was sent.
+                if enabled && !self.agent.workspace_context {
+                    self.agent.reset_workspace_context();
+                }
+                self.agent.workspace_context = enabled;
+            }
         }
+    }
+
+    /// Build the workspace overview that should travel with the next message.
+    ///
+    /// The file list comes from the existing quick-open index, so a large
+    /// repository is walked at most once. `None` means the workspace has not
+    /// changed since the overview was last sent.
+    fn agent_workspace_context(&mut self) -> Option<(String, u64)> {
+        let root = self.workspace()?.root().to_path_buf();
+        let file_count = match self.workspace_mut() {
+            Some(workspace) => match workspace.quick_open() {
+                Ok(entries) => entries.len(),
+                Err(error) => {
+                    log::debug!("could not index the workspace for the agent: {error}");
+                    0
+                }
+            },
+            None => 0,
+        };
+        let signature = {
+            let git = self.git_is_repository().then(|| self.git_statuses());
+            workspace_context::signature(&root, file_count, git)
+        };
+        if signature == self.agent.workspace_signature {
+            return None;
+        }
+        let files = match self.workspace_mut() {
+            Some(workspace) => match workspace.quick_open() {
+                Ok(entries) => entries.iter().map(|entry| entry.path.clone()).collect(),
+                Err(_) => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        let tabs = self.agent_workspace_tabs(&root);
+        let git = self.git_is_repository().then(|| self.git_statuses());
+        let overview = workspace_context::overview(&Inputs {
+            root: &root,
+            files: &files,
+            git,
+            tabs: &tabs,
+        });
+        Some((overview, signature))
+    }
+
+    /// Paths of open documents, active tab first.
+    fn agent_workspace_tabs(&self, root: &Path) -> Vec<String> {
+        let active = self.active_tab_id();
+        let mut tabs = Vec::new();
+        if let Some(tab) = self.active_tab() {
+            if let Some(label) = agent_tab_label(tab, root, true) {
+                tabs.push(label);
+            }
+        }
+        for tab in self.tabs() {
+            if Some(tab.id()) == active {
+                continue;
+            }
+            if let Some(label) = agent_tab_label(tab, root, false) {
+                if !tabs.contains(&label) {
+                    tabs.push(label);
+                }
+            }
+        }
+        tabs
     }
 
     fn agent_send(&mut self, text: String) {
@@ -586,6 +703,14 @@ impl crate::Application {
         if id == 0 {
             return;
         }
+        let mut prompt = text.clone();
+        let mut pending_signature = None;
+        if self.agent.workspace_context {
+            if let Some((overview, signature)) = self.agent_workspace_context() {
+                prompt = format!("{overview}\n\n---\n\n{text}");
+                pending_signature = Some(signature);
+            }
+        }
         self.agent.push_item(Item::user(&text));
         if let Some(store) = self.agent.chats_mut() {
             if let Some(chat) = store.get_mut(id) {
@@ -594,12 +719,14 @@ impl crate::Application {
                 }
             }
         }
-        self.agent.pending = Some(text);
+        self.agent.pending = Some(prompt);
+        self.agent.pending_signature = pending_signature;
         self.agent.busy = true;
         self.agent.limit_hit = false;
         if let Err(error) = self.agent_start() {
             self.agent.busy = false;
             self.agent.pending = None;
+            self.agent.pending_signature = None;
             self.agent.push_item(Item::note(error, true));
         }
     }
@@ -663,9 +790,21 @@ impl crate::Application {
         let Some(prompt) = self.agent.pending.take() else {
             return Ok(());
         };
-        client
+        let sent = client
             .prompt(&prompt, &[])
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string());
+        match sent {
+            Ok(()) => {
+                if let Some(signature) = self.agent.pending_signature.take() {
+                    self.agent.workspace_signature = signature;
+                }
+                Ok(())
+            }
+            Err(error) => {
+                self.agent.pending_signature = None;
+                Err(error)
+            }
+        }
     }
 
     /// Drain agent events. Returns true when state changed.
@@ -687,6 +826,7 @@ impl crate::Application {
         if let Some(client) = self.agent.client.as_ref() {
             if !client.is_alive() && !matches!(self.agent.status, Status::Off) {
                 self.agent.status = Status::Off;
+                self.agent.reset_workspace_context();
                 if self.agent.busy {
                     self.agent.busy = false;
                     self.agent
@@ -746,6 +886,7 @@ impl crate::Application {
             AcpEvent::Done { cancelled } => {
                 self.agent.busy = false;
                 self.agent.pending = None;
+                self.agent.pending_signature = None;
                 if !cancelled {
                     let hit = self
                         .agent
@@ -777,5 +918,46 @@ impl crate::Application {
             return;
         };
         self.agent_command(AgentCommand::Permission(allow));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::TabId;
+
+    #[test]
+    fn tab_labels_are_relative_and_mark_the_active_tab() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(directory.path()).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        let inside = root.join("src/main.rs");
+        std::fs::write(&inside, "fn main() {}\n").unwrap();
+        let tab =
+            crate::Tab::open(TabId::new(1), &inside, &tavryne_config::Settings::default()).unwrap();
+        assert_eq!(
+            agent_tab_label(&tab, &root, false).as_deref(),
+            Some("src/main.rs")
+        );
+        assert_eq!(
+            agent_tab_label(&tab, &root, true).as_deref(),
+            Some("src/main.rs (active, line 1)")
+        );
+
+        let outside_dir = tempfile::tempdir().unwrap();
+        let outside = std::fs::canonicalize(outside_dir.path())
+            .unwrap()
+            .join("elsewhere.rs");
+        std::fs::write(&outside, "fn other() {}\n").unwrap();
+        let other = crate::Tab::open(
+            TabId::new(2),
+            &outside,
+            &tavryne_config::Settings::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            agent_tab_label(&other, &root, false).as_deref(),
+            Some(outside.to_string_lossy().replace('\\', "/").as_str())
+        );
     }
 }
