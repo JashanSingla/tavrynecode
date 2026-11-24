@@ -12,7 +12,8 @@ use tavryne_config::{Config, Settings};
 use tavryne_editor::{Editor, FindOptions, Motion};
 use tavryne_filesystem::SearchMatch;
 use tavryne_filesystem::{
-    ConflictResolution, GitAction, GitBranch, GitCommit, GitStatus, GitStatuses, GitTask,
+    CommitAfter, ConflictResolution, GitAction, GitBranch, GitCommit, GitStatus, GitStatuses,
+    GitTask,
 };
 use tavryne_formatter::{FormatEdit, FormatEngine};
 use tavryne_terminal::{
@@ -22,6 +23,9 @@ use tavryne_terminal::{
 use tavryne_theme::ThemeManager;
 
 use crate::clone::{CloneState, CloneStatus, repository_name, target_directory};
+use crate::copilot::{
+    CopilotSnapshot, InlineCompletion, PendingCompletion, completions_allowed, server_folder,
+};
 use crate::error::{AppError, Result};
 use crate::events::{AppRequest, BackgroundEvent, BackgroundTasks};
 use crate::state::{
@@ -164,7 +168,7 @@ pub enum KeyHandling {
 /// clipboard, opening URLs) are queued as [`AppRequest`] values for the shell
 /// to perform.
 pub struct Application {
-    config: Config,
+    pub(crate) config: Config,
     themes: ThemeManager,
     keymap: Keymap,
     registry: CommandRegistry,
@@ -184,8 +188,25 @@ pub struct Application {
     focus: Focus,
     sidebar: SidebarView,
     sidebar_visible: bool,
+    /// Whether the compact agent chat is docked on the right edge.
+    agent_docked: bool,
     terminal_visible: bool,
+    pub(crate) panel: crate::panel::PanelState,
+    pub(crate) problems: crate::problems::ProblemsState,
+    pub(crate) copilot: crate::copilot::CopilotState,
     overlay: Overlay,
+    viewer: Option<crate::state::ViewerDocument>,
+    pub(crate) agent: crate::agent::AgentState,
+    pub(crate) extensions: crate::extensions::ExtensionsState,
+    pub(crate) liveshare: crate::liveshare::LiveShareState,
+    pub(crate) github: crate::github::GithubState,
+    pub(crate) worktrees: crate::worktrees::WorktreeState,
+    /// Version the What's New modal should start after, when it opened itself.
+    pub(crate) whats_new_since: Option<String>,
+    pub(crate) remote: crate::remote::RemoteState,
+    pub(crate) preview: Option<crate::preview::PreviewServer>,
+    /// URL of the running preview, shown in the modal.
+    pub(crate) preview_url: Option<String>,
     search: SearchState,
     coderun: CodeRunState,
     update: UpdateState,
@@ -200,7 +221,7 @@ pub struct Application {
     /// The directory the dedicated Run terminal was started in.
     coderun_terminal_directory: Option<PathBuf>,
     terminals: TerminalManager,
-    tasks: BackgroundTasks,
+    pub(crate) tasks: BackgroundTasks,
     storage: Storage,
     recent: Recent,
     /// Recent workspaces that the background existence check found missing.
@@ -233,6 +254,11 @@ pub struct Application {
     git_history: Vec<GitCommit>,
     git_history_loading: bool,
     git_history_error: Option<String>,
+    git_incoming: Vec<GitCommit>,
+    git_incoming_loading: bool,
+    git_incoming_error: Option<String>,
+    /// Whether the history modal lists upstream commits.
+    git_history_incoming: bool,
     /// Whether the source control graph has loaded history for this branch.
     git_history_loaded: bool,
     /// Whether the graph shows every branch instead of following `HEAD`.
@@ -369,6 +395,7 @@ impl Application {
         let storage = Storage::new(config.paths.clone());
         let recent = storage.load_recent();
         let sidebar_visible = config.settings.appearance.show_sidebar;
+        let copilot_enabled = config.settings.editor.copilot;
 
         let mut app = Self {
             config,
@@ -387,8 +414,22 @@ impl Application {
             focus: Focus::Editor,
             sidebar: SidebarView::Explorer,
             sidebar_visible,
+            agent_docked: false,
             terminal_visible: false,
+            panel: crate::panel::PanelState::default(),
+            problems: crate::problems::ProblemsState::default(),
+            copilot: crate::copilot::CopilotState::new(copilot_enabled),
             overlay: Overlay::None,
+            viewer: None,
+            agent: crate::agent::AgentState::default(),
+            extensions: crate::extensions::ExtensionsState::default(),
+            liveshare: crate::liveshare::LiveShareState::default(),
+            github: crate::github::GithubState::default(),
+            worktrees: crate::worktrees::WorktreeState::default(),
+            whats_new_since: None,
+            remote: crate::remote::RemoteState::default(),
+            preview: None,
+            preview_url: None,
             search,
             coderun,
             update: UpdateState::default(),
@@ -426,6 +467,10 @@ impl Application {
             git_history: Vec::new(),
             git_history_loading: false,
             git_history_error: None,
+            git_incoming: Vec::new(),
+            git_incoming_loading: false,
+            git_incoming_error: None,
+            git_history_incoming: false,
             git_history_loaded: false,
             git_history_all: false,
             git_history_generation: 0,
@@ -457,6 +502,11 @@ impl Application {
 
     pub fn config(&self) -> &Config {
         &self.config
+    }
+
+    /// Directory for settings, state and per-account agent credentials.
+    pub fn data_directory(&self) -> &Path {
+        self.storage.paths().data_dir()
     }
 
     pub fn settings(&self) -> &Settings {
@@ -535,6 +585,13 @@ impl Application {
         let query = self.search.query.clone();
         let replacement = self.search.replacement.clone();
         self.config.settings = settings;
+        self.copilot
+            .client
+            .set_enabled(self.config.settings.editor.copilot);
+        if !self.config.settings.editor.copilot {
+            self.copilot.inline = None;
+            self.copilot.pending = None;
+        }
         for tab in &mut self.tabs {
             tab.apply_settings(&self.config.settings);
         }
@@ -736,6 +793,49 @@ impl Application {
         self.git_history_error.as_deref()
     }
 
+    pub fn git_incoming(&self) -> &[GitCommit] {
+        &self.git_incoming
+    }
+
+    pub fn git_incoming_loading(&self) -> bool {
+        self.git_incoming_loading
+    }
+
+    pub fn git_incoming_error(&self) -> Option<&str> {
+        self.git_incoming_error.as_deref()
+    }
+
+    pub fn git_history_incoming(&self) -> bool {
+        self.git_history_incoming
+    }
+
+    /// Switch the history modal between local and upstream commits.
+    pub fn set_git_history_incoming(&mut self, incoming: bool) {
+        if self.git_history_incoming == incoming {
+            return;
+        }
+        self.git_history_incoming = incoming;
+        if incoming {
+            self.refresh_git_incoming();
+        } else {
+            self.refresh_git_history();
+        }
+    }
+
+    /// Read upstream commits not in the local branch.
+    pub fn refresh_git_incoming(&mut self) {
+        let Some(root) = self.git.root.clone() else {
+            self.git_incoming.clear();
+            self.git_incoming_loading = false;
+            self.git_incoming_error = Some("This folder is not a Git repository".to_string());
+            return;
+        };
+        self.git_history_generation = self.git_history_generation.wrapping_add(1);
+        self.git_incoming_loading = true;
+        self.git_incoming_error = None;
+        self.tasks.git_incoming(root, self.git_history_generation);
+    }
+
     /// Whether the source control graph has already loaded history.
     pub fn git_history_loaded(&self) -> bool {
         self.git_history_loaded
@@ -844,6 +944,11 @@ impl Application {
     }
 
     pub fn git_commit(&mut self) {
+        self.git_commit_after(CommitAfter::Nothing);
+    }
+
+    /// Commit, then optionally push or pull-and-push.
+    pub fn git_commit_after(&mut self, after: CommitAfter) {
         let message = self.git_commit_message.trim().to_string();
         if message.is_empty() && !self.git_amend {
             self.notify_error("Enter a commit message before committing");
@@ -852,7 +957,22 @@ impl Application {
         self.run_git(GitAction::Commit {
             message,
             amend: self.git_amend,
+            after,
         });
+    }
+
+    pub fn git_commit_push(&mut self) {
+        self.git_commit_after(CommitAfter::Push);
+    }
+
+    pub fn git_commit_sync(&mut self) {
+        self.git_commit_after(CommitAfter::Sync);
+    }
+
+    /// Amend the last commit without requiring the amend checkbox.
+    pub fn git_commit_amend(&mut self) {
+        self.git_amend = true;
+        self.git_commit();
     }
 
     pub fn git_init(&mut self) {
@@ -883,6 +1003,31 @@ impl Application {
 
     pub fn git_sync(&mut self) {
         self.run_git(GitAction::Sync);
+    }
+
+    /// Delete the repository's `.git` directory. The UI confirms first.
+    pub fn git_remove_repository(&mut self) {
+        self.run_git(GitAction::RemoveRepository);
+    }
+
+    /// Append an already-formatted pattern to `.gitignore`.
+    pub fn git_ignore(&mut self, pattern: impl Into<String>) {
+        let pattern = pattern.into().trim().to_string();
+        if pattern.is_empty() {
+            return;
+        }
+        self.run_git(GitAction::Ignore(pattern));
+    }
+
+    /// Append a workspace path to `.gitignore`, using forward slashes.
+    pub fn git_ignore_path(&mut self, path: PathBuf) {
+        let Some(root) = self.git.root.clone() else {
+            self.notify_error("This folder is not a Git repository");
+            return;
+        };
+        let relative = path.strip_prefix(&root).unwrap_or(&path);
+        let pattern = relative.to_string_lossy().replace('\\', "/");
+        self.git_ignore(pattern);
     }
 
     pub fn git_checkout_branch(&mut self, name: impl Into<String>) {
@@ -1026,6 +1171,10 @@ impl Application {
         self.git_history.clear();
         self.git_history_loading = false;
         self.git_history_error = None;
+        self.git_incoming.clear();
+        self.git_incoming_loading = false;
+        self.git_incoming_error = None;
+        self.git_history_incoming = false;
         self.git_history_loaded = false;
         self.git_history_all = false;
         self.git_history_generation = self.git_history_generation.wrapping_add(1);
@@ -1428,13 +1577,64 @@ impl Application {
     }
 
     /// Open a file or a folder, depending on what the path is.
+    ///
+    /// Files that are not valid UTF-8 fall back to the read-only viewer.
     pub fn open_path(&mut self, path: impl AsRef<Path>) -> Result<()> {
         let path = path.as_ref();
         if path.is_dir() {
             self.open_workspace(path)
         } else {
-            self.open_file(path).map(|_| ())
+            self.open_any(path)
         }
+    }
+
+    /// Open a file as text, or show it in the read-only viewer when it is not
+    /// valid UTF-8.
+    pub fn open_any(&mut self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref();
+        match self.open_file(path) {
+            Ok(_) => Ok(()),
+            Err(AppError::Document(tavryne_buffer::DocumentError::InvalidUtf8 { .. })) => {
+                self.open_viewer(path)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Build a read-only projection for a binary file and show the viewer.
+    pub fn open_viewer(&mut self, path: impl AsRef<Path>) -> Result<()> {
+        let path = path.as_ref();
+        let canonical = fs::canonicalize(path).map_err(|error| AppError::io(path, error))?;
+        let metadata = fs::metadata(&canonical).map_err(|error| AppError::io(&canonical, error))?;
+        let limit = self.config.settings.files.max_file_size;
+        if metadata.len() > limit {
+            return Err(AppError::FileTooLarge {
+                path: canonical,
+                size: metadata.len(),
+                limit,
+            });
+        }
+        let bytes = fs::read(&canonical).map_err(|error| AppError::io(&canonical, error))?;
+        let Some(view) = tavryne_viewer::view(&canonical, &bytes) else {
+            return Err(AppError::Document(
+                tavryne_buffer::DocumentError::InvalidUtf8 { path: canonical },
+            ));
+        };
+        self.viewer = Some(crate::state::ViewerDocument {
+            path: canonical.clone(),
+            text: view.text,
+            lang: view.lang,
+            label: view.label.to_string(),
+            banner: view.banner,
+        });
+        self.overlay = Overlay::Viewer;
+        self.record_file(&canonical);
+        Ok(())
+    }
+
+    /// The read-only binary file currently shown, if any.
+    pub fn viewer(&self) -> Option<&crate::state::ViewerDocument> {
+        self.viewer.as_ref()
     }
 
     pub fn open_files<I, P>(&mut self, paths: I)
@@ -1443,7 +1643,7 @@ impl Application {
         P: AsRef<Path>,
     {
         for path in paths {
-            if let Err(error) = self.open_file(path) {
+            if let Err(error) = self.open_any(path) {
                 self.notify_error(error.to_string());
             }
         }
@@ -1538,6 +1738,10 @@ impl Application {
             Some(tab) => tab.save(&settings)?,
             None => return Err(AppError::TabNotFound(id)),
         };
+        self.remote_sync_saved(&saved);
+        if let Some(server) = self.preview.as_ref() {
+            server.reload();
+        }
         if notify {
             self.record_file(&saved);
             self.notify_success(format!(
@@ -1690,11 +1894,36 @@ impl Application {
 
     fn remove_tab(&mut self, index: usize) {
         let id = self.tabs[index].id();
+        let path = self.tabs[index].path().map(Path::to_path_buf);
         self.closed.push(self.tabs[index].close_snapshot());
         if self.closed.len() > CLOSED_TAB_LIMIT {
             self.closed.remove(0);
         }
         self.tabs.remove(index);
+        if self
+            .copilot
+            .inline
+            .as_ref()
+            .is_some_and(|inline| inline.tab == id)
+        {
+            self.copilot.inline = None;
+        }
+        if self
+            .copilot
+            .pending
+            .as_ref()
+            .is_some_and(|pending| pending.tab == id)
+        {
+            self.copilot.pending = None;
+        }
+        if let Some(path) = path
+            && !self
+                .tabs
+                .iter()
+                .any(|tab| tab.path() == Some(path.as_path()))
+        {
+            self.copilot.client.did_close(&path);
+        }
 
         if self.secondary == Some(id) {
             self.secondary = None;
@@ -2198,6 +2427,310 @@ impl Application {
         self.terminal_visible
     }
 
+    /// Which surface the bottom panel currently shows.
+    pub fn panel_tab(&self) -> crate::panel::PanelTab {
+        self.panel.tab
+    }
+
+    /// Switch the bottom panel to a tab and make sure it is open.
+    pub fn set_panel_tab(&mut self, tab: crate::panel::PanelTab) {
+        self.panel.tab = tab;
+        self.terminal_visible = true;
+        if tab == crate::panel::PanelTab::Terminal {
+            self.ensure_terminal();
+            self.focus = Focus::Terminal;
+        } else if self.focus == Focus::Terminal {
+            self.focus = Focus::Editor;
+        }
+    }
+
+    /// Show the output tab.
+    pub fn show_output(&mut self) {
+        self.set_panel_tab(crate::panel::PanelTab::Output);
+    }
+
+    /// Open or close the bottom panel without changing its tab.
+    pub fn toggle_panel(&mut self) {
+        if self.terminal_visible {
+            self.terminal_visible = false;
+            if self.focus == Focus::Terminal {
+                self.focus = Focus::Editor;
+            }
+        } else {
+            self.terminal_visible = true;
+            match self.panel.tab {
+                crate::panel::PanelTab::Terminal => {
+                    self.ensure_terminal();
+                    self.focus = Focus::Terminal;
+                }
+                crate::panel::PanelTab::Output => {}
+            }
+        }
+    }
+
+    /// Lines retained by the output tab.
+    pub fn output_lines(&self) -> &std::collections::VecDeque<crate::panel::OutputLine> {
+        self.panel.output.lines()
+    }
+
+    /// Forget every line in the output tab.
+    pub fn clear_output(&mut self) {
+        self.panel.output.clear();
+    }
+
+    /// Diagnostics collected from terminal output.
+    pub fn problems(&self) -> &[crate::problems::Problem] {
+        self.problems.items()
+    }
+
+    /// Error and warning totals shown by the status bar.
+    pub fn problem_counts(&self) -> (usize, usize) {
+        self.problems.counts()
+    }
+
+    /// Forget every diagnostic.
+    pub fn clear_problems(&mut self) {
+        self.problems.clear();
+    }
+
+    /// Open the file behind a diagnostic and place the caret on its line.
+    pub fn open_problem(&mut self, index: usize) -> Result<()> {
+        let Some(problem) = self.problems.items().get(index).cloned() else {
+            return Ok(());
+        };
+        let id = match self.open_file(&problem.path) {
+            Ok(id) => id,
+            Err(AppError::Document(tavryne_buffer::DocumentError::InvalidUtf8 { .. })) => {
+                self.open_viewer(&problem.path)?;
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
+        self.reveal_tab(id);
+        if let Some(tab) = self.tab_mut(id) {
+            tab.set_cursor_line_col(
+                problem.line.saturating_sub(1) as usize,
+                problem.column.unwrap_or(1).saturating_sub(1) as usize,
+            );
+        }
+        self.overlay = Overlay::None;
+        self.focus = Focus::Editor;
+        Ok(())
+    }
+
+    // Copilot -------------------------------------------------------------
+
+    /// Everything the settings page needs to describe Copilot.
+    pub fn copilot_snapshot(&self) -> CopilotSnapshot {
+        let client = &self.copilot.client;
+        CopilotSnapshot {
+            enabled: self.config.settings.editor.copilot,
+            status: client.status(),
+            user: client.user(),
+            user_code: client.user_code(),
+            notice: client.notice(),
+            installing: self.copilot.installing,
+            signing_in: self.copilot.signing_in,
+            npm: tavryne_copilot::npm_present(),
+        }
+    }
+
+    /// Begin the browser sign-in flow on a worker thread.
+    pub fn copilot_sign_in(&mut self) {
+        if self.copilot.signing_in {
+            return;
+        }
+        self.copilot.signing_in = true;
+        self.copilot.client.retry();
+        self.tasks.copilot_sign_in(self.copilot.client.clone());
+    }
+
+    pub fn copilot_sign_out(&mut self) {
+        if self.copilot.signing_in {
+            return;
+        }
+        self.copilot.signing_in = true;
+        self.copilot.inline = None;
+        self.tasks.copilot_sign_out(self.copilot.client.clone());
+    }
+
+    /// Install the language server with npm on a worker thread.
+    pub fn copilot_install(&mut self) {
+        if self.copilot.installing {
+            return;
+        }
+        self.copilot.installing = true;
+        self.tasks.copilot_install();
+    }
+
+    /// Forget a failed start so the next attempt runs again.
+    pub fn copilot_retry(&mut self) {
+        self.copilot.client.retry();
+        self.copilot.start_pending = false;
+        self.copilot.last_status_notice_reset();
+    }
+
+    /// Whether a frame should be scheduled soon to watch a Copilot process.
+    pub fn copilot_needs_repaint(&self) -> bool {
+        self.copilot.pending.is_some()
+            || self.copilot.start_pending
+            || self.copilot.installing
+            || self.copilot.signing_in
+            || self.copilot.client.status() == tavryne_copilot::Status::Starting
+    }
+
+    /// Ghost text that belongs to `tab` at the current caret, if any.
+    pub fn inline_completion(&self, tab: TabId) -> Option<&str> {
+        let inline = self.copilot.inline.as_ref()?;
+        if inline.tab != tab || self.active_tab_id() != Some(tab) {
+            return None;
+        }
+        let current = self.tab(tab)?;
+        if current.revision() != inline.revision
+            || current.editor().primary_cursor().position() != inline.offset
+        {
+            return None;
+        }
+        Some(inline.text.as_str())
+    }
+
+    /// Insert the visible ghost text. Used by Tab before indentation.
+    pub fn accept_inline_completion(&mut self) -> bool {
+        let Some(id) = self.active_tab_id() else {
+            return false;
+        };
+        let Some(text) = self.inline_completion(id).map(str::to_string) else {
+            return false;
+        };
+        self.copilot.inline = None;
+        self.insert_text(&text)
+    }
+
+    /// Hide ghost text without inserting it.
+    pub fn dismiss_inline_completion(&mut self) -> bool {
+        let had = self.copilot.inline.take().is_some();
+        if had {
+            self.copilot.pending = None;
+        }
+        had
+    }
+
+    fn inline_is_valid(&self, inline: &InlineCompletion) -> bool {
+        if self.active_tab_id() != Some(inline.tab) {
+            return false;
+        }
+        self.tab(inline.tab).is_some_and(|tab| {
+            tab.revision() == inline.revision
+                && tab.editor().primary_cursor().position() == inline.offset
+        })
+    }
+
+    /// Start the server and request ghost text after the configured debounce.
+    fn poll_copilot(&mut self) {
+        if !self.config.settings.editor.copilot {
+            self.copilot.inline = None;
+            self.copilot.pending = None;
+            return;
+        }
+        if let Some((error, message)) = self.copilot.status_notice() {
+            if error {
+                self.notify_error(message);
+            } else {
+                self.notify_info(message);
+            }
+        }
+        if let Some(inline) = self.copilot.inline.clone()
+            && !self.inline_is_valid(&inline)
+        {
+            self.copilot.inline = None;
+        }
+        if let Some(pending) = self.copilot.pending.as_ref() {
+            if pending.started.elapsed() > Duration::from_secs(20) {
+                self.copilot.pending = None;
+            } else {
+                return;
+            }
+        }
+        if self.focus != Focus::Editor || self.overlay.is_modal() {
+            return;
+        }
+
+        let status = self.copilot.client.status();
+        if status == tavryne_copilot::Status::Starting {
+            if !self.copilot.start_pending {
+                self.copilot.start_pending = true;
+                let path = self
+                    .active_tab()
+                    .and_then(|tab| tab.path())
+                    .map(Path::to_path_buf);
+                let workspace = self.workspace.as_ref().map(|workspace| workspace.root());
+                let folder = path
+                    .as_deref()
+                    .and_then(|path| server_folder(path, workspace));
+                self.tasks
+                    .copilot_start(self.copilot.client.clone(), folder);
+            }
+            return;
+        }
+        if status != tavryne_copilot::Status::Ready {
+            return;
+        }
+
+        let Some(id) = self.active_tab_id() else {
+            return;
+        };
+        let Some((path, language, offset, revision, text)) = ({
+            let Some(tab) = self.tab(id) else {
+                return;
+            };
+            let path = tab.path().map(Path::to_path_buf);
+            let language = tab.language().id().to_string();
+            let bytes = tab.editor().document().rope().len_bytes();
+            if !completions_allowed(path.as_deref(), &language, bytes) {
+                return;
+            }
+            let cursor = tab.editor().primary_cursor();
+            if !cursor.selection().is_empty() || tab.editor().cursors().len() != 1 {
+                return;
+            }
+            let text = tab.editor().document().text();
+            if text.is_empty() {
+                return;
+            }
+            path.map(|path| (path, language, cursor.position(), tab.revision(), text))
+        }) else {
+            return;
+        };
+        if self.copilot.observe((id, revision, offset)) {
+            return;
+        }
+        if self.copilot.observed_elapsed() < Duration::from_millis(300)
+            || self.copilot.inline.is_some()
+        {
+            return;
+        }
+        self.copilot.generation = self.copilot.generation.wrapping_add(1);
+        let generation = self.copilot.generation;
+        self.copilot.pending = Some(PendingCompletion {
+            generation,
+            tab: id,
+            revision,
+            offset,
+            started: Instant::now(),
+        });
+        self.tasks.copilot_complete(
+            self.copilot.client.clone(),
+            generation,
+            id,
+            revision,
+            path,
+            tavryne_copilot::language_id(&language),
+            text,
+            offset,
+            self.config.settings.editor.tab_size,
+        );
+    }
+
     pub fn terminal_tabs(&self) -> Vec<(u64, String)> {
         self.terminals
             .sessions()
@@ -2262,14 +2795,55 @@ impl Application {
         self.spawn_terminal_session()
     }
 
-    pub fn toggle_terminal(&mut self) {
-        self.terminal_visible = !self.terminal_visible;
-        if self.terminal_visible {
-            self.ensure_terminal();
-            self.focus = Focus::Terminal;
-        } else if self.focus == Focus::Terminal {
-            self.focus = Focus::Editor;
+    /// Open a terminal with one extra environment variable and type a command.
+    ///
+    /// Used by the agent account flow, where the agent's login command must see
+    /// the account's credential directory.
+    pub(crate) fn open_login_terminal(&mut self, key: &str, value: &str, command: &str) -> bool {
+        let working_directory = self
+            .workspace
+            .as_ref()
+            .map(|workspace| workspace.root().to_path_buf())
+            .or_else(|| std::env::current_dir().ok());
+        let options = self
+            .config
+            .settings
+            .terminal
+            .terminal_options(working_directory)
+            .with_env(key, value);
+        let Ok(id) = self.terminals.new_session_with(options) else {
+            return false;
+        };
+        if let Some(session) = self.terminals.session_mut(id) {
+            let _ = session.write(command.as_bytes());
+            let _ = session.write(b"\r");
         }
+        self.terminal_visible = true;
+        self.panel.tab = crate::panel::PanelTab::Terminal;
+        self.focus = Focus::Terminal;
+        true
+    }
+
+    pub fn toggle_terminal(&mut self) {
+        if self.terminal_visible && self.panel.tab == crate::panel::PanelTab::Terminal {
+            self.terminal_visible = false;
+            if self.focus == Focus::Terminal {
+                self.focus = Focus::Editor;
+            }
+            return;
+        }
+        self.terminal_visible = true;
+        self.panel.tab = crate::panel::PanelTab::Terminal;
+        self.ensure_terminal();
+        self.focus = Focus::Terminal;
+    }
+
+    /// Open the terminal panel and focus it, starting a session if needed.
+    pub fn show_terminal(&mut self) {
+        self.terminal_visible = true;
+        self.panel.tab = crate::panel::PanelTab::Terminal;
+        self.ensure_terminal();
+        self.focus = Focus::Terminal;
     }
 
     pub fn kill_terminal(&mut self) -> Option<u64> {
@@ -2376,8 +2950,18 @@ impl Application {
         }
     }
 
-    pub fn terminal_snapshot(&self) -> Option<TerminalSnapshot> {
-        self.terminals.active().map(|session| session.snapshot())
+    pub fn terminal_snapshot(&mut self) -> Option<TerminalSnapshot> {
+        let id = self.terminals.active_id()?;
+        let snapshot = self.terminals.active()?.snapshot();
+        if !snapshot.alternate_screen {
+            let root = self
+                .workspace
+                .as_ref()
+                .map(|workspace| workspace.root().to_path_buf());
+            self.problems
+                .scan_terminal(id, &snapshot.text(), root.as_deref());
+        }
+        Some(snapshot)
     }
 
     pub fn terminal_size(&self) -> Option<TerminalSize> {
@@ -2579,6 +3163,7 @@ impl Application {
     ) -> Result<()> {
         let source = source.as_ref();
         self.save_before_run(source)?;
+        self.problems.clear_terminal();
 
         let settings = self.config.settings.tools.coderun.clone();
         if !settings.enabled {
@@ -2665,6 +3250,10 @@ impl Application {
         if self.coderun.running {
             session.write(b"\x03")?;
         }
+        // CodeRun owns this terminal tab. Clearing the screen keeps the
+        // diagnostic parser focused on the run that is starting rather than
+        // errors from an earlier one.
+        session.write(b"\x1b[2J\x1b[H")?;
         session.write(command.as_bytes())?;
         session.write(b"\r")?;
 
@@ -2736,6 +3325,7 @@ impl Application {
             self.schedule_recent_check();
         }
         self.maybe_autosave();
+        self.poll_copilot();
         // `git init` inside the workspace is invisible to the filesystem
         // watcher because `.git` is deliberately ignored. Notice the new
         // metadata directory on the next frame instead of waiting for the
@@ -3032,6 +3622,85 @@ impl Application {
                         self.notify_error(format!("Update failed: {error}"));
                     }
                 },
+                BackgroundEvent::CopilotStartFinished { result } => {
+                    self.copilot.start_pending = false;
+                    if let Err(error) = result {
+                        log::debug!("copilot did not start: {error}");
+                    }
+                }
+                BackgroundEvent::CopilotCompletion {
+                    generation,
+                    tab,
+                    revision,
+                    offset,
+                    text,
+                } => {
+                    let belongs = self
+                        .copilot
+                        .pending
+                        .as_ref()
+                        .is_some_and(|pending| pending.generation == generation);
+                    if !belongs {
+                        continue;
+                    }
+                    self.copilot.pending = None;
+                    let Some(text) = text else {
+                        continue;
+                    };
+                    if self.active_tab_id() != Some(tab) {
+                        continue;
+                    }
+                    let Some(current) = self.tab(tab) else {
+                        continue;
+                    };
+                    if current.revision() != revision
+                        || current.editor().primary_cursor().position() != offset
+                    {
+                        continue;
+                    }
+                    self.copilot.inline = Some(InlineCompletion {
+                        tab,
+                        revision,
+                        offset,
+                        text,
+                    });
+                }
+                BackgroundEvent::CopilotSignInFinished { result } => {
+                    self.copilot.signing_in = false;
+                    match result {
+                        Ok(code) if code.is_empty() => {
+                            self.notify_success("Signed in to GitHub Copilot");
+                        }
+                        Ok(code) => {
+                            self.notify_info(format!(
+                                "Enter code {code} in the browser to finish signing in"
+                            ));
+                        }
+                        Err(error) => self.notify_error(format!("Copilot sign-in failed: {error}")),
+                    }
+                }
+                BackgroundEvent::CopilotSignedOut => {
+                    self.copilot.signing_in = false;
+                    self.notify_info("Signed out of GitHub Copilot");
+                }
+                BackgroundEvent::CopilotInstallFinished { result } => {
+                    self.copilot.installing = false;
+                    match result {
+                        Ok(message) => {
+                            self.copilot.client.retry();
+                            self.notify_success(message);
+                        }
+                        Err(error) => {
+                            self.notify_error(format!("Copilot install failed: {error}"));
+                        }
+                    }
+                }
+                BackgroundEvent::AgentAccountSignedIn { account } => {
+                    self.agent_account_signed_in(account);
+                }
+                BackgroundEvent::AgentAccountTimedOut { name } => {
+                    self.agent_account_timed_out(&name);
+                }
                 BackgroundEvent::GitStatusReady {
                     root,
                     statuses,
@@ -3140,6 +3809,66 @@ impl Application {
                     self.git_history_loaded = true;
                     self.git_history_error = error;
                     self.git_history = commits;
+                }
+                BackgroundEvent::GitIncomingReady {
+                    root,
+                    generation,
+                    commits,
+                    error,
+                } => {
+                    if self.git.root.as_deref() != Some(root.as_path())
+                        || generation != self.git_history_generation
+                    {
+                        continue;
+                    }
+                    self.git_incoming_loading = false;
+                    self.git_incoming_error = error;
+                    self.git_incoming = commits;
+                }
+                BackgroundEvent::GithubPullRequestReady { create, url, error } => {
+                    self.github.pr_busy = false;
+                    self.github.error = error;
+                    if self.github.error.is_none() {
+                        match url {
+                            Some(url) => {
+                                self.github.notice = Some(format!("Pull request: {url}"));
+                                self.push_request(AppRequest::OpenUrl(url));
+                            }
+                            None => {
+                                self.github.notice = Some(if create {
+                                    "Pull request created".to_string()
+                                } else {
+                                    "Opened the pull request".to_string()
+                                });
+                            }
+                        }
+                    }
+                }
+                BackgroundEvent::GithubWorkflowStarted { id, branch, error } => {
+                    if let Some(error) = error {
+                        self.github.actions_error = Some(error);
+                    } else {
+                        self.github.notice = Some(format!("Started {id} on {branch}"));
+                        self.github_refresh_actions();
+                    }
+                }
+                BackgroundEvent::GithubActionsReady {
+                    root,
+                    generation,
+                    workflows,
+                    runs,
+                    error,
+                } => {
+                    if generation != self.github.actions_generation
+                        || self.github.actions_root.as_deref() != Some(root.as_path())
+                    {
+                        continue;
+                    }
+                    self.github.actions_busy = false;
+                    self.github.actions_loaded = true;
+                    self.github.actions_error = error;
+                    self.github.workflows = workflows;
+                    self.github.runs = runs;
                 }
                 BackgroundEvent::GitBlameReady {
                     root,
@@ -3354,6 +4083,7 @@ impl Application {
     pub fn notify(&mut self, level: NotificationLevel, message: impl Into<String>) {
         let message = message.into();
         log::info!("{message}");
+        self.panel.output.push(level, message.clone());
         self.notifications.push(Notification::new(level, message));
     }
 
@@ -3407,6 +4137,19 @@ impl Application {
         self.sidebar_visible = true;
     }
 
+    /// Whether the compact agent chat is docked on the right edge.
+    pub fn agent_docked(&self) -> bool {
+        self.agent_docked
+    }
+
+    pub fn set_agent_docked(&mut self, docked: bool) {
+        self.agent_docked = docked;
+    }
+
+    pub fn toggle_agent_dock(&mut self) {
+        self.agent_docked = !self.agent_docked;
+    }
+
     pub fn overlay(&self) -> Overlay {
         self.overlay
     }
@@ -3418,6 +4161,9 @@ impl Application {
     pub fn close_overlay(&mut self) {
         if self.overlay == Overlay::FormatPreview {
             self.format_preview = None;
+        }
+        if self.overlay == Overlay::Viewer {
+            self.viewer = None;
         }
         self.overlay = Overlay::None;
     }
@@ -3570,6 +4316,16 @@ impl Application {
             Command::OpenFile => self.requests.push(AppRequest::OpenFileDialog),
             Command::OpenFolder => self.requests.push(AppRequest::OpenFolderDialog),
             Command::CloneRepository => self.requests.push(AppRequest::CloneRepository),
+            Command::GitStageAll => self.git_stage_all(),
+            Command::GitUnstageAll => self.git_unstage_all(),
+            Command::GitCommit => self.git_commit(),
+            Command::GitCommitAmend => self.git_commit_amend(),
+            Command::GitCommitPush => self.git_commit_push(),
+            Command::GitCommitSync => self.git_commit_sync(),
+            Command::GitFetch => self.git_fetch(),
+            Command::GitPull => self.git_pull(),
+            Command::GitPush => self.git_push(),
+            Command::GitSync => self.git_sync(),
             Command::Save => self.save_active()?,
             Command::SaveAs => {
                 let id = self.active_tab_id().ok_or(AppError::NoActiveTab)?;
@@ -3631,6 +4387,15 @@ impl Application {
             Command::DuplicateLine => {
                 self.duplicate_line();
             }
+            Command::CopyLineUp => {
+                self.edit_active(tavryne_editor::Editor::copy_line_up);
+            }
+            Command::InsertLineAbove => {
+                self.edit_active(tavryne_editor::Editor::insert_line_above);
+            }
+            Command::InsertLineBelow => {
+                self.edit_active(tavryne_editor::Editor::insert_line_below);
+            }
             Command::DeleteLine => {
                 self.delete_line();
             }
@@ -3655,6 +4420,9 @@ impl Application {
                     "Word wrap disabled"
                 });
             }
+            Command::PreviewDocument => {
+                self.overlay = Overlay::DocumentPreview;
+            }
             Command::ToggleLineNumbers => {
                 let enabled = !self.config.settings.editor.line_numbers;
                 self.config.settings.editor.line_numbers = enabled;
@@ -3669,12 +4437,46 @@ impl Application {
             Command::CommandPalette => self.overlay = Overlay::CommandPalette,
             Command::QuickOpen => self.overlay = Overlay::QuickOpen,
             Command::ToggleSidebar => self.toggle_sidebar(),
+            Command::TogglePanel => self.toggle_panel(),
             Command::ToggleTerminal => self.toggle_terminal(),
+            Command::ShowOutput => self.show_output(),
             Command::SplitEditor => self.split_editor(),
             Command::FocusExplorer => {
+                self.set_sidebar(SidebarView::Explorer);
                 self.sidebar_visible = true;
                 self.focus = Focus::Explorer;
             }
+            Command::ShowExplorer => {
+                self.set_sidebar(SidebarView::Explorer);
+            }
+            Command::ShowSearch => {
+                self.set_sidebar(SidebarView::Search);
+            }
+            Command::ShowSourceControl => {
+                self.set_sidebar(SidebarView::Git);
+            }
+            Command::ShowRunPanel => {
+                self.set_sidebar(SidebarView::Run);
+            }
+            Command::ShowAgent => {
+                self.set_sidebar(SidebarView::Agent);
+            }
+            Command::ShowExtensions => {
+                self.set_sidebar(SidebarView::Extensions);
+            }
+            Command::ToggleAgentDock => self.toggle_agent_dock(),
+            Command::AgentSettings => self.overlay = Overlay::AgentSettings,
+            Command::RemoteWorkspace => self.overlay = Overlay::Remote,
+            Command::TogglePreview => self.toggle_preview(),
+            Command::ReloadPreview => self.reload_preview(),
+            Command::GithubAccount => self.overlay = Overlay::Github,
+            Command::GitWorktrees => self.open_worktrees(),
+            Command::WhatsNew => self.open_whats_new(),
+            Command::CheckForUpdates => {
+                self.overlay = Overlay::Settings;
+                self.check_for_updates();
+            }
+            Command::LiveShare => self.overlay = Overlay::LiveShare,
             Command::FocusSourceControl => {
                 self.set_sidebar(SidebarView::Git);
                 self.focus = Focus::Explorer;
@@ -3950,7 +4752,7 @@ impl Application {
             let path = state.files[state.next_file].clone();
             state.next_file += 1;
             if path.is_file() {
-                if let Err(error) = self.open_file(&path) {
+                if let Err(error) = self.open_any(&path) {
                     log::warn!("could not restore {}: {error}", path.display());
                 }
             }
@@ -4364,6 +5166,48 @@ mod tests {
                 && app.git_status_for(&untracked) == Some(GitStatus::Untracked)
         });
         assert_eq!(app.status().git, Some(GitStatus::Modified));
+    }
+
+    #[test]
+    fn git_commits_everything_when_nothing_is_staged() {
+        if !git_available() {
+            return;
+        }
+        let project = project();
+        git(project.path(), &["init", "--quiet"]);
+        git(
+            project.path(),
+            &["config", "user.email", "test@example.com"],
+        );
+        git(project.path(), &["config", "user.name", "Tavryne Test"]);
+        git(project.path(), &["add", "."]);
+        git(project.path(), &["commit", "--quiet", "-m", "initial"]);
+
+        let tracked = project.path().join("README.md");
+        fs::write(&tracked, "changed\n").unwrap();
+        fs::write(project.path().join("new.rs"), "fn added() {}\n").unwrap();
+
+        let config_directory = tempfile::tempdir().unwrap();
+        let mut app = application(config_directory.path());
+        app.open_workspace(project.path()).unwrap();
+        wait_for(&mut app, |app| {
+            app.git_status_for(&tracked) == Some(GitStatus::Modified)
+                && app
+                    .git_status_for(&project.path().join("new.rs"))
+                    == Some(GitStatus::Untracked)
+        });
+
+        app.set_git_commit_message("commit all".to_string());
+        app.git_commit();
+        wait_for(&mut app, |app| !app.git_busy() && app.git_statuses().is_empty());
+
+        let output = std::process::Command::new("git")
+            .current_dir(project.path())
+            .args(["log", "-1", "--pretty=%s"])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "commit all");
+        assert!(app.git_commit_message().is_empty());
     }
 
     #[test]
@@ -4851,6 +5695,46 @@ mod tests {
         assert_eq!(app.welcome_tab_id(), Some(welcome));
         assert!(app.tabs().is_empty());
         assert_eq!(app.active_tab_id(), Some(welcome));
+    }
+
+    #[test]
+    fn agent_account_selection_restarts_and_persists() {
+        use tavryne_agent::AgentSettings;
+        use tavryne_agent::worktree::Account;
+
+        let directory = tempfile::tempdir().unwrap();
+        let mut app = application(directory.path());
+        let settings_path = directory.path().join("agent-settings.json");
+        let chats_path = directory.path().join("chats.json");
+        app.init_agent_at(&settings_path, &chats_path);
+        app.agent_settings_mut().cli = "claude-acp".into();
+
+        let account_dir = app.data_directory().join("accounts").join("claude-2");
+        fs::create_dir_all(&account_dir).unwrap();
+        fs::write(account_dir.join(".credentials.json"), "{}").unwrap();
+        app.agent_settings_mut().accounts.push(Account {
+            name: "Work".into(),
+            family: "claude".into(),
+            dir: account_dir.clone(),
+        });
+
+        assert_eq!(app.agent_account_family(), Some("claude"));
+        assert_eq!(app.agent_accounts().len(), 1);
+        assert_eq!(app.agent_account_name(), None);
+
+        app.agent_use_account(Some("Work".into()));
+        assert_eq!(app.agent_account_name().as_deref(), Some("Work"));
+        let saved = AgentSettings::load_from(&settings_path);
+        assert_eq!(saved.account_for("claude"), Some("Work"));
+        assert_eq!(saved.accounts.len(), 1);
+
+        app.agent_remove_account("Work");
+        assert_eq!(app.agent_account_name(), None);
+        assert!(app.agent_accounts().is_empty());
+        assert!(!account_dir.exists(), "the removed account folder is gone");
+        let saved = AgentSettings::load_from(&settings_path);
+        assert_eq!(saved.account_for("claude"), None);
+        assert!(saved.accounts.is_empty());
     }
 
     #[test]

@@ -45,6 +45,32 @@ pub enum SidebarView {
     Explorer,
     Search,
     Git,
+    Run,
+    Agent,
+    Extensions,
+}
+
+impl SidebarView {
+    /// Every sidebar surface, in activity-rail order.
+    pub const ALL: [SidebarView; 6] = [
+        SidebarView::Explorer,
+        SidebarView::Search,
+        SidebarView::Git,
+        SidebarView::Run,
+        SidebarView::Agent,
+        SidebarView::Extensions,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            SidebarView::Explorer => "Explorer",
+            SidebarView::Search => "Search",
+            SidebarView::Git => "Source Control",
+            SidebarView::Run => "Run and Debug",
+            SidebarView::Agent => "Agent",
+            SidebarView::Extensions => "Extensions",
+        }
+    }
 }
 
 /// A floating surface shown over the editor.
@@ -66,6 +92,15 @@ pub enum Overlay {
     GitHistory,
     GitBlame,
     GitDiff,
+    Worktrees,
+    WhatsNew,
+    LiveShare,
+    AgentSettings,
+    Remote,
+    Preview,
+    Github,
+    DocumentPreview,
+    Viewer,
 }
 
 impl Overlay {
@@ -83,12 +118,29 @@ impl Overlay {
                 | Self::GitHistory
                 | Self::GitBlame
                 | Self::GitDiff
+                | Self::Worktrees
+                | Self::WhatsNew
+                | Self::LiveShare
+                | Self::AgentSettings
+                | Self::Remote
+                | Self::Preview
+                | Self::Github
         )
     }
 
     pub fn is_find(self) -> bool {
         matches!(self, Self::Find | Self::Replace)
     }
+}
+
+/// A read-only projection of a binary file.
+#[derive(Debug, Clone)]
+pub struct ViewerDocument {
+    pub path: PathBuf,
+    pub text: String,
+    pub lang: &'static str,
+    pub label: String,
+    pub banner: String,
 }
 
 /// A formatted result waiting for the user to accept or discard it.

@@ -6,14 +6,17 @@ use std::thread;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
+use tavryne_agent::worktree::{Account, signed_in};
 use tavryne_coderun::CodeRunInstall;
 use tavryne_config::CodeRunSettings;
+use tavryne_copilot::Copilot;
 use tavryne_filesystem::{
     GitAction, GitBlameLine, GitBranch, GitCommit, GitDiff, GitStatuses, SearchMatch,
     SearchOptions, SearchResults, replace_in_file, search_workspace,
 };
 use tavryne_formatter::{FormatEngine, FormatOptions, FormatOutput};
 
+use crate::github::{GithubRun, GithubWorkflow};
 use crate::state::TabId;
 use crate::update::{InstallOutcome, PackageKind, ReleaseInfo};
 
@@ -113,6 +116,29 @@ pub enum BackgroundEvent {
         commits: Vec<GitCommit>,
         error: Option<String>,
     },
+    GitIncomingReady {
+        root: PathBuf,
+        generation: u64,
+        commits: Vec<GitCommit>,
+        error: Option<String>,
+    },
+    GithubActionsReady {
+        root: PathBuf,
+        generation: u64,
+        workflows: Vec<GithubWorkflow>,
+        runs: Vec<GithubRun>,
+        error: Option<String>,
+    },
+    GithubPullRequestReady {
+        create: bool,
+        url: Option<String>,
+        error: Option<String>,
+    },
+    GithubWorkflowStarted {
+        id: String,
+        branch: String,
+        error: Option<String>,
+    },
     GitBlameReady {
         root: PathBuf,
         path: PathBuf,
@@ -146,6 +172,29 @@ pub enum BackgroundEvent {
     UpdateInstalling,
     UpdateInstallFinished {
         result: Result<InstallOutcome, String>,
+    },
+    CopilotStartFinished {
+        result: Result<(), String>,
+    },
+    CopilotCompletion {
+        generation: u64,
+        tab: TabId,
+        revision: u64,
+        offset: usize,
+        text: Option<String>,
+    },
+    CopilotSignInFinished {
+        result: Result<String, String>,
+    },
+    CopilotSignedOut,
+    CopilotInstallFinished {
+        result: Result<String, String>,
+    },
+    AgentAccountSignedIn {
+        account: Account,
+    },
+    AgentAccountTimedOut {
+        name: String,
     },
 }
 
@@ -384,6 +433,85 @@ impl BackgroundTasks {
         });
     }
 
+    /// Start the Copilot language server without blocking the UI.
+    pub fn copilot_start(&self, client: Copilot, folder: Option<PathBuf>) {
+        self.spawn(move |sender| {
+            let result = client.ensure_started(folder);
+            if result.is_ok() {
+                client.check_status();
+            }
+            let _ = sender.send(BackgroundEvent::CopilotStartFinished { result });
+        });
+    }
+
+    /// Ask Copilot for an inline completion on a worker thread.
+    #[allow(clippy::too_many_arguments)]
+    pub fn copilot_complete(
+        &self,
+        client: Copilot,
+        generation: u64,
+        tab: TabId,
+        revision: u64,
+        path: PathBuf,
+        language: String,
+        text: String,
+        offset: usize,
+        tab_size: usize,
+    ) {
+        self.spawn(move |sender| {
+            let text = client.complete(&path, &language, &text, offset, tab_size, 0);
+            let _ = sender.send(BackgroundEvent::CopilotCompletion {
+                generation,
+                tab,
+                revision,
+                offset,
+                text,
+            });
+        });
+    }
+
+    /// Run the Copilot sign-in flow, which waits for the browser.
+    pub fn copilot_sign_in(&self, client: Copilot) {
+        self.spawn(move |sender| {
+            let result = client.sign_in();
+            client.check_status();
+            let _ = sender.send(BackgroundEvent::CopilotSignInFinished { result });
+        });
+    }
+
+    pub fn copilot_sign_out(&self, client: Copilot) {
+        self.spawn(move |sender| {
+            client.sign_out();
+            let _ = sender.send(BackgroundEvent::CopilotSignedOut);
+        });
+    }
+
+    /// Install the Copilot language server globally with npm.
+    pub fn copilot_install(&self) {
+        self.spawn(move |sender| {
+            let result = tavryne_copilot::install_server();
+            let _ = sender.send(BackgroundEvent::CopilotInstallFinished { result });
+        });
+    }
+
+    /// Poll a new account's credentials until the login terminal finishes.
+    pub fn agent_account_wait(&self, account: Account) {
+        self.spawn(move |sender| {
+            for _ in 0..450 {
+                thread::sleep(std::time::Duration::from_secs(2));
+                if signed_in(&account) {
+                    let _ = sender.send(BackgroundEvent::AgentAccountSignedIn {
+                        account: account.clone(),
+                    });
+                    return;
+                }
+            }
+            let _ = sender.send(BackgroundEvent::AgentAccountTimedOut {
+                name: account.name.clone(),
+            });
+        });
+    }
+
     /// Read git porcelain status for a workspace without blocking the UI.
     ///
     /// A missing `git` or a folder that is not a repository is reported as a
@@ -433,6 +561,84 @@ impl BackgroundTasks {
                 Err(error) => BackgroundEvent::GitBranchesReady {
                     root,
                     branches: Vec::new(),
+                    error: Some(error.to_string()),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Create or locate a pull request without blocking the editor.
+    pub fn github_pull_request(&self, root: PathBuf, token: Option<String>, create: bool) {
+        self.spawn(move |sender| {
+            let result = crate::github::pull_request(&root, token.as_deref(), create);
+            let event = match result {
+                Ok(url) => BackgroundEvent::GithubPullRequestReady {
+                    create,
+                    url,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GithubPullRequestReady {
+                    create,
+                    url: None,
+                    error: Some(error),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Start a GitHub workflow without blocking the editor.
+    pub fn github_run_workflow(
+        &self,
+        root: PathBuf,
+        token: Option<String>,
+        id: String,
+        branch: String,
+    ) {
+        self.spawn(move |sender| {
+            let error = crate::github::start_workflow(&root, token.as_deref(), &id, &branch).err();
+            let _ = sender.send(BackgroundEvent::GithubWorkflowStarted { id, branch, error });
+        });
+    }
+
+    /// Read GitHub workflows and recent runs.
+    pub fn github_actions(&self, root: PathBuf, generation: u64) {
+        self.spawn(move |sender| {
+            let event = match crate::github::load_actions(&root) {
+                Ok((workflows, runs)) => BackgroundEvent::GithubActionsReady {
+                    root,
+                    generation,
+                    workflows,
+                    runs,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GithubActionsReady {
+                    root,
+                    generation,
+                    workflows: Vec::new(),
+                    runs: Vec::new(),
+                    error: Some(error),
+                },
+            };
+            let _ = sender.send(event);
+        });
+    }
+
+    /// Read commits that exist upstream but not locally.
+    pub fn git_incoming(&self, root: PathBuf, generation: u64) {
+        self.spawn(move |sender| {
+            let event = match tavryne_filesystem::git_incoming(&root, 100) {
+                Ok(commits) => BackgroundEvent::GitIncomingReady {
+                    root,
+                    generation,
+                    commits,
+                    error: None,
+                },
+                Err(error) => BackgroundEvent::GitIncomingReady {
+                    root,
+                    generation,
+                    commits: Vec::new(),
                     error: Some(error.to_string()),
                 },
             };
