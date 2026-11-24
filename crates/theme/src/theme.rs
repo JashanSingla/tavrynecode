@@ -9,6 +9,9 @@ pub const DEFAULT_THEME_NAME: &str = "Tavryne Obsidian";
 pub struct ThemeMeta {
     pub name: String,
     pub author: String,
+    /// One-line description shown in the theme picker.
+    #[serde(default)]
+    pub note: String,
 }
 
 impl Default for ThemeMeta {
@@ -16,6 +19,7 @@ impl Default for ThemeMeta {
         Self {
             name: "Tavryne Midnight".to_string(),
             author: "Tavryne".to_string(),
+            note: String::new(),
         }
     }
 }
@@ -156,6 +160,81 @@ impl Default for SyntaxColors {
     }
 }
 
+impl UiColors {
+    /// Linear blend of two palettes, used during a theme fade.
+    pub fn blend(&self, other: &UiColors, factor: f32) -> UiColors {
+        let mut colors = self.clone();
+        colors.background = self.background.blend(other.background, factor);
+        colors.sidebar = self.sidebar.blend(other.sidebar, factor);
+        colors.editor = self.editor.blend(other.editor, factor);
+        colors.panel = self.panel.blend(other.panel, factor);
+        colors.panel2 = self.panel2.blend(other.panel2, factor);
+        colors.border = self.border.blend(other.border, factor);
+        colors.foreground = self.foreground.blend(other.foreground, factor);
+        colors.muted = self.muted.blend(other.muted, factor);
+        colors.accent = self.accent.blend(other.accent, factor);
+        colors.accent_secondary = self.accent_secondary.blend(other.accent_secondary, factor);
+        colors.success = self.success.blend(other.success, factor);
+        colors.error = self.error.blend(other.error, factor);
+        colors.warning = self.warning.blend(other.warning, factor);
+        colors.info = self.info.blend(other.info, factor);
+        colors.selection = self.selection.blend(other.selection, factor);
+        colors.selection_inactive = self
+            .selection_inactive
+            .blend(other.selection_inactive, factor);
+        colors.cursor = self.cursor.blend(other.cursor, factor);
+        colors.line_highlight = self.line_highlight.blend(other.line_highlight, factor);
+        colors.active_line_number = self
+            .active_line_number
+            .blend(other.active_line_number, factor);
+        colors.scrollbar = self.scrollbar.blend(other.scrollbar, factor);
+        colors.scrollbar_hover = self.scrollbar_hover.blend(other.scrollbar_hover, factor);
+        colors.tab_active = self.tab_active.blend(other.tab_active, factor);
+        colors.tab_inactive = self.tab_inactive.blend(other.tab_inactive, factor);
+        colors.input_background = self.input_background.blend(other.input_background, factor);
+        colors.menu_background = self.menu_background.blend(other.menu_background, factor);
+        colors.menu_hover = self.menu_hover.blend(other.menu_hover, factor);
+        colors.overlay = self.overlay.blend(other.overlay, factor);
+        colors.terminal_background = self
+            .terminal_background
+            .blend(other.terminal_background, factor);
+        colors.terminal_foreground = self
+            .terminal_foreground
+            .blend(other.terminal_foreground, factor);
+        colors.terminal_cursor = self.terminal_cursor.blend(other.terminal_cursor, factor);
+        colors.terminal_selection = self
+            .terminal_selection
+            .blend(other.terminal_selection, factor);
+        for (index, color) in colors.terminal_ansi.iter_mut().enumerate() {
+            *color = self.terminal_ansi[index].blend(other.terminal_ansi[index], factor);
+        }
+        colors
+    }
+}
+
+impl SyntaxColors {
+    /// Linear blend of two syntax palettes, used during a theme fade.
+    pub fn blend(&self, other: &SyntaxColors, factor: f32) -> SyntaxColors {
+        SyntaxColors {
+            keyword: self.keyword.blend(other.keyword, factor),
+            string: self.string.blend(other.string, factor),
+            function: self.function.blend(other.function, factor),
+            number: self.number.blend(other.number, factor),
+            comment: self.comment.blend(other.comment, factor),
+            type_: self.type_.blend(other.type_, factor),
+            constant: self.constant.blend(other.constant, factor),
+            variable: self.variable.blend(other.variable, factor),
+            operator: self.operator.blend(other.operator, factor),
+            punctuation: self.punctuation.blend(other.punctuation, factor),
+            attribute: self.attribute.blend(other.attribute, factor),
+            tag: self.tag.blend(other.tag, factor),
+            macro_: self.macro_.blend(other.macro_, factor),
+            lifetime: self.lifetime.blend(other.lifetime, factor),
+            plain: self.plain.blend(other.plain, factor),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FontSettings {
@@ -201,6 +280,18 @@ impl Theme {
     pub fn line_height_px(&self) -> f32 {
         (self.font.size * self.font.line_height).max(self.font.size)
     }
+
+    /// Blend every colour toward `other`, for animated theme changes.
+    ///
+    /// Names, fonts and metadata stay those of `self` so the frame in flight
+    /// keeps a stable title and metrics while only the palette moves.
+    pub fn blend(&self, other: &Theme, factor: f32) -> Theme {
+        let factor = factor.clamp(0.0, 1.0);
+        let mut theme = self.clone();
+        theme.colors = self.colors.blend(&other.colors, factor);
+        theme.syntax = self.syntax.blend(&other.syntax, factor);
+        theme
+    }
 }
 
 #[cfg(test)]
@@ -218,11 +309,32 @@ mod tests {
 
     #[test]
     fn round_trips_through_toml() {
-        let theme = Theme::default();
+        let mut theme = Theme::default();
+        theme.meta.note = "A short note".to_string();
         let text = theme.to_toml().unwrap();
         let parsed = Theme::from_toml(&text).unwrap();
         assert_eq!(parsed.meta.name, theme.meta.name);
+        assert_eq!(parsed.meta.note, "A short note");
         assert_eq!(parsed.colors.accent, theme.colors.accent);
+    }
+
+    #[test]
+    fn blending_reaches_both_palettes() {
+        let dark = Theme::default();
+        let mut light = Theme::default();
+        light.colors.editor = Color::rgb(255, 255, 255);
+        light.syntax.plain = Color::rgb(0, 0, 0);
+        assert_eq!(dark.blend(&light, 0.0).colors.editor, dark.colors.editor);
+        assert_eq!(dark.blend(&light, 1.0).colors.editor, light.colors.editor);
+        assert_eq!(
+            dark.blend(&light, 0.5).colors.editor,
+            Color::rgb(136, 136, 138)
+        );
+        assert_eq!(
+            dark.blend(&light, 0.5).syntax.plain,
+            Color::rgb(115, 116, 118)
+        );
+        assert_eq!(dark.blend(&light, 0.5).meta.name, dark.meta.name);
     }
 
     #[test]

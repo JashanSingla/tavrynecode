@@ -108,6 +108,12 @@ impl Color {
     pub fn is_dark(self) -> bool {
         self.relative_luminance() < 0.5
     }
+
+    /// WCAG contrast ratio between two opaque colours.
+    pub fn contrast_ratio(self, other: Self) -> f32 {
+        let (a, b) = (self.relative_luminance(), other.relative_luminance());
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
 }
 
 impl fmt::Display for Color {
@@ -180,5 +186,13 @@ mod tests {
         let black = Color::rgb(0, 0, 0);
         let white = Color::rgb(255, 255, 255);
         assert_eq!(black.blend(white, 0.5), Color::rgb(128, 128, 128));
+    }
+
+    #[test]
+    fn contrast_ratio_matches_wcag_ends() {
+        let black = Color::rgb(0, 0, 0);
+        let white = Color::rgb(255, 255, 255);
+        assert!((black.contrast_ratio(white) - 21.0).abs() < 0.01);
+        assert!((black.contrast_ratio(black) - 1.0).abs() < 0.001);
     }
 }
