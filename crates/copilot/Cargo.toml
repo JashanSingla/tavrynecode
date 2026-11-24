@@ -1,0 +1,13 @@
+[package]
+name = "tavryne-copilot"
+description = "GitHub Copilot inline completions over the language-server protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+log.workspace = true
+serde_json.workspace = true
