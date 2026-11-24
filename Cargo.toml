@@ -101,8 +101,11 @@ criterion = "0.5"
 insta = "1"
 
 [profile.release]
+# Fat LTO removes more cross-crate code than thin LTO and gives the optimizer a
+# whole-program view, which trims the binary while also helping the hot render
+# and syntax paths. `opt-level = "s"` keeps code density high.
 opt-level = "s"
-lto = "thin"
+lto = "fat"
 codegen-units = 1
 strip = true
 panic = "abort"
