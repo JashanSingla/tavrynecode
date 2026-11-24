@@ -2539,7 +2539,7 @@ fn theme_is_selected(name: &str, selected: &str) -> bool {
 fn background_image_description(path: Option<&str>, failed: bool) -> String {
     match path {
         Some(path) if failed => format!(
-            "{} could not be read. PNG is supported in this build. Choose another image or remove it.",
+            "{} could not be read. PNG, JPEG and WebP are supported. Choose another image or remove it.",
             truncate_middle(
                 &Path::new(path)
                     .file_name()
@@ -2569,7 +2569,7 @@ fn background_image_description(path: Option<&str>, failed: bool) -> String {
             )
         ),
         None => {
-            "A picture of your own behind the panels. Stays on your PC. PNG is supported in this build.".to_string()
+            "A picture of your own behind the panels. Stays on your PC. PNG, JPEG and WebP are supported.".to_string()
         }
     }
 }

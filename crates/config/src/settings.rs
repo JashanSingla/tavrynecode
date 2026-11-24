@@ -258,7 +258,7 @@ pub struct AppearanceSettings {
     /// Animated backdrop drawn behind the editor surface.
     pub background_scene: String,
     pub background_motion: bool,
-    /// A PNG picture behind the panels. Empty means no picture.
+    /// A PNG, JPEG or WebP picture behind the panels. Empty means no picture.
     pub background_image: Option<String>,
     /// How much of the picture shows through the surfaces.
     pub background_visibility: BackgroundVisibility,

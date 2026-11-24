@@ -2194,8 +2194,8 @@ impl TavryneApp {
     }
 
     /// Load the configured picture once, or release it when the setting is
-    /// cleared. PNG is the supported format because the workspace `image`
-    /// dependency ships only that decoder.
+    /// cleared. PNG, JPEG and WebP decode through the workspace `image` crate;
+    /// the format is sniffed from the bytes, so the extension does not matter.
     fn refresh_background_image(&mut self, ctx: &Context) {
         let path = self
             .app
@@ -2214,7 +2214,7 @@ impl TavryneApp {
             return;
         }
         let loaded = std::fs::read(&path).ok().and_then(|bytes| {
-            image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            image::load_from_memory(&bytes)
                 .ok()
                 .map(|image| image.into_rgba8())
         });
@@ -2425,7 +2425,7 @@ impl TavryneApp {
                         SettingsAction::ChooseBackgroundImage => {
                             if let Some(path) = rfd::FileDialog::new()
                                 .set_title("Choose a background image")
-                                .add_filter("PNG image", &["png"])
+                                .add_filter("Images", &["png", "jpg", "jpeg", "webp"])
                                 .pick_file()
                             {
                                 if let Some(draft) = self.ui.settings_draft.as_mut() {
