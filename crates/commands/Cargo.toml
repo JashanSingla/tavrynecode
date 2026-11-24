@@ -12,3 +12,4 @@ repository.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
+tavryne-i18n.workspace = true
