@@ -8,12 +8,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use egui::{
-    Align, Align2, Area, Button, Color32, ComboBox, Context, DragValue, Frame, Grid, Id, Key,
-    Layout, Modal, RichText, ScrollArea, Stroke, TextEdit, Ui,
+    Align, Align2, Area, Button, Color32, ComboBox, Context, CornerRadius, DragValue, Frame,
+    Id, Key, Layout, Margin, Modal, Order, Pos2, RichText, ScrollArea, Sense, Stroke, TextEdit, Ui,
+    Vec2,
 };
 use tavryne_app::{
-    AppRequest, Application, CURRENT_VERSION, CodeRunState, DOCUMENTATION_URL, FormatPreview,
-    NotificationLevel, Overlay, TabId, UpdateState, UpdateStatus,
+    AppRequest, Application, CURRENT_VERSION, CodeRunState, CopilotSnapshot, CopilotStatus,
+    DOCUMENTATION_URL, FormatPreview, NotificationLevel, Overlay, TabId, UpdateState, UpdateStatus,
 };
 use tavryne_commands::Category;
 use tavryne_config::{LineEndingSetting, Settings};
@@ -89,7 +90,7 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
             TextEdit::singleline(&mut query)
                 .hint_text("Find")
                 .desired_width(190.0)
-                .font(design::mono(design::FIND_FONT))
+                .font(design::ui(design::FIND_FONT))
                 .frame(false)
                 .margin(egui::Margin::symmetric(2, 1)),
         );
@@ -163,7 +164,7 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
                 rect.center(),
                 Align2::CENTER_CENTER,
                 glyph,
-                design::mono(10.5),
+                design::ui(10.5),
                 if response.hovered() {
                     foreground
                 } else {
@@ -191,14 +192,14 @@ pub fn find_bar(ui: &mut Ui, app: &mut Application, theme: &Theme, state: &mut F
                 icon_rect.center(),
                 Align2::CENTER_CENTER,
                 "\u{21B3}",
-                design::mono(9.5),
+                design::ui(9.5),
                 muted,
             );
             ui.add(
                 TextEdit::singleline(&mut replacement)
                     .hint_text("Replace with")
                     .desired_width(190.0)
-                    .font(design::mono(design::FIND_FONT))
+                    .font(design::ui(design::FIND_FONT))
                     .frame(false)
                     .margin(egui::Margin::symmetric(2, 1)),
             );
@@ -299,6 +300,9 @@ pub enum PromptKind {
     DiscardGit {
         paths: Vec<PathBuf>,
     },
+    RemoveGit {
+        root: PathBuf,
+    },
     DeleteBranch {
         name: String,
     },
@@ -376,6 +380,7 @@ pub enum PromptAction {
     DiscardGit {
         paths: Vec<PathBuf>,
     },
+    RemoveGit,
     DeleteBranch {
         name: String,
     },
@@ -404,6 +409,7 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
             | PromptKind::ConfirmExit
             | PromptKind::ConfirmClose { .. }
             | PromptKind::DiscardGit { .. }
+            | PromptKind::RemoveGit { .. }
             | PromptKind::DeleteBranch { .. }
     );
 
@@ -506,6 +512,7 @@ pub fn prompt_modal(ctx: &Context, state: &mut PromptState, theme: &Theme) -> Op
                     PromptKind::RunWithArgs { .. } => "Run",
                     PromptKind::CloneRepository { .. } => "Clone\u{2026}",
                     PromptKind::DiscardGit { .. } => "Discard",
+                    PromptKind::RemoveGit { .. } => "Remove Git",
                     PromptKind::DeleteBranch { .. } => "Delete Branch",
                     PromptKind::ConfirmClose { .. } => "Save",
                     PromptKind::ConfirmExit => "Save All and Exit",
@@ -598,6 +605,7 @@ fn build_prompt_action(kind: &PromptKind, text: &str) -> Result<PromptAction, St
         PromptKind::DiscardGit { paths } => Ok(PromptAction::DiscardGit {
             paths: paths.clone(),
         }),
+        PromptKind::RemoveGit { .. } => Ok(PromptAction::RemoveGit),
         PromptKind::DeleteBranch { name } => Ok(PromptAction::DeleteBranch { name: name.clone() }),
         PromptKind::ConfirmClose { tab, .. } => Ok(PromptAction::SaveClose(*tab)),
         PromptKind::ConfirmExit => Ok(PromptAction::SaveAllAndExit),
@@ -627,6 +635,7 @@ fn prompt_title(kind: &PromptKind) -> &'static str {
         PromptKind::RunWithArgs { .. } => "Run with Arguments",
         PromptKind::CloneRepository { .. } => "Clone Git Repository",
         PromptKind::DiscardGit { .. } => "Discard Changes",
+        PromptKind::RemoveGit { .. } => "Remove Git",
         PromptKind::DeleteBranch { .. } => "Delete Branch",
         PromptKind::ConfirmClose { .. } | PromptKind::ConfirmExit => "Unsaved Changes",
     }
@@ -669,6 +678,12 @@ fn prompt_description(kind: &PromptKind) -> String {
         PromptKind::DeleteBranch { name } => {
             format!("Delete the local branch {name}? This cannot be undone.")
         }
+        PromptKind::RemoveGit { root } => {
+            format!(
+                "Delete the .git folder in {}? Commits, branches and settings are lost; your working files stay as they are.",
+                root.display()
+            )
+        }
         PromptKind::ConfirmClose { title, .. } => {
             format!("Save changes to {title} before closing?")
         }
@@ -684,13 +699,60 @@ fn prompt_description(kind: &PromptKind) -> String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SettingsAction {
     Apply,
-    Close,
     InstallCodeRun,
     CheckForUpdates,
     InstallUpdate,
+    CopilotSignIn,
+    CopilotSignOut,
+    CopilotInstall,
+    CopilotRetry,
 }
 
-/// Draw the settings dialog over a draft copy of the settings.
+/// Settings pages, in reference order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum SettingsPage {
+    #[default]
+    Appearance,
+    Editor,
+    Wsl,
+    Windows,
+    Agents,
+    Instructions,
+    Shortcuts,
+    Updates,
+    About,
+}
+
+impl SettingsPage {
+    const ALL: [SettingsPage; 9] = [
+        SettingsPage::Appearance,
+        SettingsPage::Editor,
+        SettingsPage::Wsl,
+        SettingsPage::Windows,
+        SettingsPage::Agents,
+        SettingsPage::Instructions,
+        SettingsPage::Shortcuts,
+        SettingsPage::Updates,
+        SettingsPage::About,
+    ];
+
+    fn label(self) -> &'static str {
+        match self {
+            SettingsPage::Appearance => "Appearance",
+            SettingsPage::Editor => "Editor",
+            SettingsPage::Wsl => "WSL",
+            SettingsPage::Windows => "Windows",
+            SettingsPage::Agents => "AI agents and GitHub",
+            SettingsPage::Instructions => "Agent instructions",
+            SettingsPage::Shortcuts => "Keyboard shortcuts",
+            SettingsPage::Updates => "Updates",
+            SettingsPage::About => "About Tavryne Code",
+        }
+    }
+
+}
+
+/// Draw the settings workspace over a draft copy of the settings.
 pub fn settings_modal(
     ctx: &Context,
     draft: &mut Settings,
@@ -698,333 +760,1078 @@ pub fn settings_modal(
     theme: &Theme,
     code_run: &CodeRunState,
     update: &UpdateState,
+    copilot: &CopilotSnapshot,
 ) -> Option<SettingsAction> {
     let mut action = None;
-    let modal = Modal::new(Id::new("settings-dialog")).show(ctx, |ui| {
-        ui.set_width(640.0);
+    let page_id = Id::new("settings-page");
+    let mut page = ctx
+        .data(|data| data.get_temp::<SettingsPage>(page_id))
+        .unwrap_or_default();
+    let screen = ctx.screen_rect();
+    let nav_width = 220.0_f32.min((screen.width() * 0.42).max(180.0));
+    let top = design::TITLEBAR_HEIGHT;
+    let height = (screen.bottom() - design::STATUS_HEIGHT - top).max(160.0);
+
+    Area::new(Id::new("settings-surface"))
+        .order(Order::Foreground)
+        .fixed_pos(Pos2::new(design::RAIL_WIDTH, top))
+        .interactable(true)
+        .show(ctx, |ui| {
+            ui.set_width((screen.width() - design::RAIL_WIDTH).max(360.0));
+            ui.set_height(height);
+            let rect = ui.max_rect();
+            ui.painter()
+                .rect_filled(rect, 0.0, color32(theme.colors.editor));
+
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.allocate_ui_with_layout(
+                    Vec2::new(nav_width, height),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        let nav = ui.max_rect();
+                        ui.painter()
+                            .rect_filled(nav, 0.0, color32(theme.colors.sidebar));
+                        design::panel_line(
+                            ui.painter(),
+                            nav,
+                            design::Edge::Right,
+                            color32(theme.colors.border),
+                        );
+                        ui.add_space(12.0);
+                        ui.horizontal(|ui| {
+                            ui.add_space(12.0);
+                            ui.label(
+                                RichText::new("Settings")
+                                    .size(13.0)
+                                    .strong()
+                                    .color(color32(theme.colors.foreground)),
+                            );
+                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                ui.add_space(8.0);
+                                let close = egui::Button::new(
+                                    RichText::new("Close")
+                                        .size(12.0)
+                                        .color(color32(theme.colors.foreground)),
+                                )
+                                .fill(color32(theme.colors.panel2))
+                                .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
+                                .corner_radius(egui::CornerRadius::same(5))
+                                .min_size(Vec2::new(58.0, 24.0));
+                                if ui.add(close).clicked() {
+                                    action = Some(SettingsAction::Apply);
+                                }
+                            });
+                        });
+                        ui.add_space(8.0);
+                        for candidate in SettingsPage::ALL {
+                            let width = ui.available_width();
+                            let (rect, response) = ui.allocate_exact_size(
+                                Vec2::new(width, 30.0),
+                                Sense::click(),
+                            );
+                            let item = rect.shrink2(Vec2::new(8.0, 0.0));
+                            let selected = candidate == page;
+                            if selected {
+                                ui.painter().rect_filled(
+                                    item,
+                                    egui::CornerRadius::same(6),
+                                    color32(theme.colors.selection),
+                                );
+                            } else if response.hovered() {
+                                ui.painter().rect_filled(
+                                    item,
+                                    egui::CornerRadius::same(6),
+                                    design::hover_overlay(),
+                                );
+                            }
+                            if selected {
+                                ui.painter().rect_filled(
+                                    egui::Rect::from_min_size(
+                                        Pos2::new(item.left(), item.top() + 7.0),
+                                        Vec2::new(2.0, item.height() - 14.0),
+                                    ),
+                                    egui::CornerRadius::same(2),
+                                    color32(theme.colors.accent),
+                                );
+                            }
+                            ui.painter().text(
+                                Pos2::new(item.left() + 12.0, item.center().y),
+                                Align2::LEFT_CENTER,
+                                candidate.label(),
+                                design::ui(13.0),
+                                color32(if selected {
+                                    theme.colors.foreground
+                                } else {
+                                    theme.colors.muted
+                                }),
+                            );
+                            if response.clicked() {
+                                page = candidate;
+                            }
+                        }
+                    },
+                );
+
+                ui.vertical(|ui| {
+                    let width = ui.available_width();
+                    ui.set_width(width);
+                    ui.set_height(height);
+                    let content_rect = ui.max_rect();
+                    ui.painter()
+                        .rect_filled(content_rect, 0.0, color32(theme.colors.editor));
+                    ScrollArea::vertical()
+                        .id_salt("settings-scroll")
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            Frame::new()
+                                .inner_margin(Margin {
+                                    left: 40,
+                                    right: 40,
+                                    top: 32,
+                                    bottom: 40,
+                                })
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width().min(860.0));
+                                    page_body(
+                                        ui,
+                                        page,
+                                        draft,
+                                        theme_names,
+                                        theme,
+                                        code_run,
+                                        update,
+                                        copilot,
+                                        &mut action,
+                                    );
+                                });
+                        });
+                });
+            });
+        });
+
+    if ctx.input(|input| input.key_pressed(Key::Escape)) {
+        action = Some(SettingsAction::Apply);
+    }
+    ctx.data_mut(|data| data.insert_temp(page_id, page));
+    action
+}
+
+/// Render the controls for one settings page.
+#[allow(clippy::too_many_arguments)]
+fn page_body(
+    ui: &mut Ui,
+    page: SettingsPage,
+    draft: &mut Settings,
+    theme_names: &[String],
+    theme: &Theme,
+    code_run: &CodeRunState,
+    update: &UpdateState,
+    copilot: &CopilotSnapshot,
+    action: &mut Option<SettingsAction>,
+) {
+    let editor = page == SettingsPage::Editor;
+    let appearance = page == SettingsPage::Appearance;
+    let agents = page == SettingsPage::Agents;
+    let updates = page == SettingsPage::Updates;
+
+    if page == SettingsPage::About {
         ui.horizontal(|ui| {
+            if let Some(texture) = crate::welcome::logo_texture(ui) {
+                let (mark, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
+                ui.painter().image(
+                    texture.id(),
+                    mark,
+                    egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            }
             ui.label(
-                RichText::new("Settings")
-                    .strong()
+                RichText::new(format!("Tavryne Code {CURRENT_VERSION}"))
                     .size(14.0)
                     .color(color32(theme.colors.foreground)),
             );
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("Cancel").clicked() {
-                    action = Some(SettingsAction::Close);
-                }
-                if ui.button("Apply").clicked() {
-                    action = Some(SettingsAction::Apply);
-                }
-            });
         });
-        ui.separator();
-
-        ScrollArea::vertical()
-            .id_salt("settings-scroll")
-            .max_height(520.0)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                section(ui, "Editor", |ui| {
-                    Grid::new("settings-editor")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "Font size", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.editor.font_size)
-                                        .range(6.0..=72.0)
-                                        .speed(0.5)
-                                        .suffix(" pt"),
-                                );
-                            });
-                            labeled(ui, "Tab size", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.editor.tab_size)
-                                        .range(1..=16)
-                                        .speed(0.2),
-                                );
-                            });
-                            labeled(ui, "Wrap column", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.editor.max_width)
-                                        .range(20..=500)
-                                        .speed(1.0),
-                                );
-                            });
-                            labeled(ui, "Line endings", |ui| {
-                                ComboBox::from_id_salt("settings-line-ending")
-                                    .selected_text(line_ending_label(draft.editor.line_ending))
-                                    .show_ui(ui, |ui| {
-                                        ui.selectable_value(
-                                            &mut draft.editor.line_ending,
-                                            LineEndingSetting::Auto,
-                                            "Auto",
-                                        );
-                                        ui.selectable_value(
-                                            &mut draft.editor.line_ending,
-                                            LineEndingSetting::Lf,
-                                            "LF",
-                                        );
-                                        ui.selectable_value(
-                                            &mut draft.editor.line_ending,
-                                            LineEndingSetting::Crlf,
-                                            "CRLF",
-                                        );
-                                    });
-                            });
-                        });
-                    ui.add_space(2.0);
-                    ui.checkbox(&mut draft.editor.insert_spaces, "Insert spaces for tabs");
-                    ui.checkbox(&mut draft.editor.auto_indent, "Auto indent");
-                    ui.checkbox(
-                        &mut draft.editor.auto_indent_pasted_blocks,
-                        "Auto indent pasted blocks",
-                    );
-                    ui.checkbox(&mut draft.editor.auto_close_brackets, "Auto close brackets");
-                    ui.checkbox(&mut draft.editor.auto_close_quotes, "Auto close quotes");
-                    ui.checkbox(&mut draft.editor.word_wrap, "Word wrap");
-                    ui.checkbox(&mut draft.editor.line_numbers, "Line numbers");
-                    ui.checkbox(
-                        &mut draft.editor.highlight_current_line,
-                        "Highlight current line",
-                    );
-                    ui.checkbox(&mut draft.editor.bracket_matching, "Bracket matching");
-                    ui.checkbox(&mut draft.editor.cursor_blink, "Blinking cursor");
-                    ui.checkbox(&mut draft.editor.format_on_save, "Format on save");
-                    ui.checkbox(
-                        &mut draft.editor.trim_trailing_whitespace,
-                        "Trim trailing whitespace",
-                    );
-                    ui.checkbox(
-                        &mut draft.editor.insert_final_newline,
-                        "Insert final newline",
+        ui.add_space(4.0);
+        ui.label(
+            RichText::new("A native, Rust-first code editor built with egui and eframe.")
+                .size(12.5)
+                .color(color32(theme.colors.muted)),
+        );
+        ui.add_space(8.0);
+        ui.hyperlink_to(
+            RichText::new("Project documentation")
+                .size(12.5)
+                .color(color32(theme.colors.accent)),
+            DOCUMENTATION_URL,
+        );
+        return;
+    }
+    if page == SettingsPage::Shortcuts {
+        for (label, keys) in [
+            ("Command palette", "Ctrl+Shift+P"),
+            ("Quick open", "Ctrl+P"),
+            ("Find in files", "Ctrl+Shift+F"),
+            ("Toggle terminal", "Ctrl+`"),
+            ("Toggle agent", "Ctrl+L"),
+            ("Settings", "Ctrl+,"),
+        ] {
+            ui.horizontal(|ui| {
+                ui.label(
+                    RichText::new(label)
+                        .size(12.5)
+                        .color(color32(theme.colors.foreground)),
+                );
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(
+                        RichText::new(keys)
+                            .size(11.5)
+                            .color(color32(theme.colors.muted)),
                     );
                 });
+            });
+        }
+        return;
+    }
+    if page == SettingsPage::Wsl || page == SettingsPage::Windows {
+        ui.label(
+            RichText::new(if page == SettingsPage::Wsl {
+                "WSL workspaces open through the Open Folder dialog. No extra setting is required."
+            } else {
+                "Window placement follows the desktop. The custom title bar is always on."
+            })
+            .size(12.5)
+            .color(color32(theme.colors.muted)),
+        );
+        return;
+    }
+    if page == SettingsPage::Instructions {
+        ui.label(
+            RichText::new(
+                "Add a .tavryne/agent.md file at the workspace root to give the agent standing instructions.",
+            )
+            .size(12.5)
+            .color(color32(theme.colors.muted)),
+        );
+        return;
+    }
 
-                section(ui, "Appearance", |ui| {
-                    Grid::new("settings-appearance")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "Theme", |ui| {
-                                ComboBox::from_id_salt("settings-theme")
-                                    .selected_text(&draft.appearance.theme)
-                                    .show_ui(ui, |ui| {
-                                        for name in theme_names {
-                                            ui.selectable_value(
-                                                &mut draft.appearance.theme,
-                                                name.clone(),
-                                                name,
-                                            );
-                                        }
-                                    });
-                            });
-                            labeled(ui, "UI scale", |ui| {
-                                ui.add(
-                                    egui::Slider::new(&mut draft.appearance.ui_scale, 0.5..=3.0)
-                                        .step_by(0.05),
+    if editor {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Font size",
+                "Font size of the editor and terminal, in pixels.",
+                false,
+                |ui| {
+                    let change =
+                        stepper(ui, theme, &format!("{}", draft.editor.font_size as i32));
+                    if change != 0 {
+                        draft.editor.font_size =
+                            (draft.editor.font_size + change as f32).clamp(8.0, 32.0);
+                    }
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Tab size",
+                "Spaces per indentation level (applies to newly opened files).",
+                false,
+                |ui| {
+                    let change = stepper(ui, theme, &draft.editor.tab_size.to_string());
+                    if change != 0 {
+                        draft.editor.tab_size =
+                            (draft.editor.tab_size as i32 + change).clamp(1, 8) as usize;
+                    }
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Word wrap",
+                "Wrap long lines at the edge of the editor.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.word_wrap),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Font",
+                "The editor and terminal font. Fonts that are not installed fall back to the system's monospace font.",
+                false,
+                |ui| {
+                    let current = match draft.editor.font_family.as_str() {
+                        "monospace" => "System monospace",
+                        other => other,
+                    };
+                    ComboBox::from_id_salt("settings-editor-font")
+                        .width(200.0)
+                        .selected_text(current)
+                        .show_ui(ui, |ui| {
+                            for font in [
+                                "System monospace",
+                                "JetBrains Mono",
+                                "DejaVu Sans Mono",
+                                "Liberation Mono",
+                                "Noto Sans Mono",
+                                "Ubuntu Mono",
+                            ] {
+                                let value = if font == "System monospace" {
+                                    "monospace"
+                                } else {
+                                    font
+                                };
+                                ui.selectable_value(
+                                    &mut draft.editor.font_family,
+                                    value.to_string(),
+                                    font,
                                 );
-                            });
+                            }
                         });
-                    ui.checkbox(&mut draft.appearance.show_sidebar, "Show sidebar");
-                    ui.checkbox(&mut draft.appearance.show_status_bar, "Show status bar");
-                });
-
-                section(ui, "Files", |ui| {
-                    ui.checkbox(&mut draft.files.show_hidden, "Show hidden files");
-                    ui.checkbox(
-                        &mut draft.files.respect_gitignore,
-                        "Respect .gitignore and ignore files",
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Line numbers",
+                "Numbers in the gutter left of the code.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.line_numbers),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Blinking cursor",
+                "The caret fades in and out while the editor is idle.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.cursor_blink),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Highlight the current line",
+                "A faint band behind the line the caret sits on.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.highlight_current_line),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Bracket matching",
+                "Outline the bracket that pairs with the one at the caret.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.bracket_matching),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Insert spaces for tabs",
+                "Tab presses indent with spaces instead of a tab character.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.insert_spaces),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Auto indent",
+                "A new line keeps the indentation of the line above.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.auto_indent),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Auto indent pasted blocks",
+                "Re-indent a pasted block to the line it lands on.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.auto_indent_pasted_blocks),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Auto close brackets",
+                "Typing ( [ { adds its closing pair.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.auto_close_brackets),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Auto close quotes",
+                "Typing a quote adds its closing pair.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.auto_close_quotes),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Format on save",
+                "Ask the formatter for the file's language to tidy it before writing.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.format_on_save),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Trim trailing whitespace",
+                "Remove spaces at the end of every line when saving.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.trim_trailing_whitespace),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Insert final newline",
+                "End the file with one newline, as POSIX tools expect.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.insert_final_newline),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Wrap column",
+                "Column the guide line marks; word wrap uses it when a wrap column is set.",
+                false,
+                |ui| {
+                    ui.add(
+                        DragValue::new(&mut draft.editor.max_width)
+                            .range(20..=500)
+                            .speed(1.0),
                     );
-                    ui.checkbox(&mut draft.files.auto_save, "Auto save");
-                    ui.checkbox(&mut draft.files.watch_files, "Watch files for changes");
-                    Grid::new("settings-files")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "Auto save delay", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.files.auto_save_delay_ms)
-                                        .range(100..=60_000)
-                                        .speed(10.0)
-                                        .suffix(" ms"),
-                                );
-                            });
-                            labeled(ui, "Maximum file size", |ui| {
-                                let mut mebibytes = (draft.files.max_file_size as f64
-                                    / (1024.0 * 1024.0))
-                                    .max(0.001);
-                                if ui
-                                    .add(
-                                        DragValue::new(&mut mebibytes)
-                                            .range(0.001..=1024.0)
-                                            .speed(0.5)
-                                            .suffix(" MiB"),
-                                    )
-                                    .changed()
-                                {
-                                    draft.files.max_file_size =
-                                        (mebibytes * 1024.0 * 1024.0) as u64;
-                                }
-                            });
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Line endings",
+                "Which line ending new files are written with. Auto keeps the file's own.",
+                false,
+                |ui| {
+                    ComboBox::from_id_salt("settings-line-ending")
+                        .width(140.0)
+                        .selected_text(line_ending_label(draft.editor.line_ending))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut draft.editor.line_ending,
+                                LineEndingSetting::Auto,
+                                "Auto",
+                            );
+                            ui.selectable_value(
+                                &mut draft.editor.line_ending,
+                                LineEndingSetting::Lf,
+                                "LF",
+                            );
+                            ui.selectable_value(
+                                &mut draft.editor.line_ending,
+                                LineEndingSetting::Crlf,
+                                "CRLF",
+                            );
                         });
-                });
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Copilot suggestions",
+                "Ghost-text completions from GitHub Copilot, a moment after you stop typing. Tab accepts, Esc dismisses.",
+                true,
+                |ui| toggle_pill(ui, theme, &mut draft.editor.copilot),
+            );
+        });
+    }
 
-                section(ui, "Search", |ui| {
-                    ui.checkbox(&mut draft.search.case_sensitive, "Match case");
-                    ui.checkbox(&mut draft.search.whole_word, "Whole word");
-                    ui.checkbox(&mut draft.search.regex, "Regular expressions");
-                    ui.checkbox(&mut draft.search.respect_gitignore, "Respect ignore files");
-                    ui.checkbox(&mut draft.search.include_hidden, "Include hidden files");
-                    Grid::new("settings-search")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "Maximum results", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.search.max_results)
-                                        .range(1..=100_000)
-                                        .speed(50.0),
-                                );
-                            });
-                        });
-                });
-
-                section(ui, "Terminal", |ui| {
-                    Grid::new("settings-terminal")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "Font size", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.terminal.font_size)
-                                        .range(6.0..=72.0)
-                                        .speed(0.5)
-                                        .suffix(" pt"),
-                                );
-                            });
-                            labeled(ui, "Scrollback", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.terminal.scrollback)
-                                        .range(100..=1_000_000)
-                                        .speed(100.0)
-                                        .suffix(" lines"),
-                                );
-                            });
-                            labeled(ui, "Shell", |ui| {
-                                let mut shell = draft.terminal.shell.clone().unwrap_or_default();
-                                if ui
-                                    .add(
-                                        TextEdit::singleline(&mut shell)
-                                            .hint_text("System default")
-                                            .desired_width(260.0),
-                                    )
-                                    .changed()
-                                {
-                                    draft.terminal.shell = if shell.trim().is_empty() {
-                                        None
-                                    } else {
-                                        Some(shell)
-                                    };
-                                }
-                            });
-                        });
-                    ui.checkbox(&mut draft.terminal.cursor_blink, "Blinking cursor");
-                });
-
-                section(ui, "Tools", |ui| {
-                    ui.checkbox(
-                        &mut draft.tools.coderun.enabled,
-                        "Enable CodeRun integration",
-                    );
-                    Grid::new("settings-tools")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "CodeRun executable", |ui| {
-                                ui.add(
-                                    TextEdit::singleline(&mut draft.tools.coderun.executable)
-                                        .desired_width(260.0),
-                                );
-                            });
-                        });
-                    ui.checkbox(
-                        &mut draft.tools.coderun.auto_detect,
-                        "Find CodeRun on PATH automatically",
-                    );
-                    ui.checkbox(
-                        &mut draft.tools.coderun.auto_install,
-                        "Install CodeRun automatically when it is missing",
-                    );
-                    ui.checkbox(&mut draft.tools.coderun.quiet, "Run quietly");
-                    ui.checkbox(&mut draft.tools.coderun.time, "Report execution time");
-                    ui.checkbox(
-                        &mut draft.tools.formatter.external,
-                        "Allow external formatters (rustfmt, clang-format, …)",
-                    );
-                });
-
-                section(ui, "CodeRun", |ui| {
-                    ui.label(RichText::new(code_run.label()).size(11.5).color(color32(
-                        if code_run.install.is_some() {
-                            theme.colors.success
-                        } else {
-                            theme.colors.muted
-                        },
-                    )));
-                    if let Some(install) = &code_run.install {
+    section_if(agents, ui, "GitHub Copilot", |ui| {
+                    let status_color = match &copilot.status {
+                        CopilotStatus::Ready => color32(theme.colors.success),
+                        CopilotStatus::Starting => color32(theme.colors.muted),
+                        CopilotStatus::Off => color32(theme.colors.muted),
+                        _ => color32(theme.colors.warning),
+                    };
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(
-                            RichText::new(install.executable().display().to_string())
-                                .size(10.5)
+                            RichText::new(copilot.status.label())
+                                .size(11.5)
+                                .strong()
+                                .color(status_color),
+                        );
+                        if copilot.enabled {
+                            ui.label(
+                                RichText::new(copilot.account())
+                                    .size(11.5)
+                                    .color(color32(theme.colors.muted)),
+                            );
+                        }
+                    });
+                    if let Some(detail) = copilot.status.detail() {
+                        ui.label(
+                            RichText::new(detail)
+                                .size(11.5)
                                 .color(color32(theme.colors.muted)),
                         );
                     }
-                    if let Some(error) = &code_run.last_error {
+                    if let Some(code) = &copilot.user_code {
                         ui.label(
-                            RichText::new(error)
-                                .size(10.5)
-                                .color(color32(theme.colors.error)),
+                            RichText::new(format!("Device code: {code}"))
+                                .size(11.5)
+                                .monospace()
+                                .color(color32(theme.colors.accent)),
                         );
                     }
+                    if let Some(notice) = &copilot.notice {
+                        ui.label(
+                            RichText::new(notice)
+                                .size(11.5)
+                                .color(color32(theme.colors.muted)),
+                        );
+                    }
+                    if !copilot.enabled {
+                        ui.label(
+                            RichText::new(
+                                "Enable inline suggestions in the Editor section to use Copilot.",
+                            )
+                            .size(11.5)
+                            .color(color32(theme.colors.muted)),
+                        );
+                    } else {
+                        ui.horizontal_wrapped(|ui| {
+                            let signed_in = matches!(
+                                copilot.status,
+                                CopilotStatus::Ready | CopilotStatus::Warning(_)
+                            );
+                            if !signed_in
+                                && ui
+                                    .button(if copilot.signing_in {
+                                        "Signing in…"
+                                    } else {
+                                        "Sign in"
+                                    })
+                                    .clicked()
+                            {
+                                *action = Some(SettingsAction::CopilotSignIn);
+                            }
+                            if signed_in && ui.button("Sign out").clicked() {
+                                *action = Some(SettingsAction::CopilotSignOut);
+                            }
+                            if matches!(copilot.status, CopilotStatus::NotInstalled)
+                                || matches!(copilot.status, CopilotStatus::Error(_))
+                            {
+                                if copilot.npm
+                                    && ui
+                                        .button(if copilot.installing {
+                                            "Installing…"
+                                        } else {
+                                            "Install server"
+                                        })
+                                        .clicked()
+                                {
+                                    *action = Some(SettingsAction::CopilotInstall);
+                                }
+                                if ui.button("Retry").clicked() {
+                                    *action = Some(SettingsAction::CopilotRetry);
+                                }
+                            }
+                        });
+                    }
+                });
+
+    if appearance {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Theme",
+                "Colours for the editor, panels and syntax.",
+                false,
+                |ui| {
+                    ComboBox::from_id_salt("settings-theme")
+                        .width(200.0)
+                        .selected_text(&draft.appearance.theme)
+                        .show_ui(ui, |ui| {
+                            for name in theme_names {
+                                ui.selectable_value(
+                                    &mut draft.appearance.theme,
+                                    name.clone(),
+                                    name,
+                                );
+                            }
+                        });
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Interface size",
+                "Menus, tabs, the explorer, panels and icons. The editor font has its own size below.",
+                false,
+                |ui| {
+                    interface_size(ui, &mut draft.appearance.ui_scale, theme);
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Show sidebar",
+                "Keep the activity bar and the side panels visible.",
+                false,
+                |ui| {
+                    toggle_pill(ui, theme, &mut draft.appearance.show_sidebar);
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Show status bar",
+                "Show the cursor position, encoding and language strip at the bottom.",
+                false,
+                |ui| {
+                    toggle_pill(ui, theme, &mut draft.appearance.show_status_bar);
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Animated background",
+                "Twelve scenes drawn live in your theme's colours: change the theme and the scene changes with it. Nothing to download, and they fit any window size.",
+                false,
+                |ui| {
+                    if choice_pill(
+                        ui,
+                        theme,
+                        "None",
+                        draft.appearance.background_scene == "none",
+                    ) {
+                        draft.appearance.background_scene = "none".to_string();
+                    }
+                },
+            );
+            Frame::new()
+                .inner_margin(Margin {
+                    left: 16,
+                    right: 16,
+                    top: 0,
+                    bottom: 14,
+                })
+                .show(ui, |ui| {
+                    crate::background::scene_grid(
+                        ui,
+                        &mut draft.appearance.background_scene,
+                        theme,
+                    );
+                });
+            card_separator(ui, theme);
+            settings_row(
+                ui,
+                theme,
+                "Background animation",
+                "Off by default: the scene stands still and costs nothing while you work.",
+                false,
+                |ui| {
+                    toggle_pill(ui, theme, &mut draft.appearance.background_motion);
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Backdrop dim",
+                "How strongly the scrim sits over the backdrop behind the editor.",
+                false,
+                |ui| {
+                    ui.spacing_mut().slider_width = 180.0;
+                    ui.add(
+                        egui::Slider::new(&mut draft.appearance.background_dim, 0.0..=1.0)
+                            .step_by(0.05),
+                    );
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Language",
+                "Menus, panels and messages.",
+                true,
+                |ui| {
+                    ComboBox::from_id_salt("settings-language-picker")
+                        .width(200.0)
+                        .selected_text(language_label(&draft.appearance.language))
+                        .show_ui(ui, |ui| {
+                            for (tag, name) in [
+                                ("en", "English"),
+                                ("fr", "Français"),
+                                ("ms", "Bahasa Melayu"),
+                            ] {
+                                ui.selectable_value(
+                                    &mut draft.appearance.language,
+                                    tag.to_string(),
+                                    name,
+                                );
+                            }
+                        });
+                },
+            );
+        });
+    }
+
+    if editor {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Show hidden files",
+                "List dotfiles and folders the desktop hides.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.files.show_hidden),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Respect .gitignore",
+                "Hide the files your repository's ignore files exclude.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.files.respect_gitignore),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Auto save",
+                "Save a file shortly after you stop typing.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.files.auto_save),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Auto save delay",
+                "Idle time before an auto save writes the file.",
+                false,
+                |ui| {
+                    ui.add(
+                        DragValue::new(&mut draft.files.auto_save_delay_ms)
+                            .range(100..=60_000)
+                            .speed(10.0)
+                            .suffix(" ms"),
+                    );
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Watch files",
+                "Reload a file when another program changes it on disk.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.files.watch_files),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Maximum file size",
+                "Larger files open in the viewer instead of the editor.",
+                true,
+                |ui| {
+                    let mut mebibytes =
+                        (draft.files.max_file_size as f64 / (1024.0 * 1024.0)).max(0.001);
+                    if ui
+                        .add(
+                            DragValue::new(&mut mebibytes)
+                                .range(0.001..=1024.0)
+                                .speed(0.5)
+                                .suffix(" MiB"),
+                        )
+                        .changed()
+                    {
+                        draft.files.max_file_size = (mebibytes * 1024.0 * 1024.0) as u64;
+                    }
+                },
+            );
+        });
+    }
+
+    if editor {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Match case",
+                "Only find text with the same capitalisation.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.search.case_sensitive),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Whole word",
+                "Skip matches that sit inside a longer word.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.search.whole_word),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Regular expressions",
+                "Read the search box as a regular expression.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.search.regex),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Respect ignore files",
+                "Skip files your repository's ignore rules exclude.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.search.respect_gitignore),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Include hidden files",
+                "Search dotfiles and hidden folders too.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.search.include_hidden),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Maximum results",
+                "Stop after this many matches, so a broad search stays quick.",
+                true,
+                |ui| {
+                    ui.add(
+                        DragValue::new(&mut draft.search.max_results)
+                            .range(1..=100_000)
+                            .speed(50.0),
+                    );
+                },
+            );
+        });
+    }
+
+    if editor {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Font size",
+                "Terminal text size, in pixels.",
+                false,
+                |ui| {
+                    let change = stepper(
+                        ui,
+                        theme,
+                        &format!("{}", draft.terminal.font_size as i32),
+                    );
+                    if change != 0 {
+                        draft.terminal.font_size =
+                            (draft.terminal.font_size + change as f32).clamp(8.0, 32.0);
+                    }
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Scrollback",
+                "Lines kept above the visible screen.",
+                false,
+                |ui| {
+                    ui.add(
+                        DragValue::new(&mut draft.terminal.scrollback)
+                            .range(100..=1_000_000)
+                            .speed(100.0)
+                            .suffix(" lines"),
+                    );
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Shell",
+                "Leave empty to use the system's default shell.",
+                false,
+                |ui| {
+                    let mut shell = draft.terminal.shell.clone().unwrap_or_default();
+                    if ui
+                        .add(
+                            TextEdit::singleline(&mut shell)
+                                .hint_text("System default")
+                                .desired_width(240.0),
+                        )
+                        .changed()
+                    {
+                        draft.terminal.shell = if shell.trim().is_empty() {
+                            None
+                        } else {
+                            Some(shell)
+                        };
+                    }
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Blinking cursor",
+                "The terminal caret fades in and out while idle.",
+                true,
+                |ui| toggle_pill(ui, theme, &mut draft.terminal.cursor_blink),
+            );
+        });
+    }
+
+    if editor {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "CodeRun integration",
+                "Run the file in the active editor through CodeRun.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.tools.coderun.enabled),
+            );
+            settings_row(
+                ui,
+                theme,
+                "CodeRun executable",
+                "Absolute path, or a name found on PATH.",
+                false,
+                |ui| {
+                    ui.add(
+                        TextEdit::singleline(&mut draft.tools.coderun.executable)
+                            .desired_width(240.0),
+                    );
+                },
+            );
+            settings_row(
+                ui,
+                theme,
+                "Find CodeRun on PATH",
+                "Look for an installation in the usual places when none is configured.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.tools.coderun.auto_detect),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Install CodeRun automatically",
+                "Fetch a verified release the first time it is needed.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.tools.coderun.auto_install),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Run quietly",
+                "Do not announce a run in the status bar.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.tools.coderun.quiet),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Report execution time",
+                "Time each run and show how long it took.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.tools.coderun.time),
+            );
+            settings_row(
+                ui,
+                theme,
+                "External formatters",
+                "Allow rustfmt, clang-format and similar tools to format a file.",
+                true,
+                |ui| toggle_pill(ui, theme, &mut draft.tools.formatter.external),
+            );
+        });
+    }
+
+    if editor {
+        let executable = code_run
+            .install
+            .as_ref()
+            .map(|install| install.executable().display().to_string())
+            .unwrap_or_else(|| "Not installed yet.".to_string());
+        let error = code_run.last_error.clone();
+        settings_card(ui, theme, |ui| {
+            let installing = code_run.installing;
+            settings_row(
+                ui,
+                theme,
+                "CodeRun",
+                &format!(
+                    "{} Downloads the latest verified release for this platform.",
+                    code_run.label()
+                ),
+                error.is_none(),
+                |ui| {
                     if ui
                         .add_enabled(
-                            !code_run.installing,
-                            egui::Button::new(if code_run.installing {
+                            !installing,
+                            Button::new(if installing {
                                 "Installing…"
                             } else {
-                                "Install or Update CodeRun…"
+                                "Install or update"
                             }),
                         )
                         .clicked()
                     {
-                        action = Some(SettingsAction::InstallCodeRun);
+                        *action = Some(SettingsAction::InstallCodeRun);
                     }
-                    ui.label(
-                        RichText::new(
-                            "Downloads the latest verified CodeRun release for this platform.",
+                },
+            );
+            if let Some(error) = &error {
+                settings_row(ui, theme, "Executable", &executable, false, |_ui| {});
+                settings_row(ui, theme, "Last error", error, true, |_ui| {});
+            } else {
+                settings_row(ui, theme, "Executable", &executable, true, |_ui| {});
+            }
+        });
+    }
+
+    if updates {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Check for new builds",
+                &format!("Tavryne Code {CURRENT_VERSION} · {}", update.label()),
+                false,
+                |ui| {
+                    let checking = update.status == UpdateStatus::Checking;
+                    if ui
+                        .add_enabled(
+                            !update.is_busy(),
+                            Button::new(if checking {
+                                "Checking…"
+                            } else {
+                                "Check now"
+                            }),
                         )
-                        .size(10.0)
-                        .color(color32(theme.colors.muted)),
-                    );
-                });
-
-                section(ui, "Updates", |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            RichText::new(format!("Tavryne Code {CURRENT_VERSION}"))
-                                .size(11.5)
-                                .color(color32(theme.colors.foreground)),
-                        );
-                        ui.label(
-                            RichText::new(update.label())
-                                .size(10.5)
-                                .color(update_color(update, theme)),
-                        );
-                    });
-
-                    if let Some((downloaded, total)) = update.progress {
-                        if total > 0 {
+                        .clicked()
+                    {
+                        *action = Some(SettingsAction::CheckForUpdates);
+                    }
+                    if update.status == UpdateStatus::Available {
+                        let label = match update.latest_version.as_deref() {
+                            Some(version) => format!("Update to v{version}"),
+                            None => "Update".to_string(),
+                        };
+                        if ui
+                            .add(Button::new(label).fill(color32_alpha(theme.colors.accent, 40)))
+                            .clicked()
+                        {
+                            *action = Some(SettingsAction::InstallUpdate);
+                        }
+                    }
+                },
+            );
+            if let Some((downloaded, total)) = update.progress {
+                if total > 0 {
+                    Frame::new()
+                        .inner_margin(Margin {
+                            left: 16,
+                            right: 16,
+                            top: 0,
+                            bottom: 10,
+                        })
+                        .show(ui, |ui| {
                             ui.add(
                                 egui::ProgressBar::new(
                                     (downloaded as f32 / total as f32).clamp(0.0, 1.0),
@@ -1032,92 +1839,297 @@ pub fn settings_modal(
                                 .desired_width(300.0)
                                 .show_percentage(),
                             );
-                        }
-                    }
-
-                    ui.horizontal(|ui| {
-                        let checking = update.status == UpdateStatus::Checking;
-                        if ui
-                            .add_enabled(
-                                !update.is_busy(),
-                                Button::new(if checking {
-                                    "Checking…"
-                                } else {
-                                    "Check for Updates"
-                                }),
-                            )
-                            .clicked()
-                        {
-                            action = Some(SettingsAction::CheckForUpdates);
-                        }
-                        if update.status == UpdateStatus::Available {
-                            let label = match update.latest_version.as_deref() {
-                                Some(version) => format!("Update to v{version}"),
-                                None => "Update".to_string(),
-                            };
-                            if ui
-                                .add(
-                                    Button::new(label).fill(color32_alpha(theme.colors.accent, 40)),
-                                )
-                                .clicked()
-                            {
-                                action = Some(SettingsAction::InstallUpdate);
-                            }
-                        }
-                    });
-
-                    if let Some(error) = &update.error {
+                        });
+                }
+            }
+            if let Some(error) = &update.error {
+                Frame::new()
+                    .inner_margin(Margin {
+                        left: 16,
+                        right: 16,
+                        top: 0,
+                        bottom: 10,
+                    })
+                    .show(ui, |ui| {
                         ui.label(
                             RichText::new(error)
-                                .size(10.5)
+                                .size(11.5)
                                 .color(color32(theme.colors.error)),
                         );
-                    }
-                    if update.status == UpdateStatus::Available {
-                        if let Some(version) = &update.latest_version {
-                            ui.label(
-                                RichText::new(format!(
-                                    "Downloads the verified {version} release for this platform."
-                                ))
-                                .size(10.0)
+                    });
+            }
+            settings_row(
+                ui,
+                theme,
+                "Check on startup",
+                "Ask for the release list at start and every six hours. Nothing about you or your files is sent.",
+                true,
+                |ui| toggle_pill(ui, theme, &mut draft.updates.check_on_startup),
+            );
+        });
+    }
+
+    if editor {
+        settings_card(ui, theme, |ui| {
+            settings_row(
+                ui,
+                theme,
+                "Reopen the last workspace",
+                "Start where you left off instead of on the Welcome page.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.session.restore_workspace),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Reopen previously open files",
+                "Restore the tabs that were open with the workspace.",
+                false,
+                |ui| toggle_pill(ui, theme, &mut draft.session.restore_open_files),
+            );
+            settings_row(
+                ui,
+                theme,
+                "Recent entries",
+                "How many workspaces the Welcome page remembers.",
+                true,
+                |ui| {
+                    ui.add(DragValue::new(&mut draft.session.recent_limit).range(1..=50));
+                },
+            );
+        });
+    }
+}
+
+/// A bordered settings card: elevated fill, one-pixel border, eight-pixel
+/// radius and a 760px width cap, matching the reference.
+fn settings_card(ui: &mut Ui, theme: &Theme, add: impl FnOnce(&mut Ui)) {
+    let width = ui.available_width().min(760.0);
+    Frame::new()
+        .fill(color32(theme.colors.panel2))
+        .stroke(Stroke::new(1.0_f32, color32(theme.colors.border)))
+        .corner_radius(CornerRadius::same(8))
+        .show(ui, |ui| {
+            ui.set_width((width - 2.0).max(200.0));
+            add(ui);
+        });
+    ui.add_space(16.0);
+}
+
+/// A title + description on the left and a control pinned to the top right.
+fn settings_row(
+    ui: &mut Ui,
+    theme: &Theme,
+    title: &str,
+    description: &str,
+    last: bool,
+    add: impl FnOnce(&mut Ui),
+) {
+    Frame::new()
+        .inner_margin(Margin::symmetric(16, 12))
+        .show(ui, |ui| {
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                ui.vertical(|ui| {
+                    ui.set_width((ui.available_width() - 220.0).max(120.0));
+                    ui.label(
+                        RichText::new(title)
+                            .size(13.0)
+                            .color(color32(theme.colors.foreground)),
+                    );
+                    if !description.is_empty() {
+                        ui.add_space(2.0);
+                        ui.label(
+                            RichText::new(description)
+                                .size(11.5)
                                 .color(color32(theme.colors.muted)),
-                            );
-                        }
+                        );
                     }
-
-                    ui.checkbox(
-                        &mut draft.updates.check_on_startup,
-                        "Check for updates on startup",
-                    );
                 });
-
-                section(ui, "Session", |ui| {
-                    ui.checkbox(
-                        &mut draft.session.restore_workspace,
-                        "Reopen the last workspace",
-                    );
-                    ui.checkbox(
-                        &mut draft.session.restore_open_files,
-                        "Reopen previously open files",
-                    );
-                    Grid::new("settings-session")
-                        .num_columns(2)
-                        .spacing([14.0, 6.0])
-                        .show(ui, |ui| {
-                            labeled(ui, "Recent entries", |ui| {
-                                ui.add(
-                                    DragValue::new(&mut draft.session.recent_limit).range(1..=50),
-                                );
-                            });
-                        });
+                ui.with_layout(Layout::right_to_left(Align::TOP), |ui| {
+                    add(ui);
                 });
             });
-    });
-
-    if modal.backdrop_response.clicked() {
-        action = Some(SettingsAction::Close);
+        });
+    if !last {
+        card_separator(ui, theme);
     }
-    action
+}
+
+fn card_separator(ui: &mut Ui, theme: &Theme) {
+    let y = ui.cursor().top();
+    ui.painter().hline(
+        ui.max_rect().x_range(),
+        y,
+        Stroke::new(1.0_f32, color32(theme.colors.border)),
+    );
+}
+
+/// Compact On/Off pill used by the reference for boolean settings.
+fn toggle_pill(ui: &mut Ui, theme: &Theme, value: &mut bool) {
+    let on = *value;
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(44.0, 24.0), Sense::click());
+    let fill = if on {
+        color32(theme.colors.accent)
+    } else {
+        color32(theme.colors.panel2)
+    };
+    ui.painter().rect_filled(rect, CornerRadius::same(6), fill);
+    if !on {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(6),
+            Stroke::new(1.0_f32, color32(theme.colors.border)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        if on { "On" } else { "Off" },
+        design::ui(11.5),
+        if on {
+            color32(theme.colors.background)
+        } else {
+            color32(theme.colors.muted)
+        },
+    );
+    if response.clicked() {
+        *value = !on;
+    }
+}
+
+/// A small selection pill (for example the scene picker's "None").
+fn choice_pill(ui: &mut Ui, theme: &Theme, label: &str, selected: bool) -> bool {
+    let font = design::ui(11.5);
+    let width = design::text_width(ui.painter(), &font, label) + 20.0;
+    let (rect, response) = ui.allocate_exact_size(Vec2::new(width, 24.0), Sense::click());
+    ui.painter().rect_filled(
+        rect,
+        CornerRadius::same(6),
+        if selected {
+            color32(theme.colors.accent)
+        } else {
+            color32(theme.colors.panel2)
+        },
+    );
+    if !selected {
+        ui.painter().rect_stroke(
+            rect,
+            CornerRadius::same(6),
+            Stroke::new(1.0_f32, color32(theme.colors.border)),
+            egui::StrokeKind::Inside,
+        );
+    }
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        label,
+        font,
+        if selected {
+            color32(theme.colors.background)
+        } else {
+            color32(theme.colors.muted)
+        },
+    );
+    response.clicked()
+}
+
+/// A minus / value / plus control. Returns -1 for minus, 1 for plus, 0 for
+/// no change.
+fn stepper(ui: &mut Ui, theme: &Theme, value: &str) -> i32 {
+    let mut change = 0;
+    // Controls sit in a right-to-left layout, so the plus is added first to
+    // read "minus, value, plus" from left to right.
+    ui.spacing_mut().item_spacing.x = 4.0;
+    if step_button(ui, theme, "+") {
+        change = 1;
+    }
+    ui.label(
+        RichText::new(value)
+            .size(12.0)
+            .color(color32(theme.colors.foreground)),
+    );
+    if step_button(ui, theme, "\u{2212}") {
+        change = -1;
+    }
+    change
+}
+
+fn step_button(ui: &mut Ui, theme: &Theme, glyph: &str) -> bool {
+    let (rect, response) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::click());
+    ui.painter().rect_filled(
+        rect,
+        CornerRadius::same(5),
+        if response.hovered() {
+            color32(theme.colors.menu_hover)
+        } else {
+            color32(theme.colors.panel2)
+        },
+    );
+    ui.painter().rect_stroke(
+        rect,
+        CornerRadius::same(5),
+        Stroke::new(1.0_f32, color32(theme.colors.border)),
+        egui::StrokeKind::Inside,
+    );
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        design::ui(12.0),
+        color32(theme.colors.foreground),
+    );
+    response.clicked()
+}
+
+/// Three-step interface scale, matching the reference's Compact/Medium/Large
+/// segmented control. The stored value stays a float so custom scales from an
+/// edited settings file still round to the nearest step.
+fn interface_size(ui: &mut Ui, scale: &mut f32, theme: &Theme) {
+    const CHOICES: [(&str, f32); 3] = [("Compact", 0.9), ("Medium", 1.0), ("Large", 1.15)];
+    let nearest = CHOICES
+        .iter()
+        .min_by(|a, b| {
+            (a.1 - *scale)
+                .abs()
+                .partial_cmp(&(b.1 - *scale).abs())
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .map(|(_, value)| *value)
+        .unwrap_or(1.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        // The row is pinned right-to-left; iterate backwards so Compact still
+        // sits left of Medium and Large.
+        for (label, value) in CHOICES.into_iter().rev() {
+            let selected = (nearest - value).abs() < f32::EPSILON;
+            let text_color = if selected {
+                color32(theme.colors.panel)
+            } else {
+                color32(theme.colors.muted)
+            };
+            let button = Button::new(RichText::new(label).size(12.0).color(text_color))
+                .fill(if selected {
+                    color32(theme.colors.accent)
+                } else {
+                    color32(theme.colors.panel2)
+                })
+                .stroke(Stroke::new(
+                    1.0_f32,
+                    if selected {
+                        color32(theme.colors.accent)
+                    } else {
+                        color32(theme.colors.border)
+                    },
+                ))
+                .corner_radius(egui::CornerRadius::same(5))
+                .min_size(Vec2::new(64.0, 24.0));
+            if ui.add(button).clicked() {
+                *scale = value;
+            }
+        }
+    });
 }
 
 fn update_color(update: &UpdateState, theme: &Theme) -> Color32 {
@@ -1130,21 +2142,31 @@ fn update_color(update: &UpdateState, theme: &Theme) -> Color32 {
 }
 
 fn section(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
-    egui::CollapsingHeader::new(
+    ui.add_space(2.0);
+    ui.label(
         RichText::new(title)
             .strong()
-            .size(12.5)
+            .size(13.0)
             .color(ui.visuals().text_color()),
-    )
-    .default_open(true)
-    .show(ui, add);
-    ui.add_space(4.0);
+    );
+    ui.add_space(7.0);
+    add(ui);
+    ui.add_space(14.0);
+    let y = ui.cursor().top();
+    let left = ui.max_rect().left();
+    let right = ui.max_rect().right();
+    ui.painter().hline(
+        left..=right,
+        y,
+        ui.visuals().widgets.noninteractive.bg_stroke,
+    );
+    ui.add_space(14.0);
 }
 
-fn labeled(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
-    ui.label(RichText::new(label).size(11.5));
-    add(ui);
-    ui.end_row();
+fn section_if(visible: bool, ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui)) {
+    if visible {
+        section(ui, title, add);
+    }
 }
 
 fn line_ending_label(setting: LineEndingSetting) -> &'static str {
@@ -1152,6 +2174,14 @@ fn line_ending_label(setting: LineEndingSetting) -> &'static str {
         LineEndingSetting::Auto => "Auto",
         LineEndingSetting::Lf => "LF",
         LineEndingSetting::Crlf => "CRLF",
+    }
+}
+
+fn language_label(tag: &str) -> &'static str {
+    match tag {
+        "fr" => "Français",
+        "ms" => "Bahasa Melayu",
+        _ => "English",
     }
 }
 
@@ -1245,19 +2275,29 @@ pub fn about_modal(ctx: &Context, app: &mut Application, theme: &Theme) -> bool 
         ui.set_width(420.0);
         ui.vertical_centered(|ui| {
             ui.add_space(4.0);
-            Frame::new()
-                .fill(color32_alpha(theme.colors.accent, 45))
-                .stroke(Stroke::new(1.0_f32, color32(theme.colors.accent)))
-                .corner_radius(10.0)
-                .inner_margin(egui::Margin::symmetric(16, 10))
-                .show(ui, |ui| {
-                    ui.label(
-                        RichText::new("T")
-                            .strong()
-                            .size(28.0)
-                            .color(color32(theme.colors.accent)),
-                    );
-                });
+            if let Some(texture) = crate::welcome::logo_texture(ui) {
+                let (mark, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
+                ui.painter().image(
+                    texture.id(),
+                    mark,
+                    egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+                    Color32::WHITE,
+                );
+            } else {
+                Frame::new()
+                    .fill(color32_alpha(theme.colors.accent, 45))
+                    .stroke(Stroke::new(1.0_f32, color32(theme.colors.accent)))
+                    .corner_radius(10.0)
+                    .inner_margin(egui::Margin::symmetric(16, 10))
+                    .show(ui, |ui| {
+                        ui.label(
+                            RichText::new("T")
+                                .strong()
+                                .size(28.0)
+                                .color(color32(theme.colors.accent)),
+                        );
+                    });
+            }
             ui.add_space(8.0);
             ui.label(
                 RichText::new("Tavryne Code")
