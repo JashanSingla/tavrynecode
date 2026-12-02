@@ -117,8 +117,30 @@ fn main() {
         let _ = acp::installed();
     });
     boot::mark("args");
-    let app = gpui_kit::application();
+    let mut app = gpui_kit::application();
     boot::mark("platform created");
+    #[cfg(target_os = "macos")]
+    let pending_urls = std::sync::Arc::new(std::sync::Mutex::new(Vec::<PathBuf>::new()));
+    #[cfg(target_os = "macos")]
+    {
+        let pending = pending_urls.clone();
+        app.on_open_urls(move |urls| {
+            let mut opened = Vec::new();
+            for url in urls {
+                if let Some(raw) = url.strip_prefix("file://") {
+                    let path = PathBuf::from(raw);
+                    if path.exists() {
+                        opened.push(path);
+                    }
+                }
+            }
+            if !opened.is_empty() && !instance::forward(&opened) {
+                if let Ok(mut guard) = pending.lock() {
+                    guard.extend(opened);
+                }
+            }
+        });
+    }
     app.with_assets(AppAssets).run(move |cx| {
         crate::remote::note_ui_thread();
         boot::mark("app running");
@@ -146,6 +168,21 @@ fn main() {
             t.title = Some(format!("FluxCode Development ({})", update::BUILD).into());
         }
         boot::mark("open window");
+        #[cfg(target_os = "macos")]
+        let (root, files) = {
+            let mut files = files.clone();
+            let mut root = root.clone();
+            if let Ok(mut guard) = pending_urls.lock() {
+                for p in guard.drain(..) {
+                    if p.is_dir() && root.is_none() {
+                        root = Some(p);
+                    } else if p.is_file() {
+                        files.push(p);
+                    }
+                }
+            }
+            (root, files)
+        };
         gpui_kit::open_window(options, cx, move |window, cx| {
             boot::mark("window created");
             let wb =
