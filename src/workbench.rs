@@ -152,6 +152,8 @@ actions!(
         CloseAllTabs,
         ToggleWordWrap,
         ToggleFullscreen,
+        MinimizeWindow,
+        HideApp,
         ToggleLineNumbers,
         ToggleRenderWhitespace,
         ToggleGlass,
@@ -234,6 +236,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-f5", RunFile, None),
         KeyBinding::new("shift-f5", StopRun, None),
         KeyBinding::new("f11", ToggleFullscreen, None),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("ctrl-cmd-f", ToggleFullscreen, None),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-m", MinimizeWindow, None),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-h", HideApp, None),
         KeyBinding::new("alt-f10", FocusMenuBar, None),
         KeyBinding::new("alt-f", MenuMnemonicF, None),
         KeyBinding::new("alt-e", MenuMnemonicE, None),
@@ -6050,6 +6058,8 @@ impl Render for Workbench {
             )
             .text_color(c(theme::FG))
             .children(backdrop)
+            .on_action(cx.listener(|_, _: &MinimizeWindow, w, _| w.minimize_window()))
+            .on_action(cx.listener(|_, _: &HideApp, _, cx| cx.hide()))
             .on_action(cx.listener(Self::on_next_theme))
             .on_action(cx.listener(Self::on_next_icon_theme))
             .on_action(cx.listener(Self::on_choose_theme))
