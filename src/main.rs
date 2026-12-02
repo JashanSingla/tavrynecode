@@ -117,30 +117,19 @@ fn main() {
         let _ = acp::installed();
     });
     boot::mark("args");
-    let mut app = gpui_kit::application();
+    let app = gpui_kit::application();
     boot::mark("platform created");
     #[cfg(target_os = "macos")]
-    let pending_urls = std::sync::Arc::new(std::sync::Mutex::new(Vec::<PathBuf>::new()));
-    #[cfg(target_os = "macos")]
-    {
-        let pending = pending_urls.clone();
-        app.on_open_urls(move |urls| {
-            let mut opened = Vec::new();
-            for url in urls {
-                if let Some(raw) = url.strip_prefix("file://") {
-                    let path = PathBuf::from(raw);
-                    if path.exists() {
-                        opened.push(path);
-                    }
-                }
-            }
-            if !opened.is_empty() && !instance::forward(&opened) {
-                if let Ok(mut guard) = pending.lock() {
-                    guard.extend(opened);
-                }
-            }
-        });
-    }
+    app.on_open_urls(|urls| {
+        let opened: Vec<PathBuf> = urls
+            .iter()
+            .filter_map(|u| file_url_to_path(u))
+            .filter(|p| p.exists())
+            .collect();
+        if !opened.is_empty() && !instance::forward(&opened) {
+            instance::queue_or_dispatch(opened);
+        }
+    });
     app.with_assets(AppAssets).run(move |cx| {
         crate::remote::note_ui_thread();
         boot::mark("app running");
@@ -148,6 +137,7 @@ fn main() {
         cx.set_cursor_hide_mode(CursorHideMode::Never);
         boot::mark("gpui-kit init");
         let saved = settings::Settings::load();
+        i18n::set(&saved.language);
         ext::native::load();
         boot::mark("vscode extensions");
         theme::set_ui_size(saved.ui_size);
@@ -174,13 +164,11 @@ fn main() {
         let (root, files) = {
             let mut files = files.clone();
             let mut root = root.clone();
-            if let Ok(mut guard) = pending_urls.lock() {
-                for p in guard.drain(..) {
-                    if p.is_dir() && root.is_none() {
-                        root = Some(p);
-                    } else if p.is_file() {
-                        files.push(p);
-                    }
+            for p in instance::take_pending() {
+                if p.is_dir() && root.is_none() {
+                    root = Some(p);
+                } else if p.is_file() {
+                    files.push(p);
                 }
             }
             (root, files)
@@ -223,5 +211,62 @@ impl AssetSource for AppAssets {
         paths.sort();
         paths.dedup();
         Ok(paths)
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn file_url_to_path(url: &str) -> Option<PathBuf> {
+    let rest = url.strip_prefix("file://")?;
+    let raw_path = if rest.starts_with('/') {
+        rest
+    } else if let Some(after) = rest
+        .strip_prefix("localhost/")
+        .or_else(|| rest.strip_prefix("LOCALHOST/"))
+    {
+        &rest[rest.len() - after.len() - 1..]
+    } else {
+        return None;
+    };
+    let bytes = raw_path.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = |b: u8| match b {
+                b'0'..=b'9' => Some(b - b'0'),
+                b'a'..=b'f' => Some(b - b'a' + 10),
+                b'A'..=b'F' => Some(b - b'A' + 10),
+                _ => None,
+            };
+            if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    let decoded = String::from_utf8(out).ok()?;
+    (!decoded.is_empty() && !decoded.contains('\0')).then(|| PathBuf::from(decoded))
+}
+
+#[cfg(test)]
+mod main_tests {
+    use super::file_url_to_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn file_url_decodes_spaces_unicode_and_localhost() {
+        assert_eq!(
+            file_url_to_path("file:///Users/dev/My%20Project/main.rs"),
+            Some(PathBuf::from("/Users/dev/My Project/main.rs"))
+        );
+        assert_eq!(
+            file_url_to_path("file://localhost/Users/dev/caf%C3%A9.txt"),
+            Some(PathBuf::from("/Users/dev/caf\u{e9}.txt"))
+        );
+        assert_eq!(file_url_to_path("file://evil.example/etc/passwd"), None);
+        assert_eq!(file_url_to_path("https://example.com/a.rs"), None);
     }
 }

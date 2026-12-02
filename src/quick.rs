@@ -1464,11 +1464,33 @@ impl Workbench {
     }
 }
 
+fn display_key_chord(chord: &str, macos: bool) -> std::borrow::Cow<'_, str> {
+    if !macos {
+        return std::borrow::Cow::Borrowed(chord);
+    }
+    if chord == "F11" {
+        return std::borrow::Cow::Borrowed("Ctrl+Cmd+F");
+    }
+    if matches!(
+        chord,
+        "Ctrl+Tab" | "Ctrl+Shift+Tab" | "Ctrl+`" | "Ctrl+Shift+`"
+    ) {
+        return std::borrow::Cow::Borrowed(chord);
+    }
+    if let Some(rest) = chord.strip_prefix("Ctrl+") {
+        std::borrow::Cow::Owned(format!("Cmd+{rest}"))
+    } else {
+        std::borrow::Cow::Borrowed(chord)
+    }
+}
+
 pub fn keys_chips(keys: &str) -> Div {
+    let macos = cfg!(target_os = "macos");
     h_flex()
         .flex_none()
         .gap_1()
         .children(keys.split(' ').enumerate().map(|(i, chord)| {
+            let chord = display_key_chord(chord, macos);
             h_flex()
                 .gap(px(2.))
                 .when(i > 0, |h| h.ml_1())
@@ -1502,7 +1524,13 @@ mod tests {
 
     #[test]
     fn the_wsl_prefix_is_its_own_mode() {
-        use super::{mode_of, Mode};
+        use super::{display_key_chord, mode_of, Mode};
+        assert_eq!(display_key_chord("Ctrl+P", true), "Cmd+P");
+        assert_eq!(display_key_chord("Ctrl+K", true), "Cmd+K");
+        assert_eq!(display_key_chord("Ctrl+Tab", true), "Ctrl+Tab");
+        assert_eq!(display_key_chord("Ctrl+`", true), "Ctrl+`");
+        assert_eq!(display_key_chord("F11", true), "Ctrl+Cmd+F");
+        assert_eq!(display_key_chord("Ctrl+P", false), "Ctrl+P");
         assert_eq!(mode_of("wsl:"), Mode::Wsl);
         assert_eq!(mode_of("wsl:Ubu"), Mode::Wsl);
         assert_eq!(mode_of(">wsl"), Mode::Commands);
