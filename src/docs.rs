@@ -1,4 +1,3 @@
-
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,22 +10,34 @@ pub enum Kind {
 }
 
 pub fn kind(path: &Path) -> Kind {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     match ext.as_str() {
         "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" => Kind::Image,
         "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp" => Kind::Office,
         "pdf" => Kind::Pdf,
-        "txt" | "md" | "markdown" | "csv" | "tsv" | "json" | "jsonc" | "yaml" | "yml" | "toml" | "ini" | "cfg" | "log" | "xml"
-        | "html" | "htm" | "css" | "scss" | "js" | "mjs" | "cjs" | "ts" | "tsx" | "jsx" | "py" | "pyw" | "rs" | "go" | "java"
-        | "kt" | "c" | "h" | "cpp" | "hpp" | "cc" | "cs" | "php" | "rb" | "lua" | "sh" | "bat" | "cmd" | "ps1" | "sql" | "vue"
-        | "svelte" | "svg" | "env" | "gitignore" | "dockerfile" | "r" | "dart" | "swift" => Kind::Text,
+        "txt" | "md" | "markdown" | "csv" | "tsv" | "json" | "jsonc" | "yaml" | "yml" | "toml"
+        | "ini" | "cfg" | "log" | "xml" | "html" | "htm" | "css" | "scss" | "js" | "mjs"
+        | "cjs" | "ts" | "tsx" | "jsx" | "py" | "pyw" | "rs" | "go" | "java" | "kt" | "c" | "h"
+        | "cpp" | "hpp" | "cc" | "cs" | "php" | "rb" | "lua" | "sh" | "bat" | "cmd" | "ps1"
+        | "sql" | "vue" | "svelte" | "svg" | "env" | "gitignore" | "dockerfile" | "r" | "dart"
+        | "swift" => Kind::Text,
         "" => Kind::Text,
         _ => Kind::Other,
     }
 }
 
 pub fn mime(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+        .as_str()
+    {
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "gif" => "image/gif",
@@ -88,7 +99,6 @@ pub(crate) fn strip_prefix_ignore_ascii_case<'a>(s: &'a str, prefix: &str) -> Op
     }
 }
 
-
 fn u16le(b: &[u8], at: usize) -> Option<u16> {
     Some(u16::from_le_bytes(b.get(at..at + 2)?.try_into().ok()?))
 }
@@ -98,7 +108,9 @@ fn u32le(b: &[u8], at: usize) -> Option<u32> {
 
 pub(crate) fn zip_entries(b: &[u8]) -> Option<Vec<(String, usize, usize, u16, usize)>> {
     let start = b.len().saturating_sub(22 + 65_535);
-    let eocd = (start..b.len().saturating_sub(21)).rev().find(|&i| b[i..i + 4] == [0x50, 0x4b, 0x05, 0x06])?;
+    let eocd = (start..b.len().saturating_sub(21))
+        .rev()
+        .find(|&i| b[i..i + 4] == [0x50, 0x4b, 0x05, 0x06])?;
     let count = u16le(b, eocd + 10)? as usize;
     let mut at = u32le(b, eocd + 16)? as usize;
     let mut out = Vec::with_capacity(count);
@@ -122,22 +134,33 @@ pub(crate) fn zip_entries(b: &[u8]) -> Option<Vec<(String, usize, usize, u16, us
     Some(out)
 }
 
-fn zip_read(b: &[u8], entries: &[(String, usize, usize, u16, usize)], name: &str) -> Option<Vec<u8>> {
+const MAX_OFFICE_ENTRY_BYTES: usize = 20 * 1024 * 1024;
+const MAX_XLSX_COLS: usize = 16_384;
+
+fn zip_read(
+    b: &[u8],
+    entries: &[(String, usize, usize, u16, usize)],
+    name: &str,
+) -> Option<Vec<u8>> {
     let (_, off, csize, method, size) = entries.iter().find(|e| e.0 == name)?;
-    if *size > 20 * 1024 * 1024 {
+    if *size > MAX_OFFICE_ENTRY_BYTES {
         return None;
     }
-    let data = b.get(*off..*off + *csize)?;
+    let end = off.checked_add(*csize)?;
+    let data = b.get(*off..end)?;
     match method {
-        0 => Some(data.to_vec()),
-        8 => miniz_oxide::inflate::decompress_to_vec(data).ok(),
+        0 if data.len() <= MAX_OFFICE_ENTRY_BYTES => Some(data.to_vec()),
+        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, MAX_OFFICE_ENTRY_BYTES).ok(),
         _ => None,
     }
 }
 
-
 fn unescape(s: &str) -> String {
-    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
 fn tag_texts<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
@@ -177,7 +200,18 @@ fn docx_text(xml: &str) -> String {
 }
 
 fn col_index(r: &str) -> usize {
-    r.chars().take_while(|c| c.is_ascii_alphabetic()).fold(0, |n, c| n * 26 + (c.to_ascii_uppercase() as usize - 'A' as usize + 1))
+    let idx = r
+        .bytes()
+        .take_while(|c| c.is_ascii_alphabetic())
+        .fold(0usize, |n, c| {
+            n.saturating_mul(26)
+                .saturating_add((c.to_ascii_uppercase() - b'A') as usize + 1)
+        });
+    if idx > MAX_XLSX_COLS {
+        0
+    } else {
+        idx
+    }
 }
 
 fn xlsx_sheet(xml: &str, shared: &[String], max_rows: usize) -> String {
@@ -190,12 +224,23 @@ fn xlsx_sheet(xml: &str, shared: &[String], max_rows: usize) -> String {
         let mut cells: Vec<(usize, String)> = Vec::new();
         for cell in row.split("<c ").skip(1) {
             let head = &cell[..cell.find('>').unwrap_or(0)];
-            let attr = |k: &str| head.split(&format!("{k}=\"")).nth(1).and_then(|v| v.split('"').next());
+            let attr = |k: &str| {
+                head.split(&format!("{k}=\""))
+                    .nth(1)
+                    .and_then(|v| v.split('"').next())
+            };
             let col = attr("r").map(col_index).unwrap_or(cells.len() + 1);
             let t = attr("t").unwrap_or("");
-            let v = tag_texts(cell, "v").first().map(|v| unescape(v)).unwrap_or_default();
+            let v = tag_texts(cell, "v")
+                .first()
+                .map(|v| unescape(v))
+                .unwrap_or_default();
             let text = match t {
-                "s" => v.parse::<usize>().ok().and_then(|i| shared.get(i).cloned()).unwrap_or_default(),
+                "s" => v
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|i| shared.get(i).cloned())
+                    .unwrap_or_default(),
                 "inlineStr" => tag_texts(cell, "t").into_iter().map(unescape).collect(),
                 _ => v,
             };
@@ -204,10 +249,15 @@ fn xlsx_sheet(xml: &str, shared: &[String], max_rows: usize) -> String {
         if cells.iter().all(|c| c.1.is_empty()) {
             continue;
         }
-        let width = cells.iter().map(|c| c.0).max().unwrap_or(0);
+        let width = cells
+            .iter()
+            .map(|c| c.0)
+            .max()
+            .unwrap_or(0)
+            .min(MAX_XLSX_COLS);
         let mut line = vec![String::new(); width];
         for (col, text) in cells {
-            if col >= 1 {
+            if (1..=width).contains(&col) {
                 line[col - 1] = text.replace(['\t', '\n'], " ");
             }
         }
@@ -220,17 +270,37 @@ fn xlsx_sheet(xml: &str, shared: &[String], max_rows: usize) -> String {
 pub fn office_text(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     let entries = zip_entries(&bytes).ok_or("not a readable Office file")?;
-    let read = |name: &str| zip_read(&bytes, &entries, name).map(|b| String::from_utf8_lossy(&b).into_owned());
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let read = |name: &str| {
+        zip_read(&bytes, &entries, name).map(|b| String::from_utf8_lossy(&b).into_owned())
+    };
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let mut out = String::new();
     match ext.as_str() {
         "docx" => out = docx_text(&read("word/document.xml").ok_or("no document text")?),
         "xlsx" => {
             let shared: Vec<String> = read("xl/sharedStrings.xml")
-                .map(|x| x.split("</si>").filter(|s| s.contains("<si")).map(|si| tag_texts(si, "t").into_iter().map(unescape).collect()).collect())
+                .map(|x| {
+                    x.split("</si>")
+                        .filter(|s| s.contains("<si"))
+                        .map(|si| tag_texts(si, "t").into_iter().map(unescape).collect())
+                        .collect()
+                })
                 .unwrap_or_default();
-            let mut sheets: Vec<&String> = entries.iter().map(|e| &e.0).filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml")).collect();
-            sheets.sort_by_key(|n| n.trim_start_matches("xl/worksheets/sheet").trim_end_matches(".xml").parse::<usize>().unwrap_or(0));
+            let mut sheets: Vec<&String> = entries
+                .iter()
+                .map(|e| &e.0)
+                .filter(|n| n.starts_with("xl/worksheets/sheet") && n.ends_with(".xml"))
+                .collect();
+            sheets.sort_by_key(|n| {
+                n.trim_start_matches("xl/worksheets/sheet")
+                    .trim_end_matches(".xml")
+                    .parse::<usize>()
+                    .unwrap_or(0)
+            });
             for (i, s) in sheets.iter().enumerate() {
                 if let Some(x) = read(s) {
                     out.push_str(&format!("## Sheet {}\n", i + 1));
@@ -239,13 +309,23 @@ pub fn office_text(path: &Path) -> Result<String, String> {
             }
         }
         "pptx" => {
-            let mut slides: Vec<&String> = entries.iter().map(|e| &e.0).filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml")).collect();
-            slides.sort_by_key(|n| n.trim_start_matches("ppt/slides/slide").trim_end_matches(".xml").parse::<usize>().unwrap_or(0));
+            let mut slides: Vec<&String> = entries
+                .iter()
+                .map(|e| &e.0)
+                .filter(|n| n.starts_with("ppt/slides/slide") && n.ends_with(".xml"))
+                .collect();
+            slides.sort_by_key(|n| {
+                n.trim_start_matches("ppt/slides/slide")
+                    .trim_end_matches(".xml")
+                    .parse::<usize>()
+                    .unwrap_or(0)
+            });
             for (i, s) in slides.iter().enumerate() {
                 if let Some(x) = read(s) {
                     out.push_str(&format!("## Slide {}\n", i + 1));
                     for para in x.split("</a:p>") {
-                        let line: String = tag_texts(para, "a:t").into_iter().map(unescape).collect();
+                        let line: String =
+                            tag_texts(para, "a:t").into_iter().map(unescape).collect();
                         if !line.trim().is_empty() {
                             out.push_str(&line);
                             out.push('\n');
@@ -292,14 +372,18 @@ mod tests {
         let mut central = Vec::new();
         for (name, data) in files {
             let off = out.len() as u32;
-            out.extend_from_slice(&[0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            out.extend_from_slice(&[
+                0x50, 0x4b, 0x03, 0x04, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ]);
             out.extend_from_slice(&(data.len() as u32).to_le_bytes());
             out.extend_from_slice(&(data.len() as u32).to_le_bytes());
             out.extend_from_slice(&(name.len() as u16).to_le_bytes());
             out.extend_from_slice(&0u16.to_le_bytes());
             out.extend_from_slice(name.as_bytes());
             out.extend_from_slice(data.as_bytes());
-            central.extend_from_slice(&[0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            central.extend_from_slice(&[
+                0x50, 0x4b, 0x01, 0x02, 20, 0, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ]);
             central.extend_from_slice(&(data.len() as u32).to_le_bytes());
             central.extend_from_slice(&(data.len() as u32).to_le_bytes());
             central.extend_from_slice(&(name.len() as u16).to_le_bytes());
@@ -335,8 +419,17 @@ mod tests {
     fn reads_xlsx() {
         let shared = r#"<sst><si><t>Menu</t></si><si><t>Harga</t></si><si><t>Kopi</t></si></sst>"#;
         let sheet = r#"<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>15000</v></c></row></sheetData></worksheet>"#;
-        let p = tmp("b.xlsx", &zip(&[("xl/sharedStrings.xml", shared), ("xl/worksheets/sheet1.xml", sheet)]));
-        assert_eq!(office_text(&p).unwrap(), "## Sheet 1\nMenu\tHarga\nKopi\t\t15000\n");
+        let p = tmp(
+            "b.xlsx",
+            &zip(&[
+                ("xl/sharedStrings.xml", shared),
+                ("xl/worksheets/sheet1.xml", sheet),
+            ]),
+        );
+        assert_eq!(
+            office_text(&p).unwrap(),
+            "## Sheet 1\nMenu\tHarga\nKopi\t\t15000\n"
+        );
     }
 
     #[test]
@@ -347,6 +440,9 @@ mod tests {
         assert_eq!(kind(Path::new("app.py")), Kind::Text);
         assert_eq!(kind(Path::new("x.zip")), Kind::Other);
         assert_eq!(col_index("BC12"), 55);
+        assert_eq!(col_index("ZZZZZZZZZZ1"), 0);
+        let crafted = r#"<worksheet><sheetData><row r="1"><c r="ZZZZZZZZZZ1"><v>boom</v></c><c r="A1"><v>ok</v></c></row></sheetData></worksheet>"#;
+        assert_eq!(xlsx_sheet(crafted, &[], 10), "ok\n");
     }
 
     #[test]

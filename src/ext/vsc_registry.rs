@@ -318,6 +318,7 @@ impl WhenExpr {
         let mut p = WhenParser {
             tokens: &tokens,
             pos: 0,
+            depth: 0,
             ops: Vec::with_capacity(tokens.len()),
         };
         p.parse_or();
@@ -395,30 +396,134 @@ impl WhenExpr {
 }
 
 fn match_simple_regex(val: &str, pat: &str) -> bool {
-    let mut body = pat.trim();
-    if let Some(rest) = body.strip_prefix('/') {
+    let trimmed = pat.trim();
+    let (body, case_insensitive) = if let Some(rest) = trimmed.strip_prefix('/') {
         if let Some(end) = rest.rfind('/') {
-            body = &rest[..end];
+            (&rest[..end], rest[end + 1..].contains('i'))
+        } else {
+            (trimmed, false)
         }
-    }
-    let anch_start = body.starts_with('^');
-    let anch_end = body.ends_with('$');
-    let core = body.trim_start_matches('^').trim_end_matches('$');
-    if core.is_empty() {
+    } else {
+        (trimmed, false)
+    };
+    if body.is_empty() {
         return true;
     }
-    for alt in core.split('|') {
-        let hit = match (anch_start, anch_end) {
-            (true, true) => val == alt,
-            (true, false) => val.starts_with(alt),
-            (false, true) => val.ends_with(alt),
-            (false, false) => val.contains(alt),
-        };
-        if hit {
-            return true;
+    let val_owned;
+    let needle_src = if case_insensitive {
+        val_owned = val.to_lowercase();
+        val_owned.as_str()
+    } else {
+        val
+    };
+    let body_owned;
+    let body = if case_insensitive {
+        body_owned = body.to_lowercase();
+        body_owned.as_str()
+    } else {
+        body
+    };
+
+    let mut branches = Vec::new();
+    split_top_level_alts(body, &mut branches);
+    let mut checked = 0usize;
+    for branch in branches {
+        let expanded = expand_single_group(branch);
+        for alt in expanded {
+            if checked >= 64 {
+                return false;
+            }
+            checked += 1;
+            let anch_start = alt.starts_with('^');
+            let anch_end = alt.ends_with('$');
+            let core = alt.trim_start_matches('^').trim_end_matches('$');
+            let hit = match (anch_start, anch_end) {
+                (true, true) => needle_src == core,
+                (true, false) => needle_src.starts_with(core),
+                (false, true) => needle_src.ends_with(core),
+                (false, false) => needle_src.contains(core),
+            };
+            if hit {
+                return true;
+            }
         }
     }
     false
+}
+
+fn split_top_level_alts<'a>(s: &'a str, out: &mut Vec<&'a str>) {
+    let bytes = s.as_bytes();
+    let mut depth = 0usize;
+    let mut in_class = false;
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' if i + 1 < bytes.len() => {
+                i += 1 + s[i + 1..].chars().next().map_or(0, char::len_utf8);
+                continue;
+            }
+            b'[' if !in_class => in_class = true,
+            b']' if in_class => in_class = false,
+            b'(' if !in_class => depth += 1,
+            b')' if !in_class => depth = depth.saturating_sub(1),
+            b'|' if !in_class && depth == 0 => {
+                out.push(&s[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.push(&s[start..]);
+}
+
+// Expands one parenthesized alternation group like `^python-workspace(;|$)` without pulling in a regex crate.
+fn expand_single_group(branch: &str) -> Vec<String> {
+    let bytes = branch.as_bytes();
+    let mut open = None;
+    let mut close = None;
+    let mut depth = 0usize;
+    let mut in_class = false;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' if i + 1 < bytes.len() => {
+                i += 1 + branch[i + 1..].chars().next().map_or(0, char::len_utf8);
+                continue;
+            }
+            b'[' if !in_class => in_class = true,
+            b']' if in_class => in_class = false,
+            b'(' if !in_class => {
+                if depth == 0 && open.is_none() {
+                    open = Some(i);
+                }
+                depth += 1;
+            }
+            b')' if !in_class && depth > 0 => {
+                depth -= 1;
+                if depth == 0 && open.is_some() && close.is_none() {
+                    close = Some(i);
+                    break;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let (Some(o), Some(c)) = (open, close) else {
+        return vec![branch.to_string()];
+    };
+    let prefix = &branch[..o];
+    let inner = &branch[o + 1..c];
+    let inner = inner.strip_prefix("?:").unwrap_or(inner);
+    let suffix = &branch[c + 1..];
+    let mut alts = Vec::new();
+    split_top_level_alts(inner, &mut alts);
+    alts.into_iter()
+        .take(64)
+        .map(|a| format!("{prefix}{a}{suffix}"))
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -444,7 +549,31 @@ fn tokenize_when(s: &str) -> Vec<WhenTok> {
             i += 1;
             continue;
         }
-        if bytes[i..].starts_with(b"||") {
+        if b == b'/' && matches!(out.last(), Some(WhenTok::RegexMatch)) {
+            let start = i;
+            i += 1;
+            let mut in_class = false;
+            while i < bytes.len() {
+                if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                    i += 1 + s[i + 1..].chars().next().map_or(0, char::len_utf8);
+                } else if bytes[i] == b'[' && !in_class {
+                    in_class = true;
+                    i += 1;
+                } else if bytes[i] == b']' && in_class {
+                    in_class = false;
+                    i += 1;
+                } else if bytes[i] == b'/' && !in_class {
+                    i += 1;
+                    while i < bytes.len() && bytes[i].is_ascii_alphabetic() {
+                        i += 1;
+                    }
+                    break;
+                } else {
+                    i += 1;
+                }
+            }
+            out.push(WhenTok::Ident(s[start..i].to_string()));
+        } else if bytes[i..].starts_with(b"||") {
             out.push(WhenTok::Or);
             i += 2;
         } else if bytes[i..].starts_with(b"&&") {
@@ -474,7 +603,7 @@ fn tokenize_when(s: &str) -> Vec<WhenTok> {
             let start = i;
             while i < bytes.len() && bytes[i] != q {
                 if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                    i += 2;
+                    i += 1 + s[i + 1..].chars().next().map_or(0, char::len_utf8);
                 } else {
                     i += 1;
                 }
@@ -493,15 +622,23 @@ fn tokenize_when(s: &str) -> Vec<WhenTok> {
                 }
                 i += 1;
             }
-            out.push(WhenTok::Ident(s[start..i].to_string()));
+            if i == start {
+                // Stray single operator byte (`|`, `&`, `=`) would otherwise stall forever and OOM.
+                i += 1;
+            } else {
+                out.push(WhenTok::Ident(s[start..i].to_string()));
+            }
         }
     }
     out
 }
 
+const MAX_WHEN_DEPTH: usize = 64;
+
 struct WhenParser<'a> {
     tokens: &'a [WhenTok],
     pos: usize,
+    depth: usize,
     ops: Vec<WhenOp>,
 }
 
@@ -511,6 +648,9 @@ impl<'a> WhenParser<'a> {
     }
 
     fn parse_or(&mut self) {
+        if self.depth >= MAX_WHEN_DEPTH {
+            return;
+        }
         self.parse_and();
         while matches!(self.peek(), Some(WhenTok::Or)) {
             self.pos += 1;
@@ -520,6 +660,9 @@ impl<'a> WhenParser<'a> {
     }
 
     fn parse_and(&mut self) {
+        if self.depth >= MAX_WHEN_DEPTH {
+            return;
+        }
         self.parse_unary();
         while matches!(self.peek(), Some(WhenTok::And)) {
             self.pos += 1;
@@ -529,9 +672,14 @@ impl<'a> WhenParser<'a> {
     }
 
     fn parse_unary(&mut self) {
+        if self.depth >= MAX_WHEN_DEPTH {
+            return;
+        }
         if matches!(self.peek(), Some(WhenTok::Not)) {
             self.pos += 1;
+            self.depth += 1;
             self.parse_unary();
+            self.depth -= 1;
             self.ops.push(WhenOp::Not);
             return;
         }
@@ -539,10 +687,15 @@ impl<'a> WhenParser<'a> {
     }
 
     fn parse_primary(&mut self) {
+        if self.depth >= MAX_WHEN_DEPTH {
+            return;
+        }
         match self.peek().cloned() {
             Some(WhenTok::LParen) => {
                 self.pos += 1;
+                self.depth += 1;
                 self.parse_or();
+                self.depth -= 1;
                 if matches!(self.peek(), Some(WhenTok::RParen)) {
                     self.pos += 1;
                 }
@@ -1366,9 +1519,7 @@ pub fn activitybar_containers() -> Vec<ViewContainerDesc> {
                 .filter(|c| match c.location {
                     ViewContainerLocation::ActivityBar
                     | ViewContainerLocation::SecondarySidebar => true,
-                    ViewContainerLocation::Panel => {
-                        r.views.iter().any(|v| v.container_id == c.id)
-                    }
+                    ViewContainerLocation::Panel => r.views.iter().any(|v| v.container_id == c.id),
                 })
                 .cloned()
                 .collect();
@@ -1598,6 +1749,54 @@ mod tests {
         .eval(&ctx));
         assert!(WhenExpr::parse("resourceScheme != untitled && !editorReadonly").eval(&ctx));
         assert_eq!(WhenExpr::parse("isWindows").eval(&ctx), cfg!(windows));
+    }
+
+    #[test]
+    fn when_expr_handles_pylance_regex_stray_operators_and_deep_nesting() {
+        let mut dyn_map = HashMap::new();
+        dyn_map.insert("workspaceFolderCount".into(), Value::Number(1.into()));
+        dyn_map.insert("viewItem".into(), Value::String("python-workspace".into()));
+        let cfg_map = HashMap::new();
+        let mut ctx = test_ctx(&dyn_map, &cfg_map);
+        ctx.view = Some("python-projects");
+
+        let pylance = "!isWeb && workspaceFolderCount != 0 && config.python.useEnvironmentsExtension != false && view == python-projects && viewItem =~ /^python-workspace(;|$)/";
+        let expr = WhenExpr::parse(pylance);
+        assert!(expr.eval(&ctx));
+
+        dyn_map.insert(
+            "viewItem".into(),
+            Value::String("python-workspace;extra".into()),
+        );
+        let mut ctx2 = test_ctx(&dyn_map, &cfg_map);
+        ctx2.view = Some("python-projects");
+        assert!(expr.eval(&ctx2));
+
+        dyn_map.insert(
+            "viewItem".into(),
+            Value::String("python-workspace-other".into()),
+        );
+        let mut ctx3 = test_ctx(&dyn_map, &cfg_map);
+        ctx3.view = Some("python-projects");
+        assert!(!expr.eval(&ctx3));
+
+        // Stray single operator bytes, escaped slashes, case-insensitive flag, and deep nesting must terminate.
+        for edge in [
+            "a | b",
+            "a & b",
+            "a = b",
+            "|&=|&=",
+            "viewItem =~ /python\\/workspace/i",
+            "viewItem =~ /[a/b]/",
+            "viewItem =~ /unterminated",
+        ] {
+            let _ = WhenExpr::parse(edge).eval(&ctx3);
+        }
+        assert!(WhenExpr::parse("viewItem =~ /^PYTHON-WORKSPACE-OTHER$/i").eval(&ctx3));
+        let deep = format!("{}true{}", "(".repeat(200), ")".repeat(200));
+        let _ = WhenExpr::parse(&deep).eval(&ctx3);
+        let deep_not = format!("{}true", "!".repeat(200));
+        let _ = WhenExpr::parse(&deep_not).eval(&ctx3);
     }
 
     #[test]
@@ -1836,8 +2035,12 @@ mod tests {
         }];
         load(&installed);
         let all = activitybar_containers();
-        assert!(all.iter().any(|c| c.id == "ai-chat" && c.location == ViewContainerLocation::SecondarySidebar));
-        assert!(all.iter().any(|c| c.id == "ai-panel" && c.location == ViewContainerLocation::Panel));
+        assert!(all
+            .iter()
+            .any(|c| c.id == "ai-chat" && c.location == ViewContainerLocation::SecondarySidebar));
+        assert!(all
+            .iter()
+            .any(|c| c.id == "ai-panel" && c.location == ViewContainerLocation::Panel));
         assert!(!all.iter().any(|c| c.id == "empty-panel"));
 
         load(&[]);

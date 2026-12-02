@@ -644,9 +644,23 @@ fn npm_server_js() -> Option<PathBuf> {
     js.is_file().then_some(js)
 }
 
+fn is_safe_document_url(uri: &str) -> bool {
+    uri.starts_with("https://")
+        && uri.len() <= 2048
+        && uri.bytes().all(|b| {
+            (0x21..=0x7e).contains(&b) && !matches!(b, b'"' | b'\'' | b'<' | b'>' | b'`' | b'\\')
+        })
+}
+
 fn open_url_native(uri: &str) -> bool {
+    if !is_safe_document_url(uri) {
+        return false;
+    }
+    // Avoid `cmd /c start` on Windows so `&` or `%` in OAuth query strings cannot execute commands.
     #[cfg(windows)]
-    let r = Command::new("cmd").args(["/c", "start", "", uri]).spawn();
+    let r = Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", uri])
+        .spawn();
     #[cfg(target_os = "macos")]
     let r = Command::new("open").arg(uri).spawn();
     #[cfg(not(any(windows, target_os = "macos")))]
@@ -1195,6 +1209,19 @@ mod tests {
         let arr = serde_json::json!([{"insertText": "x"}]);
         assert_eq!(parse_inline_item(&arr), Some(("x".to_string(), None)));
         assert_eq!(parse_inline_item(&serde_json::json!({"items": []})), None);
+    }
+
+    #[test]
+    fn show_document_url_only_allows_safe_https() {
+        assert!(is_safe_document_url(
+            "https://github.com/login/device?user_code=ABCD-1234"
+        ));
+        assert!(!is_safe_document_url(
+            "file:///C:/Windows/System32/calc.exe"
+        ));
+        assert!(!is_safe_document_url("http://example.com"));
+        assert!(!is_safe_document_url("https://github.com/\" && calc"));
+        assert!(!is_safe_document_url("https://github.com/\ncalc"));
     }
 
     #[test]

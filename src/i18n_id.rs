@@ -2533,6 +2533,30 @@ pub const ID: &[(&str, &str)] = &[
     ("Git operation completed.", "Operasi Git selesai."),
     ("Loading Git refs…", "Memuat ref Git…"),
     ("No matching items.", "Tidak ada item yang cocok."),
+    ("Staged Changes", "Perubahan Staged"),
+    ("Committing…", "Melakukan commit…"),
+    ("Committed", "Terkomit"),
+    ("Pushing…", "Melakukan push…"),
+    ("Committed and pushed", "Terkomit dan ter-push"),
+    ("Syncing…", "Menyinkronkan…"),
+    ("Discarding…", "Membatalkan perubahan…"),
+    ("Unstaging…", "Melakukan unstage…"),
+    ("Staging…", "Melakukan stage…"),
+    ("Initializing…", "Menginisialisasi…"),
+    ("Fetching…", "Mengambil update…"),
+    ("Pulling…", "Melakukan pull…"),
+    ("Discard", "Buang"),
+    ("Stage", "Stage"),
+    ("Unstage", "Unstage"),
+    ("Graph", "Grafik"),
+    (
+        "SQLite header truncated · {size} · showing the bytes",
+        "Header SQLite terpotong · {size} · menampilkan byte mentah",
+    ),
+    (
+        "SQLite database · {size} · unreadable page size, showing the bytes",
+        "Database SQLite · {size} · ukuran halaman tidak terbaca, menampilkan byte mentah",
+    ),
 ];
 
 #[cfg(test)]

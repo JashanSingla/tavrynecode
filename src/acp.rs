@@ -1740,10 +1740,22 @@ fn install_into(method: &Method, entry: &Entry, dir: &Path, t: &Tracker) -> Resu
                 let _ = std::fs::remove_file(&archive);
             }
             let rel = cmd.trim_start_matches("./");
-            let mut exe = rel_path(dir, rel);
+            let mut exe = rel_path(dir, rel)
+                .ok_or_else(|| format!("Refused unsafe executable path: {rel}"))?;
             if !exe.is_file() {
-                if let Some(root) = find_extracted_root(dir, |d| rel_path(d, rel).is_file()) {
-                    exe = rel_path(&root, rel);
+                if let Some(root) =
+                    find_extracted_root(dir, |d| rel_path(d, rel).is_some_and(|p| p.is_file()))
+                {
+                    if let Some(found) = rel_path(&root, rel) {
+                        exe = found;
+                    }
+                }
+            }
+            let canon_dir = std::fs::canonicalize(dir).ok();
+            let canon_exe = std::fs::canonicalize(&exe).ok();
+            if let (Some(cd), Some(ce)) = (canon_dir, canon_exe) {
+                if !ce.starts_with(&cd) {
+                    return Err(format!("Refused executable outside install folder: {rel}"));
                 }
             }
             if !exe.is_file() {
@@ -1954,14 +1966,32 @@ fn npm_bin(pkg_dir: &Path, name: &str) -> Option<PathBuf> {
         }
         _ => return None,
     };
-    let p = rel_path(pkg_dir, &rel);
+    let p = rel_path(pkg_dir, &rel)?;
+    if let (Ok(cb), Ok(cp)) = (std::fs::canonicalize(pkg_dir), std::fs::canonicalize(&p)) {
+        if !cp.starts_with(&cb) {
+            return None;
+        }
+    }
     p.is_file().then_some(p)
 }
 
-fn rel_path(base: &Path, rel: &str) -> PathBuf {
-    rel.split(['/', '\\'])
-        .filter(|p| !p.is_empty() && *p != ".")
-        .fold(base.to_path_buf(), |acc, p| acc.join(p))
+fn rel_path(base: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.starts_with(['/', '\\']) {
+        return None;
+    }
+    let mut out = base.to_path_buf();
+    let mut added = false;
+    for part in rel.split(['/', '\\']) {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        if part == ".." || part.contains(':') {
+            return None;
+        }
+        out.push(part);
+        added = true;
+    }
+    added.then_some(out)
 }
 
 pub fn zip_count(archive: &Path) -> u64 {
@@ -2497,6 +2527,20 @@ mod install_errors {
             assert!(antigravity_desktop_in(Some(&root), None, None, None));
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn rel_path_blocks_traversal_and_absolute_paths() {
+        let base = Path::new("/install/agent");
+        assert_eq!(
+            rel_path(base, "bin/cli"),
+            Some(base.join("bin").join("cli"))
+        );
+        assert_eq!(rel_path(base, "./cli.exe"), Some(base.join("cli.exe")));
+        assert_eq!(rel_path(base, "../evil"), None);
+        assert_eq!(rel_path(base, "bin/../../evil"), None);
+        assert_eq!(rel_path(base, "/etc/passwd"), None);
+        assert_eq!(rel_path(base, r"C:\Windows\cmd.exe"), None);
     }
 }
 
