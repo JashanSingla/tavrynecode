@@ -133,6 +133,8 @@ fn main() {
         theme::apply(cx);
         boot::mark("settings + theme");
         workbench::bind_keys(cx);
+        #[cfg(target_os = "macos")]
+        workbench::set_macos_menus(cx);
         cx.activate(true);
 
         let bounds = Bounds::centered(None, size(px(1280.), px(760.)), cx);
