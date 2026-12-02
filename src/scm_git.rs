@@ -1168,13 +1168,17 @@ mod tests {
         );
     }
 
+    static NEXT_TEST_REPO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
     struct TestRepo(PathBuf);
 
     impl TestRepo {
         fn new() -> Self {
+            let seq = NEXT_TEST_REPO.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
-                "fluxcode-scm-{}-{}",
+                "fluxcode-scm-{}-{}-{}",
                 std::process::id(),
+                seq,
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap()
