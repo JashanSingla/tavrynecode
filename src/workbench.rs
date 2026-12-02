@@ -177,24 +177,44 @@ actions!(
 );
 
 pub fn bind_keys(cx: &mut App) {
+    #[cfg(target_os = "macos")]
+    macro_rules! mod_key {
+        ($k:expr) => {
+            concat!("cmd-", $k)
+        };
+    }
+    #[cfg(not(target_os = "macos"))]
+    macro_rules! mod_key {
+        ($k:expr) => {
+            concat!("ctrl-", $k)
+        };
+    }
     cx.bind_keys([
-        KeyBinding::new("ctrl-s", Save, None),
-        KeyBinding::new("ctrl-shift-s", SaveAs, None),
-        KeyBinding::new("ctrl-alt-s", SaveAll, None),
-        KeyBinding::new("ctrl-n", NewTextFile, None),
-        KeyBinding::new("ctrl-shift-n", NewWindow, None),
-        KeyBinding::new("ctrl-w", CloseTab, None),
-        KeyBinding::new("ctrl-k ctrl-o", OpenFolder, None),
-        KeyBinding::new("ctrl-k f", CloseFolder, None),
-        KeyBinding::new("ctrl-o", OpenFile, None),
-        KeyBinding::new("ctrl-b", ToggleSidebar, None),
+        KeyBinding::new(mod_key!("s"), Save, None),
+        KeyBinding::new(mod_key!("shift-s"), SaveAs, None),
+        KeyBinding::new(mod_key!("alt-s"), SaveAll, None),
+        KeyBinding::new(mod_key!("n"), NewTextFile, None),
+        KeyBinding::new(mod_key!("shift-n"), NewWindow, None),
+        KeyBinding::new(mod_key!("w"), CloseTab, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-k cmd-o"
+            } else {
+                "ctrl-k ctrl-o"
+            },
+            OpenFolder,
+            None,
+        ),
+        KeyBinding::new(mod_key!("k f"), CloseFolder, None),
+        KeyBinding::new(mod_key!("o"), OpenFile, None),
+        KeyBinding::new(mod_key!("b"), ToggleSidebar, None),
         KeyBinding::new("ctrl-tab", NextTab, None),
         KeyBinding::new("ctrl-shift-tab", PrevTab, None),
-        KeyBinding::new("ctrl-shift-e", ShowExplorer, None),
-        KeyBinding::new("ctrl-shift-f", FindInFiles, None),
-        KeyBinding::new("ctrl-shift-d", ShowRun, None),
-        KeyBinding::new("ctrl-shift-x", ShowExtensions, None),
-        KeyBinding::new("ctrl-shift-y", ShowWizTree, None),
+        KeyBinding::new(mod_key!("shift-e"), ShowExplorer, None),
+        KeyBinding::new(mod_key!("shift-f"), FindInFiles, None),
+        KeyBinding::new(mod_key!("shift-d"), ShowRun, None),
+        KeyBinding::new(mod_key!("shift-x"), ShowExtensions, None),
+        KeyBinding::new(mod_key!("shift-y"), ShowWizTree, None),
         KeyBinding::new(
             "ctrl-space",
             gpui_kit::component::input::ShowCompletions,
@@ -202,11 +222,15 @@ pub fn bind_keys(cx: &mut App) {
         ),
         KeyBinding::new("alt-left", NavBack, None),
         KeyBinding::new("alt-right", NavForward, None),
-        KeyBinding::new("ctrl-shift-a", ShowAgent, None),
-        KeyBinding::new("ctrl-l", ToggleAgent, None),
-        KeyBinding::new("ctrl-shift-g", ScmShow, None),
-        KeyBinding::new("ctrl-enter", ScmCommitDefault, Some("ScmMessage > Input")),
-        KeyBinding::new("ctrl-p", QuickOpenFile, None),
+        KeyBinding::new(mod_key!("shift-a"), ShowAgent, None),
+        KeyBinding::new(mod_key!("l"), ToggleAgent, None),
+        KeyBinding::new(mod_key!("shift-g"), ScmShow, None),
+        KeyBinding::new(
+            mod_key!("enter"),
+            ScmCommitDefault,
+            Some("ScmMessage > Input"),
+        ),
+        KeyBinding::new(mod_key!("p"), QuickOpenFile, None),
         KeyBinding::new("up", QuickUp, Some("QuickOpen > Input")),
         KeyBinding::new("down", QuickDown, Some("QuickOpen > Input")),
         KeyBinding::new("escape", QuickClose, Some("QuickOpen > Input")),
@@ -223,11 +247,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("down", AgentMenuDown, Some("AgentMenu > Input")),
         KeyBinding::new("enter", AgentMenuPick, Some("AgentMenu > Input")),
         KeyBinding::new("escape", AgentMenuClose, Some("AgentMenu > Input")),
-        KeyBinding::new("ctrl-j", TogglePanel, None),
+        KeyBinding::new(mod_key!("j"), TogglePanel, None),
         KeyBinding::new("ctrl-`", ToggleTerminal, None),
         KeyBinding::new("ctrl-shift-`", NewTerminal, None),
-        KeyBinding::new("ctrl-shift-u", ShowOutput, None),
-        KeyBinding::new("ctrl-shift-m", ShowProblems, None),
+        KeyBinding::new(mod_key!("shift-u"), ShowOutput, None),
+        KeyBinding::new(mod_key!("shift-m"), ShowProblems, None),
         KeyBinding::new("f8", GoToProblem, None),
         KeyBinding::new("shift-f8", PrevProblem, None),
         KeyBinding::new("f5", RunFile, None),
@@ -243,9 +267,17 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-r", MenuMnemonicR, None),
         KeyBinding::new("alt-t", MenuMnemonicT, None),
         KeyBinding::new("alt-h", MenuMnemonicH, None),
-        KeyBinding::new("ctrl-,", ShowSettings, None),
-        KeyBinding::new("ctrl-k ctrl-t", ChooseTheme, None),
-        KeyBinding::new("ctrl-k v", TogglePreview, None),
+        KeyBinding::new(mod_key!(","), ShowSettings, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-k cmd-t"
+            } else {
+                "ctrl-k ctrl-t"
+            },
+            ChooseTheme,
+            None,
+        ),
+        KeyBinding::new(mod_key!("k v"), TogglePreview, None),
         KeyBinding::new("up", ExplorerUp, Some("Explorer")),
         KeyBinding::new("down", ExplorerDown, Some("Explorer")),
         KeyBinding::new("left", ExplorerLeft, Some("Explorer")),
@@ -262,21 +294,33 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-c", TermInterrupt, Some("Terminal > Input")),
         KeyBinding::new("escape", TermEscape, Some("Terminal > Input")),
         KeyBinding::new("ctrl-l", TermClear, Some("Terminal > Input")),
-        KeyBinding::new("ctrl-shift-p", CommandPalette, None),
+        KeyBinding::new(mod_key!("shift-p"), CommandPalette, None),
         KeyBinding::new("f1", CommandPalette, None),
-        KeyBinding::new("ctrl-g", GoToLine, None),
-        KeyBinding::new("ctrl-shift-t", ReopenClosedTab, None),
-        KeyBinding::new("ctrl-k ctrl-w", CloseAllTabs, None),
-        KeyBinding::new("ctrl-k s", SaveAll, None),
+        KeyBinding::new(mod_key!("g"), GoToLine, None),
+        KeyBinding::new(mod_key!("shift-t"), ReopenClosedTab, None),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-k cmd-w"
+            } else {
+                "ctrl-k ctrl-w"
+            },
+            CloseAllTabs,
+            None,
+        ),
+        KeyBinding::new(mod_key!("k s"), SaveAll, None),
         KeyBinding::new("ctrl-f4", CloseTab, None),
         KeyBinding::new("ctrl-pageup", PrevTab, None),
         KeyBinding::new("ctrl-pagedown", NextTab, None),
         KeyBinding::new("alt-z", ToggleWordWrap, None),
-        KeyBinding::new("ctrl-=", ZoomIn, None),
-        KeyBinding::new("ctrl-shift-=", ZoomIn, None),
-        KeyBinding::new("ctrl--", ZoomOut, None),
-        KeyBinding::new("ctrl-0", ZoomReset, None),
-        KeyBinding::new("ctrl-/", ToggleLineComment, Some("Input && mode == editor")),
+        KeyBinding::new(mod_key!("="), ZoomIn, None),
+        KeyBinding::new(mod_key!("shift-="), ZoomIn, None),
+        KeyBinding::new(mod_key!("-"), ZoomOut, None),
+        KeyBinding::new(mod_key!("0"), ZoomReset, None),
+        KeyBinding::new(
+            mod_key!("/"),
+            ToggleLineComment,
+            Some("Input && mode == editor"),
+        ),
         KeyBinding::new(
             "shift-alt-a",
             ToggleBlockComment,
@@ -300,18 +344,24 @@ pub fn bind_keys(cx: &mut App) {
             CopyLineDown,
             Some("Input && mode == editor"),
         ),
-        KeyBinding::new("ctrl-shift-k", DeleteLine, Some("Input && mode == editor")),
         KeyBinding::new(
-            "ctrl-enter",
+            mod_key!("shift-k"),
+            DeleteLine,
+            Some("Input && mode == editor"),
+        ),
+        KeyBinding::new(
+            mod_key!("enter"),
             InsertLineBelow,
             Some("Input && mode == editor"),
         ),
         KeyBinding::new(
-            "ctrl-shift-enter",
+            mod_key!("shift-enter"),
             InsertLineAbove,
             Some("Input && mode == editor"),
         ),
     ]);
+    #[cfg(target_os = "macos")]
+    cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -3149,12 +3199,13 @@ impl Workbench {
                     .text_color(c(theme::FG_MUTED))
                     .child(label),
             )
-            .child(
-                div()
-                    .flex_none()
-                    .text_color(c(theme::FG_DIM))
-                    .child("Ctrl+P"),
-            );
+            .child(div().flex_none().text_color(c(theme::FG_DIM)).child(
+                if cfg!(target_os = "macos") {
+                    "Cmd+P"
+                } else {
+                    "Ctrl+P"
+                },
+            ));
         let row = h_flex()
             .flex_1()
             .min_w_0()
@@ -5099,13 +5150,48 @@ impl Workbench {
                                 .max_w(theme::u(320.))
                                 .gap_2()
                                 .pt_2()
-                                .child(shortcut(tr("Find in files"), "Ctrl+Shift+F"))
+                                .child(shortcut(
+                                    tr("Find in files"),
+                                    if cfg!(target_os = "macos") {
+                                        "Cmd+Shift+F"
+                                    } else {
+                                        "Ctrl+Shift+F"
+                                    },
+                                ))
                                 .child(shortcut(tr("Toggle terminal"), "Ctrl+`"))
                                 .child(shortcut(tr("Run file"), "F5"))
-                                .child(shortcut(tr("AI agent"), "Ctrl+L"))
-                                .child(shortcut(tr("Next color theme"), "Ctrl+K Ctrl+T"))
-                                .child(shortcut(tr("Extensions"), "Ctrl+Shift+X"))
-                                .child(shortcut(tr("Settings"), "Ctrl+,")),
+                                .child(shortcut(
+                                    tr("AI agent"),
+                                    if cfg!(target_os = "macos") {
+                                        "Cmd+L"
+                                    } else {
+                                        "Ctrl+L"
+                                    },
+                                ))
+                                .child(shortcut(
+                                    tr("Next color theme"),
+                                    if cfg!(target_os = "macos") {
+                                        "Cmd+K Cmd+T"
+                                    } else {
+                                        "Ctrl+K Ctrl+T"
+                                    },
+                                ))
+                                .child(shortcut(
+                                    tr("Extensions"),
+                                    if cfg!(target_os = "macos") {
+                                        "Cmd+Shift+X"
+                                    } else {
+                                        "Ctrl+Shift+X"
+                                    },
+                                ))
+                                .child(shortcut(
+                                    tr("Settings"),
+                                    if cfg!(target_os = "macos") {
+                                        "Cmd+,"
+                                    } else {
+                                        "Ctrl+,"
+                                    },
+                                )),
                         ),
                 )
                 .into_any_element(),
@@ -7023,7 +7109,11 @@ impl Workbench {
                         .border_1()
                         .border_color(c(theme::BORDER_STRONG))
                         .text_color(c(theme::FG_DIM))
-                        .child("Ctrl+L"),
+                        .child(if cfg!(target_os = "macos") {
+                            "Cmd+L"
+                        } else {
+                            "Ctrl+L"
+                        }),
                 )
             });
         if !teach || cx.reduce_motion() {
