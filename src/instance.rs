@@ -1,4 +1,3 @@
-
 use futures::channel::mpsc::{unbounded, UnboundedReceiver, UnboundedSender};
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -8,6 +7,44 @@ use std::time::Duration;
 
 const FILE: &str = "instance.json";
 const MAX_MESSAGE: u64 = 256 * 1024;
+
+#[cfg(any(target_os = "macos", test))]
+enum LocalInbox {
+    Pending(Vec<PathBuf>),
+    Ready(UnboundedSender<Vec<PathBuf>>),
+}
+
+// Bridges macOS `on_open_urls` into the running window without losing events sent before `listen()`.
+#[cfg(any(target_os = "macos", test))]
+static LOCAL_INBOX: std::sync::Mutex<LocalInbox> =
+    std::sync::Mutex::new(LocalInbox::Pending(Vec::new()));
+
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn queue_or_dispatch(paths: Vec<PathBuf>) {
+    if paths.is_empty() {
+        return;
+    }
+    if let Ok(mut inbox) = LOCAL_INBOX.lock() {
+        match &mut *inbox {
+            LocalInbox::Ready(tx) => {
+                if let Err(err) = tx.unbounded_send(paths) {
+                    *inbox = LocalInbox::Pending(err.into_inner());
+                }
+            }
+            LocalInbox::Pending(buf) => buf.extend(paths),
+        }
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+pub(crate) fn take_pending() -> Vec<PathBuf> {
+    if let Ok(mut inbox) = LOCAL_INBOX.lock() {
+        if let LocalInbox::Pending(buf) = &mut *inbox {
+            return std::mem::take(buf);
+        }
+    }
+    Vec::new()
+}
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
@@ -28,7 +65,12 @@ pub(crate) fn set_hidden(hidden: bool) {
 
 pub(crate) fn wake_hidden() -> bool {
     let info: Info = crate::settings::load_json(FILE);
-    if !info.hidden || info.port == 0 || info.token.is_empty() || info.pid == std::process::id() || !alive(info.pid) {
+    if !info.hidden
+        || info.port == 0
+        || info.token.is_empty()
+        || info.pid == std::process::id()
+        || !alive(info.pid)
+    {
         return false;
     }
     forward(&[])
@@ -36,7 +78,8 @@ pub(crate) fn wake_hidden() -> bool {
 
 pub(crate) fn forward(files: &[PathBuf]) -> bool {
     let info: Info = crate::settings::load_json(FILE);
-    if info.port == 0 || info.token.is_empty() || info.pid == std::process::id() || !alive(info.pid) {
+    if info.port == 0 || info.token.is_empty() || info.pid == std::process::id() || !alive(info.pid)
+    {
         return false;
     }
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, info.port));
@@ -46,7 +89,10 @@ pub(crate) fn forward(files: &[PathBuf]) -> bool {
     let _ = conn.set_read_timeout(Some(Duration::from_secs(3)));
     let _ = conn.set_write_timeout(Some(Duration::from_secs(3)));
     allow_foreground(info.pid);
-    if conn.write_all(message(&info.token, files).as_bytes()).is_err() {
+    if conn
+        .write_all(message(&info.token, files).as_bytes())
+        .is_err()
+    {
         return false;
     }
     let mut reply = String::new();
@@ -85,8 +131,26 @@ pub(crate) fn listen() -> Option<UnboundedReceiver<Vec<PathBuf>>> {
     let mut bytes = [0u8; 24];
     getrandom::getrandom(&mut bytes).ok()?;
     let token = hex::encode(bytes);
-    crate::settings::save_json(FILE, &Info { port, token: token.clone(), pid: std::process::id(), hidden: false });
+    crate::settings::save_json(
+        FILE,
+        &Info {
+            port,
+            token: token.clone(),
+            pid: std::process::id(),
+            hidden: false,
+        },
+    );
     let (tx, rx) = unbounded();
+    #[cfg(any(target_os = "macos", test))]
+    if let Ok(mut inbox) = LOCAL_INBOX.lock() {
+        if let LocalInbox::Pending(buf) =
+            std::mem::replace(&mut *inbox, LocalInbox::Ready(tx.clone()))
+        {
+            if !buf.is_empty() {
+                let _ = tx.unbounded_send(buf);
+            }
+        }
+    }
     std::thread::Builder::new()
         .name("instance".into())
         .spawn(move || {
@@ -106,7 +170,9 @@ pub(crate) fn listen() -> Option<UnboundedReceiver<Vec<PathBuf>>> {
 fn serve(mut conn: TcpStream, token: &str, tx: &UnboundedSender<Vec<PathBuf>>) {
     let _ = conn.set_read_timeout(Some(Duration::from_secs(2)));
     let Ok(reader) = conn.try_clone() else { return };
-    let Some(paths) = parse(reader, token) else { return };
+    let Some(paths) = parse(reader, token) else {
+        return;
+    };
     if tx.unbounded_send(paths).is_ok() {
         let _ = conn.write_all(b"ok\n");
     }
@@ -179,10 +245,38 @@ mod tests {
             serve(conn, "abc", &tx);
         });
         let mut conn = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
-        conn.write_all(message("abc", &[PathBuf::from("f.txt")]).as_bytes()).unwrap();
+        conn.write_all(message("abc", &[PathBuf::from("f.txt")]).as_bytes())
+            .unwrap();
         let mut reply = String::new();
         BufReader::new(conn).read_line(&mut reply).unwrap();
         assert_eq!(reply, "ok\n");
         assert_eq!(rx.try_recv().unwrap(), vec![PathBuf::from("f.txt")]);
+    }
+
+    #[test]
+    fn local_inbox_queues_before_ready_and_dispatches_after() {
+        let _ = take_pending();
+        queue_or_dispatch(vec![PathBuf::from("/tmp/early.rs")]);
+        assert_eq!(take_pending(), vec![PathBuf::from("/tmp/early.rs")]);
+
+        let (tx, mut rx) = unbounded();
+        queue_or_dispatch(vec![PathBuf::from("/tmp/queued.rs")]);
+        {
+            let mut inbox = LOCAL_INBOX.lock().unwrap();
+            if let LocalInbox::Pending(buf) =
+                std::mem::replace(&mut *inbox, LocalInbox::Ready(tx.clone()))
+            {
+                if !buf.is_empty() {
+                    let _ = tx.unbounded_send(buf);
+                }
+            }
+        }
+        assert_eq!(
+            rx.try_recv().unwrap(),
+            vec![PathBuf::from("/tmp/queued.rs")]
+        );
+        queue_or_dispatch(vec![PathBuf::from("/tmp/live.rs")]);
+        assert_eq!(rx.try_recv().unwrap(), vec![PathBuf::from("/tmp/live.rs")]);
+        *LOCAL_INBOX.lock().unwrap() = LocalInbox::Pending(Vec::new());
     }
 }

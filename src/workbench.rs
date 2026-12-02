@@ -372,170 +372,193 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
 }
 
+#[cfg(any(target_os = "macos", test))]
+fn build_macos_menus() -> Vec<Menu> {
+    use gpui_kit::component::input;
+    vec![
+        Menu {
+            name: tr("FluxCode").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("About FluxCode"), About),
+                MenuItem::separator(),
+                MenuItem::action(tr("Settings..."), ShowSettings),
+                MenuItem::separator(),
+                MenuItem::action(tr("Hide FluxCode"), HideApp),
+                MenuItem::separator(),
+                MenuItem::action(tr("Quit FluxCode"), Quit),
+            ],
+        },
+        Menu {
+            name: tr("File").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("New Text File"), NewTextFile),
+                MenuItem::action(tr("New File..."), ExplorerNewFile),
+                MenuItem::action(tr("New Folder..."), ExplorerNewFolder),
+                MenuItem::action(tr("New Window"), NewWindow),
+                MenuItem::separator(),
+                MenuItem::action(tr("Open File..."), OpenFile),
+                MenuItem::action(tr("Open Folder..."), OpenFolder),
+                MenuItem::action(tr("Add Folder to Workspace..."), AddFolderToWorkspace),
+                MenuItem::separator(),
+                MenuItem::action(tr("Save"), Save),
+                MenuItem::action(tr("Save As..."), SaveAs),
+                MenuItem::action(tr("Save All"), SaveAll),
+                MenuItem::separator(),
+                MenuItem::action(tr("Auto Save"), ToggleAutoSave),
+                MenuItem::action(tr("Revert File"), RevertFile),
+                MenuItem::separator(),
+                MenuItem::action(tr("Close Editor"), CloseTab),
+                MenuItem::action(tr("Close Other Editors"), CloseOtherTabs),
+                MenuItem::action(tr("Close Saved Editors"), CloseSavedTabs),
+                MenuItem::action(tr("Close All Editors"), CloseAllTabs),
+                MenuItem::action(tr("Close Folder"), CloseFolder),
+            ],
+        },
+        Menu {
+            name: tr("Edit").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::os_action(tr("Undo"), input::Undo, OsAction::Undo),
+                MenuItem::os_action(tr("Redo"), input::Redo, OsAction::Redo),
+                MenuItem::separator(),
+                MenuItem::os_action(tr("Cut"), input::Cut, OsAction::Cut),
+                MenuItem::os_action(tr("Copy"), input::Copy, OsAction::Copy),
+                MenuItem::os_action(tr("Paste"), input::Paste, OsAction::Paste),
+                MenuItem::os_action(tr("Select All"), input::SelectAll, OsAction::SelectAll),
+                MenuItem::separator(),
+                MenuItem::action(tr("Find in Files"), FindInFiles),
+                MenuItem::separator(),
+                MenuItem::action(tr("Toggle Line Comment"), ToggleLineComment),
+                MenuItem::action(tr("Toggle Block Comment"), ToggleBlockComment),
+            ],
+        },
+        Menu {
+            name: tr("Selection").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("Expand Selection"), ExpandSelection),
+                MenuItem::action(tr("Shrink Selection"), ShrinkSelection),
+                MenuItem::separator(),
+                MenuItem::action(tr("Copy Line Up"), CopyLineUp),
+                MenuItem::action(tr("Copy Line Down"), CopyLineDown),
+                MenuItem::action(tr("Move Line Up"), MoveLineUp),
+                MenuItem::action(tr("Move Line Down"), MoveLineDown),
+                MenuItem::action(tr("Duplicate Selection"), DuplicateSelection),
+                MenuItem::separator(),
+                MenuItem::action(tr("Insert Line Below"), InsertLineBelow),
+                MenuItem::action(tr("Insert Line Above"), InsertLineAbove),
+                MenuItem::action(tr("Delete Line"), DeleteLine),
+            ],
+        },
+        Menu {
+            name: tr("View").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("Command Palette..."), CommandPalette),
+                MenuItem::action(tr("Quick Open..."), QuickOpenFile),
+                MenuItem::separator(),
+                MenuItem::action(tr("Explorer"), ShowExplorer),
+                MenuItem::action(tr("Search"), FindInFiles),
+                MenuItem::action(tr("Source Control"), ScmShow),
+                MenuItem::action(tr("Run"), ShowRun),
+                MenuItem::action(tr("Extensions"), ShowExtensions),
+                MenuItem::action(tr("AI Agent"), ShowAgent),
+                MenuItem::action(tr("WizTree"), ShowWizTree),
+                MenuItem::separator(),
+                MenuItem::action(tr("Toggle Sidebar"), ToggleSidebar),
+                MenuItem::action(tr("Toggle Panel"), TogglePanel),
+                MenuItem::action(tr("Toggle AI Agent"), ToggleAgent),
+                MenuItem::action(tr("Toggle Terminal"), ToggleTerminal),
+                MenuItem::action(tr("Show Output"), ShowOutput),
+                MenuItem::action(tr("Show Problems"), ShowProblems),
+                MenuItem::separator(),
+                MenuItem::action(tr("Toggle Preview"), TogglePreview),
+                MenuItem::action(tr("Reload Preview"), ReloadPreview),
+                MenuItem::separator(),
+                MenuItem::action(tr("Word Wrap"), ToggleWordWrap),
+                MenuItem::action(tr("Line Numbers"), ToggleLineNumbers),
+                MenuItem::action(tr("Render Whitespace"), ToggleRenderWhitespace),
+                MenuItem::action(tr("Liquid Glass"), ToggleGlass),
+                MenuItem::separator(),
+                MenuItem::action(tr("Color Theme..."), ChooseTheme),
+                MenuItem::action(tr("Next Color Theme"), NextTheme),
+                MenuItem::action(tr("Icon Theme..."), ChooseIconTheme),
+                MenuItem::action(tr("Next Icon Theme"), NextIconTheme),
+                MenuItem::separator(),
+                MenuItem::action(tr("Full Screen"), ToggleFullscreen),
+                MenuItem::action(tr("Zoom In"), ZoomIn),
+                MenuItem::action(tr("Zoom Out"), ZoomOut),
+                MenuItem::action(tr("Reset Zoom"), ZoomReset),
+            ],
+        },
+        Menu {
+            name: tr("Go").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("Back"), NavBack),
+                MenuItem::action(tr("Forward"), NavForward),
+                MenuItem::separator(),
+                MenuItem::action(tr("Go to File..."), QuickOpenFile),
+                MenuItem::action(tr("Go to Line..."), GoToLine),
+                MenuItem::separator(),
+                MenuItem::action(tr("Next Editor"), NextTab),
+                MenuItem::action(tr("Previous Editor"), PrevTab),
+                MenuItem::action(tr("Reopen Closed Editor"), ReopenClosedTab),
+                MenuItem::separator(),
+                MenuItem::action(tr("Next Problem"), GoToProblem),
+                MenuItem::action(tr("Previous Problem"), PrevProblem),
+            ],
+        },
+        Menu {
+            name: tr("Run").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("Run File"), RunFile),
+                MenuItem::action(tr("Run Selected Text"), RunSelectedText),
+                MenuItem::action(tr("Stop"), StopRun),
+                MenuItem::separator(),
+                MenuItem::action(tr("Show Run View"), ShowRun),
+            ],
+        },
+        Menu {
+            name: tr("Terminal").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("New Terminal"), NewTerminal),
+                MenuItem::action(tr("Toggle Terminal"), ToggleTerminal),
+                MenuItem::action(tr("Clear Terminal"), TermClear),
+                MenuItem::separator(),
+                MenuItem::action(tr("Show Output"), ShowOutput),
+                MenuItem::action(tr("Show Problems"), ShowProblems),
+            ],
+        },
+        Menu {
+            name: tr("Window").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("Minimize"), MinimizeWindow),
+                MenuItem::action(tr("Full Screen"), ToggleFullscreen),
+            ],
+        },
+        Menu {
+            name: tr("Help").into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action(tr("Show All Commands"), CommandPalette),
+                MenuItem::action(tr("What's New"), ShowWhatsNew),
+                MenuItem::action(tr("Check for Updates..."), CheckUpdates),
+                MenuItem::separator(),
+                MenuItem::action(tr("About FluxCode"), About),
+            ],
+        },
+    ]
+}
+
 #[cfg(target_os = "macos")]
 pub fn set_macos_menus(cx: &mut App) {
-    use gpui::{Menu, MenuItem};
-    cx.set_menus(vec![
-        Menu {
-            name: "FluxCode".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("About FluxCode", About),
-                MenuItem::separator(),
-                MenuItem::action("Settings...", ShowSettings),
-                MenuItem::separator(),
-                MenuItem::action("Quit FluxCode", Quit),
-            ],
-        },
-        Menu {
-            name: "File".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("New Text File", NewTextFile),
-                MenuItem::action("New File...", ExplorerNewFile),
-                MenuItem::action("New Folder...", ExplorerNewFolder),
-                MenuItem::action("New Window", NewWindow),
-                MenuItem::separator(),
-                MenuItem::action("Open File...", OpenFile),
-                MenuItem::action("Open Folder...", OpenFolder),
-                MenuItem::action("Add Folder to Workspace...", AddFolderToWorkspace),
-                MenuItem::separator(),
-                MenuItem::action("Save", Save),
-                MenuItem::action("Save As...", SaveAs),
-                MenuItem::action("Save All", SaveAll),
-                MenuItem::separator(),
-                MenuItem::action("Auto Save", ToggleAutoSave),
-                MenuItem::action("Revert File", RevertFile),
-                MenuItem::separator(),
-                MenuItem::action("Close Editor", CloseTab),
-                MenuItem::action("Close Other Editors", CloseOtherTabs),
-                MenuItem::action("Close Saved Editors", CloseSavedTabs),
-                MenuItem::action("Close All Editors", CloseAllTabs),
-                MenuItem::action("Close Folder", CloseFolder),
-            ],
-        },
-        Menu {
-            name: "Edit".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("Find in Files", FindInFiles),
-                MenuItem::separator(),
-                MenuItem::action("Toggle Line Comment", ToggleLineComment),
-                MenuItem::action("Toggle Block Comment", ToggleBlockComment),
-            ],
-        },
-        Menu {
-            name: "Selection".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("Expand Selection", ExpandSelection),
-                MenuItem::action("Shrink Selection", ShrinkSelection),
-                MenuItem::separator(),
-                MenuItem::action("Copy Line Up", CopyLineUp),
-                MenuItem::action("Copy Line Down", CopyLineDown),
-                MenuItem::action("Move Line Up", MoveLineUp),
-                MenuItem::action("Move Line Down", MoveLineDown),
-                MenuItem::action("Duplicate Selection", DuplicateSelection),
-                MenuItem::separator(),
-                MenuItem::action("Insert Line Below", InsertLineBelow),
-                MenuItem::action("Insert Line Above", InsertLineAbove),
-                MenuItem::action("Delete Line", DeleteLine),
-            ],
-        },
-        Menu {
-            name: "View".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("Command Palette...", CommandPalette),
-                MenuItem::action("Quick Open...", QuickOpenFile),
-                MenuItem::separator(),
-                MenuItem::action("Explorer", ShowExplorer),
-                MenuItem::action("Search", FindInFiles),
-                MenuItem::action("Source Control", ScmShow),
-                MenuItem::action("Run", ShowRun),
-                MenuItem::action("Extensions", ShowExtensions),
-                MenuItem::action("AI Agent", ShowAgent),
-                MenuItem::action("WizTree", ShowWizTree),
-                MenuItem::separator(),
-                MenuItem::action("Toggle Sidebar", ToggleSidebar),
-                MenuItem::action("Toggle Panel", TogglePanel),
-                MenuItem::action("Toggle AI Agent", ToggleAgent),
-                MenuItem::action("Toggle Terminal", ToggleTerminal),
-                MenuItem::action("Show Output", ShowOutput),
-                MenuItem::action("Show Problems", ShowProblems),
-                MenuItem::separator(),
-                MenuItem::action("Toggle Preview", TogglePreview),
-                MenuItem::action("Reload Preview", ReloadPreview),
-                MenuItem::separator(),
-                MenuItem::action("Word Wrap", ToggleWordWrap),
-                MenuItem::action("Line Numbers", ToggleLineNumbers),
-                MenuItem::action("Render Whitespace", ToggleRenderWhitespace),
-                MenuItem::action("Liquid Glass", ToggleGlass),
-                MenuItem::separator(),
-                MenuItem::action("Color Theme...", ChooseTheme),
-                MenuItem::action("Next Color Theme", NextTheme),
-                MenuItem::action("Icon Theme...", ChooseIconTheme),
-                MenuItem::action("Next Icon Theme", NextIconTheme),
-                MenuItem::separator(),
-                MenuItem::action("Full Screen", ToggleFullscreen),
-                MenuItem::action("Zoom In", ZoomIn),
-                MenuItem::action("Zoom Out", ZoomOut),
-                MenuItem::action("Reset Zoom", ZoomReset),
-            ],
-        },
-        Menu {
-            name: "Go".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("Back", NavBack),
-                MenuItem::action("Forward", NavForward),
-                MenuItem::separator(),
-                MenuItem::action("Go to File...", QuickOpenFile),
-                MenuItem::action("Go to Line...", GoToLine),
-                MenuItem::separator(),
-                MenuItem::action("Next Editor", NextTab),
-                MenuItem::action("Previous Editor", PrevTab),
-                MenuItem::action("Reopen Closed Editor", ReopenClosedTab),
-                MenuItem::separator(),
-                MenuItem::action("Next Problem", GoToProblem),
-                MenuItem::action("Previous Problem", PrevProblem),
-            ],
-        },
-        Menu {
-            name: "Run".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("Run File", RunFile),
-                MenuItem::action("Run Selected Text", RunSelectedText),
-                MenuItem::action("Stop", StopRun),
-                MenuItem::separator(),
-                MenuItem::action("Show Run View", ShowRun),
-            ],
-        },
-        Menu {
-            name: "Terminal".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("New Terminal", NewTerminal),
-                MenuItem::action("Toggle Terminal", ToggleTerminal),
-                MenuItem::action("Clear Terminal", TermClear),
-                MenuItem::separator(),
-                MenuItem::action("Show Output", ShowOutput),
-                MenuItem::action("Show Problems", ShowProblems),
-            ],
-        },
-        Menu {
-            name: "Help".into(),
-            disabled: false,
-            items: vec![
-                MenuItem::action("Show All Commands", CommandPalette),
-                MenuItem::action("What's New", ShowWhatsNew),
-                MenuItem::action("Check for Updates...", CheckUpdates),
-                MenuItem::separator(),
-                MenuItem::action("About FluxCode", About),
-            ],
-        },
-    ]);
+    cx.set_menus(build_macos_menus());
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -2716,8 +2739,12 @@ impl Workbench {
             while let Some(paths) = rx.next().await {
                 let alive = this.update_in(cx, |this, window, cx| {
                     this.restore_from_background(window, cx);
-                    for p in paths.into_iter().filter(|p| p.is_file()) {
-                        this.open_file(p, window, cx);
+                    for p in paths {
+                        if p.is_dir() {
+                            this.open_folder(p, cx);
+                        } else if p.is_file() {
+                            this.open_file(p, window, cx);
+                        }
                     }
                     window.activate_window();
                     cx.notify();
@@ -3350,7 +3377,12 @@ impl Workbench {
                     .border_color(c(theme::BORDER_STRONG))
             })
             .tooltip(|w, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(tr("Go to File (Ctrl+P)")).build(w, cx)
+                let tip = if cfg!(target_os = "macos") {
+                    tr("Go to File (Cmd+P)")
+                } else {
+                    tr("Go to File (Ctrl+P)")
+                };
+                gpui_kit::component::tooltip::Tooltip::new(tip).build(w, cx)
             })
             .occlude()
             .on_mouse_down(
@@ -7058,6 +7090,8 @@ impl Workbench {
         self.agent.input.update(cx, |s, cx| {
             s.set_placeholder(crate::trf!("Ask {name}…"; name => name), window, cx)
         });
+        #[cfg(target_os = "macos")]
+        set_macos_menus(cx);
         cx.notify();
     }
 }
@@ -7494,6 +7528,15 @@ mod fit_tests {
             rendered as f64 / 1000.0
         );
         assert!(elapsed.as_millis() < 20);
+    }
+
+    #[test]
+    fn macos_menu_bar_builds_with_standard_menus() {
+        let menus = super::build_macos_menus();
+        assert_eq!(menus.len(), 10);
+        assert!(menus
+            .iter()
+            .all(|m| !m.name.is_empty() && !m.items.is_empty()));
     }
 }
 
