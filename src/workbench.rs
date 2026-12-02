@@ -100,6 +100,9 @@ actions!(
         ScmCommitAmend,
         ScmCommitDefault,
         ScmCommitSignoff,
+        ScmCheckout,
+        ScmManage,
+        ScmFileHistory,
         ScmPull,
         ScmPush,
         ScmSync,
@@ -5227,9 +5230,9 @@ impl Workbench {
                                     .size(theme::u(13.)),
                             )
                             .child(div().min_w_0().truncate().child(format!("{b}{dirty}")))
-                            .on_click(
-                                cx.listener(|this, _, w, cx| this.on_scm_show(&ScmShow, w, cx)),
-                            ),
+                            .on_click(cx.listener(|this, _, w, cx| {
+                                this.on_scm_checkout(&ScmCheckout, w, cx)
+                            })),
                     )
                     .when(st.branch.is_some() && st.head.is_some(), |h| {
                         h.child(
@@ -6090,6 +6093,9 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_quick_open))
             .on_action(cx.listener(Self::on_scm_commit_default))
             .on_action(cx.listener(Self::on_scm_commit_signoff))
+            .on_action(cx.listener(Self::on_scm_checkout))
+            .on_action(cx.listener(Self::on_scm_manage))
+            .on_action(cx.listener(Self::on_scm_file_history))
             .on_action(cx.listener(Self::on_quick_close))
             .on_action(cx.listener(Self::on_quick_up))
             .on_action(cx.listener(Self::on_quick_down))

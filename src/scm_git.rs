@@ -206,18 +206,14 @@ pub fn parse_log(out: &str) -> Vec<Commit> {
         .filter_map(|r| {
             let f: Vec<&str> = r.trim_start_matches('\n').split('\x1f').collect();
             (f.len() >= 7).then(|| {
-                let raw_refs: Vec<&str> = f[5]
+                let refs: Vec<String> = f[5]
                     .split(", ")
-                    .filter(|s| !s.is_empty() && *s != "origin/HEAD")
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
                     .collect();
-                let is_head = raw_refs
+                let is_head = refs
                     .iter()
-                    .any(|s| *s == "HEAD" || s.starts_with("HEAD -> "));
-                let refs = raw_refs
-                    .into_iter()
-                    .filter(|s| *s != "HEAD")
-                    .map(|s| s.replace("HEAD -> ", ""))
-                    .collect();
+                    .any(|s| s == "HEAD" || s.starts_with("HEAD -> "));
                 let parents: Vec<String> = f[6].split_whitespace().map(str::to_string).collect();
                 let merge = parents.len() > 1;
                 Commit {
@@ -236,6 +232,41 @@ pub fn parse_log(out: &str) -> Vec<Commit> {
         .collect()
 }
 
+fn symbolic_remote_heads(
+    dir: &Path,
+    target: Option<&WslTarget>,
+) -> std::collections::HashSet<String> {
+    run_step(
+        dir,
+        &git_step(&[
+            "for-each-ref",
+            "--format=%(refname)%09%(symref)",
+            "refs/remotes",
+        ]),
+        target,
+    )
+    .unwrap_or_default()
+    .lines()
+    .filter_map(|line| {
+        let (name, symref) = line.split_once('\t')?;
+        (name.starts_with("refs/remotes/") && name.ends_with("/HEAD") && !symref.is_empty())
+            .then(|| name.to_string())
+    })
+    .collect()
+}
+
+fn decoration_source(name: &str) -> &str {
+    name.split_once(" -> ").map_or(name, |(source, _)| source)
+}
+
+fn remove_symbolic_remote_heads(commits: &mut [Commit], refs: &std::collections::HashSet<String>) {
+    for commit in commits {
+        commit
+            .refs
+            .retain(|name| !refs.contains(decoration_source(name)));
+    }
+}
+
 #[derive(Clone)]
 pub(crate) enum Step {
     Save {
@@ -246,6 +277,7 @@ pub(crate) enum Step {
         nbt: Option<crate::nbt::NbtFormat>,
     },
     Git(Vec<String>, Option<String>),
+    WorkspaceGit(Vec<String>),
     Preview(Vec<String>),
     Resolve {
         path: String,
@@ -308,6 +340,7 @@ pub(crate) fn run_step(
             crate::workbench::write_doc_to_disk(target, path, text, *crlf, *nbt)?;
             return Ok(String::new());
         }
+        Step::WorkspaceGit(args) => return run_step(dir, &Step::Git(args.clone(), None), target),
         Step::Resolve {
             path,
             expected,
@@ -964,12 +997,22 @@ pub(crate) fn snapshot(
                 "-n",
                 "80",
                 "--topo-order",
+                "--decorate=full",
                 "--format=%H%x1f%h%x1f%s%x1f%an%x1f%ar%x1f%D%x1f%P",
                 "-z",
             ]),
             target,
         )
-        .map(|s| parse_log(&s))
+        .map(|s| {
+            let mut commits = parse_log(&s);
+            if commits.iter().flat_map(|cm| &cm.refs).any(|name| {
+                let source = decoration_source(name);
+                source.starts_with("refs/remotes/") && source.ends_with("/HEAD")
+            }) {
+                remove_symbolic_remote_heads(&mut commits, &symbolic_remote_heads(&repo, target));
+            }
+            commits
+        })
         .unwrap_or_default()
     });
     let incoming = if status.behind > 0 {
@@ -1050,6 +1093,29 @@ mod tests {
     fn spaces_in_paths() {
         let st = parse_status("1 .M N... 100644 100644 100644 a b my folder/a file.py\0");
         assert_eq!(st.changes[0].path, "my folder/a file.py");
+    }
+
+    #[test]
+    fn graph_hides_only_real_symbolic_remote_head_refs() {
+        let repo = TestRepo::new();
+        repo.write("file.txt", "initial\n");
+        repo.git(&["add", "file.txt"]);
+        commit(&repo.0, "initial", false, false, None).unwrap();
+        repo.git(&["update-ref", "refs/remotes/origin/main", "refs/heads/main"]);
+        repo.git(&[
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/main",
+        ]);
+        repo.git(&["update-ref", "refs/remotes/team/HEAD", "refs/heads/main"]);
+
+        let commits = snapshot(&repo.0, true, None).unwrap().log.unwrap();
+        let refs = &commits[0].refs;
+        assert!(!refs
+            .iter()
+            .any(|name| decoration_source(name) == "refs/remotes/origin/HEAD"));
+        assert!(refs.iter().any(|name| name == "refs/remotes/origin/main"));
+        assert!(refs.iter().any(|name| name == "refs/remotes/team/HEAD"));
     }
 
     #[test]
