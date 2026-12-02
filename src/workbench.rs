@@ -364,6 +364,172 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
 }
 
+#[cfg(target_os = "macos")]
+pub fn set_macos_menus(cx: &mut App) {
+    use gpui::{Menu, MenuItem};
+    cx.set_menus(vec![
+        Menu {
+            name: "FluxCode".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("About FluxCode", About),
+                MenuItem::separator(),
+                MenuItem::action("Settings...", ShowSettings),
+                MenuItem::separator(),
+                MenuItem::action("Quit FluxCode", Quit),
+            ],
+        },
+        Menu {
+            name: "File".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("New Text File", NewTextFile),
+                MenuItem::action("New File...", ExplorerNewFile),
+                MenuItem::action("New Folder...", ExplorerNewFolder),
+                MenuItem::action("New Window", NewWindow),
+                MenuItem::separator(),
+                MenuItem::action("Open File...", OpenFile),
+                MenuItem::action("Open Folder...", OpenFolder),
+                MenuItem::action("Add Folder to Workspace...", AddFolderToWorkspace),
+                MenuItem::separator(),
+                MenuItem::action("Save", Save),
+                MenuItem::action("Save As...", SaveAs),
+                MenuItem::action("Save All", SaveAll),
+                MenuItem::separator(),
+                MenuItem::action("Auto Save", ToggleAutoSave),
+                MenuItem::action("Revert File", RevertFile),
+                MenuItem::separator(),
+                MenuItem::action("Close Editor", CloseTab),
+                MenuItem::action("Close Other Editors", CloseOtherTabs),
+                MenuItem::action("Close Saved Editors", CloseSavedTabs),
+                MenuItem::action("Close All Editors", CloseAllTabs),
+                MenuItem::action("Close Folder", CloseFolder),
+            ],
+        },
+        Menu {
+            name: "Edit".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("Find in Files", FindInFiles),
+                MenuItem::separator(),
+                MenuItem::action("Toggle Line Comment", ToggleLineComment),
+                MenuItem::action("Toggle Block Comment", ToggleBlockComment),
+            ],
+        },
+        Menu {
+            name: "Selection".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("Expand Selection", ExpandSelection),
+                MenuItem::action("Shrink Selection", ShrinkSelection),
+                MenuItem::separator(),
+                MenuItem::action("Copy Line Up", CopyLineUp),
+                MenuItem::action("Copy Line Down", CopyLineDown),
+                MenuItem::action("Move Line Up", MoveLineUp),
+                MenuItem::action("Move Line Down", MoveLineDown),
+                MenuItem::action("Duplicate Selection", DuplicateSelection),
+                MenuItem::separator(),
+                MenuItem::action("Insert Line Below", InsertLineBelow),
+                MenuItem::action("Insert Line Above", InsertLineAbove),
+                MenuItem::action("Delete Line", DeleteLine),
+            ],
+        },
+        Menu {
+            name: "View".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("Command Palette...", CommandPalette),
+                MenuItem::action("Quick Open...", QuickOpenFile),
+                MenuItem::separator(),
+                MenuItem::action("Explorer", ShowExplorer),
+                MenuItem::action("Search", FindInFiles),
+                MenuItem::action("Source Control", ScmShow),
+                MenuItem::action("Run", ShowRun),
+                MenuItem::action("Extensions", ShowExtensions),
+                MenuItem::action("AI Agent", ShowAgent),
+                MenuItem::action("WizTree", ShowWizTree),
+                MenuItem::separator(),
+                MenuItem::action("Toggle Sidebar", ToggleSidebar),
+                MenuItem::action("Toggle Panel", TogglePanel),
+                MenuItem::action("Toggle AI Agent", ToggleAgent),
+                MenuItem::action("Toggle Terminal", ToggleTerminal),
+                MenuItem::action("Show Output", ShowOutput),
+                MenuItem::action("Show Problems", ShowProblems),
+                MenuItem::separator(),
+                MenuItem::action("Toggle Preview", TogglePreview),
+                MenuItem::action("Reload Preview", ReloadPreview),
+                MenuItem::separator(),
+                MenuItem::action("Word Wrap", ToggleWordWrap),
+                MenuItem::action("Line Numbers", ToggleLineNumbers),
+                MenuItem::action("Render Whitespace", ToggleRenderWhitespace),
+                MenuItem::action("Liquid Glass", ToggleGlass),
+                MenuItem::separator(),
+                MenuItem::action("Color Theme...", ChooseTheme),
+                MenuItem::action("Next Color Theme", NextTheme),
+                MenuItem::action("Icon Theme...", ChooseIconTheme),
+                MenuItem::action("Next Icon Theme", NextIconTheme),
+                MenuItem::separator(),
+                MenuItem::action("Full Screen", ToggleFullscreen),
+                MenuItem::action("Zoom In", ZoomIn),
+                MenuItem::action("Zoom Out", ZoomOut),
+                MenuItem::action("Reset Zoom", ZoomReset),
+            ],
+        },
+        Menu {
+            name: "Go".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("Back", NavBack),
+                MenuItem::action("Forward", NavForward),
+                MenuItem::separator(),
+                MenuItem::action("Go to File...", QuickOpenFile),
+                MenuItem::action("Go to Line...", GoToLine),
+                MenuItem::separator(),
+                MenuItem::action("Next Editor", NextTab),
+                MenuItem::action("Previous Editor", PrevTab),
+                MenuItem::action("Reopen Closed Editor", ReopenClosedTab),
+                MenuItem::separator(),
+                MenuItem::action("Next Problem", GoToProblem),
+                MenuItem::action("Previous Problem", PrevProblem),
+            ],
+        },
+        Menu {
+            name: "Run".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("Run File", RunFile),
+                MenuItem::action("Run Selected Text", RunSelectedText),
+                MenuItem::action("Stop", StopRun),
+                MenuItem::separator(),
+                MenuItem::action("Show Run View", ShowRun),
+            ],
+        },
+        Menu {
+            name: "Terminal".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("New Terminal", NewTerminal),
+                MenuItem::action("Toggle Terminal", ToggleTerminal),
+                MenuItem::action("Clear Terminal", TermClear),
+                MenuItem::separator(),
+                MenuItem::action("Show Output", ShowOutput),
+                MenuItem::action("Show Problems", ShowProblems),
+            ],
+        },
+        Menu {
+            name: "Help".into(),
+            disabled: false,
+            items: vec![
+                MenuItem::action("Show All Commands", CommandPalette),
+                MenuItem::action("What's New", ShowWhatsNew),
+                MenuItem::action("Check for Updates...", CheckUpdates),
+                MenuItem::separator(),
+                MenuItem::action("About FluxCode", About),
+            ],
+        },
+    ]);
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SideView {
     Explorer,
@@ -3233,7 +3399,9 @@ impl Workbench {
                         gpui_kit::component::tooltip::Tooltip::new(crate::trf!("Development build {0}"; 0 => crate::update::BUILD)).build(w, cx)
                     }),
             )
-            .child(self.render_menubar(window, cx))
+            .when(!cfg!(target_os = "macos"), |el| {
+                el.child(self.render_menubar(window, cx))
+            })
             .child(self.render_title_nav(cx))
             .child({
                 let cell = self.title_menu_end.clone();
