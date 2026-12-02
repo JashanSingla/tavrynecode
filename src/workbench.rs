@@ -4227,10 +4227,10 @@ impl Workbench {
     }
 
     fn tab_hover_enter(&mut self, ix: usize, left_px: f32, width_px: f32, cx: &mut Context<Self>) {
-        let bar_h = f32::from(theme::u(29.));
+        let bar_h = f32::from(theme::u(33.));
         let rect = crate::ui::liquid::Rect1D {
-            pos: left_px + 2.,
-            len: (width_px - 4.).max(4.),
+            pos: left_px,
+            len: width_px.max(4.),
         };
         if self.tab_liq.borrow_mut().hover_enter(
             ix,
@@ -4255,13 +4255,11 @@ impl Workbench {
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let scale = f32::from(theme::u(1.));
-        let mut widths: Vec<f32> = Vec::with_capacity(self.docs.len());
         let mut tab_lefts: Vec<f32> = Vec::with_capacity(self.docs.len() + 1);
         let mut total_w = 0.0f32;
         tab_lefts.push(0.0);
         for d in &self.docs {
             let w = tab_width(&d.name, d.error_count > 0 || d.warn_count > 0, scale);
-            widths.push(w);
             total_w += w;
             tab_lefts.push(total_w);
         }
@@ -4272,8 +4270,9 @@ impl Workbench {
         let (range, left_w, right_w) =
             visible_tab_window_from_offsets(&tab_lefts, scroll_x, viewport_w);
         let motion = !cx.reduce_motion();
-        let opened_tab = self.opened_tab.clone();
-        let bar_h = f32::from(theme::u(29.));
+        let opened_tab = self.opened_tab.as_ref();
+        let top_inset = (2.0 * scale).round();
+        let bar_h = (f32::from(theme::u(35.)) - top_inset).max(20.);
         let now = std::time::Instant::now();
 
         let liquid_layer: Option<AnyElement> = if !motion {
@@ -4283,10 +4282,11 @@ impl Workbench {
             self.tab_liq_scroll_x.set(scroll_x);
             let mut liq = self.tab_liq.borrow_mut();
             let rect_for = |i: usize| -> Option<crate::ui::liquid::Rect1D> {
-                let w = *widths.get(i)?;
+                let left = *tab_lefts.get(i)?;
+                let right = *tab_lefts.get(i + 1)?;
                 Some(crate::ui::liquid::Rect1D {
-                    pos: tab_lefts[i] - scroll_x + 2.,
-                    len: (w - 4.).max(4.),
+                    pos: left - scroll_x,
+                    len: (right - left).max(4.),
                 })
             };
             let act_rect = self.active.and_then(rect_for);
@@ -4301,21 +4301,22 @@ impl Workbench {
             let hov_rect = liq.hover_ix.and_then(rect_for);
             liq.sync_hover_rect(hov_rect, bar_h, now);
             liq.sample_frame(bar_h, now).map(|fr| {
+                // Attached tab geometry: crisp 3px top corners, flat open bottom meeting BG_EDITOR.
                 let st = crate::ui::liquid::LiquidStyle {
-                    inset_a: 3.0,
-                    inset_b: 3.0,
+                    inset_a: top_inset,
+                    inset_b: 0.0,
                     cross_base: bar_h,
-                    max_squeeze: 2.0,
-                    radius: 6.0,
-                    capillary: 22.0,
+                    max_squeeze: 0.8,
+                    radius: 3.0,
+                    capillary: 14.0,
                     active_bg: c(theme::BG_EDITOR),
-                    active_border: c(theme::ACCENT).opacity(0.55),
-                    hover_bg: c(theme::BG_HOVER).opacity(0.75),
-                    hover_border: c(theme::BORDER_STRONG).opacity(0.78),
-                    union_border: c(theme::ACCENT).opacity(0.58),
-                    bridge_bg: c(theme::ACCENT).opacity(0.16),
+                    active_border: c(theme::ACCENT).opacity(0.48),
+                    hover_bg: c(theme::BG_HOVER).opacity(0.72),
+                    hover_border: c(theme::BORDER_STRONG).opacity(0.65),
+                    union_border: c(theme::ACCENT).opacity(0.52),
+                    bridge_bg: c(theme::ACCENT).opacity(0.14),
                 };
-                crate::ui::liquid::render_coalesced_layer("tab-liq", false, st, fr)
+                crate::ui::liquid::render_attached_tab_layer("tab-liq", st, fr)
             })
         };
 
@@ -4352,29 +4353,46 @@ impl Workbench {
         let visible_tabs: Vec<AnyElement> = range
             .map(|ix| {
                 let d = &self.docs[ix];
-                let w = widths[ix];
+                let w = tab_lefts[ix + 1] - tab_lefts[ix];
                 let left_in_view = tab_lefts[ix] - scroll_x;
                 let active = self.active == Some(ix);
+                let show_sep = !active && self.active != Some(ix + 1);
                 let errs = d.error_count;
                 let warns = d.warn_count;
-                let tab_id = SharedString::from(format!("tab-{}", d.path.display()));
-                let close_id = SharedString::from(format!("tab-x-{}", d.path.display()));
+                let id_hash = {
+                    use std::hash::{Hash, Hasher};
+                    let mut h = std::collections::hash_map::DefaultHasher::new();
+                    d.path.hash(&mut h);
+                    h.finish() as usize
+                };
                 let tab = h_flex()
-                    .id(tab_id)
+                    .id(("tab", id_hash))
                     .w(px(w))
-                    .h_full()
-                    .pl(theme::u(12.))
+                    .h(px(bar_h))
+                    .pl(theme::u(10.))
                     .pr(theme::u(6.))
-                    .gap(theme::u(6.))
+                    .gap(theme::u(5.))
                     .flex_none()
                     .text_sm()
-                    .border_r_1()
-                    .border_color(c(theme::BORDER))
+                    .when(show_sep, |s| {
+                        s.border_r_1().border_color(c(theme::BORDER).opacity(0.7))
+                    })
                     .relative()
                     .cursor_pointer()
-                    .when(active && !motion, |s| s.bg(c(theme::BG_EDITOR)))
+                    .when(active && !motion, |s| {
+                        s.bg(c(theme::BG_EDITOR))
+                            .rounded_t(px(3.))
+                            .border_t_1()
+                            .border_l_1()
+                            .border_r_1()
+                            .border_color(c(theme::ACCENT).opacity(0.48))
+                    })
                     .when(!active && !motion, |s| {
-                        s.hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG)))
+                        s.hover(|s| {
+                            s.bg(c(theme::BG_HOVER))
+                                .rounded_t(px(3.))
+                                .text_color(c(theme::FG))
+                        })
                     })
                     .when(!active && motion, |s| {
                         s.hover(|s| s.text_color(c(theme::FG)))
@@ -4420,13 +4438,13 @@ impl Workbench {
                     })
                     .child(
                         div()
-                            .id(close_id)
+                            .id(("tab-x", id_hash))
                             .flex_none()
                             .size(theme::u(20.))
                             .flex()
                             .items_center()
                             .justify_center()
-                            .rounded(px(4.))
+                            .rounded(px(3.))
                             .text_color(if d.dirty {
                                 c(theme::ACCENT_TEXT)
                             } else {
@@ -4446,7 +4464,6 @@ impl Workbench {
                     .context_menu({
                         let weak = cx.entity().downgrade();
                         let path = d.path.clone();
-                        let rel = self.rel_display(&d.path.to_string_lossy());
                         move |menu, _, _| {
                             let item = |label: &'static str,
                                         f: Box<
@@ -4457,7 +4474,8 @@ impl Workbench {
                                     _ = weak.update(cx, |this, cx| f(this, w, cx));
                                 })
                             };
-                            let (full, rel) = (path.to_string_lossy().into_owned(), rel.clone());
+                            let full = path.to_string_lossy().into_owned();
+                            let rel_path = full.clone();
                             let reveal = path.clone();
                             menu.item(item(
                                 "Close",
@@ -4496,7 +4514,8 @@ impl Workbench {
                             ))
                             .item(item(
                                 "Copy Relative Path",
-                                Box::new(move |_, _, cx| {
+                                Box::new(move |this, _, cx| {
+                                    let rel = this.rel_display(&rel_path);
                                     cx.write_to_clipboard(ClipboardItem::new_string(
                                         rel.replace('\\', "/"),
                                     ))
@@ -4514,7 +4533,7 @@ impl Workbench {
                         }
                     });
                 if motion {
-                    if let Some((ref op, seq)) = opened_tab {
+                    if let Some((op, seq)) = opened_tab {
                         if *op == d.path {
                             return tab
                                 .with_animation(
@@ -4539,18 +4558,27 @@ impl Workbench {
             .flex_none()
             .overflow_hidden()
             .bg(c(theme::BG_SIDE))
-            .border_b_1()
-            .border_color(c(theme::BORDER))
             .on_hover(cx.listener(|this, entered: &bool, _, cx| {
                 if !*entered {
                     this.tab_hover_clear(cx);
                 }
             }))
             .child(probe)
+            // Bottom hairline sits behind the active tab so BG_EDITOR merges directly into the editor below.
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(px(1.))
+                    .bg(c(theme::BORDER)),
+            )
             .children(liquid_layer)
             .child(
                 h_flex()
                     .id("tabs")
+                    .items_end()
                     .size_full()
                     .overflow_x_scroll()
                     .track_scroll(&self.tabs_scroll)

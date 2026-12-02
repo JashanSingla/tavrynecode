@@ -1373,15 +1373,30 @@ pub mod liquid {
         st: LiquidStyle,
         frame: CoalesceFrame,
     ) -> AnyElement {
+        render_coalesced_inner(id, vertical, false, st, frame)
+    }
+
+    /// Horizontal tab-strip variant: subtle top corners, flat open bottom that connects to the editor.
+    pub fn render_attached_tab_layer(
+        id: impl Into<SharedString>,
+        st: LiquidStyle,
+        frame: CoalesceFrame,
+    ) -> AnyElement {
+        render_coalesced_inner(id, false, true, st, frame)
+    }
+
+    fn render_coalesced_inner(
+        id: impl Into<SharedString>,
+        vertical: bool,
+        attached_bottom: bool,
+        st: LiquidStyle,
+        frame: CoalesceFrame,
+    ) -> AnyElement {
         let key_prefix = id.into();
         let paint_at = move |layer: Div, anim_el: f32| -> Div {
             let active = frame.active.map(|a| a.eval(anim_el).0);
             let hover = frame.hover.map(|h| h.eval(anim_el));
-            if vertical {
-                paint_coalesced_v(layer, &st, active, hover)
-            } else {
-                paint_coalesced_h(layer, &st, active, hover)
-            }
+            paint_coalesced_axis(layer, vertical, attached_bottom, &st, active, hover)
         };
         let base = div().absolute().inset_0().size_full();
         if frame.anim_ms == 0 {
@@ -1395,24 +1410,6 @@ pub mod liquid {
             )
             .into_any_element()
         }
-    }
-
-    pub fn paint_coalesced_v(
-        layer: Div,
-        st: &LiquidStyle,
-        active: Option<LiquidSpan>,
-        hover: Option<(LiquidSpan, f32)>,
-    ) -> Div {
-        paint_coalesced_axis(layer, true, st, active, hover)
-    }
-
-    pub fn paint_coalesced_h(
-        layer: Div,
-        st: &LiquidStyle,
-        active: Option<LiquidSpan>,
-        hover: Option<(LiquidSpan, f32)>,
-    ) -> Div {
-        paint_coalesced_axis(layer, false, st, active, hover)
     }
 
     #[derive(Default)]
@@ -1571,6 +1568,7 @@ pub mod liquid {
     fn paint_coalesced_axis(
         layer: Div,
         vertical: bool,
+        attached_bottom: bool,
         st: &LiquidStyle,
         active: Option<LiquidSpan>,
         hover: Option<(LiquidSpan, f32)>,
@@ -1584,6 +1582,13 @@ pub mod liquid {
                     .right(px(st.inset_b + sq))
                     .top(px(pos))
                     .h(px(len))
+            } else if attached_bottom {
+                div()
+                    .absolute()
+                    .top(px(st.inset_a + sq))
+                    .bottom(px(st.inset_b))
+                    .left(px(pos))
+                    .w(px(len))
             } else {
                 div()
                     .absolute()
@@ -1596,25 +1601,31 @@ pub mod liquid {
         let radii_axis = |d: Div, r_start: f32, r_end: f32| -> Div {
             if vertical {
                 with_radii(d, r_start, r_start, r_end, r_end)
+            } else if attached_bottom {
+                with_radii(d, r_start, r_end, 0.0, 0.0)
             } else {
                 with_radii(d, r_start, r_end, r_end, r_start)
+            }
+        };
+        let edge_border = |d: Div, col: Hsla| -> Div {
+            if attached_bottom {
+                d.border_t_1().border_l_1().border_r_1().border_color(col)
+            } else {
+                d.border_1().border_color(col)
             }
         };
 
         match (active, hover.filter(|(_, op)| *op > 0.01)) {
             (None, None) => layer,
-            (Some(a), None) => layer.child(
-                radii_axis(place(a.pos, a.len, a.squeeze), st.radius, st.radius)
-                    .bg(st.active_bg)
-                    .border_1()
-                    .border_color(st.active_border),
-            ),
-            (None, Some((h, op))) => layer.child(
+            (Some(a), None) => layer.child(edge_border(
+                radii_axis(place(a.pos, a.len, a.squeeze), st.radius, st.radius).bg(st.active_bg),
+                st.active_border,
+            )),
+            (None, Some((h, op))) => layer.child(edge_border(
                 radii_axis(place(h.pos, h.len, h.squeeze), st.radius, st.radius)
-                    .bg(st.hover_bg.opacity(op))
-                    .border_1()
-                    .border_color(st.hover_border.opacity(op)),
-            ),
+                    .bg(st.hover_bg.opacity(op)),
+                st.hover_border.opacity(op),
+            )),
             (Some(a), Some((h, op))) => {
                 let mut co = coalesce_1d(
                     a.pos,
@@ -1642,16 +1653,15 @@ pub mod liquid {
                     }
                 }
                 if co.overlap_boost > 0.55 && op > 0.7 {
-                    return layer.child(
+                    return layer.child(edge_border(
                         radii_axis(
                             place(co.union_start, co.union_len, a.squeeze.min(h.squeeze)),
                             st.radius,
                             st.radius,
                         )
-                        .bg(st.active_bg)
-                        .border_1()
-                        .border_color(st.union_border),
-                    );
+                        .bg(st.active_bg),
+                        st.union_border,
+                    ));
                 }
                 let mut out = layer;
                 if co.bridge_alpha > 0.01 && co.bridge_len > 0.5 {
@@ -1665,16 +1675,14 @@ pub mod liquid {
                     radii_axis(place(h.pos, h.len, h.squeeze), co.h_r_start, co.h_r_end)
                         .bg(st.hover_bg.opacity(op))
                         .when(co.split_border_alpha > 0.02, |d| {
-                            d.border_1()
-                                .border_color(st.hover_border.opacity(op * co.split_border_alpha))
+                            edge_border(d, st.hover_border.opacity(op * co.split_border_alpha))
                         }),
                 );
                 out = out.child(
                     radii_axis(place(a.pos, a.len, a.squeeze), co.a_r_start, co.a_r_end)
                         .bg(st.active_bg)
                         .when(co.split_border_alpha > 0.02, |d| {
-                            d.border_1()
-                                .border_color(st.active_border.opacity(co.split_border_alpha))
+                            edge_border(d, st.active_border.opacity(co.split_border_alpha))
                         }),
                 );
                 if co.seam_alpha > 0.01 {
@@ -1684,15 +1692,14 @@ pub mod liquid {
                     );
                 }
                 if co.union_border_alpha > 0.01 {
-                    out = out.child(
+                    out = out.child(edge_border(
                         radii_axis(
                             place(co.union_start, co.union_len, a.squeeze.min(h.squeeze)),
                             st.radius,
                             st.radius,
-                        )
-                        .border_1()
-                        .border_color(st.union_border.opacity(co.union_border_alpha)),
-                    );
+                        ),
+                        st.union_border.opacity(co.union_border_alpha),
+                    ));
                 }
                 out
             }
