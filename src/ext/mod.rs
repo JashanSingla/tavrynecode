@@ -449,6 +449,15 @@ pub fn uses(dir: &Path, text: &str) -> bool {
     })
 }
 
+fn safe_npm_script_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('-')
+        && name.len() <= 128
+        && name.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b':' | b'.' | b'/' | b'@' | b'+')
+        })
+}
+
 pub fn npm_scripts(dir: &Path) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(dir.join("package.json")) else {
         return Vec::new();
@@ -458,7 +467,12 @@ pub fn npm_scripts(dir: &Path) -> Vec<String> {
     };
     v.get("scripts")
         .and_then(|s| s.as_object())
-        .map(|o| o.keys().cloned().collect())
+        .map(|o| {
+            o.keys()
+                .filter(|k| safe_npm_script_name(k))
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -766,5 +780,17 @@ mod tests {
             "{notes}"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn npm_scripts_rejects_shell_metacharacters() {
+        assert!(safe_npm_script_name("dev"));
+        assert!(safe_npm_script_name("build:prod"));
+        assert!(safe_npm_script_name("test/unit"));
+        assert!(!safe_npm_script_name("dev; calc"));
+        assert!(!safe_npm_script_name("build && rm -rf /"));
+        assert!(!safe_npm_script_name("run|evil"));
+        assert!(!safe_npm_script_name("--flag"));
+        assert!(!safe_npm_script_name(""));
     }
 }

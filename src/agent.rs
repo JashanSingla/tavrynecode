@@ -2841,8 +2841,18 @@ impl Workbench {
                 cx.notify();
             }
             ("elicitation/create", _) => self.agent_on_elicitation(id.clone(), &params, cx),
-            ("fs/read_text_file", Some(p)) => {
-                let text = match self.docs.iter().find(|d| d.path == p) {
+            ("fs/read_text_file", Some(raw_p)) => {
+                let p = if raw_p.is_absolute() {
+                    raw_p
+                } else {
+                    self.agent_cwd().join(raw_p)
+                };
+                let open_doc = self.docs.iter().find(|d| d.path == p);
+                if open_doc.is_none() && !self.agent_path_allowed(&p) {
+                    respond(self, Err("Path is outside the workspace.".into()));
+                    return;
+                }
+                let text = match open_doc {
                     Some(d) => Ok(d.text(cx)),
                     None => core::read_text(&p).map(|f| f.text),
                 };
@@ -2866,7 +2876,16 @@ impl Workbench {
             ("fs/write_text_file", Some(_)) if self.settings.access() == "read" => {
                 respond(self, Err(crate::i18n::tr("FluxCode is in read-only mode: files can't be changed. Describe the change instead.").into()));
             }
-            ("fs/write_text_file", Some(p)) => {
+            ("fs/write_text_file", Some(raw_p)) => {
+                let p = if raw_p.is_absolute() {
+                    raw_p
+                } else {
+                    self.agent_cwd().join(raw_p)
+                };
+                if !self.agent_path_allowed(&p) {
+                    respond(self, Err("Path is outside the workspace.".into()));
+                    return;
+                }
                 let content = params
                     .get("content")
                     .and_then(Value::as_str)
@@ -4085,11 +4104,26 @@ impl Workbench {
         }
     }
 
+    fn agent_path_allowed(&self, path: &Path) -> bool {
+        let mut allowed = self.roots();
+        let cwd = self.agent_cwd();
+        if !allowed.contains(&cwd) {
+            allowed.push(cwd);
+        }
+        path_within_roots(path, &allowed)
+    }
+
     fn agent_undo(&mut self, ix: usize, cx: &mut Context<Self>) {
         if ix >= self.agent.changes.len() {
             return;
         }
         let ch = self.agent.changes.remove(ix);
+        if !self.agent_path_allowed(&ch.path) {
+            self.status =
+                crate::trf!("Undo failed: {e}"; e => "path is outside the workspace").into();
+            cx.notify();
+            return;
+        }
         let r = match &ch.before {
             Some(b) => std::fs::write(&ch.path, b).map_err(|e| e.to_string()),
             None => core::delete_path(&ch.path),
@@ -8646,6 +8680,37 @@ fn build_steer_prompt(new_text: &str, interrupted: Option<&InterruptedTask>) -> 
     )
 }
 
+fn path_within_roots(path: &Path, roots: &[PathBuf]) -> bool {
+    // Resolve via the nearest existing ancestor so new files inside the workspace pass while `..` escapes fail.
+    let mut cur = path;
+    let mut tail: Vec<&std::ffi::OsStr> = Vec::new();
+    let resolved = loop {
+        if cur.exists() {
+            let Ok(mut base) = std::fs::canonicalize(cur) else {
+                return false;
+            };
+            for part in tail.into_iter().rev() {
+                if part == ".." {
+                    return false;
+                }
+                base.push(part);
+            }
+            break base;
+        }
+        let Some(name) = cur.file_name() else {
+            return false;
+        };
+        tail.push(name);
+        let Some(parent) = cur.parent() else {
+            return false;
+        };
+        cur = parent;
+    };
+    roots
+        .iter()
+        .any(|r| std::fs::canonicalize(r).is_ok_and(|cr| resolved.starts_with(&cr)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::{build_steer_prompt, model_groups, summarize_turn_progress, InterruptedTask, Item};
@@ -8714,5 +8779,32 @@ mod tests {
             vec!["free", "claude-agent", "my-ai-gweh", "opencode"]
         );
         assert_eq!(g[1].1[0].1, "Sonnet 5.5");
+    }
+
+    #[test]
+    fn agent_path_containment_blocks_escape_and_allows_new_files_in_root() {
+        let base = std::env::temp_dir().join(format!("fx-agent-contain-{}", std::process::id()));
+        let ws = base.join("workspace");
+        let outside = base.join("outside.txt");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(ws.join("src")).unwrap();
+        std::fs::write(&outside, "secret").unwrap();
+        let roots = vec![ws.clone()];
+
+        assert!(super::path_within_roots(
+            &ws.join("src/new_file.rs"),
+            &roots
+        ));
+        assert!(!super::path_within_roots(&outside, &roots));
+        assert!(!super::path_within_roots(
+            &ws.join("../outside.txt"),
+            &roots
+        ));
+        assert!(!super::path_within_roots(
+            &ws.join("src/../../outside.txt"),
+            &roots
+        ));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -1,4 +1,3 @@
-
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
@@ -27,7 +26,11 @@ impl PreviewServer {
                 });
             }
         });
-        Ok(Self { port, root, version })
+        Ok(Self {
+            port,
+            root,
+            version,
+        })
     }
     pub fn is_root(&self, root: &Path) -> bool {
         *self.root.lock().unwrap() == root
@@ -49,13 +52,26 @@ impl PreviewServer {
             .and_then(|f| f.strip_prefix(&root).ok())
             .map(|r| r.to_string_lossy().replace('\\', "/"))
             .unwrap_or_default();
-        let rel: String = rel.split('/').map(|seg| seg.replace('%', "%25").replace(' ', "%20").replace('#', "%23")).collect::<Vec<_>>().join("/");
+        let rel: String = rel
+            .split('/')
+            .map(|seg| {
+                seg.replace('%', "%25")
+                    .replace(' ', "%20")
+                    .replace('#', "%23")
+            })
+            .collect::<Vec<_>>()
+            .join("/");
         format!("http://127.0.0.1:{}/{}", self.port, rel)
     }
 }
 
 fn content_type(path: &Path) -> &'static str {
-    match path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref() {
+    match path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
         Some("html" | "htm") => "text/html; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
         Some("js" | "mjs" | "cjs") => "text/javascript; charset=utf-8",
@@ -85,7 +101,10 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
-            if let Some(n) = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            if let Some(n) = s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
                 out.push(n);
                 i += 3;
                 continue;
@@ -97,6 +116,17 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+const MAX_PREVIEW_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+fn is_sensitive_preview_path(rel_path: &Path) -> bool {
+    rel_path.components().any(|c| {
+        let name = c.as_os_str().to_string_lossy();
+        name.eq_ignore_ascii_case(".git")
+            || name.eq_ignore_ascii_case(".env")
+            || name.to_ascii_lowercase().starts_with(".env.")
+    })
+}
+
 fn respond(stream: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> std::io::Result<()> {
     write!(
         stream,
@@ -106,7 +136,11 @@ fn respond(stream: &mut TcpStream, status: &str, ctype: &str, body: &[u8]) -> st
     stream.write_all(body)
 }
 
-fn handle(mut stream: TcpStream, root: &Mutex<PathBuf>, version: &(Mutex<u64>, Condvar)) -> std::io::Result<()> {
+fn handle(
+    mut stream: TcpStream,
+    root: &Mutex<PathBuf>,
+    version: &(Mutex<u64>, Condvar),
+) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut buf = [0u8; 8192];
     let mut n = 0;
@@ -120,10 +154,15 @@ fn handle(mut stream: TcpStream, root: &Mutex<PathBuf>, version: &(Mutex<u64>, C
     let head = String::from_utf8_lossy(&buf[..n]);
     let host_ok = head
         .lines()
-        .find_map(|l| l.split_once(':').filter(|(k, _)| k.eq_ignore_ascii_case("host")).map(|(_, v)| v.trim()))
+        .find_map(|l| {
+            l.split_once(':')
+                .filter(|(k, _)| k.eq_ignore_ascii_case("host"))
+                .map(|(_, v)| v.trim())
+        })
         .is_some_and(|h| {
             let host_only = h.split(':').next().unwrap_or("");
-            host_only.eq_ignore_ascii_case("127.0.0.1") || host_only.eq_ignore_ascii_case("localhost")
+            host_only.eq_ignore_ascii_case("127.0.0.1")
+                || host_only.eq_ignore_ascii_case("localhost")
         });
     if !host_ok {
         return respond(&mut stream, "403 Forbidden", "text/plain", b"Forbidden");
@@ -131,18 +170,32 @@ fn handle(mut stream: TcpStream, root: &Mutex<PathBuf>, version: &(Mutex<u64>, C
     let target = head.split_whitespace().nth(1).unwrap_or("/");
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     if path == "/__flux/wait" {
-        let seen: u64 = query.strip_prefix("v=").and_then(|v| v.parse().ok()).unwrap_or(0);
+        let seen: u64 = query
+            .strip_prefix("v=")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
         let (lock, cv) = version;
         let guard = lock.lock().unwrap();
-        let (guard, _) = cv.wait_timeout_while(guard, Duration::from_secs(25), |v| *v <= seen).unwrap();
+        let (guard, _) = cv
+            .wait_timeout_while(guard, Duration::from_secs(25), |v| *v <= seen)
+            .unwrap();
         let now = *guard;
         drop(guard);
-        return respond(&mut stream, "200 OK", "text/plain", now.to_string().as_bytes());
+        return respond(
+            &mut stream,
+            "200 OK",
+            "text/plain",
+            now.to_string().as_bytes(),
+        );
     }
 
     let rel = percent_decode(path.trim_start_matches('/'));
     let rel_path = Path::new(&rel);
-    if rel_path.components().any(|c| !matches!(c, Component::Normal(_))) {
+    if rel_path
+        .components()
+        .any(|c| !matches!(c, Component::Normal(_)))
+        || is_sensitive_preview_path(rel_path)
+    {
         return respond(&mut stream, "403 Forbidden", "text/plain", b"Forbidden");
     }
     let root_dir = root.lock().unwrap().clone();
@@ -153,12 +206,34 @@ fn handle(mut stream: TcpStream, root: &Mutex<PathBuf>, version: &(Mutex<u64>, C
     let Ok(canon_root) = std::fs::canonicalize(&root_dir) else {
         return respond(&mut stream, "403 Forbidden", "text/plain", b"Forbidden");
     };
-    if let Ok(canon_file) = std::fs::canonicalize(&file) {
-        if !canon_file.starts_with(&canon_root) {
-            return respond(&mut stream, "403 Forbidden", "text/plain", b"Forbidden");
+    let canon_file = match std::fs::canonicalize(&file) {
+        Ok(p) => p,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return respond(
+                &mut stream,
+                "404 Not Found",
+                "text/html; charset=utf-8",
+                format!(
+                    "<body style=\"font:14px system-ui;background:#1e1f22;color:#cfd2d8;padding:24px\">Not found: {}</body>",
+                    rel.replace('<', "&lt;")
+                )
+                .as_bytes(),
+            );
         }
+        Err(_) => return respond(&mut stream, "403 Forbidden", "text/plain", b"Forbidden"),
+    };
+    if !canon_file.starts_with(&canon_root) {
+        return respond(&mut stream, "403 Forbidden", "text/plain", b"Forbidden");
     }
-    match std::fs::read(&file) {
+    if std::fs::metadata(&canon_file).is_ok_and(|m| m.len() > MAX_PREVIEW_FILE_BYTES) {
+        return respond(
+            &mut stream,
+            "413 Payload Too Large",
+            "text/plain",
+            b"File too large",
+        );
+    }
+    match std::fs::read(&canon_file) {
         Ok(mut body) => {
             let ctype = content_type(&file);
             if ctype.starts_with("text/html") {
@@ -211,12 +286,18 @@ mod tests {
         assert!(page.starts_with("HTTP/1.1 200"));
         assert!(page.contains("/__flux/wait"));
         assert!(get(server.port, "/../secret").starts_with("HTTP/1.1 403"));
+        std::fs::write(dir.join(".env"), "SECRET=1").unwrap();
+        assert!(get(server.port, "/.env").starts_with("HTTP/1.1 403"));
+        assert!(get(server.port, "/.git/config").starts_with("HTTP/1.1 403"));
         let port = server.port;
         let waiter = std::thread::spawn(move || get(port, "/__flux/wait?v=0"));
         std::thread::sleep(std::time::Duration::from_millis(200));
         server.reload();
         assert!(waiter.join().unwrap().ends_with("\r\n\r\n1"));
-        assert_eq!(server.url_for(Some(&dir.join("my page.html"))), format!("http://127.0.0.1:{port}/my%20page.html"));
+        assert_eq!(
+            server.url_for(Some(&dir.join("my page.html"))),
+            format!("http://127.0.0.1:{port}/my%20page.html")
+        );
         assert!(get_with_host(port, "/", "evil.example").starts_with("HTTP/1.1 403"));
     }
 
