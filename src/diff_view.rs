@@ -433,6 +433,7 @@ impl Workbench {
             diag_ranges: None,
             diag_ruler: None,
             runnable_runtime: None,
+            disk_mtime: None,
         });
         let ix = self.docs.len() - 1;
         self.activate(ix, window, cx);
