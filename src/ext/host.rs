@@ -388,7 +388,7 @@ impl ExtHost {
         view_id: &str,
         workspace_roots: &[PathBuf],
         dark: bool,
-    ) -> Result<String, String> {
+    ) -> Result<(String, String), String> {
         self.ensure_started(workspace_roots, dark)?;
         let bridge = self.ensure_bridge(dark)?;
         let handle = if let Some(h) = self.view_handles.get(view_id) {
@@ -414,7 +414,8 @@ impl ExtHost {
                 "handle": handle,
             }
         }))?;
-        Ok(bridge.url_for(&handle))
+        let url = bridge.url_for(&handle);
+        Ok((handle, url))
     }
 
     pub fn request_tree_children(&mut self, view_id: &str, element_id: Option<&str>) {
@@ -521,6 +522,12 @@ impl ExtHost {
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .is_some_and(|b| b.has_sse_client(handle))
+    }
+
+    pub fn mark_exited(&mut self) {
+        self.proc = None;
+        *self.proc_sink.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.view_handles.clear();
     }
 
     pub fn shutdown(&mut self) {
@@ -846,6 +853,7 @@ pub struct ExtHostState {
     pub host: ExtHost,
     pub ext_status: HashMap<String, ExtStatus>,
     pub webviews: HashMap<String, WebviewInfo>,
+    pub active_webview_by_container: HashMap<String, String>,
     pub trees: HashMap<String, TreeState>,
     pub context_keys: HashMap<String, Value>,
     pub status_bar: Vec<StatusBarItem>,
@@ -861,6 +869,7 @@ impl ExtHostState {
             host: ExtHost::new(tx),
             ext_status: HashMap::new(),
             webviews: HashMap::new(),
+            active_webview_by_container: HashMap::new(),
             trees: HashMap::new(),
             context_keys: HashMap::new(),
             status_bar: Vec::new(),
@@ -873,15 +882,26 @@ impl ExtHostState {
 
     pub fn status_for(&self, ext_id: &str) -> ExtStatus {
         self.ext_status
-            .get(ext_id)
+            .get(&ext_id.to_ascii_lowercase())
+            .or_else(|| self.ext_status.get(ext_id))
             .cloned()
             .unwrap_or(ExtStatus::Idle)
+    }
+
+    pub fn set_status(&mut self, ext_id: &str, status: ExtStatus) {
+        self.ext_status.insert(ext_id.to_ascii_lowercase(), status);
+    }
+
+    pub fn output_logs_for(&self, ext_id: &str) -> Option<&VecDeque<String>> {
+        self.output_logs
+            .get(&ext_id.to_ascii_lowercase())
+            .or_else(|| self.output_logs.get(ext_id))
     }
 
     pub fn apply_event(&mut self, ev: HostEvent) -> Option<HostAction> {
         match ev {
             HostEvent::StatusChanged { ext_id, status } => {
-                self.ext_status.insert(ext_id, status);
+                self.ext_status.insert(ext_id.to_ascii_lowercase(), status);
                 None
             }
             HostEvent::WebviewReady {
@@ -891,18 +911,17 @@ impl ExtHostState {
                 title,
                 has_html,
             } => {
-                let prev_rev = self
-                    .webviews
-                    .get(&view_id)
-                    .map(|w| w.html_rev)
-                    .unwrap_or(0);
+                let prev = self.webviews.get(&view_id);
+                let prev_rev = prev.map(|w| w.html_rev).unwrap_or(0);
+                let prev_title = prev.map(|w| w.title.clone()).unwrap_or_default();
+                let prev_html = prev.is_some_and(|w| w.has_html);
                 self.webviews.insert(
                     view_id,
                     WebviewInfo {
                         handle,
                         url,
-                        title,
-                        has_html,
+                        title: if title.is_empty() { prev_title } else { title },
+                        has_html: prev_html || has_html,
                         html_rev: prev_rev,
                     },
                 );
@@ -956,7 +975,10 @@ impl ExtHostState {
                 channel,
                 line,
             } => {
-                let buf = self.output_logs.entry(ext_id).or_default();
+                let buf = self
+                    .output_logs
+                    .entry(ext_id.to_ascii_lowercase())
+                    .or_default();
                 if buf.len() >= MAX_LOG_LINES {
                     buf.pop_front();
                 }
@@ -972,6 +994,9 @@ impl ExtHostState {
             HostEvent::RunTerminal { cmd } => Some(HostAction::RunTerminal(cmd)),
             HostEvent::FocusContainer(id) => Some(HostAction::FocusContainer(id)),
             HostEvent::HostExited(reason) => {
+                self.host.mark_exited();
+                self.webviews.clear();
+                self.activated_containers.clear();
                 for st in self.ext_status.values_mut() {
                     if matches!(st, ExtStatus::Active | ExtStatus::Activating) {
                         *st = ExtStatus::Idle;
@@ -1070,9 +1095,10 @@ mod tests {
         let mut host = ExtHost::new(tx);
         host.activate_extension("acme.smoke", "onView:smoke.webview", &[], true)
             .unwrap();
-        let url = host
+        let (handle, url) = host
             .resolve_webview_view("acme.smoke", "smoke.webview", &[], true)
             .unwrap();
+        assert!(!handle.is_empty());
         assert!(url.starts_with("http://127.0.0.1:"));
         host.execute_command(Some("acme.smoke"), "smoke.ping", vec![], &[], true)
             .unwrap();
@@ -1123,5 +1149,124 @@ mod tests {
             got_active && got_webview && got_tree && got_status_bar && got_ctx && got_msg,
             "active={got_active} webview={got_webview} tree={got_tree} sb={got_status_bar} ctx={got_ctx} msg={got_msg}"
         );
+    }
+
+    #[test]
+    fn ext_host_state_normalizes_case_and_recovers_after_exit() {
+        let (tx, _rx) = unbounded();
+        let mut st = ExtHostState::new(tx);
+        st.apply_event(HostEvent::StatusChanged {
+            ext_id: "acme.mixedcase".into(),
+            status: ExtStatus::Active,
+        });
+        assert_eq!(st.status_for("Acme.MixedCase"), ExtStatus::Active);
+
+        st.apply_event(HostEvent::OutputLine {
+            ext_id: "acme.mixedcase".into(),
+            channel: "console".into(),
+            line: "hello".into(),
+        });
+        assert_eq!(
+            st.output_logs_for("Acme.MixedCase").map(|q| q.len()),
+            Some(1)
+        );
+
+        st.activated_containers.insert("c1".into());
+        st.webviews.insert(
+            "v1".into(),
+            WebviewInfo {
+                handle: "view_1".into(),
+                url: "http://127.0.0.1:1/webview/view_1".into(),
+                title: "V1".into(),
+                has_html: true,
+                html_rev: 1,
+            },
+        );
+        st.apply_event(HostEvent::HostExited("crashed".into()));
+        assert_eq!(st.status_for("Acme.MixedCase"), ExtStatus::Idle);
+        assert!(st.webviews.is_empty());
+        assert!(st.activated_containers.is_empty());
+    }
+
+    #[test]
+    fn ext_host_supports_expanded_vscode_apis_and_l10n() {
+        if crate::acp::which("node").is_none() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("fx-ext-host-api-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let ext_dir = dir.join("Acme.ModernExt-1.0.0");
+        std::fs::create_dir_all(&ext_dir).unwrap();
+        std::fs::write(
+            ext_dir.join("package.json"),
+            r#"{
+                "publisher": "Acme", "name": "ModernExt", "version": "1.0.0",
+                "displayName": "ModernExt", "main": "./extension",
+                "contributes": {
+                    "configuration": { "properties": { "modern.enabled": { "default": true } } }
+                }
+            }"#,
+        )
+        .unwrap();
+        std::fs::write(
+            ext_dir.join("extension.js"),
+            r#"
+            const vscode = require('vscode');
+            exports.activate = function(context) {
+                context.subscriptions.push(
+                    vscode.languages.registerInlineCompletionItemProvider('*', { provideInlineCompletionItems: () => [] }),
+                    vscode.languages.registerDocumentSymbolProvider('*', { provideDocumentSymbols: () => [] }),
+                    vscode.languages.registerInlayHintsProvider('*', { provideInlayHints: () => [] }),
+                    vscode.languages.registerDocumentSemanticTokensProvider('*', {}, new vscode.SemanticTokensLegend(['keyword'], [])),
+                    vscode.languages.createLanguageStatusItem('modern.status', '*'),
+                    vscode.window.registerTerminalProfileProvider('modern.term', {}),
+                    vscode.workspace.registerNotebookSerializer('modern.nb', {})
+                );
+                const enabled = vscode.workspace.getConfiguration('modern').get('enabled');
+                const greeting = vscode.l10n.t('Hello {who}', { who: 'FluxCode' });
+                if (enabled === true && greeting === 'Hello FluxCode') {
+                    vscode.window.showInformationMessage('Modern APIs OK');
+                }
+            };
+            "#,
+        )
+        .unwrap();
+
+        let installed = vec![market::Installed {
+            id: "Acme.ModernExt".into(),
+            folder: ext_dir.clone(),
+            publisher: "Acme".into(),
+            name: "ModernExt".into(),
+            display: "ModernExt".into(),
+            version: "1.0.0".into(),
+            has_code: true,
+            ..Default::default()
+        }];
+        vsc_registry::load(&installed);
+
+        let (tx, mut rx) = unbounded();
+        let mut host = ExtHost::new(tx);
+        host.activate_extension("Acme.ModernExt", "*", &[], true)
+            .unwrap();
+
+        let mut got_active = false;
+        let mut got_ok = false;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline && !(got_active && got_ok) {
+            while let Ok(ev) = rx.try_recv() {
+                match ev {
+                    HostEvent::StatusChanged {
+                        status: ExtStatus::Active,
+                        ..
+                    } => got_active = true,
+                    HostEvent::Message { text, .. } if text == "Modern APIs OK" => got_ok = true,
+                    _ => {}
+                }
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        host.shutdown();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(got_active && got_ok, "active={got_active} ok={got_ok}");
     }
 }
