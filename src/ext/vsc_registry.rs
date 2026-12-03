@@ -771,6 +771,10 @@ struct Registry {
 static REGISTRY: RwLock<Option<Registry>> = RwLock::new(None);
 static ICON_ASSETS: RwLock<Option<HashMap<String, Vec<u8>>>> = RwLock::new(None);
 
+// Hold this across tests that replace and then read the shared registry.
+#[cfg(test)]
+pub(super) static REGISTRY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn load_icon_asset(path: &str) -> Option<Vec<u8>> {
     if !path.starts_with(VSC_ICON_PREFIX) {
         return None;
@@ -2112,6 +2116,7 @@ mod tests {
             version: "1.0.0".into(),
             ..Default::default()
         }];
+        let _registry = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         load(&installed);
         let all = activitybar_containers();
         assert!(all
@@ -2178,6 +2183,7 @@ mod tests {
                 ..Default::default()
             },
         ];
+        let _registry = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         load(&installed);
 
         let rt1 = runtime_for_ext("acme.noext").expect("case-insensitive lookup");
