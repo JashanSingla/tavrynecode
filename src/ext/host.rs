@@ -1022,6 +1022,7 @@ pub enum HostAction {
 mod tests {
     use super::*;
     use crate::ext::market;
+    use crate::ext::vsc_registry::REGISTRY_TEST_LOCK;
     use futures::channel::mpsc::unbounded;
     use std::time::{Duration, Instant};
 
@@ -1089,6 +1090,7 @@ mod tests {
             has_code: true,
             ..Default::default()
         }];
+        let _registry = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         vsc_registry::load(&installed);
 
         let (tx, mut rx) = unbounded();
@@ -1144,6 +1146,7 @@ mod tests {
         }
 
         host.shutdown();
+        vsc_registry::load(&[]);
         let _ = std::fs::remove_dir_all(&dir);
         assert!(
             got_active && got_webview && got_tree && got_status_bar && got_ctx && got_msg,
@@ -1242,6 +1245,7 @@ mod tests {
             has_code: true,
             ..Default::default()
         }];
+        let _registry = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         vsc_registry::load(&installed);
 
         let (tx, mut rx) = unbounded();
@@ -1266,6 +1270,7 @@ mod tests {
             thread::sleep(Duration::from_millis(20));
         }
         host.shutdown();
+        vsc_registry::load(&[]);
         let _ = std::fs::remove_dir_all(&dir);
         assert!(got_active && got_ok, "active={got_active} ok={got_ok}");
     }
