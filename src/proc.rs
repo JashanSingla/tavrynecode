@@ -433,6 +433,268 @@ pub fn command(program: &str) -> Command {
     cmd
 }
 
+#[allow(dead_code)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ShellProfile {
+    Cmd,
+    PowerShell,
+    GitBash,
+    Wsl,
+    Bash,
+    Zsh,
+    Sh,
+}
+
+impl ShellProfile {
+    pub fn default_for(wsl_workspace: bool) -> Self {
+        if wsl_workspace {
+            return Self::Wsl;
+        }
+        #[cfg(windows)]
+        {
+            Self::Cmd
+        }
+        #[cfg(not(windows))]
+        {
+            static UNIX_DEFAULT: std::sync::OnceLock<ShellProfile> = std::sync::OnceLock::new();
+            *UNIX_DEFAULT.get_or_init(|| {
+                let shell = std::env::var("SHELL").unwrap_or_default();
+                let name = Path::new(&shell)
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_ascii_lowercase())
+                    .unwrap_or_default();
+                match name.as_str() {
+                    "zsh" => Self::Zsh,
+                    "bash" => Self::Bash,
+                    _ => Self::Sh,
+                }
+            })
+        }
+    }
+
+    pub fn available() -> &'static [ShellProfile] {
+        static SHELLS: std::sync::OnceLock<Vec<ShellProfile>> = std::sync::OnceLock::new();
+        SHELLS.get_or_init(|| {
+            #[cfg(windows)]
+            {
+                let mut out = vec![Self::Cmd];
+                if pwsh_available() || crate::term::on_path("powershell") {
+                    out.push(Self::PowerShell);
+                }
+                if git_bash_path().is_some() {
+                    out.push(Self::GitBash);
+                }
+                if crate::term::on_path("wsl") {
+                    out.push(Self::Wsl);
+                }
+                out
+            }
+            #[cfg(not(windows))]
+            {
+                let mut out = Vec::with_capacity(3);
+                let def = Self::default_for(false);
+                out.push(def);
+                for cand in [Self::Zsh, Self::Bash, Self::Sh] {
+                    if out.contains(&cand) {
+                        continue;
+                    }
+                    let bin = match cand {
+                        Self::Zsh => "zsh",
+                        Self::Bash => "bash",
+                        _ => "sh",
+                    };
+                    if crate::term::on_path(bin)
+                        || Path::new(&format!("/bin/{bin}")).is_file()
+                        || Path::new(&format!("/usr/bin/{bin}")).is_file()
+                    {
+                        out.push(cand);
+                    }
+                }
+                out
+            }
+        })
+    }
+
+    pub fn tab_name(self) -> &'static str {
+        match self {
+            Self::Cmd => "cmd",
+            Self::PowerShell => {
+                #[cfg(windows)]
+                {
+                    if pwsh_available() {
+                        "pwsh"
+                    } else {
+                        "powershell"
+                    }
+                }
+                #[cfg(not(windows))]
+                {
+                    "pwsh"
+                }
+            }
+            Self::GitBash | Self::Bash => "bash",
+            Self::Wsl => "wsl",
+            Self::Zsh => "zsh",
+            Self::Sh => "sh",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cmd => "Command Prompt",
+            Self::PowerShell => "PowerShell",
+            Self::GitBash => "Git Bash",
+            Self::Wsl => "WSL",
+            Self::Bash => "Bash",
+            Self::Zsh => "Zsh",
+            Self::Sh => "Shell (sh)",
+        }
+    }
+
+    pub fn is_posix(self) -> bool {
+        matches!(
+            self,
+            Self::GitBash | Self::Wsl | Self::Bash | Self::Zsh | Self::Sh
+        )
+    }
+}
+
+#[cfg(windows)]
+fn pwsh_available() -> bool {
+    static HAS_PWSH: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAS_PWSH.get_or_init(|| crate::term::on_path("pwsh"))
+}
+
+#[cfg(windows)]
+fn git_bash_path() -> Option<&'static std::path::Path> {
+    static GIT_BASH: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    GIT_BASH
+        .get_or_init(|| {
+            let mut candidates = Vec::new();
+            for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+                if let Some(base) = std::env::var_os(var) {
+                    let b = std::path::PathBuf::from(base);
+                    candidates.push(b.join("Git").join("bin").join("bash.exe"));
+                    candidates.push(b.join("Git").join("usr").join("bin").join("bash.exe"));
+                }
+            }
+            if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+                let b = std::path::PathBuf::from(local).join("Programs").join("Git");
+                candidates.push(b.join("bin").join("bash.exe"));
+                candidates.push(b.join("usr").join("bin").join("bash.exe"));
+            }
+            if let Some(path_env) = std::env::var_os("PATH") {
+                for dir in std::env::split_paths(&path_env) {
+                    if dir.join("git.exe").is_file() {
+                        if let Some(parent) = dir.parent() {
+                            candidates.push(parent.join("bin").join("bash.exe"));
+                            candidates.push(parent.join("usr").join("bin").join("bash.exe"));
+                        }
+                    }
+                }
+            }
+            candidates.into_iter().find(|p| p.is_file())
+        })
+        .as_deref()
+}
+
+pub fn posix_env_prefix(env: &HashMap<String, String>) -> String {
+    let mut keys: Vec<&String> = env.keys().collect();
+    keys.sort();
+    let mut out = String::new();
+    for k in keys {
+        let valid = !k.is_empty()
+            && k.bytes().enumerate().all(|(i, b)| {
+                b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit())
+            });
+        if !valid {
+            continue;
+        }
+        let val = env[k].replace('\'', "'\\''");
+        out.push_str(&format!("export {k}='{val}'; "));
+    }
+    out
+}
+
+pub fn shell_command_for(
+    profile: ShellProfile,
+    line: &str,
+    env: &HashMap<String, String>,
+) -> Command {
+    let mut cmd = match profile {
+        ShellProfile::Cmd => {
+            #[cfg(windows)]
+            {
+                let mut c = command("cmd.exe");
+                c.raw_arg(format!("/d /s /c \"chcp 65001>nul & {line}\""));
+                c
+            }
+            #[cfg(not(windows))]
+            {
+                let mut c = command("sh");
+                c.args(["-c", line]);
+                c
+            }
+        }
+        ShellProfile::PowerShell => {
+            #[cfg(windows)]
+            let exe = if pwsh_available() {
+                "pwsh"
+            } else {
+                "powershell"
+            };
+            #[cfg(not(windows))]
+            let exe = "pwsh";
+            let mut c = command(exe);
+            let script = format!(
+                "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; {line}"
+            );
+            c.args(["-NoLogo", "-NoProfile", "-Command", &script]);
+            c
+        }
+        ShellProfile::GitBash => {
+            #[cfg(windows)]
+            let exe = git_bash_path()
+                .map(|p| p.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "bash".to_string());
+            #[cfg(not(windows))]
+            let exe = "bash".to_string();
+            let mut c = command(&exe);
+            c.args(["-c", line]);
+            c
+        }
+        ShellProfile::Wsl => {
+            let mut c = command("wsl.exe");
+            let full = if env.is_empty() {
+                line.to_string()
+            } else {
+                format!("{}{line}", posix_env_prefix(env))
+            };
+            c.args(["--", "sh", "-lc", &full]);
+            return c;
+        }
+        ShellProfile::Bash => {
+            let mut c = command("bash");
+            c.args(["-c", line]);
+            c
+        }
+        ShellProfile::Zsh => {
+            let mut c = command("zsh");
+            c.args(["-c", line]);
+            c
+        }
+        ShellProfile::Sh => {
+            let mut c = command("sh");
+            c.args(["-c", line]);
+            c
+        }
+    };
+    if !env.is_empty() {
+        cmd.envs(env);
+    }
+    cmd
+}
+
 pub fn shell_command(line: &str) -> Command {
     #[cfg(windows)]
     {
@@ -490,7 +752,11 @@ impl Procs {
     }
 
     pub fn spawn(&mut self, cmd: Command, cwd: Option<&Path>) -> Result<u32, String> {
-        self.spawn_inner(cmd, cwd, false, None)
+        self.spawn_inner(cmd, cwd, false, None, false)
+    }
+
+    pub fn spawn_terminal(&mut self, cmd: Command, cwd: Option<&Path>) -> Result<u32, String> {
+        self.spawn_inner(cmd, cwd, false, None, true)
     }
 
     /// Spawns an AI agent in an isolated process group & Job Object while keeping full host PATH/workspace access.
@@ -500,7 +766,7 @@ impl Procs {
         cwd: Option<&Path>,
         agent_tag: &str,
     ) -> Result<u32, String> {
-        self.spawn_inner(cmd, cwd, true, Some(agent_tag))
+        self.spawn_inner(cmd, cwd, true, Some(agent_tag), false)
     }
 
     fn spawn_inner(
@@ -509,6 +775,7 @@ impl Procs {
         cwd: Option<&Path>,
         isolated: bool,
         agent_tag: Option<&str>,
+        terminal_color: bool,
     ) -> Result<u32, String> {
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
@@ -524,8 +791,16 @@ impl Procs {
             .stderr(Stdio::piped())
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
-            .env("PYTHONUTF8", "1")
-            .env("CARGO_TERM_COLOR", "never");
+            .env("PYTHONUTF8", "1");
+        if terminal_color {
+            cmd.env("TERM", "xterm-256color")
+                .env("CLICOLOR", "1")
+                .env("CARGO_TERM_COLOR", "always")
+                .env("GIT_PAGER", "cat")
+                .env("PAGER", "cat");
+        } else {
+            cmd.env("CARGO_TERM_COLOR", "never");
+        }
         if isolated {
             cmd.env("FLUXCODE_AGENT_ENV", "1")
                 .env("FLUXCODE_HOST_PID", std::process::id().to_string());
@@ -753,9 +1028,41 @@ pub fn strip_ansi(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::{posix_env_prefix, shell_command_for, ShellProfile};
+    use std::collections::HashMap;
+
     #[test]
     fn strips_colours() {
         assert_eq!(super::strip_ansi("\u{1b}[31mred\u{1b}[0m ok\r"), "red ok");
+    }
+
+    #[test]
+    fn shell_profile_commands_and_posix_env_escaping() {
+        let mut env = HashMap::new();
+        env.insert("FOO".to_string(), "bar'baz".to_string());
+        env.insert("BAD-NAME".to_string(), "ignored".to_string());
+        assert_eq!(posix_env_prefix(&env), "export FOO='bar'\\''baz'; ");
+
+        let ps = shell_command_for(ShellProfile::PowerShell, "Get-Date", &HashMap::new());
+        let ps_args: Vec<String> = ps
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(ps_args[0..3], ["-NoLogo", "-NoProfile", "-Command"]);
+        assert!(ps_args[3].contains("Get-Date"));
+
+        let wsl = shell_command_for(ShellProfile::Wsl, "echo $FOO", &env);
+        let wsl_args: Vec<String> = wsl
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(wsl_args[0..3], ["--", "sh", "-lc"]);
+        assert_eq!(wsl_args[3], "export FOO='bar'\\''baz'; echo $FOO");
+
+        assert!(!ShellProfile::available().is_empty());
+        assert!(ShellProfile::GitBash.is_posix());
+        assert!(!ShellProfile::Cmd.is_posix());
+        assert!(!ShellProfile::PowerShell.is_posix());
     }
 
     #[cfg(windows)]

@@ -1,20 +1,24 @@
 use crate::i18n::tr;
-use crate::proc::{self, python};
-use crate::term::{self, LineKind, PyError};
+use crate::proc::{self, python, ShellProfile};
+use crate::term::{self, AnsiColor, AnsiState, EnvOp, LineKind, PyError};
 use crate::theme::{self, c};
 use crate::workbench::*;
 use gpui_kit::component::{
+    button::{Button, ButtonVariants},
     h_flex,
     highlighter::{Diagnostic, DiagnosticSeverity},
     input::{
-        EditorState, Input, OverviewRulerDecoration, OverviewRulerDecorationCollection,
-        OverviewRulerLane, Position, RangeDecoration, RangeDecorationCollection,
-        RangeDecorationStyle, Rope,
+        EditorState, Input, InputEvent, InputState, OverviewRulerDecoration,
+        OverviewRulerDecorationCollection, OverviewRulerLane, Position, RangeDecoration,
+        RangeDecorationCollection, RangeDecorationStyle, Rope,
     },
+    menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem},
     v_flex, Icon, IconName, RopeExt, Sizable,
 };
 use gpui_kit::{prelude::FluentBuilder, *};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 fn build_mine_diagnostics(mine: &[Problem], rope: &Rope) -> Vec<Diagnostic> {
@@ -172,9 +176,18 @@ pub(crate) struct TabCycle {
     pub ix: usize,
 }
 
+static NEXT_TERM_ID: AtomicU64 = AtomicU64::new(1);
+
 pub(crate) struct TermTab {
+    pub id: u64,
+    pub profile: ShellProfile,
+    pub title: Option<String>,
     pub lines: Vec<Line>,
     pub cwd: PathBuf,
+    pub prev_cwd: Option<PathBuf>,
+    pub env: HashMap<String, String>,
+    pub ansi: AnsiState,
+    pub last_exit: Option<i32>,
     pub history: Vec<String>,
     pub hist_ix: Option<usize>,
     pub tab_cycle: Option<TabCycle>,
@@ -188,10 +201,17 @@ pub(crate) struct TermTab {
 }
 
 impl TermTab {
-    pub(crate) fn new(cwd: PathBuf) -> Self {
+    pub(crate) fn new(cwd: PathBuf, profile: ShellProfile) -> Self {
         Self {
+            id: NEXT_TERM_ID.fetch_add(1, Ordering::Relaxed),
+            profile,
+            title: None,
             lines: Vec::new(),
             cwd,
+            prev_cwd: None,
+            env: HashMap::new(),
+            ansi: AnsiState::default(),
+            last_exit: None,
             history: Vec::new(),
             hist_ix: None,
             tab_cycle: None,
@@ -220,6 +240,8 @@ pub(crate) struct Row {
     pub line: usize,
     pub text: SharedString,
     pub first: bool,
+    /// Byte offset inside `Line::text`, or `usize::MAX` if `display_text` altered the string.
+    pub byte_start: usize,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -394,16 +416,61 @@ impl Workbench {
     }
 
     pub(crate) fn new_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let profile = self.term_default_profile;
+        let cwd = self.terms[self.term_ix].cwd.clone();
+        self.new_terminal_with(profile, cwd, HashMap::new(), window, cx);
+    }
+
+    pub(crate) fn new_terminal_with(
+        &mut self,
+        profile: ShellProfile,
+        cwd: PathBuf,
+        env: HashMap<String, String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.term_rename = None;
         let ix = self.term_ix;
         self.terms[ix].draft = self.term_input.read(cx).value().to_string();
-        let cwd = self.terms[ix].cwd.clone();
-        self.terms.push(TermTab::new(cwd));
-        self.show_terminal(self.terms.len() - 1, window, cx);
+        let mut tab = TermTab::new(cwd, profile);
+        tab.env = env;
+        self.terms.push(tab);
+        let new_ix = self.terms.len() - 1;
+        self.show_terminal(new_ix, window, cx);
+        self.scroll_term_tabs_end();
+    }
+
+    pub(crate) fn duplicate_terminal(
+        &mut self,
+        ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(src) = self.terms.get(ix) else {
+            return;
+        };
+        let (profile, cwd, env) = (src.profile, src.cwd.clone(), src.env.clone());
+        self.new_terminal_with(profile, cwd, env, window, cx);
+    }
+
+    fn scroll_term_tabs_end(&self) {
+        // Push the horizontal scroll offset to the trailing edge so a newly opened tab is never offscreen.
+        let est_total = self.terms.len() as f32 * f32::from(theme::u(110.));
+        let vw = self.term_tabs_width.get().max(120.);
+        let max_x = (est_total - vw).max(0.);
+        self.term_tabs_scroll.set_offset(point(px(-max_x), px(0.)));
     }
 
     pub(crate) fn show_terminal(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if ix >= self.terms.len() {
             return;
+        }
+        if self
+            .term_rename
+            .as_ref()
+            .is_some_and(|(rix, _, _)| *rix != ix)
+        {
+            self.term_rename = None;
         }
         if ix != self.term_ix {
             self.terms[self.term_ix].draft = self.term_input.read(cx).value().to_string();
@@ -417,12 +484,14 @@ impl Workbench {
         self.panel_tab = PanelTab::Terminal;
         self.set_panel_open(true, cx);
         self.terms[ix].scroll.scroll_to_bottom();
-        let h = self.term_input.focus_handle(cx);
-        h.focus(window, cx);
+        if self.term_rename.is_none() {
+            let h = self.term_input.focus_handle(cx);
+            h.focus(window, cx);
+        }
         cx.notify();
     }
 
-    /// The last tab stays: there is always one terminal to type in.
+    /// The last tab stays when called directly; use `kill_terminal` to also close the panel on the last tab.
     pub(crate) fn close_terminal(
         &mut self,
         ix: usize,
@@ -432,6 +501,7 @@ impl Workbench {
         if self.terms.len() < 2 || ix >= self.terms.len() {
             return;
         }
+        self.term_rename = None;
         if let Some(id) = self.terms[ix].proc.take() {
             self.procs.kill(id);
         }
@@ -445,6 +515,133 @@ impl Workbench {
             self.set_term_input(&draft, window, cx);
         }
         cx.notify();
+    }
+
+    /// VS Code Kill Terminal: terminates and removes the tab, or resets and closes the panel if it is the last tab.
+    pub(crate) fn kill_terminal(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if ix >= self.terms.len() {
+            return;
+        }
+        self.term_rename = None;
+        if self.terms.len() > 1 {
+            self.close_terminal(ix, window, cx);
+            return;
+        }
+        if let Some(id) = self.terms[0].proc.take() {
+            self.procs.kill(id);
+        }
+        let cwd = self
+            .root
+            .clone()
+            .unwrap_or_else(|| self.terms[0].cwd.clone());
+        let profile = self.term_default_profile;
+        self.terms[0] = TermTab::new(cwd, profile);
+        self.term_ix = 0;
+        self.panel_sel = self.panel_sel.filter(|s| !s.terminal);
+        self.set_term_input("", window, cx);
+        self.set_panel_open(false, cx);
+    }
+
+    pub(crate) fn set_default_terminal_profile(
+        &mut self,
+        profile: ShellProfile,
+        cx: &mut Context<Self>,
+    ) {
+        self.term_default_profile = profile;
+        self.status = crate::trf!("Default terminal: {0}"; 0 => tr(profile.label())).into();
+        cx.notify();
+    }
+
+    pub(crate) fn start_rename_terminal(
+        &mut self,
+        ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if ix >= self.terms.len() {
+            return;
+        }
+        let current = self.term_tab_label(ix);
+        let input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx);
+            s.set_value(current.clone(), window, cx);
+            s.set_cursor_position(Position::new(0, current.chars().count() as u32), window, cx);
+            s
+        });
+        let sub = cx.subscribe_in(
+            &input,
+            window,
+            |this, _, ev: &InputEvent, window, cx| match ev {
+                InputEvent::PressEnter { .. } => this.commit_rename_terminal(window, cx),
+                InputEvent::Blur => this.commit_rename_terminal(window, cx),
+                _ => {}
+            },
+        );
+        let h = input.focus_handle(cx);
+        self.term_rename = Some((ix, input, sub));
+        h.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn commit_rename_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((ix, input, _sub)) = self.term_rename.take() else {
+            return;
+        };
+        if let Some(tab) = self.terms.get_mut(ix) {
+            let next = input.read(cx).value().trim().to_string();
+            tab.title = (!next.is_empty()).then_some(next);
+        }
+        let h = self.term_input.focus_handle(cx);
+        h.focus(window, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn cancel_rename_terminal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.term_rename.take().is_some() {
+            let h = self.term_input.focus_handle(cx);
+            h.focus(window, cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn term_tab_label(&self, ix: usize) -> String {
+        let Some(tab) = self.terms.get(ix) else {
+            return "cmd".to_string();
+        };
+        if let Some(title) = tab.title.as_deref().filter(|t| !t.is_empty()) {
+            return title.to_string();
+        }
+        if tab.proc.is_some() {
+            if let Some(run) = &tab.run {
+                if let Some(first) = run.command.split_whitespace().next() {
+                    let clean = first.trim_matches(['"', '\'']);
+                    let name = Path::new(clean)
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .unwrap_or_else(|| clean.to_string());
+                    if !name.is_empty() {
+                        return name;
+                    }
+                }
+            }
+        }
+        let base = if tab.profile == ShellProfile::Wsl {
+            self.wsl
+                .as_ref()
+                .map(|w| w.distro.as_str())
+                .unwrap_or_else(|| tab.profile.tab_name())
+        } else {
+            tab.profile.tab_name()
+        };
+        let same_before = self.terms[..ix]
+            .iter()
+            .filter(|t| t.title.is_none() && t.profile == tab.profile)
+            .count();
+        if same_before == 0 {
+            base.to_string()
+        } else {
+            format!("{base} {}", same_before + 1)
+        }
     }
 
     pub(crate) fn on_show_output(
@@ -509,16 +706,17 @@ impl Workbench {
         }
         let typed = line.trim().to_string();
         if typed.is_empty() {
+            // Pressing Enter on an empty prompt echoes the prompt line, matching real shells.
+            let mut prompt = Line::new("", LineKind::Cmd);
+            prompt.meta = self.term_full().into();
+            close_line(&mut self.terms[self.term_ix].lines);
+            self.terms[self.term_ix].lines.push(prompt);
+            self.terms[self.term_ix].scroll.scroll_to_bottom();
+            cx.notify();
             return;
         }
         if typed.eq_ignore_ascii_case("exit") {
-            if self.terms.len() > 1 {
-                self.close_terminal(self.term_ix, window, cx);
-            } else {
-                self.terms[self.term_ix].lines.clear();
-                self.set_panel_open(false, cx);
-                cx.notify();
-            }
+            self.kill_terminal(self.term_ix, window, cx);
             return;
         }
         if self.terms[self.term_ix].history.last() != Some(&typed) {
@@ -528,91 +726,136 @@ impl Workbench {
     }
 
     pub(crate) fn run_in_terminal(&mut self, typed: &str, cx: &mut Context<Self>) {
-        if !self.terms[self.term_ix].lines.is_empty() {
-            push_line(&mut self.terms[self.term_ix].lines, "", LineKind::Blank);
-        }
+        let profile = self.terms[self.term_ix].profile;
         let mut prompt = Line::new(typed, LineKind::Cmd);
-        prompt.meta = self.term_meta().into();
+        prompt.meta = self.term_full().into();
         close_line(&mut self.terms[self.term_ix].lines);
         self.terms[self.term_ix].lines.push(prompt);
 
-        let cmdline = match term::autocorrect(typed, &self.terms[self.term_ix].cwd) {
-            Some(fix) => {
-                let what = fix
-                    .fixes
-                    .iter()
-                    .map(|(a, b)| format!("{a} → {b}"))
-                    .collect::<Vec<_>>()
-                    .join(",  ");
-                let mut l = Line::new(&what, LineKind::Fixed);
-                l.meta = fix.line.clone().into();
-                self.terms[self.term_ix].lines.push(l);
-                fix.line
+        let chained = term::has_shell_chain(typed);
+        // Only autocorrect when host PATH matches the active shell (Cmd on Windows, native shells on Unix).
+        let can_autocorrect = !chained && (!cfg!(windows) || profile == ShellProfile::Cmd);
+        let cmdline = if !can_autocorrect {
+            typed.to_string()
+        } else {
+            match term::autocorrect_for(
+                typed,
+                &self.terms[self.term_ix].cwd,
+                profile == ShellProfile::Cmd,
+            ) {
+                Some(fix) => {
+                    let what = fix
+                        .fixes
+                        .iter()
+                        .map(|(a, b)| format!("{a} → {b}"))
+                        .collect::<Vec<_>>()
+                        .join(",  ");
+                    let mut l = Line::new(&what, LineKind::Fixed);
+                    l.meta = fix.line.clone().into();
+                    self.terms[self.term_ix].lines.push(l);
+                    fix.line
+                }
+                None => typed.to_string(),
             }
-            None => typed.to_string(),
         };
 
         let lower = cmdline.to_ascii_lowercase();
-        if lower == "cls" || lower == "clear" {
+        if !chained && (lower == "cls" || lower == "clear") {
             self.terms[self.term_ix].lines.clear();
-        } else if lower == "help" || lower == "?" {
+            self.terms[self.term_ix].ansi = AnsiState::default();
+        } else if !chained && lower == "?" {
             push_line(
                 &mut self.terms[self.term_ix].lines,
                 "cd, pwd, clear, exit  ·  Up/Down history  ·  Tab complete  ·  Ctrl+L clear  ·  Ctrl+C stop",
                 LineKind::Dim,
             );
-        } else if lower == "pwd" {
+        } else if !chained && lower == "pwd" {
             let meta = self.term_full();
             push_line(&mut self.terms[self.term_ix].lines, &meta, LineKind::Normal);
-        } else if lower == "cd"
-            || lower.starts_with("cd ")
-            || lower.starts_with("cd\\")
-            || lower.starts_with("cd..")
-            || lower.starts_with("chdir")
+        } else if !chained
+            && (lower == "cd"
+                || lower.starts_with("cd ")
+                || lower.starts_with("cd\\")
+                || lower.starts_with("cd..")
+                || lower == "chdir"
+                || lower.starts_with("chdir ")
+                || (profile == ShellProfile::PowerShell
+                    && (lower == "set-location"
+                        || lower.starts_with("set-location ")
+                        || lower == "sl"
+                        || lower.starts_with("sl "))))
         {
-            let arg = cmdline
-                .trim_start_matches(|c: char| c.is_ascii_alphabetic())
-                .trim();
-            let arg = arg
+            let rest = if lower.starts_with("set-location") {
+                cmdline["set-location".len()..].trim()
+            } else if lower.starts_with("chdir") {
+                cmdline["chdir".len()..].trim()
+            } else if lower.starts_with("sl") {
+                cmdline["sl".len()..].trim()
+            } else {
+                cmdline["cd".len()..].trim()
+            };
+            let arg = rest
                 .strip_prefix("/d")
-                .or_else(|| arg.strip_prefix("/D"))
-                .unwrap_or(arg)
+                .or_else(|| rest.strip_prefix("/D"))
+                .unwrap_or(rest)
                 .trim()
-                .trim_matches('"');
+                .trim_matches(['"', '\'']);
             if arg.is_empty() {
-                let dir = self.terms[self.term_ix].cwd.display().to_string();
-                push_line(&mut self.terms[self.term_ix].lines, &dir, LineKind::Normal);
+                if profile.is_posix() {
+                    self.change_dir("~");
+                } else {
+                    let dir = self.term_full();
+                    push_line(&mut self.terms[self.term_ix].lines, &dir, LineKind::Normal);
+                }
             } else {
                 self.change_dir(arg);
             }
-        } else if cmdline.len() == 2 && cmdline.ends_with(':') {
+        } else if !chained
+            && !profile.is_posix()
+            && cmdline.len() == 2
+            && cmdline.as_bytes()[0].is_ascii_alphabetic()
+            && cmdline.ends_with(':')
+        {
             self.change_dir(&format!("{cmdline}\\"));
+        } else if let Some(env_op) = term::parse_env_builtin(profile, &cmdline) {
+            match env_op {
+                EnvOp::Set(k, v) => {
+                    self.terms[self.term_ix].env.insert(k, v);
+                }
+                EnvOp::Unset(k) => {
+                    self.terms[self.term_ix].env.remove(&k);
+                }
+            }
         } else {
             let first = cmdline.split_whitespace().next().unwrap_or("");
+            let use_wsl_target = profile == ShellProfile::Wsl && self.wsl.is_some();
             let py = if term::is_python(first) {
                 first.trim_matches('"').to_string()
-            } else if self.wsl.is_some() {
+            } else if use_wsl_target || profile == ShellProfile::Wsl {
                 "python3".to_string()
             } else {
                 python(self.root.as_deref())
             };
             self.problems.retain(|p| !p.from_terminal);
             self.apply_problems(cx);
-            let mut cmd = match &self.wsl {
-                Some(t) => {
-                    let cwd = t
-                        .linux_path(&self.terms[self.term_ix].cwd)
-                        .unwrap_or_else(|| t.linux_root.clone());
-                    crate::remote::shell_command(t, &cwd, &cmdline)
-                }
-                None => proc::shell_command(&cmdline),
+            let tab_env = &self.terms[self.term_ix].env;
+            let mut cmd = if let Some(t) = self.wsl.as_ref().filter(|_| use_wsl_target) {
+                let cwd = t
+                    .linux_path(&self.terms[self.term_ix].cwd)
+                    .unwrap_or_else(|| t.linux_root.clone());
+                let full = if tab_env.is_empty() {
+                    cmdline.clone()
+                } else {
+                    format!("{}{cmdline}", proc::posix_env_prefix(tab_env))
+                };
+                crate::remote::shell_command(t, &cwd, &full)
+            } else {
+                proc::shell_command_for(profile, &cmdline, tab_env)
             };
             crate::github::apply_env(&mut cmd);
-            let local_cwd = self
-                .wsl
-                .is_none()
-                .then(|| self.terms[self.term_ix].cwd.clone());
-            match self.procs.spawn(cmd, local_cwd.as_deref()) {
+            let local_cwd = (!use_wsl_target).then(|| self.terms[self.term_ix].cwd.clone());
+            self.terms[self.term_ix].ansi = AnsiState::default();
+            match self.procs.spawn_terminal(cmd, local_cwd.as_deref()) {
                 Ok(id) => {
                     self.terms[self.term_ix].proc = Some(id);
                     self.terms[self.term_ix].run = Some(RunInfo {
@@ -630,31 +873,44 @@ impl Workbench {
         cx.notify();
     }
 
-    fn term_meta(&self) -> String {
-        match &self.wsl {
-            Some(t) => t
-                .linux_path(&self.terms[self.term_ix].cwd)
-                .unwrap_or_else(|| t.linux_root.clone()),
-            None => term::short_cwd(&self.terms[self.term_ix].cwd, self.root.as_deref()),
-        }
-    }
-
     fn term_full(&self) -> String {
-        match &self.wsl {
+        let tab = &self.terms[self.term_ix];
+        match self
+            .wsl
+            .as_ref()
+            .filter(|_| tab.profile == ShellProfile::Wsl)
+        {
             Some(t) => t
-                .linux_path(&self.terms[self.term_ix].cwd)
+                .linux_path(&tab.cwd)
                 .unwrap_or_else(|| t.linux_root.clone()),
-            None => self.terms[self.term_ix].cwd.display().to_string(),
+            None => tab.cwd.display().to_string(),
         }
     }
 
     fn change_dir(&mut self, arg: &str) {
-        if let Some(t) = self.wsl.clone() {
+        if arg == "-" {
+            if let Some(prev) = self.terms[self.term_ix].prev_cwd.clone() {
+                let cur = self.terms[self.term_ix].cwd.clone();
+                self.terms[self.term_ix].prev_cwd = Some(cur);
+                self.terms[self.term_ix].cwd = prev;
+                let dir = self.term_full();
+                push_line(&mut self.terms[self.term_ix].lines, &dir, LineKind::Normal);
+            }
+            return;
+        }
+        if let Some(t) = self
+            .wsl
+            .clone()
+            .filter(|_| self.terms[self.term_ix].profile == ShellProfile::Wsl)
+        {
             let current = t
                 .linux_path(&self.terms[self.term_ix].cwd)
                 .unwrap_or_else(|| t.linux_root.clone());
             let linux = if arg == "~" {
                 crate::remote::home_dir(&t.distro).unwrap_or_else(|| "/".to_string())
+            } else if let Some(rest) = arg.strip_prefix("~/") {
+                let home = crate::remote::home_dir(&t.distro).unwrap_or_else(|| "/".to_string());
+                format!("{}/{}", home.trim_end_matches('/'), rest)
             } else if arg.starts_with('/') {
                 arg.to_string()
             } else if arg == ".." {
@@ -676,6 +932,8 @@ impl Workbench {
             .map(|o| o.status.success())
             .unwrap_or(false);
             if exists {
+                let old = self.terms[self.term_ix].cwd.clone();
+                self.terms[self.term_ix].prev_cwd = Some(old);
                 self.terms[self.term_ix].cwd = t.unc_path(&linux);
             } else {
                 push_line(
@@ -686,16 +944,23 @@ impl Workbench {
             }
             return;
         }
-        let target = if arg == "~" {
+        let home_dir = || {
             std::env::var_os("USERPROFILE")
                 .or_else(|| std::env::var_os("HOME"))
                 .map(PathBuf::from)
                 .unwrap_or_default()
+        };
+        let target = if arg == "~" {
+            home_dir()
+        } else if let Some(rest) = arg.strip_prefix("~/").or_else(|| arg.strip_prefix("~\\")) {
+            home_dir().join(rest)
         } else {
             self.terms[self.term_ix].cwd.join(arg)
         };
         match target.canonicalize() {
             Ok(p) if p.is_dir() => {
+                let old = self.terms[self.term_ix].cwd.clone();
+                self.terms[self.term_ix].prev_cwd = Some(old);
                 self.terms[self.term_ix].cwd =
                     PathBuf::from(p.to_string_lossy().trim_start_matches(r"\\?\"));
             }
@@ -1416,6 +1681,7 @@ impl Workbench {
         l: &Line,
         shown: &SharedString,
         first: bool,
+        byte_start: usize,
         terminal: bool,
         m: Metrics,
         cx: &mut Context<Self>,
@@ -1538,23 +1804,60 @@ impl Workbench {
         let el = match l.kind {
             LineKind::Blank => base.into_any_element(),
             LineKind::Cmd if terminal => {
-                let place: SharedString = prompt_place(&l.meta, self.panel_size.get().0).into();
+                let tab = &self.terms[self.term_ix];
+                let (status, last) = block_status(&tab.lines, ix);
+                let live = last && tab.proc.is_some();
+                let dot_col = match status {
+                    Some(s) if s.err => theme::DANGER,
+                    Some(_) => theme::GREEN,
+                    None if live => theme::BLUE,
+                    None if l.text.is_empty() => theme::FG_DIM,
+                    None => theme::GREEN,
+                };
+                let budget = prompt_path_budget(self.panel_size.get().0, m.em);
+                let prompt: SharedString =
+                    term::format_shell_prompt(tab.profile, &l.meta, budget).into();
                 let full = l.meta.clone();
-                base.child(
-                    div()
-                        .id(("wd", i))
-                        .flex_none()
-                        .font_family(UI_FONT)
-                        .text_xs()
-                        .text_color(c(theme::FG_MUTED))
-                        .child(place)
-                        .tooltip(move |w, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(w, cx)
-                        }),
-                )
-                .child(text(&"❯".into(), theme::ACCENT_TEXT).flex_none())
-                .child(text(&l.text, theme::FG_STRONG).min_w_0().truncate())
-                .into_any_element()
+                let took = status.map(|s| s.meta.clone()).filter(|s| !s.is_empty());
+                base.gap_1p5()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(6.))
+                            .rounded_full()
+                            .bg(c(dot_col).opacity(if l.text.is_empty() { 0.35 } else { 0.85 })),
+                    )
+                    .child(
+                        div()
+                            .id(("wd", i))
+                            .flex_none()
+                            .text_color(c(theme::FG_MUTED))
+                            .child(prompt)
+                            .tooltip(move |w, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(full.clone())
+                                    .build(w, cx)
+                            }),
+                    )
+                    .when(!l.text.is_empty(), |h| {
+                        h.child(
+                            text(&l.text, theme::FG_STRONG)
+                                .flex_1()
+                                .min_w_0()
+                                .truncate(),
+                        )
+                    })
+                    .when_some(took, |h, d| {
+                        h.child(
+                            div()
+                                .flex_none()
+                                .font_family(UI_FONT)
+                                .text_xs()
+                                .text_color(c(theme::FG_DIM))
+                                .child(d),
+                        )
+                    })
+                    .into_any_element()
             }
             LineKind::Cmd => {
                 let lines = &self.out_lines;
@@ -1851,7 +2154,7 @@ impl Workbench {
                     _ => theme::FG,
                 };
                 base.when(!first, |b| b.pl(hang))
-                    .child(div().text_color(c(col)).child(shown.clone()))
+                    .child(render_ansi_text(shown, l, byte_start, col))
                     .into_any_element()
             }
         };
@@ -2041,10 +2344,12 @@ impl Workbench {
                     line: ix,
                     text: l.text.clone(),
                     first: true,
+                    byte_start: 0,
                 });
                 continue;
             }
             let shown = term::display_text(&l.text);
+            let unchanged = matches!(shown, std::borrow::Cow::Borrowed(_));
             let pieces = term::wrap_ranges(&shown, width, hang);
             if pieces.len() == 1 {
                 let text: SharedString = match shown {
@@ -2055,18 +2360,26 @@ impl Workbench {
                     line: ix,
                     text,
                     first: true,
+                    byte_start: if unchanged { 0 } else { usize::MAX },
                 });
             } else {
                 for (n, (a, b)) in pieces.into_iter().enumerate() {
+                    let raw_piece = &shown[a..b];
                     let piece = if n == 0 {
-                        &shown[a..b]
+                        raw_piece
                     } else {
-                        shown[a..b].trim_start()
+                        raw_piece.trim_start()
                     };
+                    let trim_shift = raw_piece.len() - piece.len();
                     rows.push(Row {
                         line: ix,
                         text: piece.to_string().into(),
                         first: n == 0,
+                        byte_start: if unchanged {
+                            a + trim_shift
+                        } else {
+                            usize::MAX
+                        },
                     });
                 }
             }
@@ -2257,8 +2570,6 @@ impl Workbench {
 
         let is_problems = self.panel_tab == PanelTab::Problems;
         let terminal = self.panel_tab == PanelTab::Terminal;
-        let motion = !cx.reduce_motion();
-        let tab_h = f32::from(theme::u(26.));
         let tab_specs = [
             ("p-term", tr("Terminal"), None, PanelTab::Terminal),
             ("p-out", tr("Output"), None, PanelTab::Output),
@@ -2276,125 +2587,74 @@ impl Workbench {
                 PanelTab::Problems,
             ),
         ];
-        let active_tab_ix = tab_specs
-            .iter()
-            .position(|(_, _, _, w)| *w == self.panel_tab);
-        let tab_liq = crate::ui::liquid::keyed_state("panel-tab-liq", window, cx);
-        let (tab_frame, has_tab_liq) = crate::ui::liquid::keyed_sync_and_sample(
-            &tab_liq,
-            false,
-            tab_specs.len(),
-            active_tab_ix,
-            tab_h,
-            190,
-            motion,
-        );
-        let panel_view_id = window.current_view();
-        let tab_origin = crate::ui::liquid::keyed_origin_probe(tab_liq.clone(), panel_view_id);
-        let tab_liq_layer = tab_frame.map(|fr| {
-            let st = crate::ui::liquid::LiquidStyle {
-                inset_a: 1.0,
-                inset_b: 1.0,
-                cross_base: tab_h,
-                max_squeeze: 2.0,
-                radius: 6.0,
-                capillary: 20.0,
-                active_bg: c(theme::ACCENT).opacity(0.18),
-                active_border: c(theme::ACCENT).opacity(0.55),
-                hover_bg: c(theme::BG_HOVER).opacity(0.75),
-                hover_border: c(theme::BORDER_STRONG).opacity(0.78),
-                union_border: c(theme::ACCENT).opacity(0.58),
-                bridge_bg: c(theme::ACCENT).opacity(0.18),
-            };
-            crate::ui::liquid::render_coalesced_layer("panel-tab-liq-l", false, st, fr)
-        });
-        let tab_bar =
-            h_flex()
-                .id("panel-tab-bar")
-                .relative()
-                .h(theme::u(26.))
-                .items_center()
-                .gap_1()
-                .on_hover({
-                    let h = tab_liq.clone();
-                    move |entered: &bool, _, cx| {
-                        if !*entered && motion {
-                            crate::ui::liquid::keyed_hover_leave(&h, panel_view_id, cx);
-                        }
-                    }
-                })
-                .child(tab_origin)
-                .children(tab_liq_layer)
-                .children(tab_specs.into_iter().enumerate().map(
-                    |(i, (id, label, badge, which))| {
-                        let on = self.panel_tab == which;
-                        let probe =
-                            crate::ui::liquid::keyed_item_probe(tab_liq.clone(), i, panel_view_id);
-                        let h_hov = tab_liq.clone();
-                        h_flex()
-                            .id(id)
-                            .relative()
-                            .flex_none()
-                            .whitespace_nowrap()
-                            .px_2p5()
-                            .h_full()
-                            .gap_1p5()
-                            .items_center()
-                            .rounded(px(6.))
-                            .text_sm()
-                            .cursor_pointer()
-                            .when(on && !has_tab_liq, |d| d.bg(c(theme::ACCENT).opacity(0.18)))
-                            .text_color(if on {
-                                c(theme::FG_STRONG)
-                            } else {
-                                c(theme::FG_MUTED)
-                            })
-                            .when(!on && !motion, |d| {
-                                d.hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG)))
-                            })
-                            .when(!on && motion, |d| d.hover(|s| s.text_color(c(theme::FG))))
-                            .on_hover(move |entered: &bool, _, cx| {
-                                if *entered && motion {
-                                    crate::ui::liquid::keyed_hover_enter(
-                                        &h_hov,
-                                        i,
-                                        false,
-                                        tab_h,
-                                        150,
-                                        panel_view_id,
-                                        cx,
-                                    );
-                                }
-                            })
-                            .child(probe)
-                            .child(label)
-                            .when_some(badge.filter(|(n, _)| *n > 0), |h, (n, col)| {
-                                h.child(
-                                    div()
-                                        .px_1()
-                                        .min_w(theme::u(16.))
-                                        .h(theme::u(16.))
-                                        .rounded_full()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .bg(c(col).opacity(0.18))
-                                        .text_color(c(col))
-                                        .text_size(theme::u(10.))
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(if n > 99 {
-                                            "99+".to_string()
-                                        } else {
-                                            n.to_string()
-                                        }),
-                                )
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.panel_tab = which;
-                                cx.notify();
-                            }))
-                    },
-                ));
+        let tab_bar = h_flex()
+            .id("panel-tab-bar")
+            .flex_none()
+            .h_full()
+            .items_center()
+            .gap_1()
+            .children(tab_specs.into_iter().map(|(id, label, badge, which)| {
+                let on = self.panel_tab == which;
+                h_flex()
+                    .id(id)
+                    .relative()
+                    .flex_none()
+                    .whitespace_nowrap()
+                    .px_2()
+                    .h_full()
+                    .gap_1p5()
+                    .items_center()
+                    .text_xs()
+                    .font_weight(if on {
+                        FontWeight::MEDIUM
+                    } else {
+                        FontWeight::NORMAL
+                    })
+                    .cursor_pointer()
+                    .text_color(if on {
+                        c(theme::FG_STRONG)
+                    } else {
+                        c(theme::FG_MUTED)
+                    })
+                    .when(!on, |d| d.hover(|s| s.text_color(c(theme::FG))))
+                    .child(label)
+                    .when_some(badge.filter(|(n, _)| *n > 0), |h, (n, col)| {
+                        h.child(
+                            div()
+                                .px_1()
+                                .min_w(theme::u(15.))
+                                .h(theme::u(15.))
+                                .rounded_full()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .bg(c(col).opacity(0.18))
+                                .text_color(c(col))
+                                .text_size(theme::u(10.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .child(if n > 99 {
+                                    "99+".to_string()
+                                } else {
+                                    n.to_string()
+                                }),
+                        )
+                    })
+                    .when(on, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left_1()
+                                .right_1()
+                                .bottom_0()
+                                .h(px(2.))
+                                .bg(c(theme::ACCENT)),
+                        )
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.panel_tab = which;
+                        cx.notify();
+                    }))
+            }));
 
         let running = if terminal {
             self.terms[self.term_ix].proc.is_some()
@@ -2408,22 +2668,349 @@ impl Workbench {
         } else {
             &self.out_lines
         };
-        let python = (!is_problems)
+        let (width, height) = self.panel_size.get();
+        let python = (!is_problems && (width <= 0. || width >= 560.))
             .then(|| {
                 self.python_version
                     .clone()
                     .filter(|_| Self::ran_python(shown_lines))
             })
             .flatten();
+
+        let term_tab_strip = terminal.then(|| {
+            let term_count = self.terms.len();
+            let renaming_ix = self.term_rename.as_ref().map(|(ix, _, _)| *ix);
+            let mut total_w = 0f32;
+            let tab_els: Vec<AnyElement> = (0..term_count)
+                .map(|ix| {
+                    let tab = &self.terms[ix];
+                    let on = ix == self.term_ix;
+                    let tab_running = tab.proc.is_some();
+                    let label: SharedString = self.term_tab_label(ix).into();
+                    let show_close = term_count > 1 || on;
+                    let is_renaming = renaming_ix == Some(ix);
+                    total_w += term_tab_est_width(label.chars().count(), show_close, is_renaming);
+                    let show_sep = !on && self.term_ix != ix + 1;
+                    let tip: SharedString =
+                        format!("{} · {}", tr(tab.profile.label()), tab.cwd.display()).into();
+                    let tab_id = tab.id as usize;
+                    let weak = cx.entity().downgrade();
+                    h_flex()
+                        .id(("p-tt", tab_id))
+                        .relative()
+                        .flex_none()
+                        .h(theme::u(29.))
+                        .pl_2()
+                        .pr(if show_close {
+                            theme::u(4.)
+                        } else {
+                            theme::u(8.)
+                        })
+                        .gap_1p5()
+                        .items_center()
+                        .whitespace_nowrap()
+                        .rounded_t(px(3.))
+                        .text_xs()
+                        .cursor_pointer()
+                        .text_color(if on {
+                            c(theme::FG_STRONG)
+                        } else {
+                            c(theme::FG_MUTED)
+                        })
+                        .when(on, |d| {
+                            d.bg(c(theme::BG_EDITOR))
+                                .border_t_1()
+                                .border_l_1()
+                                .border_r_1()
+                                .border_color(c(theme::BORDER))
+                        })
+                        .when(!on, |d| {
+                            d.hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG)))
+                                .when(show_sep, |s| {
+                                    s.border_r_1().border_color(c(theme::BORDER).opacity(0.6))
+                                })
+                        })
+                        .child(if tab_running {
+                            div()
+                                .flex_none()
+                                .size(px(6.))
+                                .rounded_full()
+                                .bg(c(theme::GREEN))
+                                .into_any_element()
+                        } else {
+                            Icon::new(IconName::SquareTerminal)
+                                .flex_none()
+                                .size(theme::u(12.))
+                                .text_color(c(if on {
+                                    theme::ACCENT_TEXT
+                                } else {
+                                    theme::FG_DIM
+                                }))
+                                .into_any_element()
+                        })
+                        .child(
+                            if let Some((_, ref input, _)) =
+                                self.term_rename.as_ref().filter(|(rix, _, _)| *rix == ix)
+                            {
+                                div()
+                                    .flex_none()
+                                    .w(theme::u(88.))
+                                    .h(theme::u(20.))
+                                    .flex()
+                                    .items_center()
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
+                                    .on_key_down(cx.listener(|this, ev: &KeyDownEvent, w, cx| {
+                                        if ev.keystroke.key == "escape" {
+                                            cx.stop_propagation();
+                                            this.cancel_rename_terminal(w, cx);
+                                        }
+                                    }))
+                                    .child(
+                                        Input::new(input)
+                                            .appearance(false)
+                                            .focus_bordered(true)
+                                            .xsmall(),
+                                    )
+                                    .into_any_element()
+                            } else {
+                                div()
+                                    .id(("p-ttl", tab_id))
+                                    .flex_none()
+                                    .child(label)
+                                    .tooltip(move |w, cx| {
+                                        gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                                            .build(w, cx)
+                                    })
+                                    .into_any_element()
+                            },
+                        )
+                        .when(show_close && !is_renaming, |d| {
+                            d.child(
+                                div()
+                                    .id(("p-ttx", tab_id))
+                                    .flex_none()
+                                    .size(theme::u(16.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(3.))
+                                    .text_color(c(theme::FG_DIM))
+                                    .hover(|s| {
+                                        s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG))
+                                    })
+                                    .child("×")
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                        cx.stop_propagation();
+                                    })
+                                    .on_click(cx.listener(move |this, _, w, cx| {
+                                        cx.stop_propagation();
+                                        this.kill_terminal(ix, w, cx);
+                                    })),
+                            )
+                        })
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, ev: &MouseDownEvent, w, cx| {
+                                if ev.click_count == 2 {
+                                    this.show_terminal(ix, w, cx);
+                                    this.start_rename_terminal(ix, w, cx);
+                                } else {
+                                    this.show_terminal(ix, w, cx);
+                                }
+                            }),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Middle,
+                            cx.listener(move |this, _, w, cx| {
+                                cx.stop_propagation();
+                                this.kill_terminal(ix, w, cx);
+                            }),
+                        )
+                        .context_menu(move |menu, _, _| {
+                            type TermMenuCb =
+                                Box<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>;
+                            let item = |text_lbl: &'static str, f: TermMenuCb| {
+                                let w_ref = weak.clone();
+                                PopupMenuItem::new(tr(text_lbl)).on_click(move |_, w, cx| {
+                                    _ = w_ref.update(cx, |this, cx| f(this, w, cx));
+                                })
+                            };
+                            menu.item(item(
+                                "New Terminal",
+                                Box::new(|this, w, cx| this.new_terminal(w, cx)),
+                            ))
+                            .item(item(
+                                "Rename Terminal…",
+                                Box::new(move |this, w, cx| {
+                                    this.show_terminal(ix, w, cx);
+                                    this.start_rename_terminal(ix, w, cx);
+                                }),
+                            ))
+                            .item(item(
+                                "Duplicate Terminal",
+                                Box::new(move |this, w, cx| this.duplicate_terminal(ix, w, cx)),
+                            ))
+                            .item(item(
+                                "Clear Terminal",
+                                Box::new(move |this, _, cx| {
+                                    if let Some(t) = this.terms.get_mut(ix) {
+                                        t.lines.clear();
+                                        t.ansi = AnsiState::default();
+                                        this.panel_sel = this.panel_sel.filter(|s| !s.terminal);
+                                        cx.notify();
+                                    }
+                                }),
+                            ))
+                            .separator()
+                            .item(item(
+                                "Kill Terminal",
+                                Box::new(move |this, w, cx| this.kill_terminal(ix, w, cx)),
+                            ))
+                        })
+                        .into_any_element()
+                })
+                .collect();
+
+            let total_w = total_w + 24.;
+            let width_probe = {
+                let w_cell = self.term_tabs_width.clone();
+                canvas(
+                    move |b, _, _| {
+                        let w = f32::from(b.size.width);
+                        if w > 10. && (w_cell.get() - w).abs() > 1.0 {
+                            w_cell.set(w);
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full()
+            };
+            div()
+                .id("term-tabs-wrap")
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_hidden()
+                .child(width_probe)
+                .child(
+                    h_flex()
+                        .id("term-tabs-scroll")
+                        .size_full()
+                        .items_end()
+                        .overflow_x_scroll()
+                        .track_scroll(&self.term_tabs_scroll)
+                        .on_scroll(cx.listener(move |this, ev: &ScrollEvent, _, cx| {
+                            let d = ev.delta.pixel_delta(px(36.));
+                            let delta = if d.x.abs() > px(0.5) {
+                                f32::from(d.x)
+                            } else {
+                                f32::from(d.y)
+                            };
+                            if delta.abs() < 0.5 {
+                                return;
+                            }
+                            let vw = this.term_tabs_width.get().max(120.);
+                            let max_x = (total_w - vw).max(0.);
+                            let cur = (-f32::from(this.term_tabs_scroll.offset().x)).max(0.);
+                            let next = (cur - delta).clamp(0., max_x);
+                            if (next - cur).abs() > 0.5 {
+                                cx.stop_propagation();
+                                this.term_tabs_scroll.set_offset(point(px(-next), px(0.)));
+                                cx.notify();
+                            }
+                        }))
+                        .children(tab_els),
+                )
+        });
+
+        let weak_profiles = cx.entity().downgrade();
+        let default_profile = self.term_default_profile;
+        let profile_picker = terminal.then(|| {
+            h_flex()
+                .flex_none()
+                .items_center()
+                .child(tool_button(
+                    "p-newterm",
+                    IconName::Plus,
+                    tr("New Terminal"),
+                    cx,
+                    |this, w, cx| this.on_new_terminal(&NewTerminal, w, cx),
+                ))
+                .child(
+                    Button::new("p-profiles")
+                        .icon(Icon::new(IconName::ChevronDown).size(theme::u(12.)))
+                        .ghost()
+                        .xsmall()
+                        .tooltip(tr("Launch Profile…"))
+                        .dropdown_menu(move |mut m: PopupMenu, _, _| {
+                            let shells = ShellProfile::available();
+                            m = m.min_w(px(200.));
+                            for &prof in shells {
+                                let w_ref = weak_profiles.clone();
+                                let label: SharedString = if prof == default_profile {
+                                    format!("{}  ({})", tr(prof.label()), tr("Default")).into()
+                                } else {
+                                    tr(prof.label()).into()
+                                };
+                                m = m.item(PopupMenuItem::new(label).on_click(move |_, w, cx| {
+                                    _ = w_ref.update(cx, |this, cx| {
+                                        let cwd = this.terms[this.term_ix].cwd.clone();
+                                        this.new_terminal_with(prof, cwd, HashMap::new(), w, cx);
+                                    });
+                                }));
+                            }
+                            if shells.len() > 1 {
+                                m = m.separator();
+                                for &prof in shells {
+                                    let w_ref = weak_profiles.clone();
+                                    let prefix = if prof == default_profile {
+                                        "✓ "
+                                    } else {
+                                        "   "
+                                    };
+                                    let label: SharedString = format!(
+                                        "{prefix}{}",
+                                        crate::trf!("Set Default: {0}"; 0 => tr(prof.label()))
+                                    )
+                                    .into();
+                                    m = m.item(PopupMenuItem::new(label).on_click(
+                                        move |_, _, cx| {
+                                            _ = w_ref.update(cx, |this, cx| {
+                                                this.set_default_terminal_profile(prof, cx);
+                                            });
+                                        },
+                                    ));
+                                }
+                            }
+                            m
+                        }),
+                )
+        });
+
         let header = h_flex()
+            .relative()
             .w_full()
             .min_w_0()
-            .overflow_hidden()
-            .h(theme::u(35.))
-            .px_3()
-            .gap_2()
+            .h(theme::u(34.))
+            .px_2()
+            .gap_1p5()
             .items_center()
             .flex_none()
+            .bg(c(theme::BG_SIDE))
+            // Bottom hairline sits behind active terminal tab so BG_EDITOR attaches flush below.
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(px(1.))
+                    .bg(c(theme::BORDER)),
+            )
             .child(tab_bar)
             .when(terminal, |h| {
                 h.child(
@@ -2433,147 +3020,110 @@ impl Workbench {
                         .h(theme::u(16.))
                         .bg(c(theme::BORDER)),
                 )
-                .child(
-                    h_flex()
-                        .min_w_0()
-                        .overflow_hidden()
-                        .gap_1()
-                        .items_center()
-                        .children((0..self.terms.len()).map(|ix| {
-                            let on = ix == self.term_ix;
-                            let name: SharedString =
-                                crate::trf!("Terminal {0}"; 0 => ix + 1).into();
+            })
+            .children(term_tab_strip)
+            .when(!terminal, |h| h.child(div().flex_1()))
+            .child(
+                h_flex()
+                    .flex_none()
+                    .items_center()
+                    .gap_0p5()
+                    .children(profile_picker)
+                    .when_some(python, |h, v| {
+                        h.child(
                             h_flex()
-                                .id(("p-tt", ix))
                                 .flex_none()
-                                .h(theme::u(22.))
-                                .px_1p5()
+                                .px_1()
                                 .gap_1()
-                                .items_center()
-                                .rounded(px(4.))
                                 .text_xs()
-                                .cursor_pointer()
-                                .text_color(if on {
-                                    c(theme::FG_STRONG)
-                                } else {
-                                    c(theme::FG_MUTED)
-                                })
-                                .when(on, |d| d.bg(c(theme::BG_ELEVATED)))
-                                .when(!on, |d| {
-                                    d.hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG)))
-                                })
-                                .child(name)
-                                .when(self.terms.len() > 1, |d| {
-                                    d.child(
-                                        div()
-                                            .id(("p-ttx", ix))
-                                            .flex_none()
-                                            .size(theme::u(14.))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .rounded(px(3.))
-                                            .text_color(c(theme::FG_DIM))
-                                            .hover(|s| {
-                                                s.bg(c(theme::BG_HOVER))
-                                                    .text_color(c(theme::FG_STRONG))
-                                            })
-                                            .child("×")
-                                            .on_click(cx.listener(move |this, _, w, cx| {
-                                                cx.stop_propagation();
-                                                this.close_terminal(ix, w, cx);
-                                            })),
-                                    )
-                                })
-                                .on_click(
-                                    cx.listener(move |this, _, w, cx| {
-                                        this.show_terminal(ix, w, cx)
-                                    }),
+                                .text_color(c(theme::FG_DIM))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .size(px(6.))
+                                        .rounded_full()
+                                        .bg(c(theme::GREEN)),
                                 )
-                                .into_any_element()
-                        })),
-                )
-                .child(tool_button(
-                    "p-newterm",
-                    IconName::Plus,
-                    tr("New terminal"),
-                    cx,
-                    |this, w, cx| this.on_new_terminal(&NewTerminal, w, cx),
-                ))
-            })
-            .child(div().flex_1())
-            .when_some(python, |h, v| {
-                h.child(
-                    h_flex()
-                        .min_w_0()
-                        .gap_1()
-                        .text_xs()
-                        .text_color(c(theme::FG_DIM))
-                        .child(
-                            div()
-                                .flex_none()
-                                .size(px(6.))
-                                .rounded_full()
-                                .bg(c(theme::GREEN)),
+                                .child(v),
                         )
-                        .child(div().min_w_0().truncate().child(v)),
-                )
-            })
-            .when(running, |h| {
-                h.child(tool_button(
-                    "p-stop",
-                    IconName::Square,
-                    "Stop (Shift+F5 or Ctrl+C)",
-                    cx,
-                    |this, w, cx| this.on_stop_run(&StopRun, w, cx),
-                ))
-            })
-            .when(
-                !is_problems
-                    && self
-                        .panel_sel
-                        .is_some_and(|s| s.terminal == terminal && !s.is_empty()),
-                |h| {
-                    h.child(tool_button(
-                        "p-copy",
-                        IconName::Copy,
-                        "Copy the selection (Ctrl+C)",
+                    })
+                    .when(running, |h| {
+                        h.child(tool_button(
+                            "p-stop",
+                            IconName::Square,
+                            tr("Stop (Shift+F5 or Ctrl+C)"),
+                            cx,
+                            |this, w, cx| this.on_stop_run(&StopRun, w, cx),
+                        ))
+                    })
+                    .when(
+                        !is_problems
+                            && self
+                                .panel_sel
+                                .is_some_and(|s| s.terminal == terminal && !s.is_empty()),
+                        |h| {
+                            h.child(tool_button(
+                                "p-copy",
+                                IconName::Copy,
+                                tr("Copy selection (Ctrl+C)"),
+                                cx,
+                                |this, _, cx| {
+                                    this.panel_copy(cx);
+                                },
+                            ))
+                        },
+                    )
+                    .when(!is_problems || !self.problems.is_empty(), |h| {
+                        h.child(tool_button(
+                            "p-clear",
+                            IconName::Delete,
+                            tr("Clear"),
+                            cx,
+                            |this, _, cx| {
+                                this.panel_sel = None;
+                                match this.panel_tab {
+                                    PanelTab::Terminal => {
+                                        this.terms[this.term_ix].lines.clear();
+                                        this.terms[this.term_ix].ansi = AnsiState::default();
+                                    }
+                                    PanelTab::Output => this.out_lines.clear(),
+                                    PanelTab::Problems => {
+                                        this.problems.clear();
+                                        this.apply_problems(cx);
+                                    }
+                                }
+                                cx.notify();
+                            },
+                        ))
+                    })
+                    .child(tool_button(
+                        "p-max",
+                        if self.panel_maximized {
+                            IconName::ChevronDown
+                        } else {
+                            IconName::ChevronUp
+                        },
+                        if self.panel_maximized {
+                            tr("Restore Panel Size")
+                        } else {
+                            tr("Maximize Panel Size")
+                        },
                         cx,
                         |this, _, cx| {
-                            this.panel_copy(cx);
+                            this.panel_maximized = !this.panel_maximized;
+                            cx.notify();
                         },
                     ))
-                },
-            )
-            .when(!is_problems || !self.problems.is_empty(), |h| {
-                h.child(tool_button(
-                    "p-clear",
-                    IconName::Delete,
-                    "Clear",
-                    cx,
-                    |this, _, cx| {
-                        this.panel_sel = None;
-                        match this.panel_tab {
-                            PanelTab::Terminal => this.terms[this.term_ix].lines.clear(),
-                            PanelTab::Output => this.out_lines.clear(),
-                            PanelTab::Problems => {
-                                this.problems.clear();
-                                this.apply_problems(cx);
-                            }
-                        }
-                        cx.notify();
-                    },
-                ))
-            })
-            .child(tool_button(
-                "p-close",
-                IconName::Close,
-                "Close Panel",
-                cx,
-                |this, _, cx| {
-                    this.set_panel_open(false, cx);
-                },
-            ));
+                    .child(tool_button(
+                        "p-close",
+                        IconName::Close,
+                        tr("Close Panel"),
+                        cx,
+                        |this, _, cx| {
+                            this.set_panel_open(false, cx);
+                        },
+                    )),
+            );
 
         let (prev_tab, mut tab_gen) = self.panel_tab_anim.get();
         if prev_tab != self.panel_tab {
@@ -2620,7 +3170,6 @@ impl Workbench {
         let font_size = px((self.settings.font_size - 2.).clamp(10., 28.));
         let mono_font = theme::resolve_mono_font(&self.settings.font_family, cx);
         let (m, avg) = panel_font_metrics(window, &mono_font, font_size);
-        let (width, height) = self.panel_size.get();
         let cols = if width <= 0. {
             Cols {
                 mono: 160,
@@ -2641,14 +3190,7 @@ impl Workbench {
         let gap = 4.;
         let row = f32::from(m.row);
         let measured = height > 0.;
-        let air = terminal && count > 0 && height > gap + row * 3.;
-        let prompt_rows = if !terminal {
-            0.
-        } else if air {
-            2.
-        } else {
-            1.
-        };
+        let prompt_rows = if terminal { 1. } else { 0. };
         let room = height - gap - prompt_rows * row;
         let fit = if room > 0. {
             (room / row).floor() * row
@@ -2669,9 +3211,17 @@ impl Workbench {
                             &this.out_lines
                         };
                         match lines.get(r.line) {
-                            Some(l) => {
-                                this.render_line(i, r.line, l, &r.text, r.first, terminal, m, cx)
-                            }
+                            Some(l) => this.render_line(
+                                i,
+                                r.line,
+                                l,
+                                &r.text,
+                                r.first,
+                                r.byte_start,
+                                terminal,
+                                m,
+                                cx,
+                            ),
                             None => div().id(("pl", i)).h(m.row).into_any_element(),
                         }
                     })
@@ -2721,7 +3271,6 @@ impl Workbench {
             .absolute()
             .size_full()
         };
-        let narrow = width > 0. && width < 480.;
         let body = div()
             .relative()
             .flex_1()
@@ -2731,8 +3280,7 @@ impl Workbench {
             .child(probe)
             .child(list)
             .when(terminal, |d| {
-                d.when(air, |d| d.child(div().h(m.row)))
-                    .child(self.render_prompt(mono_font, font_size, narrow, m, window, cx))
+                d.child(self.render_prompt(mono_font, font_size, m, window, cx))
             });
 
         let empty = count == 0;
@@ -2756,8 +3304,10 @@ impl Workbench {
             .child(body)
             .when(terminal, |v| {
                 v.cursor_text().on_click(cx.listener(|this, _, window, cx| {
-                    let h = this.term_input.focus_handle(cx);
-                    h.focus(window, cx);
+                    if this.panel_sel.is_none_or(|s| s.is_empty()) {
+                        let h = this.term_input.focus_handle(cx);
+                        h.focus(window, cx);
+                    }
                 }))
             })
             .into_any_element();
@@ -2774,33 +3324,24 @@ impl Workbench {
         &self,
         mono_font: SharedString,
         font_size: Pixels,
-        narrow: bool,
         m: Metrics,
         window: &Window,
         cx: &App,
     ) -> impl IntoElement {
         let busy = self.term_running();
-        let short = term::short_cwd(&self.terms[self.term_ix].cwd, self.root.as_deref());
-        let place: SharedString = prompt_place(&short, self.panel_size.get().0).into();
-        let full: SharedString = self.terms[self.term_ix].cwd.display().to_string().into();
-        let placeholder = match (busy, narrow) {
-            (false, false) => tr("Run command…"),
-            (false, true) => tr("Type a command"),
-            (true, false) => tr("Running… (Ctrl+C to stop)"),
-            (true, true) => tr("Running"),
-        };
+        let tab = &self.terms[self.term_ix];
+        let full_str = self.term_full();
+        let budget = prompt_path_budget(self.panel_size.get().0, m.em);
+        let prompt: SharedString = term::format_shell_prompt(tab.profile, &full_str, budget).into();
+        let full: SharedString = full_str.into();
         let focused = self.term_input.focus_handle(cx).is_focused(window);
-        let dark = theme::live_dark();
-        let hint =
-            !self.terms[self.term_ix].typed && (busy || self.terms[self.term_ix].lines.is_empty());
-        let box_h = m.row.max(theme::u(26.));
+        let row_h = m.row.max(theme::u(22.));
         h_flex()
-            .h(box_h + px(6.))
+            .h(row_h)
             .w_full()
             .flex_none()
             .px_3()
-            .pb_1()
-            .gap_2()
+            .gap_1p5()
             .items_center()
             .whitespace_nowrap()
             .font_family(mono_font)
@@ -2808,63 +3349,44 @@ impl Workbench {
             .when(!busy, |h| {
                 h.child(
                     div()
+                        .flex_none()
+                        .size(px(6.))
+                        .rounded_full()
+                        .bg(c(if focused {
+                            theme::ACCENT
+                        } else {
+                            theme::FG_DIM
+                        })
+                        .opacity(if focused { 0.85 } else { 0.45 })),
+                )
+                .child(
+                    div()
                         .id("t-cwd")
                         .flex_none()
-                        .font_family(UI_FONT)
-                        .text_xs()
                         .text_color(c(theme::FG_MUTED))
-                        .child(place)
+                        .child(prompt)
                         .tooltip(move |w, cx| {
                             gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(w, cx)
                         }),
                 )
-                .child(
-                    div()
-                        .flex_none()
-                        .text_color(c(theme::ACCENT_TEXT))
-                        .child("❯"),
-                )
             })
             .child(
-                crate::ui::mc_box_frame(
-                    div()
-                        .relative()
-                        .flex_1()
-                        .min_w_0()
-                        .h(box_h)
-                        .px_2()
-                        .flex()
-                        .items_center()
-                        .key_context("Terminal"),
-                    focused,
-                    dark,
-                )
-                .child(
-                    div().flex_1().min_w_0().ml(px(-8.)).child(
-                        Input::new(&self.term_input)
-                            .appearance(false)
-                            .focus_bordered(false)
-                            .with_size(px(f32::from(font_size) / 0.875)),
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .key_context("Terminal")
+                    .child(
+                        div().flex_1().min_w_0().ml(px(-8.)).child(
+                            Input::new(&self.term_input)
+                                .appearance(false)
+                                .focus_bordered(false)
+                                .with_size(px(f32::from(font_size) / 0.875)),
+                        ),
                     ),
-                )
-                .when(hint, |d| {
-                    d.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .bottom_0()
-                            .left_0()
-                            .right_0()
-                            .pl(px(8.))
-                            .flex()
-                            .items_center()
-                            .font_family(UI_FONT)
-                            .text_xs()
-                            .text_color(c(theme::FG_DIM))
-                            .overflow_hidden()
-                            .child(placeholder),
-                    )
-                }),
             )
     }
 }
@@ -2936,18 +3458,79 @@ fn panel_font_metrics(
     })
 }
 
-fn prompt_place(short: &str, width: f32) -> String {
-    if width <= 0. {
-        return term::fit_path_left(short, 40);
+fn ansi_tok(color: AnsiColor, fallback: theme::Tok) -> theme::Tok {
+    match color {
+        AnsiColor::Default => fallback,
+        AnsiColor::Dim => theme::FG_DIM,
+        AnsiColor::Strong => theme::FG_STRONG,
+        AnsiColor::Red => theme::DANGER,
+        AnsiColor::Green => theme::GREEN,
+        AnsiColor::Yellow => theme::WARN,
+        AnsiColor::Blue => theme::BLUE,
+        AnsiColor::Magenta => theme::ACCENT_TEXT,
+        AnsiColor::Cyan => theme::FOLDER,
     }
-    let narrow = width < 480.;
-    let budget =
-        ((width * if narrow { 0.4 } else { 0.34 }) / (f32::from(theme::u(12.)) * 0.5)) as usize;
-    if narrow {
-        term::fit_path_left(term::last_folder(short), budget.max(6))
+}
+
+fn render_ansi_text(
+    shown: &SharedString,
+    l: &Line,
+    byte_start: usize,
+    base_col: theme::Tok,
+) -> AnyElement {
+    let Some(spans) = l.spans.as_deref().filter(|_| byte_start != usize::MAX) else {
+        return div()
+            .text_color(c(base_col))
+            .child(shown.clone())
+            .into_any_element();
+    };
+    let row_len = shown.len();
+    let row_end = byte_start.saturating_add(row_len);
+    let mut marks: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
+    for sp in spans {
+        if sp.end <= byte_start || sp.start >= row_end {
+            continue;
+        }
+        let s = sp.start.max(byte_start) - byte_start;
+        let e = sp.end.min(row_end) - byte_start;
+        if s < e && e <= row_len && shown.is_char_boundary(s) && shown.is_char_boundary(e) {
+            marks.push((
+                s..e,
+                HighlightStyle {
+                    color: Some(c(ansi_tok(sp.color, base_col))),
+                    font_weight: sp.bold.then_some(FontWeight::SEMIBOLD),
+                    ..Default::default()
+                },
+            ));
+        }
+    }
+    if marks.is_empty() {
+        div()
+            .text_color(c(base_col))
+            .child(shown.clone())
+            .into_any_element()
     } else {
-        term::fit_path_left(short, budget.max(10))
+        div()
+            .text_color(c(base_col))
+            .child(StyledText::new(shown.clone()).with_highlights(marks))
+            .into_any_element()
     }
+}
+
+fn prompt_path_budget(width: f32, em: f32) -> usize {
+    if width <= 0. {
+        return 48;
+    }
+    ((width * 0.46) / em.max(6.)).floor().clamp(12., 68.) as usize
+}
+
+fn term_tab_est_width(label_chars: usize, has_close: bool, renaming: bool) -> f32 {
+    let base = if renaming {
+        128.
+    } else {
+        34. + (label_chars as f32 * 6.8) + if has_close { 20. } else { 0. }
+    };
+    base * theme::scale()
 }
 
 const UI_FONT: &str = ".SystemUIFont";
@@ -3685,6 +4268,29 @@ mod tests {
             close_index(1, 1, 1),
             0,
             "closing the active last tab steps back"
+        );
+    }
+
+    #[test]
+    fn prompt_budget_and_ansi_tokens_stay_bounded() {
+        assert_eq!(super::prompt_path_budget(0., 7.), 48);
+        assert!(super::prompt_path_budget(320., 7.) >= 12);
+        assert!(super::prompt_path_budget(2000., 7.) <= 68);
+        assert_eq!(
+            super::ansi_tok(crate::term::AnsiColor::Red, crate::theme::FG),
+            crate::theme::DANGER
+        );
+        assert_eq!(
+            super::ansi_tok(crate::term::AnsiColor::Green, crate::theme::FG),
+            crate::theme::GREEN
+        );
+        assert_eq!(
+            super::ansi_tok(crate::term::AnsiColor::Default, crate::theme::WARN),
+            crate::theme::WARN
+        );
+        assert!(super::term_tab_est_width(3, true, false) > 40.);
+        assert!(
+            super::term_tab_est_width(3, true, true) > super::term_tab_est_width(3, true, false)
         );
     }
 
