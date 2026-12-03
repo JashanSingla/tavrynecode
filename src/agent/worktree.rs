@@ -44,6 +44,7 @@ pub struct Account {
 pub struct ProfileIdentity {
     pub name: String,
     pub email: Option<String>,
+    pub key_mask: Option<String>,
     pub tier: Option<String>,
     pub initial: String,
     pub synced: bool,
@@ -111,10 +112,19 @@ fn read_tail_text(path: &Path, max_bytes: u64) -> Option<String> {
     Some(String::from_utf8_lossy(&buf).into_owned())
 }
 
+pub fn default_profile_dir(family: &str) -> PathBuf {
+    let leaf = match family {
+        "antigravity" => "antigravity-default".to_string(),
+        "opencode" => "opencode-default".to_string(),
+        other => format!("{other}-default"),
+    };
+    crate::settings::config_dir().join(leaf)
+}
+
 pub fn antigravity_meta_dir(account: Option<&Account>) -> PathBuf {
     match account {
         Some(a) => a.dir.clone(),
-        None => crate::settings::config_dir().join("antigravity-default"),
+        None => default_profile_dir("antigravity"),
     }
 }
 
@@ -435,7 +445,7 @@ pub fn clear_profile_meta_email(dir: &Path) {
     }
 }
 
-pub fn save_profile_api_key(dir: &Path, key: &str) -> Result<(), String> {
+pub fn save_profile_api_key_for(dir: &Path, key: &str, auth_method: &str) -> Result<(), String> {
     let trimmed = key.trim();
     if trimmed.is_empty() {
         return Err("API key is empty.".into());
@@ -443,14 +453,107 @@ pub fn save_profile_api_key(dir: &Path, key: &str) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     crate::gflow::harden_profile_acl(dir);
     std::fs::write(dir.join(".fluxcode-apikey"), trimmed).map_err(|e| e.to_string())?;
-    save_profile_meta(dir, None, None, Some("gemini-api-key"));
+    save_profile_meta(dir, None, None, Some(auth_method));
     Ok(())
+}
+
+pub fn clear_profile_api_key(dir: &Path) {
+    let _ = std::fs::remove_file(dir.join(".fluxcode-apikey"));
 }
 
 pub fn load_profile_api_key(dir: &Path) -> Option<String> {
     let raw = std::fs::read_to_string(dir.join(".fluxcode-apikey")).ok()?;
     let trimmed = raw.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+pub fn mask_api_key(key: &str) -> String {
+    let trimmed = key.trim();
+    let chars: Vec<char> = trimmed.chars().collect();
+    if chars.len() <= 4 {
+        "••••".into()
+    } else {
+        let tail: String = chars[chars.len() - 4..].iter().collect();
+        format!("••••{tail}")
+    }
+}
+
+pub fn opencode_key_dir(account: Option<&Account>) -> PathBuf {
+    match account {
+        Some(a) => a.dir.clone(),
+        None => default_profile_dir("opencode"),
+    }
+}
+
+pub fn detect_opencode_key_mask(account: Option<&Account>) -> Option<String> {
+    let key_dir = opencode_key_dir(account);
+    if let Some(k) = load_profile_api_key(&key_dir) {
+        return Some(mask_api_key(&k));
+    }
+    let home = account
+        .map(|a| a.dir.clone())
+        .unwrap_or_else(default_home_dir);
+    if account.is_none() {
+        if let Ok(env_key) = std::env::var("OPENCODE_API_KEY") {
+            let t = env_key.trim();
+            if !t.is_empty() {
+                return Some(mask_api_key(t));
+            }
+        }
+        let svc = home.join(".config").join("opencode").join("service.json");
+        if let Some(k) = std::fs::read_to_string(svc)
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| {
+                v.pointer("/env/OPENCODE_API_KEY")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from)
+            })
+        {
+            return Some(mask_api_key(&k));
+        }
+        let cfg = home.join(".config").join("opencode").join("opencode.json");
+        if let Some(k) = std::fs::read_to_string(cfg)
+            .ok()
+            .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+            .and_then(|v| {
+                v.pointer("/providers/opencode/settings/apiKey")
+                    .or_else(|| v.pointer("/provider/opencode/options/apiKey"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && *s != "public" && !s.starts_with("{env:"))
+                    .map(String::from)
+            })
+        {
+            return Some(mask_api_key(&k));
+        }
+    }
+    let auth_path = if account.is_some() {
+        home.join("opencode").join("auth.json")
+    } else {
+        home.join(".local")
+            .join("share")
+            .join("opencode")
+            .join("auth.json")
+    };
+    std::fs::read_to_string(auth_path)
+        .ok()
+        .and_then(|s| serde_json::from_str::<Value>(&s).ok())
+        .and_then(|v| v.get("opencode").cloned())
+        .and_then(|entry| {
+            entry
+                .get("key")
+                .and_then(Value::as_str)
+                .map(mask_api_key)
+                .or_else(|| {
+                    entry
+                        .get("type")
+                        .and_then(Value::as_str)
+                        .map(|_| "OAuth".to_string())
+                })
+        })
 }
 
 fn detect_claude_email(base_dir: &Path) -> Option<String> {
@@ -544,13 +647,30 @@ pub fn profile_identity(
                 .filter(|t| !t.trim().is_empty())
         })
         .or(meta_tier);
+    let key_mask = match family {
+        "opencode" => detect_opencode_key_mask(account),
+        "antigravity" => load_profile_api_key(&meta_dir).map(|k| mask_api_key(&k)),
+        _ => None,
+    };
     let name = account
         .map(|a| a.name.clone())
         .unwrap_or_else(|| tr("Default account").to_string());
     let initial = avatar_initial(email.as_deref(), &name);
-    let synced = match account {
-        Some(a) => signed_in(a) || live_email.is_some(),
-        None => cur_sig.is_some() || email.is_some() || live_email.is_some(),
+    let synced = match family {
+        "opencode" => {
+            key_mask.is_some()
+                || live_email.is_some()
+                || account.is_some_and(signed_in)
+        }
+        _ => match account {
+            Some(a) => signed_in(a) || live_email.is_some(),
+            None => {
+                cur_sig.is_some()
+                    || email.is_some()
+                    || key_mask.is_some()
+                    || live_email.is_some()
+            }
+        },
     };
     let flow_profile = matched_flow.map(|p| p.name.clone()).or_else(|| {
         if email.is_none() {
@@ -562,6 +682,7 @@ pub fn profile_identity(
     ProfileIdentity {
         name,
         email,
+        key_mask,
         tier,
         initial,
         synced,
@@ -603,7 +724,11 @@ pub fn signed_in(a: &Account) -> bool {
                 || a.dir.join(".fluxcode-apikey").is_file()
                 || detect_antigravity_email(&a.dir).is_some()
         }
-        _ => has(a.dir.join("opencode").join("auth.json"), &["\"type\""]),
+        _ => {
+            load_profile_api_key(&a.dir).is_some()
+                || has(a.dir.join("opencode").join("auth.json"), &["\"type\""])
+                || a.dir.join("opencode").join("opencode.db").is_file()
+        }
     }
 }
 
@@ -1060,8 +1185,12 @@ impl Workbench {
             .join("accounts")
             .join(format!("{f}-{n}"));
         let _ = std::fs::create_dir_all(&dir);
-        if f == "antigravity" {
-            let _ = std::fs::create_dir_all(dir.join(".gemini").join("antigravity-cli"));
+        if matches!(f, "antigravity" | "opencode") {
+            if f == "antigravity" {
+                let _ = std::fs::create_dir_all(dir.join(".gemini").join("antigravity-cli"));
+            } else {
+                let _ = std::fs::create_dir_all(dir.join("opencode"));
+            }
             crate::gflow::harden_profile_acl(&dir);
             let acc = Account {
                 name: name.clone(),
@@ -1208,9 +1337,10 @@ impl Workbench {
             } else {
                 None
             };
-            match profile_identity(f, None, em, tr_s).email {
-                Some(email) => format!("{} ({email})", tr("Default account")),
-                None => tr("Default account").into(),
+            let id = profile_identity(f, None, em, tr_s);
+            match id.email.or(id.key_mask) {
+                Some(tag) => format!("{} ({tag})", tr("Default")),
+                None => tr("Default").into(),
             }
         });
         let acc_rows: Vec<(String, String)> = fam
@@ -1222,10 +1352,10 @@ impl Workbench {
                         let em = if is_cur { live_email.as_deref() } else { None };
                         let tr_s = if is_cur { live_tier.as_deref() } else { None };
                         let id_info = profile_identity(f, Some(a), em, tr_s);
-                        let label = match &id_info.email {
-                            Some(email) => format!("{} ({email})", a.name),
+                        let label = match id_info.email.or(id_info.key_mask) {
+                            Some(tag) => format!("{} ({tag})", a.name),
                             None if !id_info.synced => {
-                                format!("{} ({})", a.name, tr("Sign in required"))
+                                format!("{} ({})", a.name, tr("No key"))
                             }
                             None => a.name.clone(),
                         };
@@ -1293,10 +1423,21 @@ impl Workbench {
                     }
                     if f == "antigravity" {
                         m = m.item(act(tr("Choose login method…").into(), false, Box::new(|this, _, cx| this.agent_open_auth_picker(cx))));
+                    } else if f == "opencode" {
+                        m = m.item(act(tr("OpenCode API key…").into(), false, Box::new(|this, _, cx| this.agent_open_auth_picker(cx))));
                     }
                     m = match &waiting {
                         Some(w) => m.item(act(crate::trf!("Waiting for {name} to sign in… (cancel)"; name => w), false, Box::new(|this, _, cx| this.agent_cancel_account(cx)))),
-                        None => m.item(act(tr("Add account and sign in…").into(), false, Box::new(|this, _, cx| this.agent_add_account(cx)))),
+                        None => m.item(act(
+                            if f == "opencode" {
+                                tr("Add API key profile…")
+                            } else {
+                                tr("Add account and sign in…")
+                            }
+                            .into(),
+                            false,
+                            Box::new(|this, _, cx| this.agent_add_account(cx)),
+                        )),
                     };
                     for a in &accounts {
                         let name = a.name.clone();
@@ -1691,6 +1832,36 @@ mod tests {
         );
         let id_sig = profile_identity("antigravity", Some(&acc), None, None);
         assert_eq!(id_sig.email.as_deref(), Some("real@example.com"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn opencode_api_key_profile_lifecycle() {
+        let dir = std::env::temp_dir().join(format!("fluxcode-oc-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let acc = Account {
+            name: "Work".into(),
+            family: "opencode".into(),
+            dir: dir.clone(),
+            flow_profile: None,
+            email: None,
+            display_name: None,
+            auth_method: None,
+            tier: None,
+        };
+        assert!(!signed_in(&acc));
+        super::save_profile_api_key_for(&dir, "oc_sk_1234567890abcd", "opencode-api-key")
+            .unwrap();
+        assert!(signed_in(&acc));
+        assert_eq!(
+            super::load_profile_api_key(&dir).as_deref(),
+            Some("oc_sk_1234567890abcd")
+        );
+        let id = profile_identity("opencode", Some(&acc), None, None);
+        assert!(id.synced);
+        assert_eq!(id.key_mask.as_deref(), Some("••••abcd"));
+        super::clear_profile_api_key(&dir);
+        assert!(!signed_in(&acc));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

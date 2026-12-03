@@ -771,6 +771,10 @@ struct Registry {
 static REGISTRY: RwLock<Option<Registry>> = RwLock::new(None);
 static ICON_ASSETS: RwLock<Option<HashMap<String, Vec<u8>>>> = RwLock::new(None);
 
+// Hold this across tests that replace and then read the shared registry.
+#[cfg(test)]
+pub(super) static REGISTRY_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn load_icon_asset(path: &str) -> Option<Vec<u8>> {
     if !path.starts_with(VSC_ICON_PREFIX) {
         return None;
@@ -811,11 +815,7 @@ fn build_registry(installed: &[market::Installed]) -> (Registry, HashMap<String,
         let mut summary = ExtSummary::default();
         let mut implicit_events: Vec<String> = Vec::new();
 
-        let main = pkg
-            .get("main")
-            .and_then(Value::as_str)
-            .and_then(|rel| resolve_safe_path(&root, rel))
-            .filter(|p| p.is_file());
+        let main = resolve_main_entry(&root, &pkg);
         summary.has_main = main.is_some();
 
         let contribs = pkg.get("contributes").unwrap_or(&Value::Null);
@@ -916,11 +916,16 @@ fn build_registry(installed: &[market::Installed]) -> (Registry, HashMap<String,
         }
 
         let mut view_count = 0usize;
+        let mut orphan_views: Vec<usize> = Vec::new();
         if let Some(views_obj) = contribs.get("views").and_then(Value::as_object) {
             for (container_id, list_val) in views_obj {
                 let Some(arr) = list_val.as_array() else {
                     continue;
                 };
+                let is_builtin_slot = matches!(
+                    container_id.as_str(),
+                    "explorer" | "scm" | "debug" | "test" | "remote"
+                ) && !ext_container_ids.contains(container_id);
                 for v in arr {
                     let Some(id) = v.get("id").and_then(Value::as_str).map(str::trim) else {
                         continue;
@@ -951,6 +956,7 @@ fn build_registry(installed: &[market::Installed]) -> (Registry, HashMap<String,
                         .filter(|s| !s.is_empty() && !s.starts_with('%'));
                     implicit_events.push(format!("onView:{id}"));
                     reg.view_to_ext.insert(id.to_string(), ext.id.clone());
+                    let view_ix = reg.views.len();
                     reg.views.push(ViewDesc {
                         id: id.to_string(),
                         name,
@@ -961,9 +967,41 @@ fn build_registry(installed: &[market::Installed]) -> (Registry, HashMap<String,
                         contextual_title,
                         ext_id: ext.id.clone(),
                     });
+                    if is_builtin_slot {
+                        orphan_views.push(view_ix);
+                    }
                     view_count += 1;
                 }
             }
+        }
+        // Surface extensions that only contribute views into built-in VS Code slots (explorer/scm/debug/test).
+        if !orphan_views.is_empty() && ext_container_ids.is_empty() {
+            let synth_id = format!("ext-views:{}", ext.id.to_ascii_lowercase());
+            let title = if ext.display.trim().is_empty() {
+                ext.id.clone()
+            } else {
+                ext.display.clone()
+            };
+            let icon = pkg
+                .get("icon")
+                .and_then(|v| resolve_ext_icon(&root, &ext.id, v, &mut icon_seq, &mut assets))
+                .unwrap_or_else(|| ExtIcon::Codicon("extensions".into()));
+            for idx in orphan_views {
+                if let Some(v) = reg.views.get_mut(idx) {
+                    v.container_id = synth_id.clone();
+                }
+            }
+            summary
+                .activity_views
+                .push((synth_id.clone(), title.clone()));
+            reg.containers.push(ViewContainerDesc {
+                id: synth_id,
+                title,
+                icon,
+                location: ViewContainerLocation::ActivityBar,
+                ext_id: ext.id.clone(),
+                ext_display: ext.display.clone(),
+            });
         }
         summary.views = view_count;
 
@@ -1368,6 +1406,36 @@ fn resolve_safe_path(root: &Path, rel: &str) -> Option<PathBuf> {
     }
 }
 
+/// Resolves VS Code `main` (or fallback `browser`) entrypoints, including Node extensionless paths.
+fn resolve_main_entry(root: &Path, pkg: &Value) -> Option<PathBuf> {
+    for field in ["main", "browser"] {
+        let Some(raw) = pkg.get(field).and_then(Value::as_str) else {
+            continue;
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let candidates = [
+            trimmed.to_string(),
+            format!("{trimmed}.js"),
+            format!("{trimmed}.cjs"),
+            format!("{trimmed}.mjs"),
+            format!("{trimmed}/index.js"),
+            format!("{trimmed}/index.cjs"),
+            format!("{trimmed}/index.mjs"),
+        ];
+        for cand in candidates {
+            if let Some(p) = resolve_safe_path(root, &cand) {
+                if p.is_file() {
+                    return Some(p);
+                }
+            }
+        }
+    }
+    None
+}
+
 fn resolve_ext_icon(
     root: &Path,
     ext_id: &str,
@@ -1636,7 +1704,7 @@ pub fn commands_for_ext(ext_id: &str, ctx: &WhenContext<'_>) -> Vec<CommandDesc>
         .map(|r| {
             r.commands
                 .iter()
-                .filter(|c| c.ext_id == ext_id && c.palette_when.eval(ctx))
+                .filter(|c| c.ext_id.eq_ignore_ascii_case(ext_id) && c.palette_when.eval(ctx))
                 .cloned()
                 .collect()
         })
@@ -1669,7 +1737,12 @@ pub fn runtime_for_ext(ext_id: &str) -> Option<ExtRuntimeDesc> {
         .read()
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
-        .and_then(|r| r.runtimes.iter().find(|rt| rt.ext_id == ext_id).cloned())
+        .and_then(|r| {
+            r.runtimes
+                .iter()
+                .find(|rt| rt.ext_id.eq_ignore_ascii_case(ext_id))
+                .cloned()
+        })
 }
 
 pub fn all_runtimes() -> Vec<ExtRuntimeDesc> {
@@ -1703,7 +1776,17 @@ pub fn summary_for_ext(ext_id: &str) -> ExtSummary {
         .read()
         .unwrap_or_else(|e| e.into_inner())
         .as_ref()
-        .and_then(|r| r.summaries.get(ext_id).cloned())
+        .and_then(|r| {
+            r.summaries
+                .get(ext_id)
+                .or_else(|| {
+                    r.summaries
+                        .iter()
+                        .find(|(k, _)| k.eq_ignore_ascii_case(ext_id))
+                        .map(|(_, v)| v)
+                })
+                .cloned()
+        })
         .unwrap_or_default()
 }
 
@@ -2033,6 +2116,7 @@ mod tests {
             version: "1.0.0".into(),
             ..Default::default()
         }];
+        let _registry = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         load(&installed);
         let all = activitybar_containers();
         assert!(all
@@ -2042,6 +2126,79 @@ mod tests {
             .iter()
             .any(|c| c.id == "ai-panel" && c.location == ViewContainerLocation::Panel));
         assert!(!all.iter().any(|c| c.id == "empty-panel"));
+
+        load(&[]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn resolves_extensionless_main_browser_fallback_and_builtin_views() {
+        let root = std::env::temp_dir().join(format!("fx-vsc-main-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+
+        let ext1 = root.join("Acme.NoExt-1.0.0");
+        std::fs::create_dir_all(ext1.join("out")).unwrap();
+        std::fs::write(
+            ext1.join("out/extension.js"),
+            "exports.activate = () => {};",
+        )
+        .unwrap();
+        std::fs::write(
+            ext1.join("package.json"),
+            r#"{
+                "publisher": "Acme", "name": "NoExt", "version": "1.0.0",
+                "displayName": "NoExt Tree", "main": "./out/extension",
+                "contributes": {
+                    "views": { "explorer": [{ "id": "noext.tree", "name": "My Tree" }] }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let ext2 = root.join("Acme.WebOnly-1.0.0");
+        std::fs::create_dir_all(ext2.join("dist")).unwrap();
+        std::fs::write(ext2.join("dist/web.mjs"), "export function activate() {}").unwrap();
+        std::fs::write(
+            ext2.join("package.json"),
+            r#"{
+                "publisher": "Acme", "name": "WebOnly", "version": "1.0.0",
+                "displayName": "WebOnly", "browser": "./dist/web.mjs"
+            }"#,
+        )
+        .unwrap();
+
+        let installed = vec![
+            market::Installed {
+                id: "Acme.NoExt".into(),
+                folder: ext1,
+                display: "NoExt Tree".into(),
+                version: "1.0.0".into(),
+                ..Default::default()
+            },
+            market::Installed {
+                id: "Acme.WebOnly".into(),
+                folder: ext2,
+                display: "WebOnly".into(),
+                version: "1.0.0".into(),
+                ..Default::default()
+            },
+        ];
+        let _registry = REGISTRY_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        load(&installed);
+
+        let rt1 = runtime_for_ext("acme.noext").expect("case-insensitive lookup");
+        assert!(rt1
+            .main
+            .as_ref()
+            .is_some_and(|p| p.ends_with("extension.js")));
+        let rt2 = runtime_for_ext("ACME.WEBONLY").expect("browser fallback lookup");
+        assert!(rt2.main.as_ref().is_some_and(|p| p.ends_with("web.mjs")));
+
+        let containers = activitybar_containers();
+        assert!(containers.iter().any(|c| c.id == "ext-views:acme.noext"));
+        let views = views_for_container("ext-views:acme.noext");
+        assert_eq!(views.len(), 1);
+        assert_eq!(views[0].id, "noext.tree");
 
         load(&[]);
         let _ = std::fs::remove_dir_all(&root);

@@ -1178,6 +1178,34 @@ impl Workbench {
             })
         };
 
+        let empty_hint = (count == 0 && self.pending.is_none()).then(|| {
+            v_flex()
+                .p_4()
+                .gap_2()
+                .text_xs()
+                .text_color(c(theme::FG_MUTED))
+                .child(tr("This folder is empty."))
+                .child(
+                    h_flex()
+                        .flex_wrap()
+                        .gap_1p5()
+                        .child(self.action_button(
+                            "x-empty-file",
+                            tr("New File"),
+                            crate::ui::Kind::Primary,
+                            cx,
+                            |_, w, cx| w.dispatch_action(Box::new(ExplorerNewFile), cx),
+                        ))
+                        .child(self.action_button(
+                            "x-empty-dir",
+                            tr("New Folder"),
+                            crate::ui::Kind::Plain,
+                            cx,
+                            |_, w, cx| w.dispatch_action(Box::new(ExplorerNewFolder), cx),
+                        )),
+                )
+        });
+
         let body = div()
             .id("explorer-body")
             .relative()
@@ -1198,6 +1226,7 @@ impl Workbench {
             }))
             .children(liquid_layer)
             .child(list)
+            .children(empty_hint)
             .vertical_scrollbar(&self.explorer.scroll);
 
         v_flex()

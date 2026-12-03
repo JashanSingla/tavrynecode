@@ -181,6 +181,8 @@ mod bg {
         ) -> isize;
         fn DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
         fn GetMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32) -> i32;
+        #[cfg(test)]
+        fn PeekMessageW(msg: *mut Msg, hwnd: isize, min: u32, max: u32, remove: u32) -> i32;
         fn TranslateMessage(msg: *const Msg) -> i32;
         fn DispatchMessageW(msg: *const Msg) -> isize;
         fn PostMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> i32;
@@ -475,10 +477,22 @@ mod bg {
             *g = None;
         }
     }
+    #[cfg(test)]
+    pub(crate) fn pump_thread_messages() {
+        unsafe {
+            let mut msg: Msg = std::mem::zeroed();
+            while PeekMessageW(&mut msg, 0, 0, 0, 1) != 0 {
+                let _ = TranslateMessage(&msg);
+                let _ = DispatchMessageW(&msg);
+            }
+        }
+    }
 }
 
 #[cfg(windows)]
 pub use bg::{capture_main_hwnd, hide_main_window, restore_main_window, tray_hide, tray_show, tray_update};
+#[cfg(all(windows, test))]
+pub(crate) use bg::pump_thread_messages;
 
 #[cfg(not(windows))]
 pub fn capture_main_hwnd() -> isize {
