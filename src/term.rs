@@ -231,7 +231,21 @@ pub struct Correction {
     pub fixes: Vec<(String, String)>,
 }
 
+const POSIX_CMDS: &[&str] = &[
+    "ls", "ll", "la", "cat", "which", "man", "zsh", "bash", "sh", "fish", "sudo", "grep", "rg",
+    "fd", "find", "sed", "awk", "tar", "gzip", "unzip", "zip", "chmod", "chown", "touch", "ln",
+    "cp", "mv", "rm", "ps", "kill", "top", "htop", "df", "du", "env", "export", "unset", "source",
+    "alias", "head", "tail", "less", "more", "wc", "sort", "uniq", "diff", "xargs", "tee", "tr",
+    "cut", "whoami", "uname", "hostname", "id", "open", "xdg-open", "pbcopy", "pbpaste", "nano",
+    "vim", "nvim", "apt", "brew", "pacman",
+];
+
+#[cfg(test)]
 pub fn autocorrect(line: &str, cwd: &Path) -> Option<Correction> {
+    autocorrect_for(line, cwd, true)
+}
+
+pub fn autocorrect_for(line: &str, cwd: &Path, unix_aliases: bool) -> Option<Correction> {
     let spans = tokens(line);
     if spans.is_empty() {
         return None;
@@ -242,13 +256,14 @@ pub fn autocorrect(line: &str, cwd: &Path) -> Option<Correction> {
     let first = words[0];
     let first_lower = first.to_ascii_lowercase();
     let mut program = program_name(first);
-    if !first.contains(['\\', '/', '.', '"', ':'])
+    if !first.contains(['\\', '/', '.', '"', ':', '$', '-'])
         && !KNOWN.contains(&first_lower.as_str())
         && !BUILTINS.contains(&first_lower.as_str())
+        && (unix_aliases || !POSIX_CMDS.contains(&first_lower.as_str()))
         && !cwd.join(first).exists()
         && !on_path(&first_lower)
     {
-        let unix = if cfg!(windows) {
+        let unix = if cfg!(windows) && unix_aliases {
             match first_lower.as_str() {
                 "ls" | "ll" | "la" => Some("dir"),
                 "cat" => Some("type"),
@@ -1610,8 +1625,407 @@ pub fn fit_path_left(path: &str, max: usize) -> String {
     }
 }
 
+#[cfg(test)]
 pub fn last_folder(path: &str) -> &str {
     path.trim_end_matches(['\\', '/']).rsplit(['\\', '/']).next().filter(|s| !s.is_empty()).unwrap_or(path)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum AnsiColor {
+    #[default]
+    Default,
+    Dim,
+    Strong,
+    Red,
+    Green,
+    Yellow,
+    Blue,
+    Magenta,
+    Cyan,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct AnsiState {
+    pub color: AnsiColor,
+    pub bold: bool,
+    pub dim: bool,
+}
+
+impl AnsiState {
+    pub fn effective_color(self) -> AnsiColor {
+        if self.color != AnsiColor::Default {
+            self.color
+        } else if self.dim {
+            AnsiColor::Dim
+        } else if self.bold {
+            AnsiColor::Strong
+        } else {
+            AnsiColor::Default
+        }
+    }
+
+    pub fn is_plain(self) -> bool {
+        self.color == AnsiColor::Default && !self.bold && !self.dim
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AnsiSpan {
+    pub start: usize,
+    pub end: usize,
+    pub color: AnsiColor,
+    pub bold: bool,
+}
+
+fn map_ansi_256(n: u16) -> AnsiColor {
+    match n {
+        0 | 8 => AnsiColor::Dim,
+        1 | 9 | 124 | 160 | 196 | 203 => AnsiColor::Red,
+        2 | 10 | 28 | 34 | 40 | 46 | 82 | 114 => AnsiColor::Green,
+        3 | 11 | 136 | 172 | 178 | 184 | 214 | 220 | 226 => AnsiColor::Yellow,
+        4 | 12 | 25..=27 | 33 | 39 | 69 | 75 => AnsiColor::Blue,
+        5 | 13 | 99 | 135 | 141 | 171 | 177 | 201 | 213 => AnsiColor::Magenta,
+        6 | 14 | 37 | 38 | 44 | 45 | 51 | 80 | 87 => AnsiColor::Cyan,
+        7 | 15 => AnsiColor::Strong,
+        232..=244 => AnsiColor::Dim,
+        245..=255 => AnsiColor::Strong,
+        16..=231 => {
+            let v = n - 16;
+            let r = v / 36;
+            let g = (v / 6) % 6;
+            let b = v % 6;
+            map_ansi_rgb((r * 51) as u8, (g * 51) as u8, (b * 51) as u8)
+        }
+        _ => AnsiColor::Default,
+    }
+}
+
+fn map_ansi_rgb(r: u8, g: u8, b: u8) -> AnsiColor {
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    if max < 96 {
+        return AnsiColor::Dim;
+    }
+    if max - min < 32 {
+        return if max > 180 {
+            AnsiColor::Strong
+        } else {
+            AnsiColor::Dim
+        };
+    }
+    if r >= g && r >= b {
+        if g > b.saturating_add(40) && g >= (r as u16 * 3 / 5) as u8 {
+            AnsiColor::Yellow
+        } else if b > g.saturating_add(40) {
+            AnsiColor::Magenta
+        } else {
+            AnsiColor::Red
+        }
+    } else if g >= r && g >= b {
+        if b > r.saturating_add(40) && b >= (g as u16 * 3 / 5) as u8 {
+            AnsiColor::Cyan
+        } else {
+            AnsiColor::Green
+        }
+    } else if r > g.saturating_add(40) {
+        AnsiColor::Magenta
+    } else if g > r.saturating_add(40) && g >= (b as u16 * 3 / 5) as u8 {
+        AnsiColor::Cyan
+    } else {
+        AnsiColor::Blue
+    }
+}
+
+fn apply_sgr(params: &str, state: &mut AnsiState) {
+    if params.is_empty() {
+        *state = AnsiState::default();
+        return;
+    }
+    let nums: Vec<u16> = params
+        .split(';')
+        .map(|p| if p.is_empty() { 0 } else { p.parse().unwrap_or(0) })
+        .collect();
+    let mut i = 0;
+    while i < nums.len() {
+        match nums[i] {
+            0 => *state = AnsiState::default(),
+            1 => state.bold = true,
+            2 => state.dim = true,
+            22 => {
+                state.bold = false;
+                state.dim = false;
+            }
+            30 | 90 => state.color = AnsiColor::Dim,
+            31 | 91 => state.color = AnsiColor::Red,
+            32 | 92 => state.color = AnsiColor::Green,
+            33 | 93 => state.color = AnsiColor::Yellow,
+            34 | 94 => state.color = AnsiColor::Blue,
+            35 | 95 => state.color = AnsiColor::Magenta,
+            36 | 96 => state.color = AnsiColor::Cyan,
+            37 | 97 => state.color = AnsiColor::Strong,
+            39 => state.color = AnsiColor::Default,
+            38 => {
+                if nums.get(i + 1) == Some(&5) && i + 2 < nums.len() {
+                    state.color = map_ansi_256(nums[i + 2]);
+                    i += 2;
+                } else if nums.get(i + 1) == Some(&2) && i + 4 < nums.len() {
+                    state.color = map_ansi_rgb(
+                        nums[i + 2].min(255) as u8,
+                        nums[i + 3].min(255) as u8,
+                        nums[i + 4].min(255) as u8,
+                    );
+                    i += 4;
+                }
+            }
+            48 => {
+                // Skip 256/truecolor background parameters so they aren't parsed as foreground codes.
+                if nums.get(i + 1) == Some(&5) {
+                    i += 2;
+                } else if nums.get(i + 1) == Some(&2) {
+                    i += 4;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+}
+
+/// Strips ANSI escapes identically to `proc::strip_ansi` while emitting semantic SGR color spans.
+pub fn parse_ansi_chunk(raw: &str, state: &mut AnsiState) -> (String, Vec<AnsiSpan>) {
+    let mut out = String::with_capacity(raw.len());
+    let mut spans: Vec<AnsiSpan> = Vec::new();
+    let mut it = raw.chars().peekable();
+    while let Some(ch) = it.next() {
+        if ch == '\u{1b}' {
+            match it.peek() {
+                Some('[') => {
+                    it.next();
+                    let mut seq = String::new();
+                    let mut final_ch = '\0';
+                    while let Some(&n) = it.peek() {
+                        it.next();
+                        if ('@'..='~').contains(&n) {
+                            final_ch = n;
+                            break;
+                        }
+                        seq.push(n);
+                    }
+                    if final_ch == 'm' {
+                        apply_sgr(&seq, state);
+                    }
+                }
+                Some(']') => {
+                    for n in it.by_ref() {
+                        if n == '\u{7}' || n == '\u{1b}' {
+                            break;
+                        }
+                    }
+                }
+                _ => {
+                    it.next();
+                }
+            }
+        } else if ch != '\r' {
+            let start = out.len();
+            out.push(ch);
+            let end = out.len();
+            if ch != '\n' && !state.is_plain() {
+                let color = state.effective_color();
+                let bold = state.bold;
+                if let Some(last) = spans.last_mut() {
+                    if last.end == start && last.color == color && last.bold == bold {
+                        last.end = end;
+                        continue;
+                    }
+                }
+                spans.push(AnsiSpan {
+                    start,
+                    end,
+                    color,
+                    bold,
+                });
+            }
+        }
+    }
+    (out, spans)
+}
+
+/// True when `line` contains unquoted shell chaining, piping, or redirection operators.
+pub fn has_shell_chain(line: &str) -> bool {
+    let mut in_single = false;
+    let mut in_double = false;
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match b {
+            b'\'' if !in_double => in_single = !in_single,
+            b'"' if !in_single => in_double = !in_double,
+            b'\\' if in_double && i + 1 < bytes.len() => i += 1,
+            b'&' | b'|' | b';' | b'>' | b'<' | b'`' if !in_single && !in_double => return true,
+            _ => {}
+        }
+        i += 1;
+    }
+    false
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum EnvOp {
+    Set(String, String),
+    Unset(String),
+}
+
+fn is_valid_env_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .enumerate()
+            .all(|(i, b)| b == b'_' || b.is_ascii_alphabetic() || (i > 0 && b.is_ascii_digit()))
+}
+
+fn strip_matching_quotes(s: &str) -> &str {
+    if s.len() >= 2
+        && ((s.starts_with('"') && s.ends_with('"')) || (s.starts_with('\'') && s.ends_with('\'')))
+    {
+        &s[1..s.len() - 1]
+    } else {
+        s
+    }
+}
+
+/// Parses single-statement env mutations (`set K=V`, `$env:K="V"`, `export K=V`, `unset K`) so
+/// environment variables persist across commands in a terminal tab.
+pub fn parse_env_builtin(profile: crate::proc::ShellProfile, line: &str) -> Option<EnvOp> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() || has_shell_chain(trimmed) {
+        return None;
+    }
+    match profile {
+        crate::proc::ShellProfile::Cmd => {
+            let rest = trimmed
+                .strip_prefix("set ")
+                .or_else(|| trimmed.strip_prefix("SET "))
+                .or_else(|| trimmed.strip_prefix("Set "))?
+                .trim();
+            if rest.starts_with('/') {
+                return None;
+            }
+            let inner = strip_matching_quotes(rest);
+            let (k, v) = inner.split_once('=')?;
+            let key = k.trim();
+            if !is_valid_env_name(key) {
+                return None;
+            }
+            if v.is_empty() {
+                Some(EnvOp::Unset(key.to_string()))
+            } else {
+                Some(EnvOp::Set(key.to_string(), v.to_string()))
+            }
+        }
+        crate::proc::ShellProfile::PowerShell => {
+            let low = trimmed.to_ascii_lowercase();
+            if let Some(rest) = low.strip_prefix("remove-item ") {
+                let raw_rest = trimmed[trimmed.len() - rest.len()..].trim();
+                let target = raw_rest.split_whitespace().next()?;
+                let key = target
+                    .strip_prefix("Env:")
+                    .or_else(|| target.strip_prefix("env:"))
+                    .or_else(|| target.strip_prefix("ENV:"))?;
+                if is_valid_env_name(key) {
+                    return Some(EnvOp::Unset(key.to_string()));
+                }
+            }
+            if low.starts_with("$env:") {
+                let after = &trimmed[5..];
+                let (k, v) = after.split_once('=')?;
+                let key = k.trim();
+                if !is_valid_env_name(key) {
+                    return None;
+                }
+                let val_raw = v.trim();
+                if val_raw.eq_ignore_ascii_case("$null") || val_raw == "\"\"" || val_raw == "''" {
+                    return Some(EnvOp::Unset(key.to_string()));
+                }
+                let val = strip_matching_quotes(val_raw);
+                return Some(EnvOp::Set(key.to_string(), val.to_string()));
+            }
+            None
+        }
+        _ => {
+            if let Some(rest) = trimmed.strip_prefix("export ") {
+                let (k, v) = rest.trim().split_once('=')?;
+                let key = k.trim();
+                if !is_valid_env_name(key) {
+                    return None;
+                }
+                let val = strip_matching_quotes(v.trim());
+                return Some(EnvOp::Set(key.to_string(), val.to_string()));
+            }
+            if let Some(rest) = trimmed.strip_prefix("unset ") {
+                let key = rest.trim();
+                if is_valid_env_name(key) {
+                    return Some(EnvOp::Unset(key.to_string()));
+                }
+            }
+            None
+        }
+    }
+}
+
+fn posix_tilde_path(full_cwd: &str) -> String {
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .unwrap_or_default();
+    let replaced = if !home.is_empty() && full_cwd.len() >= home.len() {
+        let prefix = &full_cwd[..home.len()];
+        let matches = if cfg!(windows) {
+            prefix.eq_ignore_ascii_case(&home)
+        } else {
+            prefix == home
+        };
+        let boundary = full_cwd.len() == home.len()
+            || matches!(full_cwd.as_bytes()[home.len()], b'\\' | b'/');
+        if matches && boundary {
+            format!("~{}", &full_cwd[home.len()..])
+        } else {
+            full_cwd.to_string()
+        }
+    } else {
+        full_cwd.to_string()
+    };
+    let unix = replaced.replace('\\', "/");
+    if unix.len() >= 2 && unix.as_bytes()[1] == b':' && unix.as_bytes()[0].is_ascii_alphabetic() {
+        let drive = (unix.as_bytes()[0] as char).to_ascii_lowercase();
+        format!("/{drive}{}", &unix[2..])
+    } else {
+        unix
+    }
+}
+
+/// Formats an authentic VS Code-style shell prompt for the active profile.
+pub fn format_shell_prompt(
+    profile: crate::proc::ShellProfile,
+    full_cwd: &str,
+    max_path_chars: usize,
+) -> String {
+    let max = max_path_chars.max(8);
+    match profile {
+        crate::proc::ShellProfile::Cmd => format!("{}>", fit_path_left(full_cwd, max)),
+        crate::proc::ShellProfile::PowerShell => format!("PS {}>", fit_path_left(full_cwd, max)),
+        crate::proc::ShellProfile::Wsl => {
+            let p = posix_tilde_path(full_cwd);
+            format!("wsl:{} $", fit_path_left(&p, max))
+        }
+        crate::proc::ShellProfile::GitBash
+        | crate::proc::ShellProfile::Bash
+        | crate::proc::ShellProfile::Zsh
+        | crate::proc::ShellProfile::Sh => {
+            let p = posix_tilde_path(full_cwd);
+            format!("{} $", fit_path_left(&p, max))
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1913,5 +2327,97 @@ mod tests {
         assert_eq!(e.message, "'tste' not found");
         assert_eq!(e.hint, None);
         assert_eq!(e.fix, None);
+    }
+
+    #[test]
+    fn ansi_sgr_parser_extracts_colors_and_resets_cleanly() {
+        let mut st = AnsiState::default();
+        let (text, spans) =
+            parse_ansi_chunk("\u{1b}[1;32mPASS\u{1b}[0m ok \u{1b}[31mfail\u{1b}[0m\r", &mut st);
+        assert_eq!(text, "PASS ok fail");
+        assert_eq!(
+            spans,
+            vec![
+                AnsiSpan {
+                    start: 0,
+                    end: 4,
+                    color: AnsiColor::Green,
+                    bold: true
+                },
+                AnsiSpan {
+                    start: 8,
+                    end: 12,
+                    color: AnsiColor::Red,
+                    bold: false
+                },
+            ]
+        );
+        assert!(st.is_plain());
+
+        let (plain, no_spans) = parse_ansi_chunk("plain output", &mut st);
+        assert_eq!(plain, "plain output");
+        assert!(no_spans.is_empty());
+    }
+
+    #[test]
+    fn shell_chain_env_builtin_and_prompt_formatting() {
+        use crate::proc::ShellProfile;
+
+        assert!(has_shell_chain("cd src && dir"));
+        assert!(has_shell_chain("echo hi | findstr h"));
+        assert!(!has_shell_chain("cd \"a & b\""));
+        assert!(!has_shell_chain("echo 'x | y'"));
+
+        assert_eq!(
+            parse_env_builtin(ShellProfile::Cmd, "set NODE_ENV=production"),
+            Some(EnvOp::Set("NODE_ENV".into(), "production".into()))
+        );
+        assert_eq!(
+            parse_env_builtin(ShellProfile::Cmd, "set NODE_ENV="),
+            Some(EnvOp::Unset("NODE_ENV".into()))
+        );
+        assert_eq!(
+            parse_env_builtin(ShellProfile::Cmd, "set A=1 && echo %A%"),
+            None
+        );
+        assert_eq!(
+            parse_env_builtin(ShellProfile::PowerShell, "$env:RUST_LOG = \"debug\""),
+            Some(EnvOp::Set("RUST_LOG".into(), "debug".into()))
+        );
+        assert_eq!(
+            parse_env_builtin(ShellProfile::PowerShell, "$env:RUST_LOG = $null"),
+            Some(EnvOp::Unset("RUST_LOG".into()))
+        );
+        assert_eq!(
+            parse_env_builtin(ShellProfile::GitBash, "export PORT='3000'"),
+            Some(EnvOp::Set("PORT".into(), "3000".into()))
+        );
+        assert_eq!(
+            parse_env_builtin(ShellProfile::Bash, "unset PORT"),
+            Some(EnvOp::Unset("PORT".into()))
+        );
+
+        assert_eq!(
+            format_shell_prompt(ShellProfile::Cmd, r"C:\Work\FluxCode", 60),
+            r"C:\Work\FluxCode>"
+        );
+        assert_eq!(
+            format_shell_prompt(ShellProfile::PowerShell, r"C:\Work\FluxCode", 60),
+            r"PS C:\Work\FluxCode>"
+        );
+        assert_eq!(
+            format_shell_prompt(ShellProfile::GitBash, r"C:\Work\FluxCode", 60),
+            "/c/Work/FluxCode $"
+        );
+        assert_eq!(
+            format_shell_prompt(ShellProfile::Wsl, "/home/me/app", 60),
+            "wsl:/home/me/app $"
+        );
+
+        let d = tmp();
+        assert!(autocorrect_for("ls -la", &d, false).is_none());
+        assert!(autocorrect_for("man git", &d, false).is_none());
+        assert!(autocorrect_for("zsh", &d, false).is_none());
+        assert!(autocorrect_for("Get-ChildItem", &d, false).is_none());
     }
 }

@@ -606,6 +606,7 @@ pub(crate) struct Line {
     pub meta: SharedString,
     pub link: Option<(SharedString, u32, u32)>,
     pub run: Option<SharedString>,
+    pub spans: Option<Vec<crate::term::AnsiSpan>>,
 }
 
 impl Line {
@@ -618,6 +619,7 @@ impl Line {
             meta: SharedString::default(),
             link: None,
             run: None,
+            spans: None,
         }
     }
 }
@@ -813,9 +815,14 @@ pub struct Workbench {
     pub(crate) search_closed: std::collections::HashSet<usize>,
     pub(crate) procs: Procs,
     pub(crate) panel_open: bool,
+    pub(crate) panel_maximized: bool,
     pub(crate) panel_tab: PanelTab,
     pub(crate) terms: Vec<crate::panel::TermTab>,
     pub(crate) term_ix: usize,
+    pub(crate) term_default_profile: crate::proc::ShellProfile,
+    pub(crate) term_tabs_scroll: ScrollHandle,
+    pub(crate) term_tabs_width: Rc<std::cell::Cell<f32>>,
+    pub(crate) term_rename: Option<(usize, Entity<InputState>, Subscription)>,
     pub(crate) wsl: Option<crate::remote::WslTarget>,
     pub(crate) term_input: Entity<InputState>,
     pub(crate) out_lines: Vec<Line>,
@@ -1180,9 +1187,17 @@ impl Workbench {
             search_closed: Default::default(),
             procs,
             panel_open: false,
+            panel_maximized: false,
             panel_tab: PanelTab::Terminal,
-            terms: vec![crate::panel::TermTab::new(term_cwd)],
+            terms: vec![crate::panel::TermTab::new(
+                term_cwd,
+                crate::proc::ShellProfile::default_for(false),
+            )],
             term_ix: 0,
+            term_default_profile: crate::proc::ShellProfile::default_for(false),
+            term_tabs_scroll: ScrollHandle::new(),
+            term_tabs_width: Rc::new(std::cell::Cell::new(240.)),
+            term_rename: None,
             wsl: None,
             term_input,
             out_lines: Vec::new(),
@@ -1429,6 +1444,12 @@ impl Workbench {
             .is_some_and(|id| self.procs.is_running(id))
         {
             self.terms[self.term_ix].cwd = root.clone();
+            if self.terms[self.term_ix].lines.is_empty() && self.terms[self.term_ix].title.is_none()
+            {
+                let prof = crate::proc::ShellProfile::default_for(self.wsl.is_some());
+                self.terms[self.term_ix].profile = prof;
+                self.term_default_profile = prof;
+            }
         }
         self.explorer.gen = self.explorer.gen.wrapping_add(1);
         self.tree_nodes.clear();
@@ -3094,6 +3115,8 @@ impl Workbench {
             self.panel_closing = None;
         } else if self.panel_open {
             self.panel_open = false;
+            self.panel_maximized = false;
+            self.term_rename = None;
             if cx.reduce_motion() {
                 self.panel_closing = None;
             } else {
@@ -3272,8 +3295,9 @@ impl Workbench {
         match ev {
             ProcEvent::Output { id, text, err } => {
                 if let Some(ix) = self.terms.iter().position(|t| t.proc == Some(id)) {
-                    push_text(&mut self.terms[ix].lines, &text, err);
-                    self.terms[ix].scroll.scroll_to_bottom();
+                    let tab = &mut self.terms[ix];
+                    push_text_ansi(&mut tab.lines, &text, err, &mut tab.ansi);
+                    tab.scroll.scroll_to_bottom();
                     notify_now = true;
                 } else if Some(id) == self.out_proc {
                     push_text(&mut self.out_lines, &text, err);
@@ -3301,6 +3325,8 @@ impl Workbench {
                 self.procs.forget(id);
                 if let Some(ix) = self.terms.iter().position(|t| t.proc == Some(id)) {
                     self.terms[ix].proc = None;
+                    self.terms[ix].ansi = crate::term::AnsiState::default();
+                    self.terms[ix].last_exit = code;
                     self.finish_run(Some(ix), code, cx);
                 } else if Some(id) == self.out_proc {
                     self.out_proc = None;
@@ -5830,23 +5856,81 @@ pub(crate) fn close_line(lines: &mut [Line]) {
 }
 
 pub(crate) fn push_text(lines: &mut Vec<Line>, text: &str, err: bool) {
-    let clean = crate::proc::strip_ansi(text);
+    let mut plain = crate::term::AnsiState::default();
+    push_text_inner(lines, text, err, &mut plain, false);
+}
+
+pub(crate) fn push_text_ansi(
+    lines: &mut Vec<Line>,
+    text: &str,
+    err: bool,
+    ansi: &mut crate::term::AnsiState,
+) {
+    push_text_inner(lines, text, err, ansi, true);
+}
+
+fn push_text_inner(
+    lines: &mut Vec<Line>,
+    text: &str,
+    err: bool,
+    ansi: &mut crate::term::AnsiState,
+    keep_spans: bool,
+) {
+    let (clean, raw_spans) = if keep_spans {
+        crate::term::parse_ansi_chunk(text, ansi)
+    } else {
+        (crate::proc::strip_ansi(text), Vec::new())
+    };
+    let mut offset = 0usize;
     let mut parts = clean.split('\n').peekable();
     while let Some(part) = parts.next() {
+        let part_start = offset;
+        let part_end = part_start + part.len();
+        offset = part_end.saturating_add(1);
         let last_piece = parts.peek().is_none();
-        match lines.last_mut() {
-            Some(l) if l.open && l.err == err => l.text = format!("{}{}", l.text, part).into(),
+        let base_len = match lines.last_mut() {
+            Some(l) if l.open && l.err == err => {
+                let prev_len = l.text.len();
+                l.text = format!("{}{}", l.text, part).into();
+                prev_len
+            }
             _ if part.is_empty() && last_piece => break,
             _ => {
                 let mut l = Line::new(part, LineKind::Normal);
                 l.open = true;
                 l.err = err;
                 lines.push(l);
+                0
             }
-        }
+        };
         let n = lines.len();
         let prev = (n >= 2).then(|| lines[n - 2].kind);
         let l = &mut lines[n - 1];
+        if !raw_spans.is_empty() && part_end > part_start {
+            for sp in &raw_spans {
+                if sp.end <= part_start || sp.start >= part_end {
+                    continue;
+                }
+                let s = sp.start.max(part_start) - part_start + base_len;
+                let e = sp.end.min(part_end) - part_start + base_len;
+                if e <= s {
+                    continue;
+                }
+                let vec = l.spans.get_or_insert_with(Vec::new);
+                if let Some(last) = vec.last_mut() {
+                    if last.end == s && last.color == sp.color && last.bold == sp.bold {
+                        last.end = e;
+                        continue;
+                    }
+                }
+                vec.push(crate::term::AnsiSpan {
+                    start: s,
+                    end: e,
+                    color: sp.color,
+                    bold: sp.bold,
+                });
+            }
+        }
         l.kind = crate::term::classify(&l.text, l.err, prev);
         l.link = match l.kind {
             LineKind::Frame => crate::term::parse_frame(&l.text)
@@ -6057,15 +6141,19 @@ impl Render for Workbench {
                 } else {
                     self.render_panel(window, cx).into_any_element()
                 };
-                v_resizable("editor-panel-split")
-                    .child(resizable_panel().child(clip(editor_view)))
-                    .child(
-                        resizable_panel()
-                            .size(px(240.))
-                            .size_range(px(80.)..px(900.))
-                            .child(clip(panel_body)),
-                    )
-                    .into_any_element()
+                if self.panel_maximized {
+                    clip(panel_body)
+                } else {
+                    v_resizable("editor-panel-split")
+                        .child(resizable_panel().child(clip(editor_view)))
+                        .child(
+                            resizable_panel()
+                                .size(px(240.))
+                                .size_range(px(80.)..px(900.))
+                                .child(clip(panel_body)),
+                        )
+                        .into_any_element()
+                }
             } else if let Some(seq) = self.panel_closing.filter(|_| motion) {
                 let closing_panel = div()
                     .flex_none()
