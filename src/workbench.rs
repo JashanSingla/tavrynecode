@@ -1073,6 +1073,17 @@ impl Workbench {
         let ext = crate::ext::Ext::new(window, cx);
         let (ext_tx, mut ext_rx) = futures::channel::mpsc::unbounded();
         let ext_host = crate::ext::host::ExtHostState::new(ext_tx);
+        let native_webviews = crate::ext::native_webview::NativeWebviewManager::new();
+        let (wv_tx, mut wv_rx) = futures::channel::mpsc::unbounded();
+        native_webviews.set_on_state_change(wv_tx);
+        cx.spawn_in(window, async move |this, cx| {
+            while let Some(()) = wv_rx.next().await {
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         cx.spawn_in(window, async move |this, cx| {
             while let Some(ev) = ext_rx.next().await {
                 if this
@@ -1238,7 +1249,7 @@ impl Workbench {
             ext,
             ext_containers: Vec::new(),
             ext_host,
-            native_webviews: crate::ext::native_webview::NativeWebviewManager::new(),
+            native_webviews,
             wv_frame_seq: 0,
             ext_drawer_open: Default::default(),
             ext_submenu_open: None,
