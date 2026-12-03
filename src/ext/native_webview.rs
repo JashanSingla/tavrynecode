@@ -200,6 +200,7 @@ mod win {
         find_webview2_dll_in_dir, webview2_arch_dir, FrameSyncOutcome, NativeWebviewState,
         PhysicalRect, WebviewPoolPolicy,
     };
+    use futures::channel::mpsc::UnboundedSender;
     use std::cell::RefCell;
     use std::collections::{HashMap, VecDeque};
     use std::ffi::{c_void, OsStr};
@@ -212,6 +213,8 @@ mod win {
 
     const S_OK: i32 = 0;
     const E_NOINTERFACE: i32 = 0x8000_4002_u32 as i32;
+    const COINIT_APARTMENTTHREADED: u32 = 0x2;
+    const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
 
     const HKEY_CURRENT_USER: isize = 0x8000_0001_u32 as isize;
     const HKEY_LOCAL_MACHINE: isize = 0x8000_0002_u32 as isize;
@@ -227,12 +230,15 @@ mod win {
     const SWP_SHOWWINDOW: u32 = 0x0040;
     const SW_HIDE: i32 = 0;
     const SW_SHOWNORMAL: i32 = 1;
+
+    // Must be repr(C) so QueryInterface compares exact Win32 GUID layout against EmbeddedBrowserWebView.dll.
+    #[repr(C)]
     #[derive(Clone, Copy, PartialEq, Eq)]
-    struct Guid {
-        data1: u32,
-        data2: u16,
-        data3: u16,
-        data4: [u8; 8],
+    pub(super) struct Guid {
+        pub(super) data1: u32,
+        pub(super) data2: u16,
+        pub(super) data3: u16,
+        pub(super) data4: [u8; 8],
     }
 
     const fn guid_u128(v: u128) -> Guid {
@@ -247,7 +253,7 @@ mod win {
     const IID_IUNKNOWN: Guid = guid_u128(0x00000000_0000_0000_c000_000000000046);
     const IID_ICOREWEBVIEW2_CONTROLLER2: Guid = guid_u128(0xc979903e_d4ca_4228_92eb_47ee3fa96eab);
     const IID_ICOREWEBVIEW2_3: Guid = guid_u128(0xa0d6df20_3b92_416d_aa0c_437a9c727857);
-    const IID_ENV_COMPLETED: Guid = guid_u128(0x4e8a3389_c9d8_4bd2_b6b5_124fee6cc14d);
+    pub(super) const IID_ENV_COMPLETED: Guid = guid_u128(0x4e8a3389_c9d8_4bd2_b6b5_124fee6cc14d);
     const IID_CTRL_COMPLETED: Guid = guid_u128(0x6c4819f3_c9b7_4260_8127_c9f5bde7f68c);
     const IID_SUSPEND_COMPLETED: Guid = guid_u128(0x00f206a7_9d17_4605_91f6_4e8e4de192e3);
     const IID_NEW_WINDOW_HANDLER: Guid = guid_u128(0xd4c185fe_c81c_4989_97af_2d3fa7ab5651);
@@ -292,8 +298,10 @@ mod win {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn LoadLibraryW(path: *const u16) -> isize;
+        fn LoadLibraryExW(path: *const u16, file: isize, flags: u32) -> isize;
         fn GetProcAddress(module: isize, proc_name: *const u8) -> *const c_void;
         fn GetModuleHandleW(name: *const u16) -> isize;
+        fn GetLastError() -> u32;
     }
 
     #[link(name = "advapi32")]
@@ -349,6 +357,7 @@ mod win {
 
     #[link(name = "ole32")]
     unsafe extern "system" {
+        fn CoInitializeEx(reserved: *mut c_void, coinit: u32) -> i32;
         fn CoTaskMemFree(pv: *mut c_void);
     }
 
@@ -417,10 +426,16 @@ mod win {
             return None;
         }
         let folder = PathBuf::from(std::ffi::OsString::from_wide(trimmed));
-        let dll = folder
-            .join(webview2_arch_dir())
+        let arch = webview2_arch_dir();
+        let nested = folder
+            .join("EBWebView")
+            .join(arch)
             .join("EmbeddedBrowserWebView.dll");
-        dll.is_file().then_some(dll)
+        if nested.is_file() {
+            return Some(nested);
+        }
+        let direct = folder.join(arch).join("EmbeddedBrowserWebView.dll");
+        direct.is_file().then_some(direct)
     }
 
     fn locate_webview2_dll() -> Option<PathBuf> {
@@ -618,19 +633,24 @@ mod win {
             inner.env_creating = false;
             if let Some(env_ptr) = env {
                 inner.env = Some(env_ptr);
+                inner.env_error = None;
                 let pending: Vec<String> = inner.pending_ctrl.drain(..).collect();
                 drop(inner);
                 for key in pending {
                     start_controller_for_slot(&rc, &key);
                 }
             } else {
+                let detail = format!("WebView2 environment callback failed (0x{:08X})", hr as u32);
                 inner.env_failed = true;
+                inner.env_error = Some(detail.clone());
                 let failed: Vec<String> = inner.pending_ctrl.drain(..).collect();
                 for key in failed {
                     if let Some(s) = inner.slots.get_mut(&key) {
                         s.state = NativeWebviewState::Failed;
+                        s.error = Some(detail.clone());
                     }
                 }
+                inner.notify_state_change();
             }
         }
         S_OK
@@ -653,7 +673,9 @@ mod win {
             } else {
                 None
             };
-            finish_controller_init(&rc, &me.payload.key, ctrl);
+            let err = (ctrl.is_none())
+                .then(|| format!("WebView2 controller callback failed (0x{:08X})", hr as u32));
+            finish_controller_init(&rc, &me.payload.key, ctrl, err);
         }
         S_OK
     }
@@ -820,6 +842,7 @@ mod win {
         new_win_token: i64,
         creating: bool,
         state: NativeWebviewState,
+        error: Option<String>,
         want_rect: PhysicalRect,
         want_visible: bool,
         applied_rect: PhysicalRect,
@@ -861,7 +884,10 @@ mod win {
     struct Inner {
         env_creating: bool,
         env_failed: bool,
+        env_error: Option<String>,
         env: Option<ComPtr>,
+        data_dir: Option<PathBuf>,
+        on_state_change: Option<UnboundedSender<()>>,
         pending_ctrl: VecDeque<String>,
         slots: HashMap<String, WebviewSlot>,
         pool: WebviewPoolPolicy,
@@ -876,6 +902,26 @@ mod win {
     }
 
     impl Inner {
+        fn notify_state_change(&self) {
+            if let Some(tx) = &self.on_state_change {
+                let _ = tx.unbounded_send(());
+            }
+        }
+
+        fn fail_env(&mut self, msg: String) {
+            self.env_creating = false;
+            self.env_failed = true;
+            self.env_error = Some(msg.clone());
+            let failed: Vec<String> = self.pending_ctrl.drain(..).collect();
+            for key in failed {
+                if let Some(s) = self.slots.get_mut(&key) {
+                    s.state = NativeWebviewState::Failed;
+                    s.error = Some(msg.clone());
+                }
+            }
+            self.notify_state_change();
+        }
+
         fn shutdown(&mut self) {
             self.frame_id = 0;
             self.pending_ctrl.clear();
@@ -896,22 +942,35 @@ mod win {
     }
 
     fn ensure_environment(rc: &Rc<RefCell<Inner>>) {
-        let mut inner = rc.borrow_mut();
-        if inner.env.is_some() || inner.env_creating || inner.env_failed {
-            return;
-        }
+        let data_dir_override = {
+            let mut inner = rc.borrow_mut();
+            if inner.env.is_some() || inner.env_creating || inner.env_failed {
+                return;
+            }
+            inner.env_creating = true;
+            inner.data_dir.clone()
+        };
         let Some(dll_path) = locate_webview2_dll() else {
-            inner.env_failed = true;
+            rc.borrow_mut()
+                .fail_env("Microsoft Edge WebView2 Runtime not found".into());
             return;
         };
-        inner.env_creating = true;
-        drop(inner);
+
+        // Guard STA COM initialization for callers/tests outside GPUI's OleInitialize thread.
+        unsafe {
+            let _ = CoInitializeEx(std::ptr::null_mut(), COINIT_APARTMENTTHREADED);
+        }
 
         let dll_w = wide(&dll_path.to_string_lossy());
-        let hmod = unsafe { LoadLibraryW(dll_w.as_ptr()) };
+        let mut hmod = unsafe { LoadLibraryExW(dll_w.as_ptr(), 0, LOAD_WITH_ALTERED_SEARCH_PATH) };
         if hmod == 0 {
-            rc.borrow_mut().env_creating = false;
-            rc.borrow_mut().env_failed = true;
+            hmod = unsafe { LoadLibraryW(dll_w.as_ptr()) };
+        }
+        if hmod == 0 {
+            let err = unsafe { GetLastError() };
+            rc.borrow_mut().fail_env(format!(
+                "Failed to load EmbeddedBrowserWebView.dll (win32 {err})"
+            ));
             return;
         }
         let proc = unsafe {
@@ -921,12 +980,14 @@ mod win {
             )
         };
         if proc.is_null() {
-            rc.borrow_mut().env_creating = false;
-            rc.borrow_mut().env_failed = true;
+            rc.borrow_mut().fail_env(
+                "CreateWebViewEnvironmentWithOptionsInternal missing in WebView2 DLL".into(),
+            );
             return;
         }
         let create_env: CreateEnvInternalFn = unsafe { std::mem::transmute(proc) };
-        let data_dir = crate::settings::config_dir().join("webview2-ext");
+        let data_dir =
+            data_dir_override.unwrap_or_else(|| crate::settings::config_dir().join("webview2-ext"));
         let _ = std::fs::create_dir_all(&data_dir);
         let dir_w = wide(&data_dir.to_string_lossy());
         let handler = alloc_callback(&ENV_VTBL, IID_ENV_COMPLETED, Rc::downgrade(rc));
@@ -935,9 +996,10 @@ mod win {
             cb_release::<Weak<RefCell<Inner>>>(handler);
         }
         if hr < 0 {
-            let mut inn = rc.borrow_mut();
-            inn.env_creating = false;
-            inn.env_failed = true;
+            rc.borrow_mut().fail_env(format!(
+                "CreateWebViewEnvironmentWithOptionsInternal failed (0x{:08X})",
+                hr as u32
+            ));
         }
     }
 
@@ -950,9 +1012,13 @@ mod win {
                 }
                 return;
             };
+            let parent_hwnd = inner.parent_hwnd;
             let Some(slot) = inner.slots.get_mut(key) else {
                 return;
             };
+            if slot.hwnd == 0 && parent_hwnd != 0 {
+                slot.hwnd = create_child_hwnd(parent_hwnd);
+            }
             if slot.controller.is_some() || slot.creating || slot.hwnd == 0 {
                 return;
             }
@@ -976,14 +1042,25 @@ mod win {
             cb_release::<CtrlPayload>(handler);
         }
         if hr < 0 {
-            if let Some(slot) = rc.borrow_mut().slots.get_mut(key) {
+            let mut inner = rc.borrow_mut();
+            if let Some(slot) = inner.slots.get_mut(key) {
                 slot.creating = false;
                 slot.state = NativeWebviewState::Failed;
+                slot.error = Some(format!(
+                    "CreateCoreWebView2Controller failed (0x{:08X})",
+                    hr as u32
+                ));
             }
+            inner.notify_state_change();
         }
     }
 
-    fn finish_controller_init(rc: &Rc<RefCell<Inner>>, key: &str, ctrl_opt: Option<ComPtr>) {
+    fn finish_controller_init(
+        rc: &Rc<RefCell<Inner>>,
+        key: &str,
+        ctrl_opt: Option<ComPtr>,
+        err: Option<String>,
+    ) {
         let mut inner = rc.borrow_mut();
         let bg_rgb = inner.bg_rgb;
         let Some(slot) = inner.slots.get_mut(key) else {
@@ -995,6 +1072,8 @@ mod win {
         slot.creating = false;
         let Some(ctrl) = ctrl_opt else {
             slot.state = NativeWebviewState::Failed;
+            slot.error = err.or_else(|| Some("WebView2 controller unavailable".into()));
+            inner.notify_state_change();
             return;
         };
         let ctrl2 = ctrl.query(&IID_ICOREWEBVIEW2_CONTROLLER2);
@@ -1027,8 +1106,10 @@ mod win {
         slot.controller2 = ctrl2;
         slot.webview = webview;
         slot.webview3 = webview3;
+        slot.error = None;
         slot.state = NativeWebviewState::Ready;
         apply_slot_geometry(slot, bg_rgb, false);
+        inner.notify_state_change();
     }
 
     fn apply_slot_geometry(slot: &mut WebviewSlot, bg_rgb: u32, force_pos_notify: bool) {
@@ -1130,7 +1211,10 @@ mod win {
                 inner: Rc::new(RefCell::new(Inner {
                     env_creating: false,
                     env_failed: false,
+                    env_error: None,
                     env: None,
+                    data_dir: None,
+                    on_state_change: None,
                     pending_ctrl: VecDeque::new(),
                     slots: HashMap::new(),
                     pool: WebviewPoolPolicy::default(),
@@ -1144,6 +1228,15 @@ mod win {
                     last_visible: HashMap::new(),
                 })),
             }
+        }
+
+        pub fn set_on_state_change(&self, tx: UnboundedSender<()>) {
+            self.inner.borrow_mut().on_state_change = Some(tx);
+        }
+
+        #[cfg(test)]
+        pub(super) fn set_data_dir(&self, dir: PathBuf) {
+            self.inner.borrow_mut().data_dir = Some(dir);
         }
 
         pub fn is_available() -> bool {
@@ -1160,6 +1253,16 @@ mod win {
                 .get(handle)
                 .map(|s| s.state)
                 .unwrap_or(NativeWebviewState::Loading)
+        }
+
+        pub fn last_error(&self, handle: &str) -> Option<String> {
+            let inner = self.inner.borrow();
+            if let Some(slot) = inner.slots.get(handle) {
+                if let Some(err) = &slot.error {
+                    return Some(err.clone());
+                }
+            }
+            inner.env_error.clone()
         }
 
         pub fn begin_frame(&self, frame_id: u64, blocked: bool, bg_rgb: u32, parent_hwnd: isize) {
@@ -1253,6 +1356,22 @@ mod win {
                             out.evicted_handles.push(victim);
                         }
                         let hwnd = create_child_hwnd(parent_hwnd);
+                        let hwnd_failed = parent_hwnd != 0 && hwnd == 0;
+                        let slot_err = if env_failed {
+                            inner.env_error.clone()
+                        } else if hwnd_failed {
+                            Some(format!(
+                                "Failed to create child WebView2 host window (win32 {})",
+                                unsafe { GetLastError() }
+                            ))
+                        } else {
+                            None
+                        };
+                        let init_state = if env_failed || hwnd_failed {
+                            NativeWebviewState::Failed
+                        } else {
+                            NativeWebviewState::Loading
+                        };
                         inner.slots.insert(
                             handle.clone(),
                             WebviewSlot {
@@ -1265,11 +1384,8 @@ mod win {
                                 webview3: None,
                                 new_win_token: 0,
                                 creating: false,
-                                state: if env_failed {
-                                    NativeWebviewState::Failed
-                                } else {
-                                    NativeWebviewState::Loading
-                                },
+                                state: init_state,
+                                error: slot_err,
                                 want_rect: rect,
                                 want_visible: true,
                                 applied_rect: PhysicalRect::default(),
@@ -1277,11 +1393,15 @@ mod win {
                                 applied_bg: None,
                             },
                         );
-                        need_env |= !env_ready && !env_failed;
-                        if env_ready {
-                            to_start.push(handle.clone());
-                        } else if !env_failed && !inner.pending_ctrl.iter().any(|k| k == &handle) {
-                            inner.pending_ctrl.push_back(handle.clone());
+                        if !hwnd_failed {
+                            need_env |= !env_ready && !env_failed;
+                            if env_ready && hwnd != 0 {
+                                to_start.push(handle.clone());
+                            } else if !env_failed
+                                && !inner.pending_ctrl.iter().any(|k| k == &handle)
+                            {
+                                inner.pending_ctrl.push_back(handle.clone());
+                            }
                         }
                     }
 
@@ -1290,6 +1410,19 @@ mod win {
                         slot.url = url.clone();
                         slot.want_rect = rect;
                         slot.want_visible = true;
+                        if slot.hwnd == 0
+                            && parent_hwnd != 0
+                            && slot.state != NativeWebviewState::Failed
+                        {
+                            slot.hwnd = create_child_hwnd(parent_hwnd);
+                            if slot.hwnd == 0 {
+                                slot.state = NativeWebviewState::Failed;
+                                slot.error = Some(format!(
+                                    "Failed to create child WebView2 host window (win32 {})",
+                                    unsafe { GetLastError() }
+                                ));
+                            }
+                        }
                         if slot.controller.is_some() {
                             if slot.navigated_url != url && !url.is_empty() {
                                 if let Some(wv) = &slot.webview {
@@ -1299,6 +1432,7 @@ mod win {
                             }
                             apply_slot_geometry(slot, bg_rgb, parent_moved);
                         } else if env_ready
+                            && slot.hwnd != 0
                             && !slot.creating
                             && slot.state != NativeWebviewState::Failed
                         {
@@ -1325,12 +1459,30 @@ mod win {
         }
 
         pub fn reload(&self, handle: &str) {
-            let inner = self.inner.borrow();
-            if let Some(slot) = inner.slots.get(handle) {
-                if let Some(wv) = &slot.webview {
-                    webview_reload(wv);
+            let mut inner = self.inner.borrow_mut();
+            let live_wv = inner
+                .slots
+                .get(handle)
+                .and_then(|s| s.webview.as_ref().map(|wv| wv.as_raw()));
+            if let Some(raw) = live_wv {
+                if let Some(wv) = unsafe { ComPtr::from_raw_addref(raw) } {
+                    drop(inner);
+                    webview_reload(&wv);
+                    return;
                 }
             }
+            // Retry from scratch when WebView2 environment or controller previously failed.
+            if inner.env_failed {
+                inner.env_failed = false;
+                inner.env_error = None;
+            }
+            if let Some(mut old) = inner.slots.remove(handle) {
+                old.destroy();
+            }
+            inner.pool.remove(handle);
+            inner.pending_ctrl.retain(|k| k != handle);
+            inner.last_visible.remove(handle);
+            inner.notify_state_change();
         }
 
         pub fn set_background_rgb(&self, bg_rgb: u32) {
@@ -1394,11 +1546,15 @@ mod non_win {
         pub fn new() -> Self {
             Self
         }
+        pub fn set_on_state_change(&self, _tx: futures::channel::mpsc::UnboundedSender<()>) {}
         pub fn is_available() -> bool {
             false
         }
         pub fn state(&self, _handle: &str) -> NativeWebviewState {
             NativeWebviewState::Failed
+        }
+        pub fn last_error(&self, _handle: &str) -> Option<String> {
+            None
         }
         pub fn begin_frame(&self, _f: u64, _blocked: bool, _bg: u32, _parent: isize) {}
         pub fn present_slot(&self, _f: u64, _h: &str, _u: &str, _r: PhysicalRect) {}
@@ -1509,5 +1665,103 @@ mod tests {
         }
         mgr.shutdown();
         assert_eq!(mgr.test_frame_id(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn guid_has_exact_win32_c_layout() {
+        use super::win::{Guid, IID_ENV_COMPLETED};
+        assert_eq!(std::mem::size_of::<Guid>(), 16);
+        assert_eq!(std::mem::offset_of!(Guid, data1), 0);
+        assert_eq!(std::mem::offset_of!(Guid, data2), 4);
+        assert_eq!(std::mem::offset_of!(Guid, data3), 6);
+        assert_eq!(std::mem::offset_of!(Guid, data4), 8);
+        let bytes: [u8; 16] = unsafe { std::mem::transmute(IID_ENV_COMPLETED) };
+        // {4E8A3389-C9D8-4BD2-B6B5-124FEE6CC14D} in little-endian Win32 GUID layout.
+        assert_eq!(
+            bytes,
+            [
+                0x89, 0x33, 0x8A, 0x4E, 0xD8, 0xC9, 0xD2, 0x4B, 0xB6, 0xB5, 0x12, 0x4F, 0xEE, 0x6C,
+                0xC1, 0x4D
+            ]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn live_webview2_creates_ready_controller_on_windows() {
+        use super::NativeWebviewState;
+        if !super::NativeWebviewManager::is_available() {
+            return;
+        }
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn CreateWindowExW(
+                ex_style: u32,
+                class_name: *const u16,
+                window_name: *const u16,
+                style: u32,
+                x: i32,
+                y: i32,
+                w: i32,
+                h: i32,
+                parent: isize,
+                menu: isize,
+                instance: isize,
+                param: *const std::ffi::c_void,
+            ) -> isize;
+            fn DestroyWindow(hwnd: isize) -> i32;
+        }
+        let cls: Vec<u16> = "STATIC\0".encode_utf16().collect();
+        let parent = unsafe {
+            CreateWindowExW(
+                0,
+                cls.as_ptr(),
+                std::ptr::null(),
+                0x00CF_0000, // WS_OVERLAPPEDWINDOW (hidden)
+                0,
+                0,
+                400,
+                400,
+                0,
+                0,
+                0,
+                std::ptr::null(),
+            )
+        };
+        assert_ne!(parent, 0, "failed to create test parent HWND");
+
+        let data_dir = std::env::temp_dir().join(format!("fx-wv2-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data_dir);
+        let mgr = super::NativeWebviewManager::new();
+        mgr.set_data_dir(data_dir.clone());
+        let rect = PhysicalRect {
+            x: 0,
+            y: 0,
+            w: 320,
+            h: 240,
+        };
+        mgr.begin_frame(1, false, 0x141820, parent);
+        mgr.present_slot(1, "smoke", "about:blank", rect);
+        mgr.end_frame(1);
+
+        let deadline = Instant::now() + Duration::from_secs(8);
+        while Instant::now() < deadline && mgr.state("smoke") == NativeWebviewState::Loading {
+            crate::wintitle::pump_thread_messages();
+            std::thread::sleep(Duration::from_millis(15));
+        }
+
+        let state = mgr.state("smoke");
+        let err = mgr.last_error("smoke");
+        mgr.shutdown();
+        unsafe {
+            let _ = DestroyWindow(parent);
+        }
+        let _ = std::fs::remove_dir_all(&data_dir);
+        assert_eq!(
+            state,
+            NativeWebviewState::Ready,
+            "WebView2 failed to reach Ready: {err:?}"
+        );
     }
 }

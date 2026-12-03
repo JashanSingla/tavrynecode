@@ -50,6 +50,7 @@ pub(crate) mod chats;
 mod follow;
 mod full;
 mod limit;
+pub(crate) mod mcp_heal;
 mod menu;
 pub(crate) mod opt;
 mod saver;
@@ -392,6 +393,16 @@ pub struct Run {
     pub(crate) auth_api_key_mode: bool,
     pub(crate) active_email: Option<String>,
     pub(crate) active_tier: Option<String>,
+    pub(crate) start_gen: u64,
+    pub(crate) pending_startup_opts: u8,
+    pub(crate) startup_opts_gen: u64,
+    pub(crate) prompt_gen: u64,
+    pub(crate) prompt_activity: bool,
+    pub(crate) prompt_retries: u8,
+    pub(crate) last_io_at: Option<std::time::Instant>,
+    pub(crate) mcp_disabled: HashSet<String>,
+    pub(crate) mcp_heal_retries: u8,
+    pub(crate) mcp_retry_prompt: Option<(String, Vec<PathBuf>)>,
 }
 
 static RUN_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -473,6 +484,16 @@ impl Run {
             auth_api_key_mode: false,
             active_email: None,
             active_tier: None,
+            start_gen: 0,
+            pending_startup_opts: 0,
+            startup_opts_gen: 0,
+            prompt_gen: 0,
+            prompt_activity: false,
+            prompt_retries: 0,
+            last_io_at: None,
+            mcp_disabled: HashSet::new(),
+            mcp_heal_retries: 0,
+            mcp_retry_prompt: None,
         }
     }
 
@@ -669,7 +690,7 @@ impl AgentState {
         let auth_key_input = cx.new(|cx| {
             InputState::new(window, cx)
                 .masked(true)
-                .placeholder(tr("Paste Gemini API key"))
+                .placeholder(tr("Paste API key"))
         });
         Self {
             run: Run::new(String::new(), None),
@@ -908,8 +929,9 @@ impl Workbench {
                 .unwrap_or_else(|| self.terms[self.term_ix].cwd.clone()),
         };
         let cur = &self.agent.run;
+        let cur_alive = cur.proc_id.is_some_and(|id| self.procs.is_alive(id));
         let handoff = !next.live()
-            && cur.live()
+            && cur_alive
             && cur.status == Status::Ready
             && !cur.working()
             && cur.queue.is_empty()
@@ -935,6 +957,7 @@ impl Workbench {
             next.config = r.config.clone();
             next.thermal =
                 std::mem::replace(&mut r.thermal, opt::ThermalController::for_agent(&r.agent));
+            next.last_io_at = r.last_io_at.take();
             next.ctx_cache.clear();
             r.ctx_cache.clear();
             next.folder = Some(next_cwd);
@@ -999,14 +1022,32 @@ impl Workbench {
         handoff
     }
 
-    pub(crate) fn agent_write(&mut self, msg: Value) {
-        if let Some(id) = self.agent.proc_id {
-            if self.agent.thermal.eco_active {
+    pub(crate) fn agent_proc_alive(&self) -> bool {
+        self.agent
+            .proc_id
+            .is_some_and(|id| self.procs.is_alive(id))
+    }
+
+    pub(crate) fn agent_wake_if_cooled(&mut self) {
+        if self.agent.thermal.eco_active || self.agent.thermal.stage > 0 {
+            if let Some(id) = self.agent.proc_id {
                 self.procs.wake_job(id);
-                self.agent.thermal.eco_active = false;
             }
-            self.procs.write_stdin(id, &format!("{msg}\n"));
+            self.agent.thermal.eco_active = false;
+            self.agent.thermal.stage = 0;
         }
+    }
+
+    pub(crate) fn agent_write(&mut self, msg: Value) -> bool {
+        let Some(id) = self.agent.proc_id else {
+            return false;
+        };
+        if self.agent.thermal.eco_active || self.agent.thermal.stage > 0 {
+            self.procs.wake_job(id);
+            self.agent.thermal.eco_active = false;
+            self.agent.thermal.stage = 0;
+        }
+        self.procs.write_stdin(id, &format!("{msg}\n"))
     }
 
     fn agent_wake_thermal(&mut self) {
@@ -1096,7 +1137,7 @@ impl Workbench {
         remember: bool,
         cx: &mut Context<Self>,
     ) {
-        self.agent_set_option_opts(id, value, remember, !remember, false, cx);
+        let _ = self.agent_set_option_opts(id, value, remember, !remember, false, cx);
     }
 
     fn agent_set_option_opts(
@@ -1107,7 +1148,7 @@ impl Workbench {
         silent: bool,
         apply_effort: bool,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         if remember {
             let key = format!("{}:{id}", self.agent.agent);
             if self.settings.agent_options.get(&key) != Some(&value) {
@@ -1120,12 +1161,13 @@ impl Workbench {
             self.settings.agent_options.insert(key, value);
             self.settings.save();
             self.agent_relaunch(cx);
-            return cx.notify();
+            cx.notify();
+            return false;
         }
         if let Some(o) = self.agent.config.iter_mut().find(|o| o.id == id) {
             o.current = value.clone();
         }
-        if let Some(session) = self.agent.session.clone() {
+        let sent = if let Some(session) = self.agent.session.clone() {
             let req = Req::SetOption {
                 silent,
                 apply_effort,
@@ -1135,19 +1177,22 @@ impl Workbench {
                     req,
                     "session/set_mode",
                     json!({ "sessionId": session, "modeId": value }),
-                );
+                )
             } else {
                 self.agent_request(
                     req,
                     "session/set_config_option",
                     json!({ "sessionId": session, "configId": id, "value": value }),
-                );
+                )
             }
-        }
+        } else {
+            false
+        };
         cx.notify();
+        sent
     }
 
-    fn agent_apply_effort_option(&mut self, cx: &mut Context<Self>) {
+    fn agent_apply_effort_option(&mut self, cx: &mut Context<Self>) -> bool {
         let harness = self.agent.agent.clone();
         let wanted = self
             .agent
@@ -1165,7 +1210,9 @@ impl Workbench {
                     .then(|| (o.id.clone(), target.to_string()))
             });
         if let Some((id, value)) = wanted {
-            self.agent_set_option_opts(&id, value, false, true, false, cx);
+            self.agent_set_option_opts(&id, value, false, true, false, cx)
+        } else {
+            false
         }
     }
 
@@ -1306,7 +1353,7 @@ impl Workbench {
     pub(crate) fn agent_open_auth_picker(&mut self, cx: &mut Context<Self>) {
         self.agent.auth_picker_open = true;
         self.agent.auth_picker_pinned = true;
-        self.agent.auth_api_key_mode = false;
+        self.agent.auth_api_key_mode = worktree::family(&agent_id()) == Some("opencode");
         cx.notify();
     }
 
@@ -1422,7 +1469,7 @@ impl Workbench {
         logout_first: bool,
         cx: &mut Context<Self>,
     ) {
-        if method_id == "gemini-api-key" {
+        if matches!(method_id.as_str(), "gemini-api-key" | "opencode-api-key") {
             self.agent.auth_api_key_mode = true;
             cx.notify();
             return;
@@ -1474,11 +1521,17 @@ impl Workbench {
         if key.is_empty() {
             return;
         }
+        let fam = worktree::family(&agent_id()).unwrap_or("antigravity");
         let target_dir = self
             .agent_account()
             .map(|a| a.dir)
-            .unwrap_or_else(|| crate::settings::config_dir().join("antigravity-default"));
-        match worktree::save_profile_api_key(&target_dir, &key) {
+            .unwrap_or_else(|| worktree::default_profile_dir(fam));
+        let auth_method = if fam == "opencode" {
+            "opencode-api-key"
+        } else {
+            "gemini-api-key"
+        };
+        match worktree::save_profile_api_key_for(&target_dir, &key, auth_method) {
             Ok(()) => {
                 self.agent
                     .auth_key_input
@@ -1487,12 +1540,39 @@ impl Workbench {
                 self.agent.auth_picker_open = false;
                 self.agent.auth_picker_pinned = false;
                 self.agent.auth_required = None;
-                self.agent_stop(cx);
-                self.agent_start(cx);
+                let was_on = self.agent.live()
+                    || matches!(
+                        self.agent.status,
+                        Status::Starting | Status::Ready | Status::Busy
+                    );
+                if was_on {
+                    self.agent_stop(cx);
+                    self.agent_start(cx);
+                }
             }
             Err(e) => {
                 self.agent.auth_required = Some(e);
             }
+        }
+        cx.notify();
+    }
+
+    fn agent_clear_api_key(&mut self, cx: &mut Context<Self>) {
+        let fam = worktree::family(&agent_id()).unwrap_or("antigravity");
+        let target_dir = self
+            .agent_account()
+            .map(|a| a.dir)
+            .unwrap_or_else(|| worktree::default_profile_dir(fam));
+        worktree::clear_profile_api_key(&target_dir);
+        self.agent.auth_required = None;
+        let was_on = self.agent.live()
+            || matches!(
+                self.agent.status,
+                Status::Starting | Status::Ready | Status::Busy
+            );
+        if was_on {
+            self.agent_stop(cx);
+            self.agent_start(cx);
         }
         cx.notify();
     }
@@ -1574,11 +1654,17 @@ impl Workbench {
         cx.notify();
     }
 
-    fn agent_request(&mut self, kind: Req, method: &str, params: Value) {
+    fn agent_request(&mut self, kind: Req, method: &str, params: Value) -> bool {
         self.agent.next_id += 1;
         let id = self.agent.next_id;
         self.agent.pending.insert(id, kind);
-        self.agent_write(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
+        let ok = self.agent_write(
+            json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }),
+        );
+        if !ok {
+            self.agent.pending.remove(&id);
+        }
+        ok
     }
 
     fn agent_mcp_servers(&self) -> Value {
@@ -1593,6 +1679,14 @@ impl Workbench {
         if let Some(gf) = crate::gflow::mcp_server_entry(s.agent_gflow_mcp) {
             list.push(gf);
         }
+        list.retain(|entry| {
+            let name = entry
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_default();
+            !self.agent.mcp_disabled.contains(&name) && mcp_heal::validate_injected_server(entry)
+        });
         Value::Array(list)
     }
 
@@ -1630,6 +1724,45 @@ impl Workbench {
             self.agent.folder = self.root.clone();
         }
         let id = agent_id();
+        if crate::acp::locate(&id).is_none() {
+            self.agent.status = Status::Error(
+                crate::trf!("{name} isn't installed yet. Download it from the agent menu above, or pick another agent."; name => agent_name()),
+            );
+            cx.notify();
+            return;
+        }
+        self.agent.auth_required = None;
+        self.agent.auth_busy = false;
+        self.agent.status = Status::Starting;
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        let gen = self.agent.start_gen;
+        let key = self.agent.key;
+        let account_dir = self.agent_account().map(|a| a.dir);
+        let id_bg = id.clone();
+        // Run MCP config preflight off the UI thread so loopback TCP probes never stutter rendering.
+        let preflight = cx.background_spawn(async move {
+            mcp_heal::preflight_and_heal(&id_bg, account_dir.as_deref())
+        });
+        cx.spawn(async move |this, cx| {
+            let report = preflight.await;
+            _ = this.update(cx, |this, cx| {
+                this.agent_with_run(key, cx, |this, cx| {
+                    if this.agent.start_gen != gen || this.agent.status != Status::Starting {
+                        return;
+                    }
+                    if let Some(note) = mcp_heal::format_heal_note(&report.actions, false) {
+                        this.agent.items.push(Item::Note(note, false));
+                    }
+                    this.agent_spawn_process(cx);
+                });
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn agent_spawn_process(&mut self, cx: &mut Context<Self>) {
+        let id = agent_id();
         let Some(launch) = crate::acp::locate(&id) else {
             self.agent.status = Status::Error(
                 crate::trf!("{name} isn't installed yet. Download it from the agent menu above, or pick another agent."; name => agent_name()),
@@ -1641,17 +1774,30 @@ impl Workbench {
         cmd.args(self.agent_flag_args());
         opt::apply_agent_runtime_env(&mut cmd, &id, &launch.cmd);
         crate::github::apply_env(&mut cmd);
+        let fam = worktree::family(&id);
         if let Some(a) = self.agent_account() {
             for (k, v) in worktree::account_envs(&a) {
                 cmd.env(k, v);
             }
             if let Some(api_key) = worktree::load_profile_api_key(&a.dir) {
-                cmd.env("GEMINI_API_KEY", api_key);
+                let var = if fam == Some("opencode") {
+                    "OPENCODE_API_KEY"
+                } else {
+                    "GEMINI_API_KEY"
+                };
+                cmd.env(var, api_key);
             }
         } else {
-            let default_key_dir = crate::settings::config_dir().join("antigravity-default");
-            if let Some(api_key) = worktree::load_profile_api_key(&default_key_dir) {
-                cmd.env("GEMINI_API_KEY", api_key);
+            if let Some(f) = fam {
+                let default_key_dir = worktree::default_profile_dir(f);
+                if let Some(api_key) = worktree::load_profile_api_key(&default_key_dir) {
+                    let var = if f == "opencode" {
+                        "OPENCODE_API_KEY"
+                    } else {
+                        "GEMINI_API_KEY"
+                    };
+                    cmd.env(var, api_key);
+                }
             }
             if self.settings.agent_gflow_mcp {
                 if let Ok(crate::gflow::Selection { profile, .. }) =
@@ -1661,21 +1807,28 @@ impl Workbench {
                 }
             }
         }
-        self.agent.auth_required = None;
-        self.agent.auth_busy = false;
-        self.agent.status = Status::Starting;
+        if let Some(old) = self.agent.proc_id.take() {
+            self.procs.kill(old);
+        }
+        self.agent.pending.clear();
+        self.agent.pending_startup_opts = 0;
+        self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
+        self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
+        self.agent.prompt_activity = false;
+        self.agent.last_io_at = Some(std::time::Instant::now());
         self.agent.framer.clear();
         self.agent.coalescer.reset();
         self.agent.notify_pending = false;
         self.agent.thermal = opt::ThermalController::for_agent(&id);
         self.agent.log_tail.clear();
+        let gen = self.agent.start_gen;
         match self
             .procs
             .spawn_isolated(cmd, Some(self.agent_cwd().as_path()), &id)
         {
             Ok(id) => {
                 self.agent.proc_id = Some(id);
-                self.agent_request(
+                let ok = self.agent_request(
                     Req::Initialize,
                     "initialize",
                     json!({
@@ -1684,6 +1837,14 @@ impl Workbench {
                         "clientInfo": { "name": "FluxCode", "version": crate::update::BUILD }
                     }),
                 );
+                if ok {
+                    self.agent_arm_startup_watchdog(gen, cx);
+                } else {
+                    self.agent_stop(cx);
+                    self.agent.status = Status::Error(
+                        crate::trf!("{name} closed before initialization finished."; name => agent_name()),
+                    );
+                }
             }
             Err(e) => {
                 self.agent.status = Status::Error(format!("{} could not start: {e}", agent_name()))
@@ -1692,7 +1853,180 @@ impl Workbench {
         cx.notify();
     }
 
+    fn agent_arm_startup_watchdog(&mut self, gen: u64, cx: &mut Context<Self>) {
+        let key = self.agent.key;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(30))
+                .await;
+            _ = this.update(cx, |this, cx| {
+                this.agent_with_run(key, cx, |this, cx| {
+                    if this.agent.start_gen != gen || this.agent.status != Status::Starting {
+                        return;
+                    }
+                    // If session/load hung on a stale remote session ID, fall back cleanly to a fresh session.
+                    if this.agent.loading_id.take().is_some() && this.agent_proc_alive() {
+                        this.agent.silent_load = false;
+                        if this.agent.carry.is_none()
+                            && this
+                                .agent
+                                .items
+                                .iter()
+                                .any(|i| matches!(i, Item::User(_) | Item::Text(_)))
+                        {
+                            this.agent.carry = Some(transcript(&this.agent.items));
+                        }
+                        let cwd = this.agent_cwd();
+                        if this.agent_request(
+                            Req::NewSession,
+                            "session/new",
+                            json!({ "cwd": cwd, "mcpServers": this.agent_mcp_servers() }),
+                        ) {
+                            this.agent_arm_startup_watchdog(gen, cx);
+                            cx.notify();
+                            return;
+                        }
+                    }
+                    let has_work = !this.agent.queue.is_empty()
+                        || this.agent.mcp_retry_prompt.is_some()
+                        || this.agent.pending_steer.is_some();
+                    if has_work && this.agent.prompt_retries == 0 {
+                        this.agent.prompt_retries += 1;
+                        let retry = this.agent.mcp_retry_prompt.take();
+                        let steer = this.agent.pending_steer.take();
+                        this.agent_stop(cx);
+                        this.agent.mcp_retry_prompt = retry;
+                        this.agent.pending_steer = steer;
+                        this.agent_start(cx);
+                        return;
+                    }
+                    this.agent_stop(cx);
+                    this.agent.status = Status::Error(
+                        crate::trf!("{name} didn't respond while starting. Try sending your message again."; name => agent_name()),
+                    );
+                    cx.notify();
+                });
+            });
+        })
+        .detach();
+    }
+
+    fn agent_try_heal_mcp_error(
+        &mut self,
+        error_text: &str,
+        retry_last_prompt: bool,
+        remove_last_text: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(err) = mcp_heal::parse_mcp_init_error(error_text) else {
+            return false;
+        };
+        if self.agent.mcp_heal_retries >= 3 {
+            return false;
+        }
+        self.agent.mcp_heal_retries += 1;
+
+        if remove_last_text {
+            if let Some(pos) = self
+                .agent
+                .items
+                .iter()
+                .rposition(|i| matches!(i, Item::Text(_)))
+            {
+                let after_user = self
+                    .agent
+                    .items
+                    .iter()
+                    .rposition(|i| matches!(i, Item::User(_)))
+                    .map_or(true, |u| pos > u);
+                if after_user {
+                    self.agent.items.remove(pos);
+                }
+            }
+        }
+
+        let retry_prompt = if retry_last_prompt {
+            self.agent.limit.last.clone()
+        } else {
+            None
+        };
+        let prior_carry = if retry_prompt.is_some() {
+            let cut = self.agent.turn_start_ix.min(self.agent.items.len());
+            let earlier = transcript(&self.agent.items[..cut]);
+            (!earlier.is_empty()).then_some(earlier)
+        } else {
+            let earlier = transcript(&self.agent.items);
+            (!earlier.is_empty()).then_some(earlier)
+        };
+
+        let injected_names: Vec<String> = self
+            .agent_mcp_servers()
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.get("name").and_then(Value::as_str).map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let id = agent_id();
+        let account_dir = self.agent_account().map(|a| a.dir);
+        let fallback_err = error_text.to_string();
+
+        self.agent_stop(cx);
+        self.agent.status = Status::Starting;
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        let gen = self.agent.start_gen;
+        let key = self.agent.key;
+
+        let repair = cx.background_spawn(async move {
+            mcp_heal::repair_failed_server(&id, account_dir.as_deref(), &err, &injected_names)
+        });
+        cx.spawn(async move |this, cx| {
+            let action = repair.await;
+            _ = this.update(cx, |this, cx| {
+                this.agent_with_run(key, cx, |this, cx| {
+                    if this.agent.start_gen != gen {
+                        return;
+                    }
+                    match action {
+                        Some(act) => {
+                            if let mcp_heal::HealAction::DisabledInjected { ref name } = act {
+                                this.agent.mcp_disabled.insert(name.to_ascii_lowercase());
+                            }
+                            if let Some(note) = mcp_heal::format_heal_note(&[act], true) {
+                                this.agent.items.push(Item::Note(note, false));
+                            }
+                            this.agent.mcp_retry_prompt = retry_prompt;
+                            this.agent.carry = prior_carry;
+                            this.agent.status = Status::Off;
+                            this.agent_start(cx);
+                        }
+                        None => {
+                            if retry_last_prompt {
+                                this.agent.status = Status::Off;
+                                this.agent.items.push(Item::Note(fallback_err, true));
+                            } else {
+                                this.agent.status = Status::Error(fallback_err);
+                            }
+                            cx.notify();
+                        }
+                    }
+                });
+            });
+        })
+        .detach();
+        cx.notify();
+        true
+    }
+
     pub(crate) fn agent_stop(&mut self, cx: &mut Context<Self>) {
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
+        self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
+        self.agent.pending_startup_opts = 0;
+        self.agent.prompt_activity = false;
+        self.agent.last_io_at = None;
+        self.agent.mcp_retry_prompt = None;
         if let Some(id) = self.agent.proc_id.take() {
             self.procs.kill(id);
         }
@@ -1713,6 +2047,11 @@ impl Workbench {
         self.agent.ctx_cache.clear();
         self.agent.thermal = opt::ThermalController::for_agent(&self.agent.agent);
         self.agent.loading_id = None;
+        self.agent.pending_load = None;
+        self.agent.silent_load = false;
+        self.agent.compacting = false;
+        self.agent.quiet_stop = false;
+        self.agent.usage.probe = None;
         self.agent.auth_busy = false;
         self.agent.auth_after_init = None;
         self.sync_tray_agent_state();
@@ -1725,6 +2064,8 @@ impl Workbench {
 
     pub(crate) fn agent_stop_all(&mut self) {
         self.agent_save();
+        self.agent.run.start_gen = self.agent.run.start_gen.wrapping_add(1);
+        self.agent.run.mcp_retry_prompt = None;
         if let Some(id) = self.agent.run.proc_id.take() {
             self.procs.kill(id);
         }
@@ -1755,6 +2096,89 @@ impl Workbench {
         }
         self.agent.runs.clear();
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SendRoute {
+    DispatchNow,
+    SteerBusy,
+    WaitInQueue,
+    NewSessionOnLiveProc,
+    RecoverAndStart,
+    StartFresh,
+}
+
+fn route_send(
+    status: &Status,
+    has_session: bool,
+    proc_id_present: bool,
+    proc_alive: bool,
+    force_steer: bool,
+) -> SendRoute {
+    match (status, has_session, proc_alive) {
+        (Status::Busy, true, true) => {
+            if force_steer {
+                SendRoute::SteerBusy
+            } else {
+                SendRoute::WaitInQueue
+            }
+        }
+        (Status::Busy, _, false) => SendRoute::RecoverAndStart,
+        (Status::Busy, false, true) => SendRoute::WaitInQueue,
+        (Status::Ready, true, true) => SendRoute::DispatchNow,
+        (Status::Ready, true, false) => SendRoute::RecoverAndStart,
+        (Status::Ready, false, true) => SendRoute::NewSessionOnLiveProc,
+        (Status::Ready, false, false) => SendRoute::RecoverAndStart,
+        (Status::Starting, _, false) if proc_id_present => SendRoute::RecoverAndStart,
+        (Status::Starting, _, _) => SendRoute::WaitInQueue,
+        (Status::Off | Status::Error(_), _, _) => SendRoute::StartFresh,
+    }
+}
+
+fn startup_opts_advance(pending: u8, chained_opt_sent: bool) -> u8 {
+    pending
+        .saturating_sub(1)
+        .saturating_add(u8::from(chained_opt_sent))
+}
+
+impl Workbench {
+    fn agent_recover_for_queued(&mut self, cx: &mut Context<Self>) {
+        let session = self.agent.session.clone();
+        let can_load = self.agent.can_load;
+        let has_history = self
+            .agent
+            .items
+            .iter()
+            .any(|i| matches!(i, Item::User(_) | Item::Text(_)));
+        let carry = has_history.then(|| transcript(&self.agent.items));
+        let prev_resume = self.agent.resume_id.take();
+        self.agent_stop(cx);
+        if has_history {
+            if let Some(sid) = session.or(prev_resume).filter(|_| can_load) {
+                self.agent.pending_load = Some(sid);
+                self.agent.silent_load = true;
+            } else {
+                self.agent.carry = carry;
+            }
+        }
+        self.agent_start(cx);
+    }
+
+    fn agent_open_session_on_live_proc(&mut self, cx: &mut Context<Self>) {
+        self.agent.status = Status::Starting;
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        let gen = self.agent.start_gen;
+        let cwd = self.agent_cwd();
+        if self.agent_request(
+            Req::NewSession,
+            "session/new",
+            json!({ "cwd": cwd, "mcpServers": self.agent_mcp_servers() }),
+        ) {
+            self.agent_arm_startup_watchdog(gen, cx);
+        } else {
+            self.agent_recover_for_queued(cx);
+        }
+    }
 
     fn agent_send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.agent.input.read(cx).value().trim().to_string();
@@ -1781,6 +2205,9 @@ impl Workbench {
             return self.agent_send_edit(ix, text, cx);
         }
         let files = std::mem::take(&mut self.agent.attachments);
+        self.agent.mcp_heal_retries = 0;
+        self.agent.mcp_retry_prompt = None;
+        self.agent.prompt_retries = 0;
         let was_empty = self.agent.queue.is_empty();
         self.agent.queue.push(Queued { text, files });
         if was_empty {
@@ -1788,13 +2215,27 @@ impl Workbench {
         }
         self.agent.follow = true;
         self.agent_to_end();
-        match (&self.agent.status, &self.agent.session) {
-            (Status::Ready, Some(_)) => {
+        match route_send(
+            &self.agent.status,
+            self.agent.session.is_some(),
+            self.agent.proc_id.is_some(),
+            self.agent_proc_alive(),
+            false,
+        ) {
+            SendRoute::DispatchNow => {
                 self.agent.queue_paused = false;
                 self.agent_flush_queue(cx);
             }
-            (Status::Busy, _) | (Status::Starting, _) => {}
-            _ => {
+            SendRoute::WaitInQueue | SendRoute::SteerBusy => {}
+            SendRoute::NewSessionOnLiveProc => {
+                self.agent.queue_paused = false;
+                self.agent_open_session_on_live_proc(cx);
+            }
+            SendRoute::RecoverAndStart => {
+                self.agent.queue_paused = false;
+                self.agent_recover_for_queued(cx);
+            }
+            SendRoute::StartFresh => {
                 self.agent.queue_paused = false;
                 if let Some(id) = self.agent.resume_id.take() {
                     self.agent.pending_load = Some(id);
@@ -1832,6 +2273,9 @@ impl Workbench {
             return self.agent_send_edit(ix, text, cx);
         }
         let files = std::mem::take(&mut self.agent.attachments);
+        self.agent.mcp_heal_retries = 0;
+        self.agent.mcp_retry_prompt = None;
+        self.agent.prompt_retries = 0;
         self.agent_force_send_item(Queued { text, files }, cx);
     }
 
@@ -1847,21 +2291,35 @@ impl Workbench {
         self.agent.queue_paused = false;
         self.agent.follow = true;
         self.agent_to_end();
-        match (&self.agent.status, &self.agent.session) {
-            (Status::Busy, Some(_)) => {
+        match route_send(
+            &self.agent.status,
+            self.agent.session.is_some(),
+            self.agent.proc_id.is_some(),
+            self.agent_proc_alive(),
+            true,
+        ) {
+            SendRoute::SteerBusy => {
                 // Capture only when a turn is genuinely mid-flight; finished turns need no continuation.
                 let interrupted = self.capture_interrupted_task();
                 self.agent.pending_steer = Some(PendingSteer { item, interrupted });
                 self.agent.quiet_stop = true;
                 self.agent_cancel_internal(false, cx);
             }
-            (Status::Ready, Some(_)) => {
+            SendRoute::DispatchNow => {
                 self.agent_dispatch_item(item, None, cx);
             }
-            (Status::Starting, _) => {
+            SendRoute::WaitInQueue => {
                 self.agent.queue.insert(0, item);
             }
-            _ => {
+            SendRoute::NewSessionOnLiveProc => {
+                self.agent.queue.insert(0, item);
+                self.agent_open_session_on_live_proc(cx);
+            }
+            SendRoute::RecoverAndStart => {
+                self.agent.queue.insert(0, item);
+                self.agent_recover_for_queued(cx);
+            }
+            SendRoute::StartFresh => {
                 self.agent.queue.insert(0, item);
                 if let Some(id) = self.agent.resume_id.take() {
                     self.agent.pending_load = Some(id);
@@ -2004,6 +2462,101 @@ impl Workbench {
         cx.notify();
     }
 
+    fn agent_recover_prompt(
+        &mut self,
+        text: String,
+        files: Vec<PathBuf>,
+        note: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let cut = self.agent.turn_start_ix.min(self.agent.items.len());
+        let earlier = transcript(&self.agent.items[..cut]);
+        let prior_carry = (!earlier.is_empty()).then_some(earlier);
+        self.agent_stop(cx);
+        if let Some(n) = note {
+            self.agent.items.push(Item::Note(n, false));
+        }
+        self.agent.carry = prior_carry;
+        self.agent.mcp_retry_prompt = Some((text, files));
+        self.agent_start(cx);
+    }
+
+    fn agent_arm_prompt_watchdog(
+        &mut self,
+        pgen: u64,
+        was_idle_stale: bool,
+        retry_text: String,
+        retry_files: Vec<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let key = self.agent.key;
+        cx.spawn(async move |this, cx| {
+            let mut ticks = 0u32;
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(15))
+                    .await;
+                ticks += 1;
+                let mut keep = false;
+                let retry_text_c = retry_text.clone();
+                let retry_files_c = retry_files.clone();
+                let ok = this.update(cx, |this, cx| {
+                    this.agent_with_run(key, cx, |this, cx| {
+                        if this.agent.prompt_gen != pgen || this.agent.status != Status::Busy {
+                            return;
+                        }
+                        if !this.agent_proc_alive() {
+                            if this.agent.prompt_retries == 0 {
+                                this.agent.prompt_retries += 1;
+                                this.agent_recover_prompt(
+                                    retry_text_c,
+                                    retry_files_c,
+                                    Some(crate::trf!(
+                                        "{name} disconnected: restarting session and resending…";
+                                        name => agent_name()
+                                    )),
+                                    cx,
+                                );
+                            } else {
+                                this.agent_stop(cx);
+                                this.agent.status = Status::Error(
+                                    crate::trf!("{name} stopped responding."; name => agent_name()),
+                                );
+                                cx.notify();
+                            }
+                            return;
+                        }
+                        // An idle session that emits zero JSON-RPC frames for 30s likely lost its internal transport.
+                        if was_idle_stale
+                            && ticks == 2
+                            && !this.agent.prompt_activity
+                            && this.agent.permission.is_none()
+                            && this.agent.ask.is_none()
+                            && this.agent.prompt_retries == 0
+                        {
+                            this.agent.prompt_retries += 1;
+                            this.agent_recover_prompt(
+                                retry_text_c,
+                                retry_files_c,
+                                Some(crate::trf!(
+                                    "{name} stopped responding after being idle: restarting session and resending…";
+                                    name => agent_name()
+                                )),
+                                cx,
+                            );
+                            return;
+                        }
+                        keep = true;
+                    });
+                });
+                if ok.is_err() || !keep {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
     fn agent_prompt(
         &mut self,
         text: String,
@@ -2014,6 +2567,24 @@ impl Workbench {
         let Some(session) = self.agent.session.clone() else {
             return;
         };
+        let was_idle_stale = self.agent.thermal.eco_active
+            || self
+                .agent
+                .last_io_at
+                .is_some_and(|t| t.elapsed() >= std::time::Duration::from_secs(45));
+        if !self.agent_proc_alive() {
+            if self.agent.prompt_retries == 0 {
+                self.agent.prompt_retries += 1;
+                self.agent_recover_prompt(text, files, None, cx);
+            } else {
+                self.agent_stop(cx);
+                self.agent.status = Status::Error(
+                    crate::trf!("{name} stopped before receiving your message."; name => agent_name()),
+                );
+                cx.notify();
+            }
+            return;
+        }
         self.agent_wake_thermal();
         let mut prompt = Vec::new();
         if let Some(earlier) = self.agent.carry.take() {
@@ -2026,15 +2597,32 @@ impl Workbench {
         prompt.extend(self.agent_attachment_blocks(&files));
         prompt.extend(self.agent_context_blocks(&context_text, cx));
         if !text.starts_with("(Your previous answer stopped at a usage limit.") {
-            self.agent.limit.last = Some((text, files));
+            self.agent.limit.last = Some((text.clone(), files.clone()));
         }
         self.agent.limit.hit = None;
         self.agent.status = Status::Busy;
-        self.agent_request(
+        self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
+        let pgen = self.agent.prompt_gen;
+        self.agent.prompt_activity = false;
+        let sent = self.agent_request(
             Req::Prompt,
             "session/prompt",
             json!({ "sessionId": session, "prompt": prompt }),
         );
+        if !sent {
+            if self.agent.prompt_retries == 0 {
+                self.agent.prompt_retries += 1;
+                self.agent_recover_prompt(text, files, None, cx);
+            } else {
+                self.agent_stop(cx);
+                self.agent.status = Status::Error(
+                    crate::trf!("{name} closed while sending your message."; name => agent_name()),
+                );
+                cx.notify();
+            }
+            return;
+        }
+        self.agent_arm_prompt_watchdog(pgen, was_idle_stale, text, files, cx);
     }
 
     fn agent_close_thought(&mut self) {
@@ -2050,11 +2638,13 @@ impl Workbench {
             return;
         };
         self.agent.status = Status::Busy;
-        self.agent_request(
+        if !self.agent_request(
             Req::Probe,
             "session/prompt",
             json!({ "sessionId": session, "prompt": [{ "type": "text", "text": command }] }),
-        );
+        ) {
+            self.agent.status = Status::Ready;
+        }
     }
 
     fn agent_cancel(&mut self, cx: &mut Context<Self>) {
@@ -2065,9 +2655,32 @@ impl Workbench {
         self.agent_cancel_internal(true, cx);
     }
 
+    fn agent_force_finish_hung_cancel(&mut self, cx: &mut Context<Self>) {
+        let steer = self.agent.pending_steer.take().map(|s| s.item);
+        let has_history = self
+            .agent
+            .items
+            .iter()
+            .any(|i| matches!(i, Item::User(_) | Item::Text(_)));
+        let carry = has_history.then(|| transcript(&self.agent.items));
+        self.agent_stop(cx);
+        self.agent.carry = carry;
+        if let Some(item) = steer {
+            self.agent.queue.insert(0, item);
+            self.agent_start(cx);
+        } else {
+            self.agent.items.push(Item::Note(
+                crate::trf!("{name} stopped after not responding to cancel."; name => agent_name()),
+                false,
+            ));
+            cx.notify();
+        }
+    }
+
     fn agent_cancel_internal(&mut self, _user_stop: bool, cx: &mut Context<Self>) {
         if let (Status::Busy, Some(s)) = (&self.agent.status, self.agent.session.clone()) {
-            self.agent_write(json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": s } }));
+            let pgen = self.agent.prompt_gen;
+            let wrote = self.agent_write(json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": s } }));
             let waiting: Vec<Permission> = self
                 .agent
                 .permission
@@ -2076,11 +2689,29 @@ impl Workbench {
                 .chain(self.agent.perm_queue.drain(..))
                 .collect();
             for p in waiting {
-                self.agent_write(json!({ "jsonrpc": "2.0", "id": p.rpc_id, "result": { "outcome": { "outcome": "cancelled" } } }));
+                let _ = self.agent_write(json!({ "jsonrpc": "2.0", "id": p.rpc_id, "result": { "outcome": { "outcome": "cancelled" } } }));
             }
             if self.agent.ask.is_some() {
                 self.agent_answer_ask(None, cx);
             }
+            if !wrote {
+                self.agent_force_finish_hung_cancel(cx);
+                return;
+            }
+            let key = self.agent.key;
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(4))
+                    .await;
+                _ = this.update(cx, |this, cx| {
+                    this.agent_with_run(key, cx, |this, cx| {
+                        if this.agent.prompt_gen == pgen && this.agent.status == Status::Busy {
+                            this.agent_force_finish_hung_cancel(cx);
+                        }
+                    });
+                });
+            })
+            .detach();
         }
         cx.notify();
     }
@@ -2125,6 +2756,12 @@ impl Workbench {
                 urgent = true;
             }
         }
+        if !msgs.is_empty() {
+            self.agent.last_io_at = Some(std::time::Instant::now());
+            if self.agent.status == Status::Busy {
+                self.agent.prompt_activity = true;
+            }
+        }
         for msg in msgs {
             self.agent_on_message(msg, cx);
         }
@@ -2135,11 +2772,26 @@ impl Workbench {
     }
 
     pub(crate) fn agent_on_exit(&mut self, cx: &mut Context<Self>) {
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
+        self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
+        self.agent.pending_startup_opts = 0;
+        self.agent.prompt_activity = false;
+        self.agent.last_io_at = None;
         self.agent.proc_id = None;
         self.agent.session = None;
         self.agent.pending.clear();
+        self.agent.permission = None;
+        self.agent.perm_queue.clear();
+        self.agent.ask = None;
         self.agent.pending_steer = None;
         self.agent.active_user_prompt = None;
+        self.agent.loading_id = None;
+        self.agent.pending_load = None;
+        self.agent.silent_load = false;
+        self.agent.compacting = false;
+        self.agent.quiet_stop = false;
+        self.agent.usage.probe = None;
         if self.agent.status != Status::Off {
             let tail = self
                 .agent
@@ -2187,6 +2839,8 @@ impl Workbench {
                 Req::Prompt => {
                     self.agent_close_thought();
                     self.agent.active_user_prompt = None;
+                    self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
+                    self.agent.prompt_activity = false;
                     let low = m.to_lowercase();
                     let quiet = std::mem::take(&mut self.agent.quiet_stop);
                     let was_steer_cancel = self.agent.pending_steer.is_some()
@@ -2194,6 +2848,9 @@ impl Workbench {
                     self.agent.status = Status::Ready;
                     if was_steer_cancel {
                         self.agent_flush_queue(cx);
+                        return;
+                    }
+                    if self.agent_try_heal_mcp_error(&m, true, false, cx) {
                         return;
                     }
                     let model_problem = [
@@ -2222,11 +2879,24 @@ impl Workbench {
                     }
                     self.sync_tray_agent_state();
                 }
-                Req::SetOption { silent: true, .. } => {}
-                Req::SetOption { silent: false, .. } => self.agent.items.push(Item::Note(
-                    crate::trf!("Couldn't change the setting: {m}"; m => m),
-                    true,
-                )),
+                Req::SetOption { silent, .. } => {
+                    if !silent {
+                        self.agent.items.push(Item::Note(
+                            crate::trf!("Couldn't change the setting: {m}"; m => m),
+                            true,
+                        ));
+                    }
+                    if self.agent.pending_startup_opts > 0 {
+                        self.agent.pending_startup_opts =
+                            startup_opts_advance(self.agent.pending_startup_opts, false);
+                        if self.agent.pending_startup_opts == 0
+                            && self.agent.status == Status::Starting
+                            && self.agent.session.is_some()
+                        {
+                            self.agent_finish_session_ready(cx);
+                        }
+                    }
+                }
                 Req::Probe => {
                     self.agent.status = Status::Ready;
                     if std::mem::take(&mut self.agent.compacting) {
@@ -2277,6 +2947,8 @@ impl Workbench {
                         self.agent.auth_required = Some(m);
                         self.agent.auth_picker_open = true;
                         self.agent.status = Status::Off;
+                    } else if self.agent_try_heal_mcp_error(&m, false, false, cx) {
+                        return;
                     } else {
                         self.agent.status = Status::Error(m);
                     }
@@ -2332,11 +3004,11 @@ impl Workbench {
                         if std::mem::take(&mut self.agent.silent_load) {
                             self.agent.carry = Some(transcript(&self.agent.items));
                         }
-                        self.agent_request(
+                        let _ = self.agent_request(
                             Req::NewSession,
                             "session/new",
                             json!({ "cwd": cwd, "mcpServers": self.agent_mcp_servers() }),
-                        )
+                        );
                     }
                 }
             }
@@ -2389,7 +3061,6 @@ impl Workbench {
             Req::LoadSession => {
                 self.agent_take_config(&result);
                 self.agent.session = self.agent.loading_id.take();
-                self.agent.status = Status::Ready;
                 self.agent.auth_required = None;
                 if !self.agent.auth_picker_pinned {
                     self.agent.auth_picker_open = false;
@@ -2399,16 +3070,29 @@ impl Workbench {
                 self.agent.hinted = false;
                 self.agent.ws_sig = 0;
                 self.agent.ctx_cache.clear();
-                self.agent_schedule_idle(true, cx);
                 self.agent_save();
-                self.agent_refresh_profile_identity(cx);
-                self.agent_flush_queue(cx);
+                if self.agent.session.is_some() {
+                    self.agent_finish_session_ready(cx);
+                } else {
+                    self.agent.status = Status::Error(
+                        crate::trf!("{name} returned an empty session."; name => agent_name()),
+                    );
+                }
             }
             Req::NewSession => {
                 self.agent.session = result
                     .get("sessionId")
                     .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
                     .map(String::from);
+                if self.agent.session.is_none() {
+                    self.agent.status = Status::Error(
+                        crate::trf!("{name} started without returning a session ID."; name => agent_name()),
+                    );
+                    cx.notify();
+                    return;
+                }
                 self.agent.active_tier = result
                     .pointer("/_meta/antigravity/tier/name")
                     .and_then(Value::as_str)
@@ -2419,6 +3103,10 @@ impl Workbench {
                 }
                 self.agent.auth_busy = false;
                 self.agent.auth_api_key_mode = false;
+                self.agent.silent_load = false;
+                self.agent.loading_id = None;
+                self.agent.compacting = false;
+                self.agent.usage.probe = None;
                 self.agent.ctx_cache.clear();
                 self.agent_take_config(&result);
                 let harness = self.agent.agent.clone();
@@ -2443,25 +3131,60 @@ impl Workbench {
                         }
                     }
                 }
+                let mut pending = 0u8;
                 for (id, v) in other_opts {
-                    self.agent_set_option_opts(&id, v, false, true, false, cx);
+                    if self.agent_set_option_opts(&id, v, false, true, false, cx) {
+                        pending = pending.saturating_add(1);
+                    }
                 }
                 // Apply thought_level only after any saved model switch updates the model's valid choices.
                 if let Some((id, v)) = model_opt {
-                    self.agent_set_option_opts(&id, v, false, true, true, cx);
-                } else {
-                    self.agent_apply_effort_option(cx);
+                    if self.agent_set_option_opts(&id, v, false, true, true, cx) {
+                        pending = pending.saturating_add(1);
+                    }
+                } else if self.agent_apply_effort_option(cx) {
+                    pending = pending.saturating_add(1);
                 }
-                self.agent.status = Status::Ready;
-                self.agent_schedule_idle(true, cx);
-                self.agent_refresh_profile_identity(cx);
-                self.agent_flush_queue(cx);
-                self.agent_probe_next(cx);
+                if pending == 0 {
+                    self.agent_finish_session_ready(cx);
+                } else {
+                    // Hold first prompt briefly until startup config mutations settle so providers don't race them.
+                    self.agent.pending_startup_opts = pending;
+                    self.agent.status = Status::Starting;
+                    self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
+                    let opt_gen = self.agent.startup_opts_gen;
+                    let key = self.agent.key;
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_secs(4))
+                            .await;
+                        _ = this.update(cx, |this, cx| {
+                            this.agent_with_run(key, cx, |this, cx| {
+                                if this.agent.startup_opts_gen == opt_gen
+                                    && this.agent.status == Status::Starting
+                                    && this.agent.session.is_some()
+                                {
+                                    this.agent_finish_session_ready(cx);
+                                    cx.notify();
+                                }
+                            });
+                        });
+                    })
+                    .detach();
+                }
             }
             Req::SetOption { apply_effort, .. } => {
                 self.agent_take_config(&result);
-                if apply_effort {
-                    self.agent_apply_effort_option(cx);
+                let chained = apply_effort && self.agent_apply_effort_option(cx);
+                if self.agent.pending_startup_opts > 0 {
+                    self.agent.pending_startup_opts =
+                        startup_opts_advance(self.agent.pending_startup_opts, chained);
+                    if self.agent.pending_startup_opts == 0
+                        && self.agent.status == Status::Starting
+                        && self.agent.session.is_some()
+                    {
+                        self.agent_finish_session_ready(cx);
+                    }
                 }
             }
             Req::Probe => {
@@ -2478,6 +3201,9 @@ impl Workbench {
                 self.agent_close_thought();
                 self.agent_recount();
                 self.agent.active_user_prompt = None;
+                self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
+                self.agent.prompt_activity = false;
+                self.agent.prompt_retries = 0;
                 let stop = result
                     .get("stopReason")
                     .and_then(Value::as_str)
@@ -2505,8 +3231,14 @@ impl Workbench {
                         }
                     });
                 if let Some(t) = last {
+                    if self.agent_try_heal_mcp_error(&t, true, true, cx) {
+                        return;
+                    }
+                    self.agent.mcp_heal_retries = 0;
                     self.agent_queue_link_previews(&t, true, cx);
                     self.agent_check_limit(&t, cx);
+                } else {
+                    self.agent.mcp_heal_retries = 0;
                 }
                 self.agent_save();
                 if self.agent.bg
@@ -2515,7 +3247,6 @@ impl Workbench {
                 {
                     self.status = crate::trf!("{name} finished in “{chat}”."; name => agent_name(), chat => self.agent_chat_title()).into();
                 }
-                self.agent_schedule_idle(false, cx);
                 self.refresh_tree(cx);
                 if std::mem::take(&mut self.agent.relaunch) {
                     return self.agent_relaunch(cx);
@@ -2525,8 +3256,33 @@ impl Workbench {
                 }
                 self.agent_flush_queue(cx);
                 self.agent_probe_next(cx);
+                if self.agent.status == Status::Ready {
+                    self.agent_schedule_idle(false, cx);
+                }
                 self.sync_tray_agent_state();
             }
+        }
+    }
+
+    fn agent_finish_session_ready(&mut self, cx: &mut Context<Self>) {
+        if self.agent.session.is_none() {
+            return;
+        }
+        self.agent.pending_startup_opts = 0;
+        self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
+        self.agent.silent_load = false;
+        self.agent.loading_id = None;
+        self.agent.last_io_at = Some(std::time::Instant::now());
+        self.agent.status = Status::Ready;
+        self.agent_refresh_profile_identity(cx);
+        if let Some((text, files)) = self.agent.mcp_retry_prompt.take() {
+            self.agent_prompt(text.clone(), text, files, cx);
+        } else {
+            self.agent_flush_queue(cx);
+        }
+        self.agent_probe_next(cx);
+        if self.agent.status == Status::Ready {
+            self.agent_schedule_idle(true, cx);
         }
     }
 
@@ -3428,26 +4184,49 @@ impl Workbench {
     }
 
     pub(crate) fn render_agent_profile_pill(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let fam = worktree::family(&agent_id())?;
         let id = self.agent_active_identity()?;
-        let label = match &id.email {
-            Some(em) => em.clone(),
-            None if !id.synced => format!("{} · {}", id.name, tr("Sign in")),
-            None => id.name.clone(),
-        };
-        let tip: SharedString = match (&id.email, &id.tier) {
-            (Some(em), Some(tier)) => format!("{} ({em}) · {tier}", id.name).into(),
-            (Some(em), None) => format!("{} ({em})", id.name).into(),
-            (None, _) => {
-                crate::trf!("{name}: click to manage login or switch account"; name => id.name)
-                    .into()
+        let is_default = self.agent_account().is_none();
+        let label = if let Some(em) = &id.email {
+            em.clone()
+        } else if let Some(mask) = &id.key_mask {
+            if is_default {
+                format!("Key {mask}")
+            } else {
+                format!("{} · {mask}", id.name)
             }
+        } else if fam == "opencode" {
+            if is_default {
+                tr("API key").to_string()
+            } else {
+                id.name.clone()
+            }
+        } else if !id.synced {
+            if is_default {
+                tr("Sign in").to_string()
+            } else {
+                format!("{} · {}", id.name, tr("Sign in"))
+            }
+        } else {
+            id.name.clone()
+        };
+        let tip: SharedString = match (&id.email, &id.key_mask, &id.tier) {
+            (Some(em), _, Some(tier)) => format!("{} ({em}) · {tier}", id.name).into(),
+            (Some(em), _, None) => format!("{} ({em})", id.name).into(),
+            (None, Some(mask), _) => {
+                crate::trf!("{name}: API key {mask}"; name => id.name, mask => mask).into()
+            }
+            (None, None, _) if fam == "opencode" => tr("Set OpenCode API key").into(),
+            (None, None, _) => id.name.clone().into(),
         };
         let synced = id.synced;
-        let open_auth = !synced && self.agent.auth_required.is_some();
+        let open_auth = fam == "opencode" || (!synced && self.agent.auth_required.is_some());
         let dot_col = if self.agent.auth_busy {
             theme::BLUE
         } else if synced {
             theme::GREEN
+        } else if fam == "opencode" {
+            theme::FG_DIM
         } else {
             theme::WARN
         };
@@ -3456,13 +4235,12 @@ impl Workbench {
                 .id("ag-profile-pill")
                 .flex_shrink(1.)
                 .min_w_0()
-                .max_w(theme::u(260.))
-                .h(theme::u(22.))
-                .pl(px(3.))
-                .pr_2()
-                .gap_1p5()
+                .max_w(theme::u(240.))
+                .h(theme::u(20.))
+                .px_1p5()
+                .gap_1()
                 .items_center()
-                .rounded_full()
+                .rounded(px(4.))
                 .border_1()
                 .border_color(if theme::glass() {
                     theme::glass_edge()
@@ -3487,22 +4265,6 @@ impl Workbench {
                         this.agent_open_options(w, cx);
                     }
                 }))
-                .child(
-                    div()
-                        .flex_none()
-                        .size(theme::u(16.))
-                        .rounded_full()
-                        .bg(c(theme::ACCENT).opacity(0.12))
-                        .border_1()
-                        .border_color(c(theme::ACCENT).opacity(0.45))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(theme::u(9.5))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(c(theme::ACCENT_TEXT))
-                        .child(id.initial),
-                )
                 .child(div().size(px(5.)).flex_none().rounded_full().bg(c(dot_col)))
                 .child(
                     div()
@@ -3548,8 +4310,8 @@ impl Workbench {
             .relative()
             .flex_none()
             .w_full()
-            .h(theme::u(28.))
-            .px_2p5()
+            .h(theme::u(24.))
+            .px_2()
             .gap_2()
             .items_center()
             .justify_between()
@@ -5729,6 +6491,44 @@ impl Workbench {
                 _ => None,
             }
         };
+        let waiting_row = if a.permission.is_none() && a.ask.is_none() {
+            let awaiting_turn = a
+                .items
+                .iter()
+                .rev()
+                .take_while(|i| !matches!(i, Item::User(_)))
+                .all(|i| matches!(i, Item::Note(_, false)));
+            match &a.status {
+                Status::Starting if a.loading_id.is_some() => Some((
+                    theme::FG_MUTED,
+                    crate::i18n::tr("Opening the session…").to_string(),
+                )),
+                Status::Starting => Some((
+                    theme::FG_MUTED,
+                    crate::trf!("{name} is starting…"; name => agent_name()),
+                )),
+                Status::Busy if awaiting_turn => Some((
+                    theme::BLUE,
+                    crate::trf!("{name} is thinking…"; name => agent_name()),
+                )),
+                _ => None,
+            }
+            .map(|(wdot, wlabel)| {
+                h_flex()
+                    .id("ag-waiting")
+                    .flex_none()
+                    .px_3()
+                    .py_1p5()
+                    .gap_2()
+                    .items_center()
+                    .text_xs()
+                    .text_color(c(theme::FG_DIM))
+                    .child(div().flex_none().size(px(6.)).rounded_full().bg(c(wdot)))
+                    .child(div().min_w_0().truncate().child(wlabel))
+            })
+        } else {
+            None
+        };
         let log: AnyElement = if a.items.is_empty() {
             v_flex()
                 .id("ag-log")
@@ -5742,6 +6542,7 @@ impl Workbench {
                 )
                 .children(auth_card)
                 .children(error)
+                .children(waiting_row)
                 .into_any_element()
         } else {
             v_flex()
@@ -5764,6 +6565,7 @@ impl Workbench {
                     .flex_1()
                     .min_h_0(),
                 )
+                .children(waiting_row)
                 .into_any_element()
         };
         let permission = a.permission.as_ref().map(|p| self.render_permission(p, cx));
@@ -6029,49 +6831,80 @@ impl Workbench {
         }
         let id = agent_id();
         let name = agent_name();
+        let fam = worktree::family(&id);
         let identity = self.agent_active_identity();
         let profile_label = identity
             .as_ref()
             .map(|p| p.name.clone())
-            .unwrap_or_else(|| tr("Default account").to_string());
-        let initial = identity
-            .as_ref()
-            .map(|p| p.initial.clone())
-            .unwrap_or_else(|| "A".into());
+            .unwrap_or_else(|| tr("Default").to_string());
         let is_secondary = self.agent_account().is_some();
         let needs_logout = a.auth_required.is_none() && identity.as_ref().is_some_and(|p| p.synced);
+        let has_saved_key = fam.is_some_and(|f| {
+            let dir = self
+                .agent_account()
+                .map(|acc| acc.dir)
+                .unwrap_or_else(|| worktree::default_profile_dir(f));
+            worktree::load_profile_api_key(&dir).is_some()
+        });
 
-        let methods: Vec<AuthMethod> = if !a.auth_methods.is_empty() {
+        let methods: Vec<AuthMethod> = if fam == Some("opencode") {
+            let mut list = vec![AuthMethod {
+                id: "opencode-api-key".into(),
+                name: tr("OpenCode API key").into(),
+                description: "OPENCODE_API_KEY".into(),
+            }];
+            if a.auth_methods.iter().any(|m| m.id == "opencode-login") {
+                list.push(AuthMethod {
+                    id: "opencode-login".into(),
+                    name: tr("OpenCode CLI login").into(),
+                    description: "opencode auth login".into(),
+                });
+            }
+            list
+        } else if !a.auth_methods.is_empty() {
             a.auth_methods.clone()
-        } else if worktree::family(&id) == Some("antigravity") {
+        } else if fam == Some("antigravity") {
             vec![
                 AuthMethod {
                     id: "oauth-personal".into(),
                     name: tr("Log in with Google").into(),
-                    description: tr("Opens your system default browser so you can pick your Google account.").into(),
+                    description: String::new(),
                 },
                 AuthMethod {
                     id: "oauth-business".into(),
                     name: tr("Log in with Gemini Enterprise").into(),
-                    description: tr("Sign in with a Google Workspace or Gemini Enterprise account in your browser.").into(),
+                    description: String::new(),
                 },
                 AuthMethod {
                     id: "gemini-api-key".into(),
                     name: tr("Gemini API key").into(),
-                    description: tr("Use an isolated Gemini Developer API key for this profile.").into(),
+                    description: "GEMINI_API_KEY".into(),
                 },
                 AuthMethod {
                     id: "agent-platform".into(),
                     name: tr("Gemini Enterprise Agent Platform").into(),
-                    description: tr("Use Application Default Credentials on this PC.").into(),
+                    description: "ADC".into(),
                 },
             ]
         } else {
             vec![AuthMethod {
                 id: "default".into(),
-                name: tr("Sign in with default browser").into(),
-                description: tr("Authenticates with the agent's native sign-in flow.").into(),
+                name: tr("Sign in").into(),
+                description: String::new(),
             }]
+        };
+
+        let sub_text = match identity
+            .as_ref()
+            .and_then(|p| p.email.clone().or_else(|| p.key_mask.clone()))
+        {
+            Some(detail) => format!("{profile_label} · {detail}"),
+            None => profile_label,
+        };
+        let title_text = if fam == Some("opencode") {
+            tr("OpenCode API key").to_string()
+        } else {
+            crate::trf!("Sign in to {name}"; name => name)
         };
 
         let mut card = v_flex()
@@ -6079,8 +6912,8 @@ impl Workbench {
             .relative()
             .mx_3()
             .mb_2()
-            .p_3()
-            .gap_2()
+            .p_2p5()
+            .gap_1p5()
             .glass_pop()
             .overflow_hidden()
             .child(crate::ui::liquid::fresnel_top_sheen())
@@ -6089,45 +6922,23 @@ impl Workbench {
                     .gap_2()
                     .items_center()
                     .child(
-                        div()
-                            .flex_none()
-                            .size(theme::u(26.))
-                            .rounded_full()
-                            .bg(c(theme::ACCENT).opacity(0.12))
-                            .border_1()
-                            .border_color(c(theme::ACCENT).opacity(0.45))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .text_xs()
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(c(theme::ACCENT_TEXT))
-                            .child(initial),
-                    )
-                    .child(
                         v_flex()
                             .flex_1()
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_sm()
+                                    .text_xs()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(c(theme::FG_STRONG))
                                     .truncate()
-                                    .child(crate::trf!("Sign in to {name}"; name => name)),
+                                    .child(title_text),
                             )
                             .child(
                                 div()
-                                    .text_xs()
-                                    .text_color(c(theme::FG_MUTED))
+                                    .text_size(theme::u(11.))
+                                    .text_color(c(theme::FG_DIM))
                                     .truncate()
-                                    .child(match identity.as_ref().and_then(|p| p.email.as_deref()) {
-                                        Some(em) => format!("{profile_label} · {em}"),
-                                        None => crate::trf!(
-                                            "Profile: {profile} · opens your default browser account picker";
-                                            profile => profile_label
-                                        ),
-                                    }),
+                                    .child(sub_text),
                             ),
                     )
                     .when(a.auth_picker_open && a.auth_required.is_none(), |h| {
@@ -6136,7 +6947,9 @@ impl Workbench {
                                 .icon(IconName::Close)
                                 .xsmall()
                                 .ghost()
-                                .on_click(cx.listener(|this, _, _, cx| this.agent_close_auth_picker(cx))),
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.agent_close_auth_picker(cx)),
+                                ),
                         )
                     }),
             );
@@ -6144,9 +6957,9 @@ impl Workbench {
         if let Some(msg) = &a.auth_required {
             card = card.child(
                 div()
-                    .px_2p5()
-                    .py_1p5()
-                    .rounded(px(5.))
+                    .px_2()
+                    .py_1()
+                    .rounded(px(4.))
                     .border_1()
                     .border_color(c(theme::WARN).opacity(0.42))
                     .bg(c(theme::WARN).opacity(0.10))
@@ -6159,11 +6972,11 @@ impl Workbench {
         if a.auth_busy {
             card = card.child(
                 h_flex()
-                    .px_2p5()
-                    .py_2()
+                    .px_2()
+                    .py_1p5()
                     .gap_2()
                     .items_center()
-                    .rounded(px(5.))
+                    .rounded(px(4.))
                     .border_1()
                     .border_color(c(theme::ACCENT).opacity(0.35))
                     .bg(c(theme::ACCENT).opacity(0.08))
@@ -6179,25 +6992,27 @@ impl Workbench {
                             .min_w_0()
                             .text_xs()
                             .text_color(c(theme::FG_STRONG))
-                            .child(tr("Waiting for sign-in in your default browser…")),
+                            .child(tr("Signing in…")),
                     ),
             );
-        } else {
-            let mut opts = v_flex().gap_1p5();
+        } else if fam != Some("opencode") || !a.auth_api_key_mode || methods.len() > 1 {
+            let mut opts = v_flex().gap_1();
             for (ix, m) in methods.into_iter().enumerate() {
                 let mid = m.id.clone();
                 let click_mid = mid.clone();
                 let is_oauth = mid.starts_with("oauth-");
+                let is_key = matches!(mid.as_str(), "gemini-api-key" | "opencode-api-key");
                 let logout_first = needs_logout && is_oauth;
-                let primary = ix == 0;
+                let selected_key = is_key && a.auth_api_key_mode;
+                let primary = selected_key || (ix == 0 && !a.auth_api_key_mode);
                 opts = opts.child(
                     h_flex()
                         .id(("ag-auth-m", ix))
-                        .px_2p5()
-                        .py_1p5()
+                        .px_2()
+                        .py_1()
                         .gap_2()
                         .items_center()
-                        .rounded(px(5.))
+                        .rounded(px(4.))
                         .border_1()
                         .border_color(if primary {
                             c(theme::ACCENT).opacity(0.45)
@@ -6218,14 +7033,14 @@ impl Workbench {
                             this.agent_start_auth_method(click_mid.clone(), logout_first, cx);
                         }))
                         .child(
-                            Icon::new(if mid == "gemini-api-key" {
+                            Icon::new(if is_key {
                                 gpui_kit::assets::IconName::KeyRound
                             } else if is_oauth {
                                 gpui_kit::assets::IconName::Globe
                             } else {
                                 gpui_kit::assets::IconName::ShieldCheck
                             })
-                            .size(theme::u(14.))
+                            .size(theme::u(13.))
                             .flex_none()
                             .text_color(c(if primary {
                                 theme::ACCENT_TEXT
@@ -6234,31 +7049,24 @@ impl Workbench {
                             })),
                         )
                         .child(
-                            v_flex()
+                            div()
                                 .flex_1()
                                 .min_w_0()
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .text_color(c(theme::FG_STRONG))
-                                        .child(m.name),
-                                )
-                                .when(!m.description.is_empty(), |v| {
-                                    v.child(
-                                        div()
-                                            .text_size(theme::u(11.))
-                                            .text_color(c(theme::FG_DIM))
-                                            .child(m.description),
-                                    )
-                                }),
+                                .truncate()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(c(theme::FG_STRONG))
+                                .child(m.name),
                         )
-                        .child(
-                            Icon::new(IconName::ChevronRight)
-                                .size(theme::u(13.))
-                                .flex_none()
-                                .text_color(c(theme::FG_DIM)),
-                        ),
+                        .when(!m.description.is_empty(), |h| {
+                            h.child(
+                                div()
+                                    .flex_none()
+                                    .text_size(theme::u(10.5))
+                                    .text_color(c(theme::FG_DIM))
+                                    .child(m.description),
+                            )
+                        }),
                 );
             }
             card = card.child(opts);
@@ -6267,7 +7075,7 @@ impl Workbench {
         if a.auth_api_key_mode {
             card = card.child(
                 h_flex()
-                    .pt_1()
+                    .pt_0p5()
                     .gap_1p5()
                     .items_center()
                     .child(
@@ -6284,20 +7092,26 @@ impl Workbench {
                             .on_click(
                                 cx.listener(|this, _, w, cx| this.agent_submit_api_key(w, cx)),
                             ),
-                    ),
+                    )
+                    .when(has_saved_key, |h| {
+                        h.child(
+                            Button::new("ag-auth-key-clear")
+                                .label(tr("Remove"))
+                                .small()
+                                .ghost()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.agent_clear_api_key(cx);
+                                })),
+                        )
+                    }),
             );
         }
 
         if is_secondary {
             card = card.child(
                 h_flex()
-                    .pt_1()
-                    .justify_between()
-                    .items_center()
-                    .gap_2()
-                    .child(div().text_xs().text_color(c(theme::FG_DIM)).child(tr(
-                        "Or switch back to your already signed-in default profile:",
-                    )))
+                    .pt_0p5()
+                    .justify_end()
                     .child(
                         Button::new("ag-auth-def")
                             .label(tr("Use default account"))
@@ -8806,5 +9620,63 @@ mod tests {
         ));
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn send_routing_handles_cold_start_missing_session_and_dead_idle_process() {
+        use super::{route_send, startup_opts_advance, SendRoute, Status};
+        assert_eq!(
+            route_send(&Status::Off, false, false, false, false),
+            SendRoute::StartFresh
+        );
+        assert_eq!(
+            route_send(&Status::Error("boom".into()), false, false, false, false),
+            SendRoute::StartFresh
+        );
+        assert_eq!(
+            route_send(&Status::Ready, true, true, true, false),
+            SendRoute::DispatchNow
+        );
+        assert_eq!(
+            route_send(&Status::Ready, true, true, false, false),
+            SendRoute::RecoverAndStart
+        );
+        assert_eq!(
+            route_send(&Status::Ready, false, true, true, false),
+            SendRoute::NewSessionOnLiveProc
+        );
+        assert_eq!(
+            route_send(&Status::Ready, false, true, false, false),
+            SendRoute::RecoverAndStart
+        );
+        // Preflight phase has no proc_id yet and must keep waiting instead of double-starting.
+        assert_eq!(
+            route_send(&Status::Starting, false, false, false, false),
+            SendRoute::WaitInQueue
+        );
+        assert_eq!(
+            route_send(&Status::Starting, false, true, false, false),
+            SendRoute::RecoverAndStart
+        );
+        assert_eq!(
+            route_send(&Status::Busy, true, true, true, false),
+            SendRoute::WaitInQueue
+        );
+        assert_eq!(
+            route_send(&Status::Busy, true, true, true, true),
+            SendRoute::SteerBusy
+        );
+        assert_eq!(
+            route_send(&Status::Busy, true, true, false, false),
+            SendRoute::RecoverAndStart
+        );
+
+        let mut pending = 2u8;
+        pending = startup_opts_advance(pending, false);
+        assert_eq!(pending, 1);
+        pending = startup_opts_advance(pending, true);
+        assert_eq!(pending, 1);
+        pending = startup_opts_advance(pending, false);
+        assert_eq!(pending, 0);
     }
 }

@@ -113,16 +113,13 @@ impl Workbench {
                     &roots,
                     dark,
                 ) {
-                    self.ext_host
-                        .ext_status
-                        .insert(v.ext_id.clone(), ExtStatus::Error(e));
+                    self.ext_host.set_status(&v.ext_id, ExtStatus::Error(e));
                     cx.notify();
                     continue;
                 }
-                self.ext_host
-                    .ext_status
-                    .entry(v.ext_id.clone())
-                    .or_insert(ExtStatus::Activating);
+                if status == ExtStatus::Idle || matches!(status, ExtStatus::Error(_)) {
+                    self.ext_host.set_status(&v.ext_id, ExtStatus::Activating);
+                }
             }
             if v.kind == ViewType::Webview {
                 let already_resolved =
@@ -135,12 +132,16 @@ impl Workbench {
                     .host
                     .resolve_webview_view(&v.ext_id, &v.id, &roots, dark)
                 {
-                    Ok(url) => {
+                    Ok((handle, url)) => {
                         self.ext_host
                             .webviews
                             .entry(v.id.clone())
+                            .and_modify(|info| {
+                                info.handle = handle.clone();
+                                info.url = url.clone();
+                            })
                             .or_insert_with(|| super::host::WebviewInfo {
-                                handle: String::new(),
+                                handle,
                                 url,
                                 title: v.name.clone(),
                                 has_html: false,
@@ -148,9 +149,7 @@ impl Workbench {
                             });
                     }
                     Err(e) => {
-                        self.ext_host
-                            .ext_status
-                            .insert(v.ext_id.clone(), ExtStatus::Error(e));
+                        self.ext_host.set_status(&v.ext_id, ExtStatus::Error(e));
                     }
                 }
             } else {
@@ -169,19 +168,31 @@ impl Workbench {
 
     pub(crate) fn reload_ext_container(&mut self, container_id: &str, cx: &mut Context<Self>) {
         let views = vsc_registry::views_for_container(container_id);
-        for v in views {
+        let mut needs_activate = false;
+        for v in &views {
+            if matches!(
+                self.ext_host.status_for(&v.ext_id),
+                ExtStatus::Idle | ExtStatus::Error(_)
+            ) {
+                needs_activate = true;
+            }
             if v.kind == ViewType::Webview {
                 if let Some(info) = self.ext_host.webviews.get(&v.id) {
                     if !info.handle.is_empty() {
                         self.native_webviews.reload(&info.handle);
+                    } else {
+                        needs_activate = true;
                     }
                 } else {
-                    self.activate_ext_container(container_id, cx);
-                    return;
+                    needs_activate = true;
                 }
             } else {
                 self.ext_host.host.request_tree_children(&v.id, None);
             }
+        }
+        if needs_activate {
+            self.activate_ext_container(container_id, cx);
+            return;
         }
         cx.notify();
     }
@@ -462,10 +473,7 @@ impl Workbench {
         let ext_status = self.ext_host.status_for(&container.ext_id);
         let node_ok = super::host::ExtHost::node_available();
         let native_ok = NativeWebviewManager::is_available();
-        let visible_views: Vec<_> = views
-            .iter()
-            .filter(|v| v.when.eval(&base_ctx))
-            .collect();
+        let visible_views: Vec<_> = views.iter().filter(|v| v.when.eval(&base_ctx)).collect();
         let has_webview = visible_views.iter().any(|v| v.kind == ViewType::Webview);
 
         let submenu_bar: Option<AnyElement> =
@@ -560,7 +568,60 @@ impl Workbench {
                 root = root.child(tree_col);
             }
 
-            if let Some(wv_view) = visible_views.iter().find(|v| v.kind == ViewType::Webview) {
+            let webview_views: Vec<_> = visible_views
+                .iter()
+                .copied()
+                .filter(|v| v.kind == ViewType::Webview)
+                .collect();
+            let active_wv = self
+                .ext_host
+                .active_webview_by_container
+                .get(&container_id)
+                .and_then(|sel_id| webview_views.iter().copied().find(|v| &v.id == sel_id))
+                .or_else(|| webview_views.first().copied());
+
+            if webview_views.len() > 1 {
+                let mut tab_bar = h_flex()
+                    .flex_none()
+                    .w_full()
+                    .px_2()
+                    .py_1()
+                    .gap_1()
+                    .border_b_1()
+                    .border_color(c(theme::BORDER))
+                    .bg(c(theme::BG_SIDE));
+                for (widx, wv) in webview_views.iter().enumerate() {
+                    let selected = active_wv.is_some_and(|a| a.id == wv.id);
+                    let cid_sw = container_id.clone();
+                    let vid_sw = wv.id.clone();
+                    tab_bar = tab_bar.child(
+                        div()
+                            .id(("vsc-wv-tab", widx))
+                            .px_2()
+                            .py_0p5()
+                            .rounded(px(4.))
+                            .cursor_pointer()
+                            .text_xs()
+                            .text_color(c(if selected {
+                                theme::FG_STRONG
+                            } else {
+                                theme::FG_MUTED
+                            }))
+                            .when(selected, |d| d.bg(c(theme::BG_ELEVATED)))
+                            .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                            .child(wv.name.clone())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.ext_host
+                                    .active_webview_by_container
+                                    .insert(cid_sw.clone(), vid_sw.clone());
+                                cx.notify();
+                            })),
+                    );
+                }
+                root = root.child(tab_bar);
+            }
+
+            if let Some(wv_view) = active_wv {
                 let info_opt = self.ext_host.webviews.get(&wv_view.id);
                 let frame_seq = self.wv_frame_seq;
                 let wv_mgr = self.native_webviews.clone();
@@ -579,7 +640,11 @@ impl Workbench {
                         let url = info.url.clone();
                         let title = wv_view.name.clone();
                         let url_fallback = url.clone();
+                        let cid_retry = container_id.clone();
                         let wv_mgr_c = wv_mgr.clone();
+                        let err_detail = (wv_state == NativeWebviewState::Failed)
+                            .then(|| wv_mgr.last_error(&handle))
+                            .flatten();
                         let overlay_hint = if wv_state == NativeWebviewState::Failed {
                             Some(
                                 v_flex()
@@ -594,20 +659,49 @@ impl Workbench {
                                             .text_color(c(theme::DANGER))
                                             .child(tr("Extension view failed to load.")),
                                     )
+                                    .when_some(err_detail, |col, detail| {
+                                        col.child(
+                                            div()
+                                                .max_w(theme::u(260.))
+                                                .text_center()
+                                                .text_xs()
+                                                .text_color(c(theme::FG_DIM))
+                                                .child(detail),
+                                        )
+                                    })
                                     .child(
-                                        Button::new("vsc-native-fallback")
-                                            .label(tr("Open in Browser"))
-                                            .small()
-                                            .primary()
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                cx.open_url(&url_fallback);
-                                                this.status = crate::trf!(
-                                                    "Opened {name}";
-                                                    name => title
-                                                )
-                                                .into();
-                                                cx.notify();
-                                            })),
+                                        h_flex()
+                                            .gap_1p5()
+                                            .child(
+                                                Button::new("vsc-native-retry")
+                                                    .label(tr("Retry"))
+                                                    .small()
+                                                    .primary()
+                                                    .on_click(cx.listener(
+                                                        move |this, _, _, cx| {
+                                                            this.reload_ext_container(
+                                                                &cid_retry, cx,
+                                                            );
+                                                        },
+                                                    )),
+                                            )
+                                            .child(
+                                                Button::new("vsc-native-fallback")
+                                                    .label(tr("Open in Browser"))
+                                                    .small()
+                                                    .outline()
+                                                    .on_click(cx.listener(
+                                                        move |this, _, _, cx| {
+                                                            cx.open_url(&url_fallback);
+                                                            this.status = crate::trf!(
+                                                                "Opened {name}";
+                                                                name => title
+                                                            )
+                                                            .into();
+                                                            cx.notify();
+                                                        },
+                                                    )),
+                                            ),
                                     )
                                     .into_any_element(),
                             )
@@ -667,8 +761,7 @@ impl Workbench {
             let cmds = vsc_registry::commands_for_ext(&container.ext_id, &base_ctx);
             let logs_len = self
                 .ext_host
-                .output_logs
-                .get(&container.ext_id)
+                .output_logs_for(&container.ext_id)
                 .map(|l| l.len())
                 .unwrap_or(0);
             if !cmds.is_empty() || logs_len > 0 {
@@ -765,7 +858,7 @@ impl Workbench {
                                 })),
                         );
                     }
-                    if let Some(logs) = self.ext_host.output_logs.get(&container.ext_id) {
+                    if let Some(logs) = self.ext_host.output_logs_for(&container.ext_id) {
                         if !logs.is_empty() {
                             let mut pre = v_flex()
                                 .w_full()
@@ -981,7 +1074,7 @@ impl Workbench {
         }
 
         // Collapsible output drawer
-        if let Some(logs) = self.ext_host.output_logs.get(&container.ext_id) {
+        if let Some(logs) = self.ext_host.output_logs_for(&container.ext_id) {
             if !logs.is_empty() {
                 let open = self.ext_host.expanded_logs.contains(&container.ext_id);
                 let ext_key = container.ext_id.clone();

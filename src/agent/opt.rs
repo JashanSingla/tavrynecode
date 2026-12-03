@@ -274,8 +274,8 @@ impl ThermalController {
         let ratio = ((target - T_ENV) / (T_HOT - T_ENV)).clamp(1e-4, 1.0);
         let cv = (self.ema_gap_var.sqrt() / self.ema_gap_secs.max(1.0)).clamp(0.0, 2.0);
         let base_secs = -ratio.ln() / self.lambda();
-        let floor = if target <= T_STAGE2_COOL { 6.0 } else { 2.0 };
-        let secs = (base_secs / (1.0 + 0.15 * cv)).clamp(floor, 90.0);
+        let floor = if target <= T_STAGE2_COOL { 45.0 } else { 4.0 };
+        let secs = (base_secs / (1.0 + 0.15 * cv)).clamp(floor, 180.0);
         Duration::from_secs_f64(secs)
     }
 

@@ -266,11 +266,7 @@ impl Drop for WebviewBridge {
     fn drop(&mut self) {
         self.state.shutdown.store(true, Ordering::Release);
         let slots: Vec<Arc<WebviewSlot>> = {
-            let mut map = self
-                .state
-                .slots
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut map = self.state.slots.lock().unwrap_or_else(|e| e.into_inner());
             map.drain().map(|(_, s)| s).collect()
         };
         for slot in slots {
@@ -704,6 +700,18 @@ fn render_document(
             "    }};\n",
             "    return window.__fluxVsCodeApi;\n",
             "  }};\n",
+            "  function applyThemeBody(css) {{\n",
+            "    var kind = /color-scheme\\s*:\\s*light/i.test(css || '') ? 'vscode-light' : 'vscode-dark';\n",
+            "    var apply = function() {{\n",
+            "      if (!document.body) return;\n",
+            "      document.body.classList.remove('vscode-dark', 'vscode-light');\n",
+            "      document.body.classList.add(kind);\n",
+            "      document.body.setAttribute('data-vscode-theme-kind', kind);\n",
+            "    }};\n",
+            "    if (document.body) apply(); else document.addEventListener('DOMContentLoaded', apply, {{ once: true }});\n",
+            "  }}\n",
+            "  var initStyle = document.getElementById('fluxcode-vscode-theme');\n",
+            "  applyThemeBody(initStyle ? initStyle.textContent : '');\n",
             "  try {{\n",
             "    var eu = '/events/' + encodeURIComponent(HANDLE)",
             " + '?t=' + encodeURIComponent(TOKEN);\n",
@@ -722,8 +730,10 @@ fn render_document(
             "    }});\n",
             "    es.addEventListener('flux-theme', function(ev) {{\n",
             "      try {{\n",
+            "        var css = JSON.parse(ev.data);\n",
             "        var st = document.getElementById('fluxcode-vscode-theme');\n",
-            "        if (st) st.textContent = JSON.parse(ev.data);\n",
+            "        if (st) st.textContent = css;\n",
+            "        applyThemeBody(css);\n",
             "      }} catch (e) {{}}\n",
             "    }});\n",
             "    window.addEventListener('beforeunload', function() {{\n",
@@ -763,18 +773,6 @@ fn render_document(
 }
 
 fn rewrite_csp(html: &str, origin: &str) -> String {
-    let lower = html.to_ascii_lowercase();
-    let Some(pos) = lower.find("content-security-policy") else {
-        return html.to_string();
-    };
-    let Some(tag_start) = lower[..pos].rfind('<') else {
-        return html.to_string();
-    };
-    let Some(rel_end) = lower[pos..].find('>') else {
-        return html.to_string();
-    };
-    let tag_end = pos + rel_end + 1;
-    let tag = &html[tag_start..tag_end];
     let replacement = format!(
         concat!(
             "<meta http-equiv=\"Content-Security-Policy\" content=\"",
@@ -794,13 +792,30 @@ fn rewrite_csp(html: &str, origin: &str) -> String {
         ),
         origin = origin
     );
-    if tag.is_empty() {
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len() + replacement.len());
+    let mut cursor = 0usize;
+    let mut replaced_any = false;
+    while let Some(rel) = lower[cursor..].find("content-security-policy") {
+        let pos = cursor + rel;
+        let Some(tag_start) = lower[cursor..pos].rfind('<').map(|i| cursor + i) else {
+            break;
+        };
+        let Some(rel_end) = lower[pos..].find('>') else {
+            break;
+        };
+        let tag_end = pos + rel_end + 1;
+        out.push_str(&html[cursor..tag_start]);
+        if !replaced_any {
+            out.push_str(&replacement);
+            replaced_any = true;
+        }
+        cursor = tag_end;
+    }
+    if !replaced_any {
         return html.to_string();
     }
-    let mut out = String::with_capacity(html.len() + replacement.len());
-    out.push_str(&html[..tag_start]);
-    out.push_str(&replacement);
-    out.push_str(&html[tag_end..]);
+    out.push_str(&html[cursor..]);
     out
 }
 
@@ -1078,5 +1093,18 @@ mod tests {
 
         drop(bridge);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rewrite_csp_deduplicates_multiple_policies_and_injects_body_theme() {
+        let html = concat!(
+            "<html><head>",
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none';\">",
+            "<meta http-equiv=\"content-security-policy\" content=\"script-src 'none';\">",
+            "</head><body>Hi</body></html>"
+        );
+        let rendered = render_document(html, "v1", 1, 4000, "tok", ":root { color-scheme: dark; }");
+        assert_eq!(rendered.matches("Content-Security-Policy").count(), 1);
+        assert!(rendered.contains("vscode-dark") && rendered.contains("data-vscode-theme-kind"));
     }
 }
