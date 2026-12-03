@@ -1116,6 +1116,7 @@ impl Workbench {
                 crate::wintitle::capture_main_hwnd();
                 this.scm_on_return(cx);
                 this.ext_host.host.wake();
+                this.agent_wake_if_cooled();
                 this.native_webviews.maintenance_tick(true);
                 cx.notify();
             } else {
@@ -1472,6 +1473,7 @@ impl Workbench {
         self.selected = None;
         self.explorer.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.explorer.bump_workspace_anim(Vec::new());
+        self.reveal_view(SideView::Explorer, cx);
         self.refresh_tree(cx);
         self.save_session(cx);
         self.detect_python(cx);

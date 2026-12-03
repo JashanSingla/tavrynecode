@@ -2621,6 +2621,60 @@ pub const ID: &[(&str, &str)] = &[
         "{0}. Restarting session and retrying your message…",
         "{0}. Memulai ulang sesi dan mencoba kirim ulang pesanmu…",
     ),
+    (
+        "{name} closed before initialization finished.",
+        "{name} tertutup sebelum inisialisasi selesai.",
+    ),
+    (
+        "{name} didn't respond while starting. Try sending your message again.",
+        "{name} tidak merespons saat memulai. Coba kirim ulang pesanmu.",
+    ),
+    (
+        "{name} disconnected: restarting session and resending…",
+        "{name} terputus: memulai ulang sesi dan mengirim ulang…",
+    ),
+    ("{name} stopped responding.", "{name} berhenti merespons."),
+    (
+        "{name} stopped responding after being idle: restarting session and resending…",
+        "{name} berhenti merespons setelah idle: memulai ulang sesi dan mengirim ulang…",
+    ),
+    (
+        "{name} stopped before receiving your message.",
+        "{name} berhenti sebelum menerima pesanmu.",
+    ),
+    (
+        "{name} closed while sending your message.",
+        "{name} tertutup saat mengirim pesanmu.",
+    ),
+    (
+        "{name} stopped after not responding to cancel.",
+        "{name} dihentikan karena tidak merespons pembatalan.",
+    ),
+    (
+        "{name} returned an empty session.",
+        "{name} mengembalikan sesi kosong.",
+    ),
+    (
+        "{name} started without returning a session ID.",
+        "{name} berjalan tanpa mengembalikan ID sesi.",
+    ),
+    ("{name} is starting…", "{name} sedang dimulai…"),
+    ("{name} is thinking…", "{name} sedang memproses…"),
+    ("Paste API key", "Tempel API key"),
+    ("API key", "API key"),
+    ("API key…", "API key…"),
+    ("OpenCode API key", "API key OpenCode"),
+    ("OpenCode API key…", "API key OpenCode…"),
+    ("OpenCode CLI login", "Login CLI OpenCode"),
+    ("Add API key profile…", "Tambah profil API key…"),
+    ("OpenCode API key profiles.", "Profil API key OpenCode."),
+    ("Synced Antigravity profiles.", "Profil Antigravity tersinkron."),
+    ("Multi-account Flow sessions and credits.", "Sesi dan kredit multi-akun Flow."),
+    ("Google Flow MCP", "Google Flow MCP"),
+    ("Set OpenCode API key", "Atur API key OpenCode"),
+    ("{name}: API key {mask}", "{name}: API key {mask}"),
+    ("No key", "Belum ada key"),
+    ("Signing in…", "Sedang masuk…"),
 ];
 
 #[cfg(test)]
