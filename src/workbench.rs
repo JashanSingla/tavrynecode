@@ -653,6 +653,53 @@ pub(crate) struct Doc {
     pub diag_ranges: Option<gpui_kit::component::input::RangeDecorationCollection>,
     pub diag_ruler: Option<gpui_kit::component::input::OverviewRulerDecorationCollection>,
     pub runnable_runtime: Option<&'static str>,
+    pub disk_mtime: Option<std::time::SystemTime>,
+}
+
+pub(crate) fn file_mtime(path: &Path) -> Option<std::time::SystemTime> {
+    std::fs::metadata(path).ok()?.modified().ok()
+}
+
+impl Workbench {
+    fn check_external_reloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !window.is_window_active() {
+            return;
+        }
+        let now = std::time::Instant::now();
+        if let Some(last) = self.last_mtime_check.get() {
+            if now.duration_since(last) < std::time::Duration::from_millis(1500) {
+                return;
+            }
+        }
+        self.last_mtime_check.set(Some(now));
+        for d in &mut self.docs {
+            if d.dirty || d.read_only || d.image.is_some() || d.diff.is_some() || d.editor.is_none() {
+                continue;
+            }
+            let Some(now_mtime) = file_mtime(&d.path) else {
+                continue;
+            };
+            if d.disk_mtime == Some(now_mtime) {
+                continue;
+            }
+            d.disk_mtime = Some(now_mtime);
+            if d.nbt_format.is_some() {
+                if let Some(dec) = crate::nbt::decode_path(&d.path) {
+                    d.nbt_format = Some(dec.format);
+                    if let Some(ed) = &d.editor {
+                        ed.update(cx, |s, cx| s.set_value(dec.snbt, window, cx));
+                    }
+                    d.dirty = false;
+                }
+            } else if let Ok(f) = core::read_text(&d.path) {
+                d.crlf = f.crlf;
+                if let Some(ed) = &d.editor {
+                    ed.update(cx, |s, cx| s.set_value(f.text, window, cx));
+                }
+                d.dirty = false;
+            }
+        }
+    }
 }
 
 impl Doc {
@@ -699,6 +746,7 @@ impl Doc {
             diag_ranges: None,
             diag_ruler: None,
             runnable_runtime: None,
+            disk_mtime: None,
         }
     }
 
@@ -839,6 +887,7 @@ pub struct Workbench {
     pub(crate) full_anim: std::cell::Cell<(bool, u64)>,
     pub(crate) panel_anim: std::cell::Cell<(bool, u64)>,
     pub(crate) right_anim: std::cell::Cell<(bool, u64)>,
+    last_mtime_check: std::cell::Cell<Option<std::time::Instant>>,
     pub(crate) panel_tab_anim: std::cell::Cell<(PanelTab, u64)>,
     pub(crate) side_closing: Option<u64>,
     pub(crate) right_closing: Option<u64>,
@@ -1206,6 +1255,7 @@ impl Workbench {
             full_anim: std::cell::Cell::new((false, 0)),
             panel_anim: std::cell::Cell::new((false, 0)),
             right_anim: std::cell::Cell::new((false, 0)),
+            last_mtime_check: std::cell::Cell::new(None),
             panel_tab_anim: std::cell::Cell::new((PanelTab::Terminal, 0)),
             side_closing: None,
             right_closing: None,
@@ -1845,6 +1895,7 @@ impl Workbench {
         let banner = prep.banner.map(SharedString::from);
         self.anim_seq = self.anim_seq.wrapping_add(1);
         self.opened_tab = Some((path.clone(), self.anim_seq));
+        let disk_mtime = file_mtime(&path);
         self.docs.push(Doc {
             path,
             name,
@@ -1876,6 +1927,7 @@ impl Workbench {
             diag_ranges: Some(built.diag_ranges),
             diag_ruler: Some(built.diag_ruler),
             runnable_runtime: None,
+            disk_mtime,
         });
         let ix = self.docs.len() - 1;
         let doc_text = self.docs[ix].text(cx);
@@ -2084,6 +2136,7 @@ impl Workbench {
             .into();
         self.anim_seq = self.anim_seq.wrapping_add(1);
         self.opened_tab = Some((path.clone(), self.anim_seq));
+        let disk_mtime = file_mtime(&path);
         self.docs.push(Doc {
             path,
             name,
@@ -2119,6 +2172,7 @@ impl Workbench {
             diag_ranges: None,
             diag_ruler: None,
             runnable_runtime: None,
+            disk_mtime: None,
         });
         self.activate(self.docs.len() - 1, window, cx);
         self.save_session(cx);
@@ -5913,6 +5967,7 @@ impl Render for Workbench {
         if !self.agent.reloads.is_empty() {
             self.apply_agent_reloads(window, cx);
         }
+        self.check_external_reloads(window, cx);
         if !self.agent.ask_clear.is_empty() {
             self.apply_ask_clear(window, cx);
         }
