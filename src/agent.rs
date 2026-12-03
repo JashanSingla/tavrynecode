@@ -50,6 +50,7 @@ pub(crate) mod chats;
 mod follow;
 mod full;
 mod limit;
+pub(crate) mod mcp_heal;
 mod menu;
 pub(crate) mod opt;
 mod saver;
@@ -392,6 +393,10 @@ pub struct Run {
     pub(crate) auth_api_key_mode: bool,
     pub(crate) active_email: Option<String>,
     pub(crate) active_tier: Option<String>,
+    pub(crate) start_gen: u64,
+    pub(crate) mcp_disabled: HashSet<String>,
+    pub(crate) mcp_heal_retries: u8,
+    pub(crate) mcp_retry_prompt: Option<(String, Vec<PathBuf>)>,
 }
 
 static RUN_KEY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
@@ -473,6 +478,10 @@ impl Run {
             auth_api_key_mode: false,
             active_email: None,
             active_tier: None,
+            start_gen: 0,
+            mcp_disabled: HashSet::new(),
+            mcp_heal_retries: 0,
+            mcp_retry_prompt: None,
         }
     }
 
@@ -1593,6 +1602,14 @@ impl Workbench {
         if let Some(gf) = crate::gflow::mcp_server_entry(s.agent_gflow_mcp) {
             list.push(gf);
         }
+        list.retain(|entry| {
+            let name = entry
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_default();
+            !self.agent.mcp_disabled.contains(&name) && mcp_heal::validate_injected_server(entry)
+        });
         Value::Array(list)
     }
 
@@ -1630,6 +1647,45 @@ impl Workbench {
             self.agent.folder = self.root.clone();
         }
         let id = agent_id();
+        if crate::acp::locate(&id).is_none() {
+            self.agent.status = Status::Error(
+                crate::trf!("{name} isn't installed yet. Download it from the agent menu above, or pick another agent."; name => agent_name()),
+            );
+            cx.notify();
+            return;
+        }
+        self.agent.auth_required = None;
+        self.agent.auth_busy = false;
+        self.agent.status = Status::Starting;
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        let gen = self.agent.start_gen;
+        let key = self.agent.key;
+        let account_dir = self.agent_account().map(|a| a.dir);
+        let id_bg = id.clone();
+        // Run MCP config preflight off the UI thread so loopback TCP probes never stutter rendering.
+        let preflight = cx.background_spawn(async move {
+            mcp_heal::preflight_and_heal(&id_bg, account_dir.as_deref())
+        });
+        cx.spawn(async move |this, cx| {
+            let report = preflight.await;
+            _ = this.update(cx, |this, cx| {
+                this.agent_with_run(key, cx, |this, cx| {
+                    if this.agent.start_gen != gen || this.agent.status != Status::Starting {
+                        return;
+                    }
+                    if let Some(note) = mcp_heal::format_heal_note(&report.actions, false) {
+                        this.agent.items.push(Item::Note(note, false));
+                    }
+                    this.agent_spawn_process(cx);
+                });
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn agent_spawn_process(&mut self, cx: &mut Context<Self>) {
+        let id = agent_id();
         let Some(launch) = crate::acp::locate(&id) else {
             self.agent.status = Status::Error(
                 crate::trf!("{name} isn't installed yet. Download it from the agent menu above, or pick another agent."; name => agent_name()),
@@ -1661,9 +1717,6 @@ impl Workbench {
                 }
             }
         }
-        self.agent.auth_required = None;
-        self.agent.auth_busy = false;
-        self.agent.status = Status::Starting;
         self.agent.framer.clear();
         self.agent.coalescer.reset();
         self.agent.notify_pending = false;
@@ -1692,7 +1745,117 @@ impl Workbench {
         cx.notify();
     }
 
+    fn agent_try_heal_mcp_error(
+        &mut self,
+        error_text: &str,
+        retry_last_prompt: bool,
+        remove_last_text: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(err) = mcp_heal::parse_mcp_init_error(error_text) else {
+            return false;
+        };
+        if self.agent.mcp_heal_retries >= 3 {
+            return false;
+        }
+        self.agent.mcp_heal_retries += 1;
+
+        if remove_last_text {
+            if let Some(pos) = self
+                .agent
+                .items
+                .iter()
+                .rposition(|i| matches!(i, Item::Text(_)))
+            {
+                let after_user = self
+                    .agent
+                    .items
+                    .iter()
+                    .rposition(|i| matches!(i, Item::User(_)))
+                    .map_or(true, |u| pos > u);
+                if after_user {
+                    self.agent.items.remove(pos);
+                }
+            }
+        }
+
+        let retry_prompt = if retry_last_prompt {
+            self.agent.limit.last.clone()
+        } else {
+            None
+        };
+        let prior_carry = if retry_prompt.is_some() {
+            let cut = self.agent.turn_start_ix.min(self.agent.items.len());
+            let earlier = transcript(&self.agent.items[..cut]);
+            (!earlier.is_empty()).then_some(earlier)
+        } else {
+            let earlier = transcript(&self.agent.items);
+            (!earlier.is_empty()).then_some(earlier)
+        };
+
+        let injected_names: Vec<String> = self
+            .agent_mcp_servers()
+            .as_array()
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.get("name").and_then(Value::as_str).map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let id = agent_id();
+        let account_dir = self.agent_account().map(|a| a.dir);
+        let fallback_err = error_text.to_string();
+
+        self.agent_stop(cx);
+        self.agent.status = Status::Starting;
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        let gen = self.agent.start_gen;
+        let key = self.agent.key;
+
+        let repair = cx.background_spawn(async move {
+            mcp_heal::repair_failed_server(&id, account_dir.as_deref(), &err, &injected_names)
+        });
+        cx.spawn(async move |this, cx| {
+            let action = repair.await;
+            _ = this.update(cx, |this, cx| {
+                this.agent_with_run(key, cx, |this, cx| {
+                    if this.agent.start_gen != gen {
+                        return;
+                    }
+                    match action {
+                        Some(act) => {
+                            if let mcp_heal::HealAction::DisabledInjected { ref name } = act {
+                                this.agent.mcp_disabled.insert(name.to_ascii_lowercase());
+                            }
+                            if let Some(note) = mcp_heal::format_heal_note(&[act], true) {
+                                this.agent.items.push(Item::Note(note, false));
+                            }
+                            this.agent.mcp_retry_prompt = retry_prompt;
+                            this.agent.carry = prior_carry;
+                            this.agent.status = Status::Off;
+                            this.agent_start(cx);
+                        }
+                        None => {
+                            if retry_last_prompt {
+                                this.agent.status = Status::Off;
+                                this.agent.items.push(Item::Note(fallback_err, true));
+                            } else {
+                                this.agent.status = Status::Error(fallback_err);
+                            }
+                            cx.notify();
+                        }
+                    }
+                });
+            });
+        })
+        .detach();
+        cx.notify();
+        true
+    }
+
     pub(crate) fn agent_stop(&mut self, cx: &mut Context<Self>) {
+        self.agent.start_gen = self.agent.start_gen.wrapping_add(1);
+        self.agent.mcp_retry_prompt = None;
         if let Some(id) = self.agent.proc_id.take() {
             self.procs.kill(id);
         }
@@ -1725,6 +1888,8 @@ impl Workbench {
 
     pub(crate) fn agent_stop_all(&mut self) {
         self.agent_save();
+        self.agent.run.start_gen = self.agent.run.start_gen.wrapping_add(1);
+        self.agent.run.mcp_retry_prompt = None;
         if let Some(id) = self.agent.run.proc_id.take() {
             self.procs.kill(id);
         }
@@ -1781,6 +1946,8 @@ impl Workbench {
             return self.agent_send_edit(ix, text, cx);
         }
         let files = std::mem::take(&mut self.agent.attachments);
+        self.agent.mcp_heal_retries = 0;
+        self.agent.mcp_retry_prompt = None;
         let was_empty = self.agent.queue.is_empty();
         self.agent.queue.push(Queued { text, files });
         if was_empty {
@@ -1832,6 +1999,8 @@ impl Workbench {
             return self.agent_send_edit(ix, text, cx);
         }
         let files = std::mem::take(&mut self.agent.attachments);
+        self.agent.mcp_heal_retries = 0;
+        self.agent.mcp_retry_prompt = None;
         self.agent_force_send_item(Queued { text, files }, cx);
     }
 
@@ -2196,6 +2365,9 @@ impl Workbench {
                         self.agent_flush_queue(cx);
                         return;
                     }
+                    if self.agent_try_heal_mcp_error(&m, true, false, cx) {
+                        return;
+                    }
                     let model_problem = [
                         "credential",
                         "api key",
@@ -2277,6 +2449,8 @@ impl Workbench {
                         self.agent.auth_required = Some(m);
                         self.agent.auth_picker_open = true;
                         self.agent.status = Status::Off;
+                    } else if self.agent_try_heal_mcp_error(&m, false, false, cx) {
+                        return;
                     } else {
                         self.agent.status = Status::Error(m);
                     }
@@ -2455,7 +2629,11 @@ impl Workbench {
                 self.agent.status = Status::Ready;
                 self.agent_schedule_idle(true, cx);
                 self.agent_refresh_profile_identity(cx);
-                self.agent_flush_queue(cx);
+                if let Some((text, files)) = self.agent.mcp_retry_prompt.take() {
+                    self.agent_prompt(text.clone(), text, files, cx);
+                } else {
+                    self.agent_flush_queue(cx);
+                }
                 self.agent_probe_next(cx);
             }
             Req::SetOption { apply_effort, .. } => {
@@ -2505,8 +2683,14 @@ impl Workbench {
                         }
                     });
                 if let Some(t) = last {
+                    if self.agent_try_heal_mcp_error(&t, true, true, cx) {
+                        return;
+                    }
+                    self.agent.mcp_heal_retries = 0;
                     self.agent_queue_link_previews(&t, true, cx);
                     self.agent_check_limit(&t, cx);
+                } else {
+                    self.agent.mcp_heal_retries = 0;
                 }
                 self.agent_save();
                 if self.agent.bg

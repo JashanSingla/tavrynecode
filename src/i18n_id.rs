@@ -2597,6 +2597,30 @@ pub const ID: &[(&str, &str)] = &[
     ("Maximize Panel Size", "Maksimalkan Panel"),
     ("Restore Panel Size", "Kembalikan Ukuran Panel"),
     ("Close Panel", "Tutup Panel"),
+    (
+        "MCP '{name}' switched from localhost to 127.0.0.1:{port}",
+        "MCP '{name}' dialihkan dari localhost ke 127.0.0.1:{port}",
+    ),
+    (
+        "MCP '{name}' paused automatically ({detail}); it will reconnect once available",
+        "MCP '{name}' dijeda otomatis ({detail}); akan terhubung lagi saat tersedia",
+    ),
+    (
+        "MCP '{name}' is back online and reconnected",
+        "MCP '{name}' kembali aktif dan terhubung ulang",
+    ),
+    (
+        "Repaired invalid MCP config JSON automatically",
+        "Config JSON MCP yang rusak sudah diperbaiki otomatis",
+    ),
+    (
+        "MCP '{name}' skipped for this session after failing to start",
+        "MCP '{name}' dilewati untuk sesi ini karena gagal dimulai",
+    ),
+    (
+        "{0}. Restarting session and retrying your message…",
+        "{0}. Memulai ulang sesi dan mencoba kirim ulang pesanmu…",
+    ),
 ];
 
 #[cfg(test)]
