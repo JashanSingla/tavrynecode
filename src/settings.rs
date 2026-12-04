@@ -70,6 +70,8 @@ pub struct Settings {
     pub agent_right: bool,
     #[serde(default)]
     pub sidebar_right: bool,
+    #[serde(default = "default_true")]
+    pub show_status_bar: bool,
     pub right_views: Vec<String>,
     #[serde(default)]
     pub left_views: Vec<String>,
@@ -143,6 +145,7 @@ impl Default for Settings {
             ui_size: UiSize::default(),
             agent_right: true,
             sidebar_right: false,
+            show_status_bar: true,
             right_views: Vec::new(),
             left_views: Vec::new(),
             glass: true,
@@ -285,6 +288,7 @@ impl Settings {
         self.language = def.language;
         self.ui_size = def.ui_size;
         self.sidebar_right = def.sidebar_right;
+        self.show_status_bar = def.show_status_bar;
         self.bg_image = def.bg_image;
         self.bg_visibility = def.bg_visibility;
         self.glass = def.glass;
@@ -532,6 +536,7 @@ impl SettingsSection {
                     || s.language != def.language
                     || s.ui_size != def.ui_size
                     || s.sidebar_right != def.sidebar_right
+                    || s.show_status_bar != def.show_status_bar
                     || s.bg_image.is_some()
                     || s.bg_visibility != def.bg_visibility
                     || s.glass != def.glass
@@ -2620,6 +2625,7 @@ impl Workbench {
         };
         let mut out = vec![
             SettingEntry::inline("Display & language", "Sidebar on the right", tr("Place the primary sidebar on the right side of the window.").into(), "sidebar right position", settings_toggle("sr", "Sidebar on the right", s.sidebar_right, cx, |w| w.settings.sidebar_right = !w.settings.sidebar_right)),
+            SettingEntry::inline("Display & language", "Show status bar", tr("Show the bottom status bar.").into(), "status bar bottom visibility", settings_toggle("sb", "Show status bar", s.show_status_bar, cx, |w| w.settings.show_status_bar = !w.settings.show_status_bar)),
             SettingEntry::inline(
                 "Display & language",
                 "Language",
