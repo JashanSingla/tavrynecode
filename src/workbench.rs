@@ -170,6 +170,10 @@ actions!(
         ShowWizTree,
         NavBack,
         NavForward,
+        PrevScmHunk,
+        NextScmHunk,
+        ToggleScmHunkPreview,
+        CloseScmHunkPreview,
         FocusMenuBar,
         MenuMnemonicF,
         MenuMnemonicE,
@@ -328,6 +332,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-pageup", PrevTab, None),
         KeyBinding::new("ctrl-pagedown", NextTab, None),
         KeyBinding::new("alt-z", ToggleWordWrap, None),
+        KeyBinding::new("shift-f7", PrevScmHunk, None),
+        KeyBinding::new("f7", NextScmHunk, None),
+        KeyBinding::new("alt-f7", ToggleScmHunkPreview, None),
+        KeyBinding::new("escape", CloseScmHunkPreview, Some("ScmHunkPreview")),
         KeyBinding::new(mod_key!("="), ZoomIn, None),
         KeyBinding::new(mod_key!("shift-="), ZoomIn, None),
         KeyBinding::new(mod_key!("-"), ZoomOut, None),
@@ -662,6 +670,10 @@ pub(crate) struct Doc {
     pub warn_count: usize,
     pub diag_ranges: Option<gpui_kit::component::input::RangeDecorationCollection>,
     pub diag_ruler: Option<gpui_kit::component::input::OverviewRulerDecorationCollection>,
+    pub scm_gutter: Option<gpui_kit::component::input::GutterDecorationCollection>,
+    pub scm_diff: Option<crate::scm_editor::Snapshot>,
+    pub scm_preview: Option<usize>,
+    pub scm_error: Option<SharedString>,
     pub runnable_runtime: Option<&'static str>,
     pub disk: Option<DiskFile>,
 }
@@ -709,6 +721,10 @@ impl Doc {
             warn_count: 0,
             diag_ranges: None,
             diag_ruler: None,
+            scm_gutter: None,
+            scm_diff: None,
+            scm_preview: None,
+            scm_error: None,
             runnable_runtime: None,
             disk: None,
         }
@@ -870,6 +886,7 @@ pub struct Workbench {
     pub(crate) python_version: Option<SharedString>,
     pub(crate) agent: crate::agent::AgentState,
     pub(crate) scm: crate::scm::Scm,
+    pub(crate) scm_editor: crate::scm_editor::ScmEditorState,
     pub(crate) ext: crate::ext::Ext,
     pub(crate) ext_containers: Vec<String>,
     pub(crate) ext_host: crate::ext::host::ExtHostState,
@@ -1141,6 +1158,8 @@ impl Workbench {
             let active = window.is_window_active();
             if active && !recent {
                 this.scm_refresh(cx);
+            } else if active && this.scm_editor_is_watch_degraded() {
+                this.invalidate_scm_editor_diffs(cx);
             }
             if active {
                 this.check_open_files(true, window, cx);
@@ -1281,6 +1300,7 @@ impl Workbench {
             python_version: None,
             agent,
             scm,
+            scm_editor: Default::default(),
             ext,
             ext_containers: Vec::new(),
             ext_host,
@@ -1473,6 +1493,7 @@ impl Workbench {
     pub(crate) fn open_folder(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         if self.root.as_ref() != Some(&root) {
             self.scm_reset_workspace();
+            self.reset_scm_editor_workspace(cx);
         }
         self.menubar.recent.push_folder(root.clone());
         self.root = Some(root.clone());
@@ -1743,7 +1764,7 @@ impl Workbench {
                 .soft_wrap(wrap)
                 .default_value(text)
         });
-        let (diag_ranges, diag_ruler) = editor.update(cx, |e, cx| {
+        let (diag_ranges, diag_ruler, scm_gutter) = editor.update(cx, |e, cx| {
             opts.apply(e, window, cx);
             if complex || read_only {
                 e.set_folding(false, window, cx);
@@ -1751,6 +1772,7 @@ impl Workbench {
             (
                 e.create_range_decorations_collection(Vec::new(), cx),
                 e.create_overview_ruler_decorations_collection(Vec::new(), cx),
+                e.create_gutter_decorations_collection(Vec::new(), cx),
             )
         });
         if read_only {
@@ -1761,11 +1783,11 @@ impl Workbench {
         let sub = cx.subscribe(&editor, |this, editor, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 let auto = this.settings.auto_save;
-                if let Some(d) = this
+                let doc_ix = this
                     .docs
-                    .iter_mut()
-                    .find(|d| d.editor.as_ref() == Some(&editor) && !d.read_only)
-                {
+                    .iter()
+                    .position(|d| d.editor.as_ref() == Some(&editor) && !d.read_only);
+                if let Some(d) = doc_ix.and_then(|ix| this.docs.get_mut(ix)) {
                     d.dirty = true;
                     d.gen += 1;
                     let gen = d.gen;
@@ -1800,6 +1822,9 @@ impl Workbench {
                         })
                         .detach();
                     }
+                }
+                if let Some(ix) = doc_ix {
+                    this.schedule_scm_editor_diff(ix, cx);
                 }
                 cx.notify();
             }
@@ -1851,6 +1876,7 @@ impl Workbench {
             flux,
             diag_ranges,
             diag_ruler,
+            scm_gutter,
         }
     }
 
@@ -1929,6 +1955,10 @@ impl Workbench {
             warn_count: 0,
             diag_ranges: Some(built.diag_ranges),
             diag_ruler: Some(built.diag_ruler),
+            scm_gutter: Some(built.scm_gutter),
+            scm_diff: None,
+            scm_preview: None,
+            scm_error: None,
             runnable_runtime: None,
             disk: Some(DiskFile::new(prep.version)),
         });
@@ -2065,9 +2095,13 @@ impl Workbench {
         d.complex = prep.complex;
         d.diag_ranges = Some(built.diag_ranges);
         d.diag_ruler = Some(built.diag_ruler);
+        d.scm_gutter = Some(built.scm_gutter);
         let doc_text = d.text(cx);
         self.refresh_doc_runnability_with(ix, &doc_text);
         self.apply_problems_to(ix, cx);
+        if self.active == Some(ix) {
+            self.schedule_scm_editor_diff(ix, cx);
+        }
         if focus_editor {
             let d = &self.docs[ix];
             let handle = if let Some(st) = d
@@ -2137,6 +2171,10 @@ impl Workbench {
             self.docs[ix].flux = None;
             self.docs[ix].diag_ranges = None;
             self.docs[ix].diag_ruler = None;
+            self.docs[ix].scm_gutter = None;
+            self.docs[ix].scm_diff = None;
+            self.docs[ix].scm_preview = None;
+            self.docs[ix].scm_error = None;
         }
         if any_evicted {
             crate::memtrim::trim_if_needed(false, false);
@@ -2187,6 +2225,10 @@ impl Workbench {
             warn_count: 0,
             diag_ranges: None,
             diag_ruler: None,
+            scm_gutter: None,
+            scm_diff: None,
+            scm_preview: None,
+            scm_error: None,
             runnable_runtime: None,
             disk: None,
         });
@@ -2515,6 +2557,7 @@ impl Workbench {
         if self.docs[ix].editor.is_none() && self.docs[ix].image.is_none() {
             self.hydrate_doc(ix, false, window, cx);
         }
+        self.schedule_scm_editor_diff(ix, cx);
         let d = &self.docs[ix];
         let handle = if let Some(st) = d
             .diff
@@ -2679,6 +2722,7 @@ impl Workbench {
         let closed = self.docs.remove(ix);
         self.scm.diff_requests.remove(&closed.path);
         if !closed.read_only {
+            self.scm_editor.remove_disk_stamp(&closed.path);
             self.copilot.did_close(&closed.path);
             self.closed_tabs.retain(|p| *p != closed.path);
             self.closed_tabs.push(closed.path);
@@ -2695,6 +2739,8 @@ impl Workbench {
         match self.active {
             Some(a) => self.activate(a, window, cx),
             None => {
+                self.cancel_scm_editor_diff();
+                self.sync_scm_editor_watches(cx);
                 self.focus.focus(window, cx);
                 cx.notify();
             }
@@ -2765,6 +2811,7 @@ impl Workbench {
                     }
                     d.disk = Some(DiskFile::new(version));
                 }
+                self.scm_editor.record_disk_stamp(path);
                 self.status = crate::trf!("Saved {0}"; 0 => name).into();
                 if let Some(s) = &self.preview_server {
                     s.reload();
@@ -4977,6 +5024,7 @@ impl Workbench {
             let closed = self.docs.remove(i);
             self.scm.diff_requests.remove(&closed.path);
             if !closed.read_only {
+                self.scm_editor.remove_disk_stamp(&closed.path);
                 self.copilot.did_close(&closed.path);
                 self.closed_tabs.retain(|p| *p != closed.path);
                 self.closed_tabs.push(closed.path);
@@ -4992,6 +5040,8 @@ impl Workbench {
         match self.active {
             Some(a) => self.activate(a, window, cx),
             None => {
+                self.cancel_scm_editor_diff();
+                self.sync_scm_editor_watches(cx);
                 self.focus.focus(window, cx);
                 cx.notify();
             }
@@ -5235,6 +5285,10 @@ impl Workbench {
                         .flex_1()
                         .min_h_0()
                         .relative()
+                        .when(
+                            self.docs[ix].scm_preview.is_some() && self.docs[ix].scm_diff.is_some(),
+                            |pane| pane.key_context("ScmHunkPreview"),
+                        )
                         .child(
                             Editor::new(ed)
                                 .bordered(false)
@@ -5245,6 +5299,10 @@ impl Workbench {
                                 .line_height(relative(self.settings.editor_line_height.clamp(1.0, 2.5))),
                         )
                         .child(self.smooth_scroll_layer(ScrollTarget::Editor(ed.clone()), cx))
+                        .when_some(
+                            self.render_scm_hunk_preview(ix, window, cx),
+                            |pane, preview| pane.child(preview),
+                        )
                         .into_any_element()
                 } else {
                     let msg = if self.docs[ix].loading {
@@ -6559,6 +6617,10 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_go_to_problem))
             .on_action(cx.listener(Self::on_prev_problem))
             .on_action(cx.listener(Self::on_scm_show))
+            .on_action(cx.listener(Self::on_prev_scm_hunk))
+            .on_action(cx.listener(Self::on_next_scm_hunk))
+            .on_action(cx.listener(Self::on_toggle_scm_hunk_preview))
+            .on_action(cx.listener(Self::on_close_scm_hunk_preview))
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, window, cx| {
                 let total = f32::from(window.viewport_size().width);
                 let x = f32::from(ev.position.x);
@@ -6864,6 +6926,7 @@ struct BuiltDocEditor {
     flux: Option<crate::fluxdoc::view::FluxView>,
     diag_ranges: gpui_kit::component::input::RangeDecorationCollection,
     diag_ruler: gpui_kit::component::input::OverviewRulerDecorationCollection,
+    scm_gutter: gpui_kit::component::input::GutterDecorationCollection,
 }
 
 struct PreparedFile {

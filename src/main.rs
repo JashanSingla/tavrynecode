@@ -40,6 +40,7 @@ mod remote;
 mod scene;
 mod scene_art;
 mod scm;
+mod scm_editor;
 mod scm_git;
 mod scm_graph;
 mod scm_incoming;

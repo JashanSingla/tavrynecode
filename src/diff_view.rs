@@ -458,6 +458,10 @@ impl Workbench {
             warn_count: 0,
             diag_ranges: None,
             diag_ruler: None,
+            scm_gutter: None,
+            scm_diff: None,
+            scm_preview: None,
+            scm_error: None,
             runnable_runtime: None,
             disk: None,
         });

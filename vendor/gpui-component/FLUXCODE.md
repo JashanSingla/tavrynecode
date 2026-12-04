@@ -40,6 +40,10 @@ indexing with compact 12-byte `overview_marks` into a single linear pass.
 
 **SCM diff tabs prepare rows off the UI thread.** `DiffState::prepare` projects and indexes initial rows into a `PreparedDiff` on a background thread, and `DiffState::from_prepared` constructs the entity from that snapshot.
 
+5. `notify` re-export in `src/lib.rs`:
+
+**Editor Git gutter shares the existing file watcher crate.** `src/lib.rs` re-exports `notify` so FluxCode can watch active files and `.git` metadata without adding a duplicate dependency in `Cargo.toml`.
+
 To update: copy the new upstream version over this folder (without `Cargo.toml.orig`,
-`Cargo.lock` and `.cargo_vcs_info.json`) and apply all three changes again unless upstream
+`Cargo.lock` and `.cargo_vcs_info.json`) and apply the changes above unless upstream
 fixes them.

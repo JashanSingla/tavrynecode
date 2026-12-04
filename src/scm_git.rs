@@ -546,11 +546,22 @@ fn read_only_git_args(args: &[String]) -> bool {
     }
 }
 
-fn preview_output(mut child: std::process::Child) -> Result<std::process::Output, String> {
+pub(crate) fn preview_output(
+    mut child: std::process::Child,
+) -> Result<std::process::Output, String> {
     use std::io::{self, Read};
 
-    let mut stdout = child.stdout.take().ok_or("Git stdout is unavailable")?;
-    let mut stderr = child.stderr.take().ok_or("Git stderr is unavailable")?;
+    let Some(mut stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Git stdout is unavailable".into());
+    };
+    let Some(mut stderr) = child.stderr.take() else {
+        drop(stdout);
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Git stderr is unavailable".into());
+    };
     std::thread::scope(|scope| {
         let errors = scope.spawn(move || {
             let mut captured = Vec::new();
@@ -581,6 +592,119 @@ fn preview_output(mut child: std::process::Child) -> Result<std::process::Output
             status: status?,
             stdout: captured,
             stderr: stderr?,
+        })
+    })
+}
+
+pub(crate) fn preview_output_timeout(
+    child: &mut std::process::Child,
+    timeout: std::time::Duration,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<std::process::Output, String> {
+    use std::io::{self, Read};
+    let Some(mut stdout) = child.stdout.take() else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Git stdout is unavailable".into());
+    };
+    let Some(mut stderr) = child.stderr.take() else {
+        drop(stdout);
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err("Git stderr is unavailable".into());
+    };
+    let oversized_signal =
+        std::sync::Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    std::thread::scope(|scope| {
+        let output_signal = std::sync::Arc::clone(&oversized_signal);
+        let output = scope.spawn(move || {
+            let mut captured = Vec::new();
+            let read = stdout
+                .by_ref()
+                .take(MAX_DIFF_BYTES as u64 + 1)
+                .read_to_end(&mut captured);
+            let oversized = captured.len() > MAX_DIFF_BYTES;
+            if oversized {
+                let (signal, condvar) = &*output_signal;
+                let mut guard = signal
+                    .lock()
+                    .map_err(|_| io::Error::other("Git oversized signal was poisoned"))?;
+                *guard = true;
+                condvar.notify_one();
+            }
+            read?;
+            Ok::<_, io::Error>((captured, oversized))
+        });
+        let errors = scope.spawn(move || {
+            let mut captured = Vec::new();
+            stderr.by_ref().take(8192).read_to_end(&mut captured)?;
+            Ok::<_, io::Error>(captured)
+        });
+        let start = std::time::Instant::now();
+        let mut timed_out = false;
+        let mut cancelled = false;
+        let mut oversized = false;
+        let (signal, condvar) = &*oversized_signal;
+        let mut guard = signal
+            .lock()
+            .map_err(|_| "Git oversized signal was poisoned".to_string())?;
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) => {}
+                Err(error) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(error.to_string());
+                }
+            }
+            if *guard {
+                oversized = true;
+                let _ = child.kill();
+                break child.wait().map_err(|e| e.to_string())?;
+            }
+            if cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)) {
+                cancelled = true;
+                let _ = child.kill();
+                break child.wait().map_err(|e| e.to_string())?;
+            }
+            if start.elapsed() >= timeout {
+                timed_out = true;
+                let _ = child.kill();
+                break child.wait().map_err(|e| e.to_string())?;
+            }
+            guard = condvar
+                .wait_timeout(guard, std::time::Duration::from_millis(20))
+                .map_err(|_| "Git oversized signal was poisoned".to_string())?
+                .0;
+        };
+        drop(guard);
+        let output = output
+            .join()
+            .map_err(|_| "Git stdout reader failed".to_string())?
+            .map_err(|e| e.to_string());
+        let stderr = errors
+            .join()
+            .map_err(|_| "Git stderr reader failed".to_string())?
+            .map_err(|e| e.to_string());
+        if output.as_ref().is_ok_and(|(_, value)| *value) {
+            oversized = true;
+        }
+        if cancelled {
+            return Err("Git gutter read cancelled".into());
+        }
+        if timed_out {
+            return Err("Git gutter read timed out".into());
+        }
+        if oversized {
+            return Err(tr("The diff is too large to preview.").into());
+        }
+        let (stdout, _) = output?;
+        let stderr = stderr?;
+        Ok(std::process::Output {
+            status,
+            stdout,
+            stderr,
         })
     })
 }
@@ -1031,6 +1155,75 @@ pub(crate) fn snapshot(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gutter_git_timeout_kills_and_reaps_child() {
+        let mut child = crate::proc::command("git")
+            .args(["-C", env!("CARGO_MANIFEST_DIR"), "cat-file", "--batch"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let start = std::time::Instant::now();
+        assert!(
+            preview_output_timeout(&mut child, std::time::Duration::from_millis(100), None)
+                .is_err()
+        );
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        assert!(child.try_wait().unwrap().is_some());
+    }
+
+    #[test]
+    fn gutter_git_cancellation_kills_and_reaps_child() {
+        let mut child = crate::proc::command("git")
+            .args(["-C", env!("CARGO_MANIFEST_DIR"), "cat-file", "--batch"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let cancel = std::sync::atomic::AtomicBool::new(true);
+        let start = std::time::Instant::now();
+        assert!(preview_output_timeout(
+            &mut child,
+            std::time::Duration::from_secs(5),
+            Some(&cancel)
+        )
+        .is_err());
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        assert!(child.try_wait().unwrap().is_some());
+    }
+
+    #[test]
+    fn gutter_git_oversized_output_kills_and_reaps_child() {
+        use std::io::Write;
+
+        let repo = TestRepo::new();
+        repo.write("large.txt", &"x".repeat(MAX_DIFF_BYTES + 1));
+        repo.change(Group::Untracked, false).unwrap();
+        commit(&repo.0, "large", false, false, None).unwrap();
+        let object = repo.git(&["rev-parse", "HEAD:large.txt"]);
+        let mut child = crate::proc::command("git")
+            .args(["-C", repo.0.to_str().unwrap(), "cat-file", "--batch"])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(format!("{}\n", object.trim()).as_bytes())
+            .unwrap();
+        let start = std::time::Instant::now();
+        assert!(
+            preview_output_timeout(&mut child, std::time::Duration::from_secs(5), None).is_err()
+        );
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        assert!(child.try_wait().unwrap().is_some());
+    }
 
     #[test]
     fn wsl_fallback_allows_only_read_git_commands_after_global_options() {
