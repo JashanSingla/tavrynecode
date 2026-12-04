@@ -74,6 +74,8 @@ pub struct Settings {
     pub show_status_bar: bool,
     #[serde(default = "default_true")]
     pub show_breadcrumbs: bool,
+    #[serde(default = "default_true")]
+    pub show_tab_close_button: bool,
     pub right_views: Vec<String>,
     #[serde(default)]
     pub left_views: Vec<String>,
@@ -149,6 +151,7 @@ impl Default for Settings {
             sidebar_right: false,
             show_status_bar: true,
             show_breadcrumbs: true,
+            show_tab_close_button: true,
             right_views: Vec::new(),
             left_views: Vec::new(),
             glass: true,
@@ -293,6 +296,7 @@ impl Settings {
         self.sidebar_right = def.sidebar_right;
         self.show_status_bar = def.show_status_bar;
         self.show_breadcrumbs = def.show_breadcrumbs;
+        self.show_tab_close_button = def.show_tab_close_button;
         self.bg_image = def.bg_image;
         self.bg_visibility = def.bg_visibility;
         self.glass = def.glass;
@@ -542,6 +546,7 @@ impl SettingsSection {
                     || s.sidebar_right != def.sidebar_right
                     || s.show_status_bar != def.show_status_bar
                     || s.show_breadcrumbs != def.show_breadcrumbs
+                    || s.show_tab_close_button != def.show_tab_close_button
                     || s.bg_image.is_some()
                     || s.bg_visibility != def.bg_visibility
                     || s.glass != def.glass
@@ -2632,6 +2637,7 @@ impl Workbench {
             SettingEntry::inline("Display & language", "Sidebar on the right", tr("Place the primary sidebar on the right side of the window.").into(), "sidebar right position", settings_toggle("sr", "Sidebar on the right", s.sidebar_right, cx, |w| w.settings.sidebar_right = !w.settings.sidebar_right)),
             SettingEntry::inline("Display & language", "Show status bar", tr("Show the bottom status bar.").into(), "status bar bottom visibility", settings_toggle("sb", "Show status bar", s.show_status_bar, cx, |w| w.settings.show_status_bar = !w.settings.show_status_bar)),
             SettingEntry::inline("Display & language", "Show breadcrumbs", tr("Show the file path breadcrumbs above the editor.").into(), "breadcrumbs path editor header", settings_toggle("bc", "Show breadcrumbs", s.show_breadcrumbs, cx, |w| w.settings.show_breadcrumbs = !w.settings.show_breadcrumbs)),
+            SettingEntry::inline("Display & language", "Show tab close button", tr("Show the close button on inactive tabs.").into(), "tab close button", settings_toggle("tcb", "Show tab close button", s.show_tab_close_button, cx, |w| w.settings.show_tab_close_button = !w.settings.show_tab_close_button)),
             SettingEntry::inline(
                 "Display & language",
                 "Language",
