@@ -22,7 +22,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
-  checks: write
+  statuses: write
 
 concurrency:
   group: pr-guard-${{ github.event.pull_request.number }}
@@ -120,8 +120,9 @@ jobs:
 
             const conclusion = r.blocking ? 'failure' : 'success';
             const title = r.blocking ? `${r.blocking} blocking finding(s)` : r.needs_review ? 'Passed; a maintainer has to read some lines' : 'Passed';
-            await github.rest.checks.create({
-              owner, repo, name: 'Safety scan', head_sha: pr.head.sha, status: 'completed', conclusion,
-              output: { title, summary: scan.slice(0, 65000) },
+            await github.rest.repos.createCommitStatus({
+              owner, repo, context: 'Safety scan', sha: pr.head.sha, state: conclusion,
+              description: title,
+              target_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
             });
             if (r.blocking) core.setFailed(title);

@@ -19,7 +19,7 @@ permissions:
   actions: read
   pull-requests: write
   issues: write
-  checks: write
+  statuses: write
 
 jobs:
   report:
@@ -109,8 +109,7 @@ jobs:
             const title = verdict.conclusion === 'success'
               ? (verdict.warns.length ? `Passed with ${verdict.warns.length} note(s)` : 'Passed')
               : `${verdict.fails.length} problem(s)`;
-            await github.rest.checks.create({
-              owner, repo, name: 'PR verdict', head_sha: run.head_sha, status: 'completed',
-              conclusion: verdict.conclusion, details_url: run.html_url,
-              output: { title, summary: report.slice(0, 65000) },
+            await github.rest.repos.createCommitStatus({
+              owner, repo, context: 'PR verdict', sha: run.head_sha,
+              state: verdict.conclusion, description: title, target_url: run.html_url,
             });
