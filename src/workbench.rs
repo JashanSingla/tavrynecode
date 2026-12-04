@@ -5032,7 +5032,9 @@ impl Workbench {
                     .flex_1()
                     .min_w_0()
                     .overflow_hidden()
-                    .child(self.render_breadcrumbs(ix)),
+                    .when(self.settings.show_breadcrumbs, |el| {
+                        el.child(self.render_breadcrumbs(ix))
+                    }),
             )
             .child(tools)
     }
