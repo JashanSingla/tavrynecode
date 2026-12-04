@@ -5,6 +5,8 @@ use gpui::App;
 use std::ops::Deref;
 use std::sync::LazyLock;
 
+pub use ::notify;
+
 mod component_traits;
 mod element_ext;
 pub mod global_state;
