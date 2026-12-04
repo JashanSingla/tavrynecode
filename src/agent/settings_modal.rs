@@ -21,15 +21,17 @@ pub enum Tab {
     Session,
     Browser,
     Agent,
+    Config,
 }
 
 impl Tab {
-    const ALL: [Tab; 5] = [
+    const ALL: [Tab; 6] = [
         Tab::Model,
         Tab::Permissions,
         Tab::Session,
         Tab::Browser,
         Tab::Agent,
+        Tab::Config,
     ];
 
     fn label(self) -> &'static str {
@@ -39,6 +41,7 @@ impl Tab {
             Tab::Session => "Session",
             Tab::Browser => "Browser",
             Tab::Agent => "Agent",
+            Tab::Config => "Config file",
         }
     }
 
@@ -49,6 +52,7 @@ impl Tab {
             Tab::Session => Lucide::Timer,
             Tab::Browser => Lucide::Globe,
             Tab::Agent => Lucide::Bot,
+            Tab::Config => Lucide::Settings,
         }
     }
 
@@ -59,6 +63,7 @@ impl Tab {
             Tab::Session => "When the agent stops on its own, and your saved chats.",
             Tab::Browser => "The browser agents open pages in.",
             Tab::Agent => "The program behind the chat.",
+            Tab::Config => "Edit the agent's saved configuration without editing source text.",
         }
     }
 }
@@ -76,19 +81,37 @@ impl Workbench {
             .accessibility_label(label.clone())
             .tooltip(label)
             .on_click(cx.listener(|this, _, w, cx| {
-                let id = agent_id();
-                let config = if crate::acp::is_opencode(&id) {
-                    opencode_project_config(&this.agent_cwd()).or_else(opencode_config_file)
+                this.agent.settings_tab = if this.provider_config_paths().iter().any(|(_, path)| {
+                    matches!(
+                        path.extension().and_then(|ext| ext.to_str()),
+                        Some("json" | "jsonc")
+                    )
+                }) {
+                    Tab::Config
                 } else {
-                    this.provider_user_config(&id).filter(|path| path.is_file())
+                    Tab::Model
                 };
-                if let Some(path) = config {
-                    this.open_file(path, w, cx);
-                } else {
-                    this.agent.settings_tab = Tab::Agent;
-                    this.agent_open_options(w, cx);
-                }
+                this.agent_open_options(w, cx);
             }))
+    }
+
+    pub(super) fn provider_config_paths(&self) -> Vec<(&'static str, PathBuf)> {
+        let id = agent_id();
+        if crate::acp::is_opencode(&id) {
+            let project = opencode_project_config(&self.agent_cwd());
+            let user = opencode_config_file().filter(|path| Some(path) != project.as_ref());
+            project
+                .into_iter()
+                .map(|p| ("Workspace", p))
+                .chain(user.into_iter().map(|p| ("User", p)))
+                .collect()
+        } else {
+            self.provider_user_config(&id)
+                .filter(|p| p.is_file())
+                .into_iter()
+                .map(|p| ("User", p))
+                .collect()
+        }
     }
 
     fn provider_user_config(&self, id: &str) -> Option<PathBuf> {
@@ -204,8 +227,11 @@ impl Workbench {
                         })),
                 )
                 .child(div().whitespace_nowrap().child(tr(t.label())))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, w, cx| {
                     this.agent.settings_tab = t;
+                    if t == Tab::Config {
+                        this.open_provider_form(w, cx);
+                    }
                     cx.notify();
                 }))
         });
@@ -304,6 +330,7 @@ impl Workbench {
                 ))
                 .into_any_element(),
             Tab::Agent => self.settings_agent(compact, window, cx),
+            Tab::Config => self.render_provider_form(cx),
         };
         let content = v_flex()
             .id("ag-set-content")
@@ -389,7 +416,10 @@ impl Workbench {
                     .ghost()
                     .small()
                     .tooltip(tr("Close (Esc)"))
-                    .on_click(cx.listener(|this, _, w, cx| this.agent_close_options(w, cx))),
+                    .accessibility_label(tr("Close (Esc)"))
+                    .on_click(
+                        cx.listener(|this, _, w, cx| this.request_close_provider_settings(w, cx)),
+                    ),
             );
 
         let card = v_flex()
@@ -413,10 +443,12 @@ impl Workbench {
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, w, cx| {
                 if e.keystroke.key == "escape" {
                     cx.stop_propagation();
-                    this.agent_close_options(w, cx);
+                    this.request_close_provider_settings(w, cx);
                 }
             }))
-            .on_mouse_down_out(cx.listener(|this, _, w, cx| this.agent_close_options(w, cx)))
+            .on_mouse_down_out(
+                cx.listener(|this, _, w, cx| this.request_close_provider_settings(w, cx)),
+            )
             .child(header)
             .child(if compact {
                 v_flex()
@@ -466,15 +498,15 @@ impl Workbench {
         let view = self.agent_config_view();
         let name = agent_name();
         if view.is_empty() {
-            let on = matches!(
-                self.agent.status,
-                Status::Starting | Status::Ready | Status::Busy
-            );
+            let starting = self.agent.status == Status::Starting;
+            let on = starting || matches!(self.agent.status, Status::Ready | Status::Busy);
             return v_flex()
                 .gap_2()
                 .pt_1()
-                .child(div().text_sm().text_color(c(theme::FG_MUTED)).child(if on {
+                .child(div().text_sm().text_color(c(theme::FG_MUTED)).child(if starting {
                     crate::trf!("{name} is starting. Its models and settings show here in a moment."; name => name)
+                } else if on {
+                    crate::trf!("{name} does not expose any settings for this session."; name => name)
                 } else {
                     crate::trf!("{name} lists its models and settings once it is on."; name => name)
                 }))
@@ -482,10 +514,15 @@ impl Workbench {
                 .into_any_element();
         }
         let mut col = v_flex();
-        if let Some(m) = view.iter().find(|o| o.category == "model") {
+        let model = view.iter().find(|o| o.category == "model" && !o.boolean);
+        let effort = view
+            .iter()
+            .find(|o| o.category == "thought_level" && !o.boolean);
+        let mode = view.iter().find(|o| o.category == "mode" && !o.boolean);
+        if let Some(m) = model {
             col = col.child(row(tr("Model").into(), Some(crate::trf!("{n} models. Free ones first, then by provider."; n => m.choices.len()).into()), self.settings_model_list(m, cx), true));
         }
-        if let Some(e) = view.iter().find(|o| o.category == "thought_level") {
+        if let Some(e) = effort {
             let note: SharedString = tr(effort_note(&e.current)).into();
             col = col.child(divider()).child(row(
                 tr("Effort").into(),
@@ -494,11 +531,7 @@ impl Workbench {
                 compact,
             ));
         }
-        if let Some(m) = view
-            .iter()
-            .find(|o| o.category == "mode")
-            .filter(|o| o.choices.len() > 1)
-        {
+        if let Some(m) = mode.filter(|o| o.choices.len() > 1) {
             let desc: SharedString = m
                 .choices
                 .iter()
@@ -513,10 +546,12 @@ impl Workbench {
                 compact,
             ));
         }
-        for o in view
-            .iter()
-            .filter(|o| !matches!(o.category.as_str(), "model" | "thought_level" | "mode"))
-        {
+        for o in view.iter().filter(|o| {
+            ![model, effort, mode]
+                .into_iter()
+                .flatten()
+                .any(|primary| primary.id == o.id)
+        }) {
             col = col.child(divider()).child(row(
                 o.name.clone().into(),
                 None,
@@ -922,23 +957,6 @@ impl Workbench {
                 opt_ctrl.into_any_element(),
                 true,
             ));
-        }
-        if crate::acp::is_opencode(&id) {
-            if let Some(cfg) = opencode_config_file() {
-                col = col.child(divider()).child(row(
-                    tr("OpenCode's config").into(),
-                    Some(tr("Providers, models and agents of your own.").into()),
-                    Button::new("ag-set-cfg")
-                        .label(tr("Open file"))
-                        .small()
-                        .on_click(cx.listener(move |this, _, w, cx| {
-                            this.agent_close_options(w, cx);
-                            this.open_file(cfg.clone(), w, cx);
-                        }))
-                        .into_any_element(),
-                    compact,
-                ));
-            }
         }
         let (fam, accounts) = self.agent_accounts();
         if let Some(f) = fam {
@@ -1787,6 +1805,20 @@ fn divider() -> Div {
 }
 
 fn segmented(o: &ConfigOpt, cx: &mut Context<Workbench>) -> AnyElement {
+    if o.boolean {
+        let id = o.id.clone();
+        let label = o.name.clone();
+        let weak = cx.entity().downgrade();
+        return crate::ui::McToggle::new(SharedString::from(format!("ag-set-bool-{id}")))
+            .checked(o.current == "true")
+            .accessibility_label(label)
+            .on_click(move |checked, _, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.agent_set_option(&id, checked.to_string(), true, cx);
+                });
+            })
+            .into_any_element();
+    }
     let mut choices = o.choices.clone();
     if o.category == "thought_level" {
         choices.sort_by_key(|c| if c.0 == "default" { 0 } else { 1 });

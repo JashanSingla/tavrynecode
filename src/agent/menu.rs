@@ -1678,6 +1678,7 @@ mod tests {
             name: "Model".into(),
             category: "model".into(),
             current: "haiku".into(),
+            boolean: false,
             choices: vec![
                 (
                     "default".into(),
