@@ -68,6 +68,8 @@ pub struct Settings {
     pub bg_visibility: Visibility,
     pub ui_size: UiSize,
     pub agent_right: bool,
+    #[serde(default)]
+    pub sidebar_right: bool,
     pub right_views: Vec<String>,
     #[serde(default)]
     pub left_views: Vec<String>,
@@ -140,6 +142,7 @@ impl Default for Settings {
             bg_visibility: Visibility::default(),
             ui_size: UiSize::default(),
             agent_right: true,
+            sidebar_right: false,
             right_views: Vec::new(),
             left_views: Vec::new(),
             glass: true,
@@ -281,6 +284,7 @@ impl Settings {
         self.icon_theme = def.icon_theme;
         self.language = def.language;
         self.ui_size = def.ui_size;
+        self.sidebar_right = def.sidebar_right;
         self.bg_image = def.bg_image;
         self.bg_visibility = def.bg_visibility;
         self.glass = def.glass;
@@ -527,6 +531,7 @@ impl SettingsSection {
                     || s.icon_theme != def.icon_theme
                     || s.language != def.language
                     || s.ui_size != def.ui_size
+                    || s.sidebar_right != def.sidebar_right
                     || s.bg_image.is_some()
                     || s.bg_visibility != def.bg_visibility
                     || s.glass != def.glass
@@ -2614,6 +2619,7 @@ impl Workbench {
             tr("Twelve scenes drawn live in your theme's colors: change the theme and the scene changes with it. Nothing to download, and they fit any window size.").into()
         };
         let mut out = vec![
+            SettingEntry::inline("Display & language", "Sidebar on the right", tr("Place the primary sidebar on the right side of the window.").into(), "sidebar right position", settings_toggle("sr", "Sidebar on the right", s.sidebar_right, cx, |w| w.settings.sidebar_right = !w.settings.sidebar_right)),
             SettingEntry::inline(
                 "Display & language",
                 "Language",
