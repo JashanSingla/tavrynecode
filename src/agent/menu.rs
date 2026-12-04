@@ -23,6 +23,7 @@ pub struct MenuState {
     pub open: Option<Menu>,
     query: Entity<InputState>,
     focus: FocusHandle,
+    effort_focus: FocusHandle,
     sel: usize,
     scroll: ScrollHandle,
     reveal: Cell<bool>,
@@ -44,6 +45,7 @@ impl MenuState {
             open: None,
             query,
             focus: cx.focus_handle(),
+            effort_focus: cx.focus_handle(),
             sel: 0,
             scroll: ScrollHandle::new(),
             reveal: Cell::new(false),
@@ -132,6 +134,8 @@ impl Workbench {
             return self.agent_menu_close(true, window, cx);
         }
         st.open = Some(m);
+        self.agent.effort_from.set(None);
+        self.agent.effort_drag.set(None);
         if m == Menu::Model {
             self.agent_menu_load_catalog(cx);
         }
@@ -197,6 +201,7 @@ impl Workbench {
         let Some(m) = self.agent.menu.open.take() else {
             return;
         };
+        self.agent.effort_drag.set(None);
         if quiet {
             self.agent.menu.closed = Some((m, Instant::now()));
         } else {
@@ -276,6 +281,7 @@ impl Workbench {
 
     fn agent_menu_pick(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
         self.agent.menu.open = None;
+        self.agent.effort_drag.set(None);
         match act {
             Act::Use(id) => self.agent_use(&id, window, cx),
             Act::Install(id) => self.agent_install(id, window, cx),
@@ -482,14 +488,15 @@ impl Workbench {
         let row_cross = 280.0f32;
         let vh = window.viewport_size().height / px(1.);
         let u = |v: f32| f32::from(theme::u(v));
+        let show_model_columns = self.agent_panel_width() >= u(370.)
+            && rows.iter().any(|row| {
+                matches!(&row.trail, Trail::Cols(ctx, out, _) if !ctx.is_empty() || !out.is_empty())
+            });
+        let has_effort = m == Menu::Model && self.agent_effort().is_some();
         let chrome = u(34.)
             + if search { u(38.) } else { 0. }
             + if m == Menu::Agent { u(38.) } else { 0. }
-            + if m == Menu::Model && self.agent_effort().is_some() {
-                u(74.)
-            } else {
-                0.
-            }
+            + if has_effort { u(74.) } else { 0. }
             + 12.;
         let (panel_top, composer_top) = self.agent.geom.get();
         let room = if composer_top > panel_top + 40. {
@@ -510,7 +517,7 @@ impl Workbench {
         let (mut child, mut sel_child) = (0usize, 0usize);
         for (i, r) in rows.iter().enumerate() {
             if !r.group.is_empty() && last.as_ref() != Some(&r.group) {
-                let cols = matches!(r.trail, Trail::Cols(..));
+                let cols = show_model_columns && matches!(r.trail, Trail::Cols(..));
                 rows_box = rows_box.child(
                     h_flex()
                         .flex_none()
@@ -525,7 +532,7 @@ impl Workbench {
                             div()
                                 .flex_1()
                                 .min_w_0()
-                                .truncate()
+                                .line_clamp(2)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(r.group.clone()),
                         )
@@ -561,6 +568,7 @@ impl Workbench {
                 i,
                 r,
                 i == sel,
+                show_model_columns,
                 &liq,
                 motion,
                 row_cross,
@@ -640,6 +648,21 @@ impl Workbench {
             .relative()
             .key_context("AgentMenu")
             .when(!search, |d| d.track_focus(&st.focus))
+            .when(has_effort, |d| {
+                d.on_action(cx.listener(
+                    move |this, _: &crate::workbench::AgentMenuEffortFocus, w, cx| {
+                        let st = &this.agent.menu;
+                        if !st.effort_focus.is_focused(w) {
+                            st.effort_focus.focus(w, cx);
+                        } else if search {
+                            st.query.focus_handle(cx).focus(w, cx);
+                        } else {
+                            st.focus.focus(w, cx);
+                        }
+                        cx.notify();
+                    },
+                ))
+            })
             .occlude()
             .w_full()
             .glass_pop()
@@ -684,8 +707,8 @@ impl Workbench {
                     ),
                 )
             })
-            .when(m == Menu::Model, |v| {
-                v.children(self.render_effort_strip(cx))
+            .when(has_effort, |v| {
+                v.children(self.render_effort_strip(window, cx))
             })
             .child(div().h(px(1.)).bg(c(theme::BORDER)))
             .child(list)
@@ -717,6 +740,7 @@ impl Workbench {
         i: usize,
         r: &Row,
         sel: bool,
+        show_model_columns: bool,
         liq: &crate::ui::liquid::KeyedLiquidHandle,
         motion: bool,
         row_cross: f32,
@@ -775,7 +799,7 @@ impl Workbench {
                     )
                     .into_any_element(),
             ),
-            Trail::Cols(ctx, out, free) => Some(
+            Trail::Cols(ctx, out, free) if show_model_columns => Some(
                 h_flex()
                     .gap_2()
                     .text_xs()
@@ -798,14 +822,18 @@ impl Workbench {
                     )
                     .into_any_element(),
             ),
-            Trail::None => None,
+            Trail::Cols(..) | Trail::None => None,
         };
         let act = r.act.clone();
         let is_agent_row = matches!(&r.lead, Lead::Agent(_));
-        let is_installed_agent = matches!((&r.lead, &r.act), (Lead::Agent(id), Act::Use(_)) if crate::agent::opt::is_optimized(id));
-        let rec = matches!(&r.lead, Lead::Agent(id) if crate::acp::recommended(id));
+        let optimized = matches!((&r.lead, &r.act), (Lead::Agent(id), Act::Use(_)) if crate::agent::opt::is_optimized(id));
         let found = matches!((&r.lead, &r.act), (Lead::Agent(id), Act::Install(_)) if crate::acp::cli_without_bridge(id).is_some());
-        let wide_row = agent_menu_wide_row(self.agent_panel_width());
+        let panel_width = self.agent_panel_width();
+        let wide_row = agent_menu_wide_row(panel_width);
+        let recommended = matches!(&r.lead, Lead::Agent(id) if crate::acp::recommended(id));
+        let show_marker_text =
+            agent_marker_text(panel_width / theme::scale(), optimized, recommended);
+        let model = matches!(r.trail, Trail::Cols(..));
         let name = div()
             .text_sm()
             .text_color(c(if r.checked {
@@ -815,72 +843,6 @@ impl Workbench {
             }))
             .when(r.checked, |d| d.font_weight(FontWeight::MEDIUM))
             .child(r.title.clone());
-
-        if is_agent_row && !wide_row {
-            let check = r.checked.then(|| {
-                Icon::new(IconName::Check)
-                    .size(theme::u(14.))
-                    .text_color(c(theme::ACCENT_TEXT))
-            });
-            let top_line = h_flex()
-                .w_full()
-                .min_w_0()
-                .items_center()
-                .gap_2()
-                .children(lead)
-                .child(name.flex_1().min_w_0().truncate())
-                .children(trail.map(|t| div().flex_none().child(t)))
-                .children(check.map(|ic| div().flex_none().child(ic)));
-            let badges_row = (is_installed_agent || rec).then(|| {
-                h_flex()
-                    .w_full()
-                    .pl(theme::u(24.))
-                    .flex_wrap()
-                    .items_center()
-                    .gap_1()
-                    .when(is_installed_agent, |h| h.child(optimized_badge()))
-                    .when(rec, |h| h.child(recommended_badge()))
-            });
-            let sub_row = found.then(|| {
-                div()
-                    .w_full()
-                    .pl(theme::u(24.))
-                    .text_xs()
-                    .text_color(c(theme::FG_DIM))
-                    .child(r.sub.clone())
-            });
-            let probe = crate::ui::liquid::keyed_item_probe(liq.clone(), i, view_id);
-            let liq_h = liq.clone();
-            return v_flex()
-                .id(("ag-menu-row", i))
-                .relative()
-                .flex_none()
-                .mx_1()
-                .px_2()
-                .py(px(5.))
-                .min_h(theme::u(28.))
-                .gap_1()
-                .rounded(px(5.))
-                .cursor_pointer()
-                .when(!motion && sel, |h| h.bg(c(theme::SELECT)))
-                .when(!motion && !sel, |h| h.hover(|s| s.bg(c(theme::BG_HOVER))))
-                .on_hover(move |entered: &bool, _, cx| {
-                    if *entered && motion {
-                        crate::ui::liquid::keyed_hover_enter(
-                            &liq_h, i, true, row_cross, 140, view_id, cx,
-                        );
-                    }
-                })
-                .child(probe)
-                .child(top_line)
-                .children(badges_row)
-                .children(sub_row)
-                .on_click(cx.listener(move |this, _, w, cx| {
-                    cx.stop_propagation();
-                    this.agent_menu_pick(act.clone(), w, cx)
-                }))
-                .into_any_element();
-        }
 
         let probe = crate::ui::liquid::keyed_item_probe(liq.clone(), i, view_id);
         let liq_h = liq.clone();
@@ -893,6 +855,7 @@ impl Workbench {
             .py(px(if r.wrap { 5. } else { 3. }))
             .min_h(theme::u(28.))
             .gap_2p5()
+            .when(is_agent_row, |row| row.gap_2())
             .when(r.wrap, |h| h.items_start())
             .rounded(px(5.))
             .cursor_pointer()
@@ -907,6 +870,12 @@ impl Workbench {
             })
             .child(probe)
             .children(lead)
+            .when(model, |d| {
+                let title = r.title.clone();
+                d.tooltip(move |w, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(title.clone()).build(w, cx)
+                })
+            })
             .child(if r.wrap {
                 v_flex()
                     .flex_1()
@@ -921,21 +890,54 @@ impl Workbench {
                                 .child(r.sub.clone()),
                         )
                     })
-            } else if matches!(r.trail, Trail::Cols(..)) {
-                h_flex()
+            } else if let Trail::Cols(ctx, out, free) = &r.trail {
+                let limits: SharedString = match (ctx.is_empty(), out.is_empty()) {
+                    (false, false) => {
+                        crate::trf!("{c} context · {o} out"; c => ctx, o => out).into()
+                    }
+                    (false, true) => crate::trf!("{c} context"; c => ctx).into(),
+                    (true, false) => format!("{} {out}", tr("Output")).into(),
+                    (true, true) => SharedString::default(),
+                };
+                v_flex()
                     .flex_1()
                     .min_w_0()
-                    .child(name.flex_1().min_w_0().truncate())
+                    .child(name.min_w_0().line_clamp(2))
+                    .when(!show_model_columns && (*free || !limits.is_empty()), |v| {
+                        v.child(
+                            h_flex()
+                                .min_w_0()
+                                .gap_1()
+                                .text_size(theme::u(10.))
+                                .text_color(c(theme::FG_MUTED))
+                                .when(*free, |h| {
+                                    h.child(
+                                        div()
+                                            .flex_none()
+                                            .text_color(c(theme::GREEN))
+                                            .child(tr("Free")),
+                                    )
+                                })
+                                .when(!limits.is_empty(), |h| {
+                                    h.child(div().min_w_0().truncate().child(limits))
+                                }),
+                        )
+                    })
+            } else if found && !wide_row {
+                v_flex().flex_1().min_w_0().child(name.truncate()).child(
+                    div()
+                        .text_xs()
+                        .text_color(c(theme::FG_DIM))
+                        .line_clamp(2)
+                        .child(r.sub.clone()),
+                )
             } else {
                 h_flex()
                     .flex_1()
                     .min_w_0()
-                    .overflow_hidden()
                     .gap_2()
-                    .child(name.flex_shrink(1.).min_w(theme::u(64.)).truncate())
-                    .when(is_installed_agent, |h| h.child(optimized_badge()))
-                    .when(rec, |h| h.child(recommended_badge()))
-                    .when(!r.sub.is_empty(), |h| {
+                    .child(name.min_w_0().line_clamp(2))
+                    .when(wide_row && !r.sub.is_empty(), |h| {
                         h.child(
                             div()
                                 .flex_1()
@@ -946,6 +948,24 @@ impl Workbench {
                                 .child(r.sub.clone()),
                         )
                     })
+            })
+            .when(optimized, |row| {
+                row.child(agent_marker(
+                    i,
+                    "Optimized",
+                    IconName::Gauge,
+                    theme::GREEN,
+                    show_marker_text,
+                ))
+            })
+            .when(recommended, |row| {
+                row.child(agent_marker(
+                    i,
+                    "Recommended",
+                    IconName::Star,
+                    theme::ACCENT_TEXT,
+                    show_marker_text,
+                ))
             })
             .children(trail.map(|t| div().flex_none().when(r.wrap, |d| d.pt(px(2.))).child(t)))
             .child(
@@ -968,247 +988,256 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn render_effort_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn render_effort_strip(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let e = self.agent_effort()?;
-        let levels: Vec<(String, String)> = e
-            .choices
-            .iter()
-            .filter(|c| c.0 != "default")
-            .map(|c| (c.0.clone(), c.1.clone()))
-            .collect();
-        if levels.len() < 2 {
-            return None;
-        }
         let has_default = e.choices.iter().any(|c| c.0 == "default");
-        let n = levels.len();
+        let levels: Vec<_> = e.choices.iter().filter(|c| c.0 != "default").collect();
+        let count = levels.len();
+        let narrow = self.agent_panel_width() < f32::from(theme::u(310.));
+        let pos = move |i| effort_position(i, count);
         let at = levels.iter().position(|l| l.0 == e.current);
-        let pos = move |i: usize| i as f32 / (n - 1) as f32;
-        let nearest = move |f: f32| ((f * (n - 1) as f32).round() as usize).min(n - 1);
+        let motion = !cx.reduce_motion();
         let drag = self.agent.effort_drag.get();
-        let shown = drag.map(nearest).or(at);
-        let name: SharedString = match shown {
-            Some(i) => levels[i].1.clone().into(),
-            None => tr("Default").into(),
-        };
-        let note: SharedString = tr(effort_note(
-            shown.map_or("default", |i| levels[i].0.as_str()),
-        ))
-        .into();
+        let shown = drag.map(|f| effort_index(f, count)).or(at);
+        let choice = shown.map(|i| levels[i]);
+        let name = choice.map_or_else(|| e.current_name(), |l| l.1.as_str());
+        let level = choice.map_or(e.current.as_str(), |l| l.0.as_str());
+        let note = choice
+            .map(|l| l.2.as_str())
+            .filter(|desc| !desc.is_empty())
+            .unwrap_or_else(|| tr(effort_note(level)));
         let to = at.map(pos);
-        let from = self.agent.effort_from.get().or(to).unwrap_or(0.);
-        let key: SharedString =
-            format!("ag-effort-{}-{}", e.current, self.agent.effort_gen.get()).into();
+        let from = self.agent.effort_from.get().or(to);
+        let key: SharedString = format!(
+            "ag-effort-{}-{}-{}",
+            e.id,
+            e.current,
+            self.agent.effort_gen.get()
+        )
+        .into();
 
-        let gap = px(5.);
-        let rail_h = px(6.);
-        let rail =
-            move |p: Option<f32>, held: bool| {
-                let mut d = div().absolute().inset_0().flex().items_center();
-                match p {
-                    Some(p) => {
-                        d = d
+        let rail = move |p: Option<f32>, grip: f32| {
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .child(
+                    div()
+                        .absolute()
+                        .left(relative(pos(0)))
+                        .w(relative(pos(count - 1) - pos(0)))
+                        .h(theme::u(3.))
+                        .rounded_full()
+                        .bg(c(theme::BORDER_STRONG)),
+                )
+                .when_some(p, |d, p| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(relative(pos(0)))
+                            .w(relative(p - pos(0)))
+                            .h(theme::u(3.))
+                            .rounded_full()
+                            .bg(c(theme::ACCENT)),
+                    )
+                })
+                .children((0..count).map(move |i| {
+                    let x = pos(i);
+                    let on = p.is_some_and(|p| x <= p);
+                    div()
+                        .absolute()
+                        .left(relative(x))
+                        .ml(theme::u(-1.5))
+                        .w(theme::u(3.))
+                        .h(theme::u(8.))
+                        .rounded_full()
+                        .bg(c(if on { theme::ACCENT } else { theme::FG_MUTED }))
+                }))
+                .when_some(p, |d, p| {
+                    let width = theme::u(16. + 5. * grip);
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(relative(p))
+                            .ml(-width / 2.)
+                            .w(width)
+                            .h(theme::u(14. - 3. * grip))
+                            .rounded_full()
+                            .bg(c(theme::ACCENT))
+                            .flex()
+                            .items_center()
+                            .justify_center()
                             .child(
                                 div()
-                                    .absolute()
-                                    .left_0()
-                                    .w(relative(p))
-                                    .h(rail_h)
-                                    .flex()
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .mr(gap)
-                                            .rounded_l_full()
-                                            .rounded_r(px(2.))
-                                            .bg(c(theme::ACCENT)),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .right_0()
-                                    .w(relative(1. - p))
-                                    .h(rail_h)
-                                    .flex()
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .ml(gap)
-                                            .rounded_r_full()
-                                            .rounded_l(px(2.))
-                                            .bg(c(theme::BG_HOVER)),
-                                    ),
-                            )
-                            .children((1..n).filter(|&i| (pos(i) - p).abs() > 0.035).map(
-                                move |i| {
-                                    let on = pos(i) < p;
-                                    div()
-                                        .absolute()
-                                        .left(relative(pos(i)))
-                                        .ml(px(-2.))
-                                        .size(px(4.))
-                                        .rounded_full()
-                                        .bg(c(if on { theme::ON_ACCENT } else { theme::FG_DIM }))
-                                },
-                            ))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left(relative(p))
-                                    .ml(px(if held { -1.5 } else { -2. }))
-                                    .w(px(if held { 3. } else { 4. }))
-                                    .h(px(if held { 24. } else { 20. }))
+                                    .w(theme::u(5.))
+                                    .h(theme::u(2.))
                                     .rounded_full()
-                                    .bg(c(theme::ACCENT)),
-                            );
-                    }
-                    None => {
-                        d = d
-                            .child(
-                                div()
-                                    .absolute()
-                                    .left_0()
-                                    .right_0()
-                                    .h(rail_h)
-                                    .rounded_full()
-                                    .bg(c(theme::BG_HOVER)),
-                            )
-                            .children((0..n).map(move |i| {
-                                div()
-                                    .absolute()
-                                    .left(relative(pos(i)))
-                                    .ml(px(-2.))
-                                    .size(px(4.))
-                                    .rounded_full()
-                                    .bg(c(theme::FG_DIM))
-                            }));
-                    }
-                }
-                d
-            };
-        let drawn = match (drag, to) {
-            (Some(f), _) => rail(Some(f), true).into_any_element(),
-            (None, Some(to)) => div()
+                                    .bg(c(theme::ON_ACCENT)),
+                            ),
+                    )
+                })
+        };
+        let drawn = match (drag, from, to) {
+            (Some(f), _, _) => {
+                let stop = pos(effort_index(f, count));
+                let p = if motion {
+                    effort_magnet(f, stop, count)
+                } else {
+                    stop
+                };
+                rail(Some(p), if motion { 1. } else { 0. }).into_any_element()
+            }
+            (None, Some(from), Some(to)) if motion && from != to => div()
                 .absolute()
                 .inset_0()
                 .with_animation(
                     key,
-                    Animation::new(std::time::Duration::from_millis(240))
+                    Animation::new(std::time::Duration::from_millis(190))
                         .with_easing(gpui_kit::ease_out_quint()),
-                    move |el, t| el.child(rail(Some(from + (to - from) * t), false)),
+                    move |el, t| el.child(rail(Some(from + (to - from) * t), 1. - t)),
                 )
                 .into_any_element(),
-            (None, None) => rail(None, false).into_any_element(),
+            _ => rail(to, 0.).into_any_element(),
         };
 
         let weak = cx.entity().downgrade();
-        let values: Vec<String> = levels.iter().map(|l| l.0.clone()).collect();
+        let values: Vec<_> = levels.iter().map(|l| l.0.clone()).collect();
+        let keys = values.clone();
         let opt = e.id.clone();
+        let focus = self.agent.menu.effort_focus.clone();
         let input = canvas(
             |bounds, window, _| (bounds, window.insert_hitbox(bounds, HitboxBehavior::Normal)),
-            move |_, (bounds, hitbox), window, _| {
-                window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
-                let frac = move |x: Pixels| ((x - bounds.left()) / bounds.size.width).clamp(0., 1.);
-                let w = weak.clone();
-                let hb = hitbox.clone();
-                window.on_mouse_event(move |ev: &MouseDownEvent, phase, window, cx| {
-                    if phase != DispatchPhase::Bubble
-                        || ev.button != MouseButton::Left
-                        || !hb.is_hovered(window)
-                    {
-                        return;
-                    }
-                    cx.stop_propagation();
-                    let f = frac(ev.position.x);
-                    _ = w.update(cx, |this, cx| {
-                        this.agent.effort_drag.set(Some(f));
-                        cx.notify();
-                    });
-                });
-                let w = weak.clone();
-                window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
-                    if phase != DispatchPhase::Bubble {
-                        return;
-                    }
-                    let f = frac(ev.position.x);
-                    _ = w.update(cx, |this, cx| {
-                        if this.agent.effort_drag.get().is_some() {
-                            this.agent.effort_drag.set(Some(f));
-                            cx.notify();
-                        }
-                    });
-                });
-                let w = weak.clone();
-                window.on_mouse_event(move |ev: &MouseUpEvent, phase, _, cx| {
-                    if phase != DispatchPhase::Bubble || ev.button != MouseButton::Left {
-                        return;
-                    }
-                    let f = frac(ev.position.x);
-                    let (opt, values) = (opt.clone(), values.clone());
-                    _ = w.update(cx, |this, cx| {
-                        if this.agent.effort_drag.take().is_none() {
+            {
+                let focus = focus.clone();
+                move |_, (bounds, hitbox): (Bounds<Pixels>, Hitbox), window, _| {
+                    window.set_cursor_style(CursorStyle::PointingHand, &hitbox);
+                    let frac = move |x: Pixels| {
+                        ((x - bounds.left()) / bounds.size.width).clamp(pos(0), pos(count - 1))
+                    };
+                    let w = weak.clone();
+                    let hb = hitbox.clone();
+                    window.on_mouse_event(move |ev: &MouseDownEvent, phase, window, cx| {
+                        if phase != DispatchPhase::Bubble
+                            || ev.button != MouseButton::Left
+                            || !hb.is_hovered(window)
+                        {
                             return;
                         }
-                        this.agent.effort_from.set(Some(f));
-                        this.agent
-                            .effort_gen
-                            .set(this.agent.effort_gen.get().wrapping_add(1));
-                        let v = values[nearest(f)].clone();
-                        this.agent_set_option(&opt, v, true, cx);
-                        cx.notify();
+                        cx.stop_propagation();
+                        focus.focus(window, cx);
+                        _ = w.update(cx, |this, cx| {
+                            this.agent.effort_drag.set(Some(frac(ev.position.x)));
+                            cx.notify();
+                        });
                     });
-                });
+                    let w = weak.clone();
+                    window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
+                        if phase != DispatchPhase::Bubble {
+                            return;
+                        }
+                        _ = w.update(cx, |this, cx| {
+                            if this.agent.effort_drag.get().is_some() {
+                                this.agent.effort_drag.set(Some(frac(ev.position.x)));
+                                cx.notify();
+                            }
+                        });
+                    });
+                    window.on_mouse_event(move |ev: &MouseUpEvent, phase, _, cx| {
+                        if phase != DispatchPhase::Bubble || ev.button != MouseButton::Left {
+                            return;
+                        }
+                        _ = weak.update(cx, |this, cx| {
+                            if this.agent.effort_drag.take().is_none() {
+                                return;
+                            }
+                            cx.stop_propagation();
+                            let f = frac(ev.position.x);
+                            let i = effort_index(f, count);
+                            let from = effort_magnet(f, pos(i), count);
+                            this.agent_choose_effort(&opt, &values[i], Some(from), cx);
+                        });
+                    });
+                }
             },
         )
         .absolute()
         .inset_0();
+        let id = e.id.clone();
+        let focused = focus.is_focused(window);
         let track = div()
+            .id("ag-effort-track")
             .relative()
             .h(theme::u(26.))
-            .mx(theme::u(8.))
+            .rounded(theme::u(5.))
+            .border_1()
+            .border_color(if focused {
+                c(theme::ACCENT)
+            } else {
+                transparent_black()
+            })
+            .aria_label(format!("{}: {name}", tr("Effort")))
+            .track_focus(&focus)
+            .capture_key_down(cx.listener(move |this, ev: &KeyDownEvent, _, cx| {
+                let i = match ev.keystroke.key.as_str() {
+                    "left" => at.map_or(count - 1, |i| i.saturating_sub(1)),
+                    "right" => at.map_or(0, |i| (i + 1).min(count - 1)),
+                    "home" => 0,
+                    "end" => count - 1,
+                    "delete" | "backspace" if has_default => {
+                        cx.stop_propagation();
+                        this.agent_choose_effort(&id, "default", None, cx);
+                        return;
+                    }
+                    _ => return,
+                };
+                cx.stop_propagation();
+                this.agent_choose_effort(&id, &keys[i], to, cx);
+            }))
             .child(drawn)
             .child(input);
 
-        let labels = div().relative().h(theme::u(16.)).mx(theme::u(8.)).children(
-            levels.iter().enumerate().map(|(i, (v, l))| {
-                let on = shown == Some(i);
-                let (id, v) = (e.id.clone(), v.clone());
-                let here = to.unwrap_or(pos(i));
-                let label = div()
-                    .id(("ag-effort-l", i))
-                    .absolute()
-                    .top_0()
-                    .text_size(theme::u(11.))
-                    .whitespace_nowrap()
-                    .cursor_pointer()
-                    .text_color(c(if on { theme::FG_STRONG } else { theme::FG_DIM }))
-                    .when(on, |d| d.font_weight(FontWeight::MEDIUM))
-                    .hover(|s| s.text_color(c(theme::FG)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.agent.effort_from.set(Some(here));
-                        this.agent
-                            .effort_gen
-                            .set(this.agent.effort_gen.get().wrapping_add(1));
-                        this.agent_set_option(&id, v.clone(), true, cx)
-                    }));
-                if i == 0 {
-                    label.left_0().child(l.clone())
-                } else if i == n - 1 {
-                    label.right_0().child(l.clone())
-                } else {
-                    label
-                        .left(relative(pos(i)))
-                        .ml(theme::u(-40.))
-                        .w(theme::u(80.))
-                        .flex()
-                        .justify_center()
-                        .child(l.clone())
-                }
-            }),
-        );
+        let endpoints_only = narrow && count >= 5;
+        let labels = h_flex()
+            .px(px(1.))
+            .when(endpoints_only, |d| d.justify_between().px(theme::u(5.)))
+            .children(
+                levels
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !endpoints_only || *i == 0 || *i == count - 1)
+                    .map(|(i, l)| {
+                        let on = shown == Some(i);
+                        let (id, v) = (e.id.clone(), l.0.clone());
+                        let focus = focus.clone();
+                        div()
+                            .id(("ag-effort-l", i))
+                            .when(!endpoints_only, |d| d.flex_1().flex_basis(px(0.)))
+                            .min_w_0()
+                            .px(theme::u(2.))
+                            .py(theme::u(4.))
+                            .rounded(theme::u(4.))
+                            .text_size(theme::u(11.))
+                            .text_center()
+                            .truncate()
+                            .cursor_pointer()
+                            .text_color(c(if on {
+                                theme::FG_STRONG
+                            } else {
+                                theme::FG_MUTED
+                            }))
+                            .when(on, |d| d.font_weight(FontWeight::MEDIUM))
+                            .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                            .child(l.1.clone())
+                            .on_click(cx.listener(move |this, _, w, cx| {
+                                cx.stop_propagation();
+                                focus.focus(w, cx);
+                                this.agent_choose_effort(&id, &v, to, cx);
+                            }))
+                    }),
+            );
 
-        let reset = (has_default && at.is_some()).then(|| {
+        let reset = (has_default && e.current != "default").then(|| {
             let id = e.id.clone();
             div()
                 .id("ag-effort-reset")
@@ -1216,14 +1245,14 @@ impl Workbench {
                 .px_1p5()
                 .rounded(px(4.))
                 .text_xs()
-                .text_color(c(theme::FG_DIM))
+                .text_color(c(theme::FG_MUTED))
                 .cursor_pointer()
                 .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
                 .child(tr("Reset"))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, w, cx| {
                     cx.stop_propagation();
-                    this.agent.effort_from.set(None);
-                    this.agent_set_option(&id, "default".to_string(), true, cx)
+                    focus.focus(w, cx);
+                    this.agent_choose_effort(&id, "default", None, cx);
                 }))
         });
         Some(
@@ -1243,11 +1272,12 @@ impl Workbench {
                         )
                         .child(
                             div()
-                                .flex_none()
+                                .max_w(relative(0.45))
+                                .truncate()
                                 .text_xs()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(c(theme::FG_STRONG))
-                                .child(name),
+                                .child(name.to_owned()),
                         )
                         .child(
                             div()
@@ -1255,8 +1285,8 @@ impl Workbench {
                                 .min_w_0()
                                 .truncate()
                                 .text_xs()
-                                .text_color(c(theme::FG_DIM))
-                                .child(note),
+                                .text_color(c(theme::FG_MUTED))
+                                .when(!narrow && !note.is_empty(), |d| d.child(note.to_owned())),
                         )
                         .children(reset),
                 )
@@ -1264,6 +1294,27 @@ impl Workbench {
                 .child(labels)
                 .into_any_element(),
         )
+    }
+
+    fn agent_choose_effort(
+        &mut self,
+        id: &str,
+        value: &str,
+        from: Option<f32>,
+        cx: &mut Context<Self>,
+    ) {
+        self.agent.effort_drag.set(None);
+        self.agent.effort_from.set(from);
+        self.agent
+            .effort_gen
+            .set(self.agent.effort_gen.get().wrapping_add(1));
+        if self.agent_effort().is_some_and(|o| {
+            o.id == id && o.current != value && o.choices.iter().any(|choice| choice.0 == value)
+        }) {
+            self.agent_set_option(id, value.to_owned(), true, cx);
+        } else {
+            cx.notify();
+        }
     }
 
     fn render_agent_menu_footer(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -1314,11 +1365,26 @@ impl Workbench {
             .into_any_element()
     }
 
-    fn agent_effort(&self) -> Option<ConfigOpt> {
-        self.agent_config_view()
-            .into_iter()
-            .find(|o| o.category == "thought_level")
+    fn agent_effort(&self) -> Option<&ConfigOpt> {
+        self.agent.config.iter().find(|o| {
+            o.category == "thought_level"
+                && o.choices.len() > 1
+                && o.choices.iter().any(|c| c.0 != "default")
+        })
     }
+}
+
+fn effort_position(index: usize, count: usize) -> f32 {
+    (index as f32 + 0.5) / count as f32
+}
+
+fn effort_index(position: f32, count: usize) -> usize {
+    ((position * count as f32) as usize).min(count - 1)
+}
+
+fn effort_magnet(position: f32, stop: f32, count: usize) -> f32 {
+    let offset = position - stop;
+    stop + offset * (offset.abs() * 2. * count as f32).min(1.)
 }
 
 pub(super) const ACCESS: [(&str, IconName, &str, &str); 3] = [
@@ -1349,7 +1415,8 @@ pub(super) fn effort_note(level: &str) -> &'static str {
         "high" => "more thinking for harder problems",
         "xhigh" => "deep work on big changes, many tokens",
         "max" => "as much thinking as it takes, costs most",
-        _ => "the agent's own default",
+        "default" => "the agent's own default",
+        _ => "",
     }
 }
 
@@ -1495,8 +1562,17 @@ fn claude_rows(o: &super::ConfigOpt) -> Option<Vec<Row>> {
     Some(rows)
 }
 
-pub(crate) fn agent_menu_wide_row(panel_w: f32) -> bool {
+fn agent_menu_wide_row(panel_w: f32) -> bool {
     panel_w >= 460.
+}
+
+fn agent_marker_text(width: f32, optimized: bool, recommended: bool) -> bool {
+    let minimum = match (optimized, recommended) {
+        (true, true) => 405.,
+        (true, false) => 300.,
+        _ => 270.,
+    };
+    width >= minimum
 }
 
 pub(crate) fn optimized_badge() -> Div {
@@ -1515,20 +1591,27 @@ pub(crate) fn optimized_badge() -> Div {
         .child(tr("Optimized"))
 }
 
-pub(crate) fn recommended_badge() -> Div {
+fn agent_marker(
+    row: usize,
+    label: &'static str,
+    icon: IconName,
+    color: theme::Tok,
+    show_text: bool,
+) -> Stateful<Div> {
     h_flex()
+        .id((label, row))
         .flex_none()
-        .gap_0p5()
-        .px_1p5()
-        .rounded(px(4.))
-        .border_1()
-        .border_color(c(theme::ACCENT_TEXT).opacity(0.45))
-        .bg(c(theme::ACCENT_TEXT).opacity(0.12))
+        .gap_1()
         .whitespace_nowrap()
-        .text_size(theme::u(10.5))
-        .text_color(c(theme::ACCENT_TEXT))
-        .child(Icon::new(gpui_kit::assets::IconName::Star).size(theme::u(9.)))
-        .child(tr("Recommended"))
+        .text_size(theme::u(10.))
+        .text_color(c(color))
+        .child(Icon::new(icon).size(theme::u(12.)))
+        .when(show_text, |d| d.child(tr(label)))
+        .when(!show_text, |d| {
+            d.aria_label(tr(label)).tooltip(move |w, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(tr(label)).build(w, cx)
+            })
+        })
 }
 
 fn first_sentence(s: &str) -> String {
@@ -1542,7 +1625,28 @@ fn first_sentence(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{first_sentence, searchable, Act, Lead, Menu, Row, Trail};
+    use super::{
+        effort_index, effort_magnet, effort_position, first_sentence, searchable, Act, Lead, Menu,
+        Row, Trail,
+    };
+
+    #[test]
+    fn effort_stops_pull_the_thumb_without_changing_the_selected_level() {
+        for count in [1, 2, 3, 6] {
+            assert_eq!(effort_index(0., count), 0);
+            assert_eq!(effort_index(1., count), count - 1);
+            for i in 0..count {
+                let stop = effort_position(i, count);
+                assert_eq!(effort_index(stop, count), i);
+                for direction in [-1., 1.] {
+                    let raw = stop + direction * 0.25 / count as f32;
+                    let pulled = effort_magnet(raw, stop, count);
+                    assert_eq!(effort_index(pulled, count), i);
+                    assert!((pulled - stop).abs() < (raw - stop).abs());
+                }
+            }
+        }
+    }
 
     fn row(title: &str, sub: &str, group: &str) -> Row {
         Row {
@@ -1630,5 +1734,9 @@ mod tests {
         assert!(!super::agent_menu_wide_row(380.));
         assert!(super::agent_menu_wide_row(460.));
         assert!(super::agent_menu_wide_row(900.));
+        assert!(!super::agent_marker_text(250., false, true));
+        assert!(super::agent_marker_text(290., false, true));
+        assert!(!super::agent_marker_text(290., true, true));
+        assert!(super::agent_marker_text(420., true, true));
     }
 }

@@ -77,6 +77,66 @@ pub struct ConfigOpt {
 }
 
 impl ConfigOpt {
+    fn select(option: &Value) -> Option<Self> {
+        let str_of = |o: &Value, k: &str| {
+            o.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        if option
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("select")
+            != "select"
+        {
+            return None;
+        }
+        let id = str_of(option, "id");
+        let category = str_of(option, "category");
+        let category = match if category.is_empty() {
+            id.as_str()
+        } else {
+            category.as_str()
+        } {
+            "effort" | "reasoning" | "reasoning_effort" | "reasoningEffort"
+            | "reasoning-effort" | "thinking" | "thinking_level" | "thinkingLevel"
+            | "thought_level" => "thought_level",
+            "model" => "model",
+            "agent" if category.is_empty() => "mode",
+            "mode" => "mode",
+            _ => &category,
+        }
+        .to_owned();
+        let choices: Vec<_> = option
+            .get("options")?
+            .as_array()?
+            .iter()
+            .flat_map(|entry| {
+                entry
+                    .get("options")
+                    .and_then(Value::as_array)
+                    .map_or(std::slice::from_ref(entry), Vec::as_slice)
+            })
+            .filter_map(|entry| {
+                let value = str_of(entry, "value");
+                if value.is_empty() {
+                    return None;
+                }
+                let name = str_of(entry, "name");
+                let name = if name.is_empty() { value.clone() } else { name };
+                Some((value, name, str_of(entry, "description")))
+            })
+            .collect();
+        (!id.is_empty() && !choices.is_empty()).then(|| Self {
+            id,
+            name: str_of(option, "name"),
+            category,
+            current: str_of(option, "currentValue"),
+            choices,
+        })
+    }
+
     fn current_name(&self) -> &str {
         self.choices
             .iter()
@@ -1064,47 +1124,15 @@ impl Workbench {
         };
         let str_of =
             |o: &Value, k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        self.agent.config = opts
-            .iter()
-            .filter(|o| o.get("type").and_then(Value::as_str).unwrap_or("select") == "select")
-            .map(|o| ConfigOpt {
-                id: str_of(o, "id"),
-                name: str_of(o, "name"),
-                category: str_of(o, "category"),
-                current: str_of(o, "currentValue"),
-                choices: o
-                    .get("options")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .map(|c| {
-                                (
-                                    str_of(c, "value"),
-                                    str_of(c, "name"),
-                                    str_of(c, "description"),
-                                )
-                            })
-                            .filter(|c| !c.0.is_empty())
-                            .collect()
-                    })
-                    .unwrap_or_default(),
-            })
-            .filter(|o| !o.id.is_empty() && !o.choices.is_empty())
-            .map(|mut o| {
-                if o.category.is_empty() {
-                    o.category = match o.id.as_str() {
-                        "model" => "model",
-                        "effort" | "reasoning" | "reasoning_effort" | "thought_level" => {
-                            "thought_level"
-                        }
-                        "mode" | "agent" => "mode",
-                        _ => "",
-                    }
-                    .into();
-                }
-                o
-            })
-            .collect();
+        let config: Vec<_> = opts.iter().filter_map(ConfigOpt::select).collect();
+        let effort = |opts: &[ConfigOpt]| opts.iter().position(|o| o.category == "thought_level");
+        let old = effort(&self.agent.config).map(|i| &self.agent.config[i]);
+        let new = effort(&config).map(|i| &config[i]);
+        if old != new {
+            self.agent.effort_drag.set(None);
+            self.agent.effort_from.set(None);
+        }
+        self.agent.config = config;
         if let Some(m) = v.get("modes").filter(|m| m.is_object()) {
             if !self.agent.config.iter().any(|o| o.category == "mode") {
                 let choices: Vec<(String, String, String)> = m
@@ -3860,7 +3888,6 @@ impl Workbench {
                     })
                     .child(div().flex_1())
                     .child(div().flex_none().child(self.render_agent_tools(cx)))
-                    .child(div().flex_none().child(self.render_agent_more(cx)))
                     .children(self.render_right_tabs(cx))
                     .child(div().flex_none().child(tool_button(
                         "ag-dock-close",
@@ -3948,21 +3975,26 @@ impl Workbench {
         let current = agent_id();
         let open = self.agent.menu.open == Some(Menu::Agent);
         let full_name = agent_name();
-        let compact_hdr = !self.agent_full && self.agent_panel_width() < 380.;
+        let width = self.agent_panel_width();
+        let compact_hdr = !self.agent_full && width < 380.;
+        let icon_only = compact_hdr && width < f32::from(theme::u(265.));
         let display_name = if compact_hdr {
             full_name.strip_prefix("Google ").unwrap_or(full_name)
         } else {
             full_name
         };
         let mut button = Button::new("ag-pick")
-            .label(display_name)
+            .when(!icon_only, |button| button.label(display_name))
+            .accessibility_label(full_name)
             .ghost()
             .xsmall()
-            .dropdown_caret(true)
+            .dropdown_caret(!icon_only)
             .selected(open)
             .tooltip(crate::trf!("Choose the agent ({name})"; name => full_name));
         if let Some(path) = crate::acp::icon_asset(&current) {
             button = button.icon(Icon::new(IconName::Bot).path(path));
+        } else if icon_only {
+            button = button.icon(IconName::Bot);
         }
         button.on_click(cx.listener(|this, _, w, cx| {
             crate::acp::refresh_registry_soon();
@@ -4392,6 +4424,19 @@ impl Workbench {
         let right = self.settings.agent_right;
         h_flex()
             .gap_px()
+            .child(
+                Button::new("ag-toolbar-new-chat")
+                    .icon(IconName::Plus)
+                    .xsmall()
+                    .ghost()
+                    .cursor_pointer()
+                    .accessibility_label(tr("New chat"))
+                    .tooltip(tr("New chat"))
+                    .on_click(cx.listener(|this, _, w, cx| {
+                        this.agent_new_chat(cx);
+                        this.agent_input_focus(cx).focus(w, cx);
+                    })),
+            )
             .when(self.agent_has_usage(), |h| {
                 h.child(
                     Button::new("ag-usage-btn")
@@ -4472,6 +4517,7 @@ impl Workbench {
                         })),
                 )
             })
+            .child(self.render_provider_settings_button(cx))
     }
 
     fn render_history(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -4675,22 +4721,8 @@ impl Workbench {
 
     pub(crate) fn apply_agent_reloads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for p in std::mem::take(&mut self.agent.reloads) {
-            if let Some(d) = self.docs.iter_mut().find(|d| d.path == p) {
-                if d.nbt_format.is_some() {
-                    if let Some(dec) = crate::nbt::decode_path(&p) {
-                        d.nbt_format = Some(dec.format);
-                        if let Some(ed) = &d.editor {
-                            ed.update(cx, |s, cx| s.set_value(dec.snbt, window, cx));
-                        }
-                        d.dirty = false;
-                    }
-                } else if let Ok(f) = core::read_text(&p) {
-                    d.crlf = f.crlf;
-                    if let Some(ed) = &d.editor {
-                        ed.update(cx, |s, cx| s.set_value(f.text, window, cx));
-                    }
-                    d.dirty = false;
-                }
+            if let Some(ix) = self.docs.iter().position(|d| d.path == p) {
+                self.check_external_file(ix, true, window, cx);
             }
         }
     }
@@ -5281,7 +5313,7 @@ impl Workbench {
         if let Some(d) = self
             .active
             .map(|ix| &self.docs[ix])
-            .filter(|d| d.image.is_none())
+            .filter(|d| d.image.is_none() && !self.is_provider_config_path(&d.path))
         {
             chips.push((
                 "file".into(),
@@ -8137,6 +8169,15 @@ impl Workbench {
         let w = a.compose_w.get();
         let narrow = w > 0. && w < f32::from(theme::u(NARROW));
         let tight = w > 0. && w < f32::from(theme::u(TIGHT));
+        let model = view
+            .iter()
+            .find(|o| o.category == "model")
+            .map(|m| self.render_model_menu(m, narrow, cx).into_any_element());
+        let (model_row, inline_model) = if w > 0. && w < f32::from(theme::u(280.)) {
+            (model, None)
+        } else {
+            (None, model)
+        };
         let boxed = v_flex()
             .id("ag-composer")
             .relative()
@@ -8228,6 +8269,7 @@ impl Workbench {
                     }),
                 ),
             )
+            .children(model_row.map(|model| h_flex().min_w_0().px_2().child(model)))
             .child(
                 h_flex()
                     .h(theme::u(36.))
@@ -8282,7 +8324,7 @@ impl Workbench {
                             .flex_1()
                             .min_w_0()
                             .gap_0p5()
-                            .when_some(view.iter().find(|o| o.category == "model"), |h, m| h.child(self.render_model_menu(m, narrow, cx))),
+                            .children(inline_model),
                     )
                     .when_some(self.agent_status_line(), |h, (dot, label)| {
                         let tip: SharedString = label.clone().into();
@@ -8640,7 +8682,7 @@ impl Workbench {
         )
         .px_1()
         .flex_shrink(1.)
-        .min_w(theme::u(76.))
+        .min_w_0()
         .child(
             div()
                 .min_w_0()
@@ -9388,12 +9430,28 @@ fn item_size_sig(item: &Item) -> u64 {
 }
 
 fn opencode_config_file() -> Option<PathBuf> {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME"))?;
-    let dir = PathBuf::from(home).join(".config").join("opencode");
+    let config_home = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("USERPROFILE")
+                .or_else(|| std::env::var_os("HOME"))
+                .map(|home| PathBuf::from(home).join(".config"))
+        })?;
+    opencode_config_at(&config_home.join("opencode"))
+}
+
+fn opencode_config_at(dir: &Path) -> Option<PathBuf> {
     ["opencode.jsonc", "opencode.json"]
-        .iter()
-        .map(|n| dir.join(n))
-        .find(|p| p.is_file())
+        .into_iter()
+        .map(|name| dir.join(name))
+        .find(|path| path.is_file())
+}
+
+fn opencode_project_config(cwd: &Path) -> Option<PathBuf> {
+    cwd.ancestors()
+        .find_map(|dir| opencode_config_at(&dir.join(".opencode")))
+        .or_else(|| cwd.ancestors().find_map(opencode_config_at))
 }
 
 static PENDING_INSERT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
@@ -9528,6 +9586,50 @@ fn path_within_roots(path: &Path, roots: &[PathBuf]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{build_steer_prompt, model_groups, summarize_turn_progress, InterruptedTask, Item};
+
+    #[test]
+    fn opens_the_highest_priority_opencode_project_config() {
+        let root = std::env::temp_dir().join(format!("fluxcode-config-{}", std::process::id()));
+        let child = root.join("packages").join("app");
+        let local_settings = child.join(".opencode");
+        std::fs::create_dir_all(&local_settings).unwrap();
+        let parent_settings = root.join(".opencode");
+        std::fs::create_dir_all(&parent_settings).unwrap();
+        let direct = child.join("opencode.jsonc");
+        let parent = parent_settings.join("opencode.json");
+        let closest = local_settings.join("opencode.jsonc");
+        std::fs::write(&direct, "{}").unwrap();
+        std::fs::write(&parent, "{}").unwrap();
+        assert_eq!(super::opencode_project_config(&child), Some(parent));
+        std::fs::write(&closest, "{}").unwrap();
+        assert_eq!(super::opencode_project_config(&child), Some(closest));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn parses_model_specific_effort_and_grouped_reasoning_choices() {
+        let gemini = super::ConfigOpt::select(&serde_json::json!({
+            "id": "effort", "category": "thought_level", "currentValue": "default",
+            "options": [{"value": "none", "name": "None"}, {"value": "max", "name": "Max"},
+                        {"value": "default", "name": "Default"}]
+        }))
+        .unwrap();
+        assert_eq!(gemini.current_name(), "Default");
+        assert_eq!(gemini.choices.len(), 3);
+        assert!(!gemini.choices.iter().any(|choice| choice.0 == "medium"));
+
+        let external = super::ConfigOpt::select(&serde_json::json!({
+            "id": "reasoningEffort", "type": "select", "currentValue": "high",
+            "options": [{"group": "Reasoning", "options": [
+                {"value": "low", "name": "Low"}, {"value": "high", "description": "Think longer"}
+            ]}]
+        }))
+        .unwrap();
+        assert_eq!(external.category, "thought_level");
+        assert_eq!(external.id, "reasoningEffort");
+        assert_eq!(external.current_name(), "high");
+        assert_eq!(external.choices[1].2, "Think longer");
+    }
 
     #[test]
     fn steer_prompt_wraps_only_unfinished_interrupted_task() {

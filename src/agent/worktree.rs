@@ -4,10 +4,9 @@ use crate::workbench::Workbench;
 use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
-    menu::DropdownMenu,
-    Icon, IconName, Selectable, Sizable,
+    Icon, IconName, Sizable,
 };
-use gpui_kit::{prelude::FluentBuilder, *};
+use gpui_kit::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::io::{Read, Seek, SeekFrom};
@@ -962,7 +961,7 @@ impl Workbench {
         }
     }
 
-    fn agent_worktree_toggle(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn agent_worktree_toggle(&mut self, cx: &mut Context<Self>) {
         if let Some(w) = self.agent.worktree.clone() {
             self.agent_worktree_remove(w, cx);
             return;
@@ -1299,169 +1298,6 @@ impl Workbench {
             ));
         }
         cx.notify();
-    }
-
-    pub(crate) fn render_agent_more(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let on = self.agent.worktree.is_some();
-        let (fam, accounts) = self.agent_accounts();
-        let current = self.agent_account().map(|a| a.name);
-        let waiting = self.agent.account_wait.as_ref().map(|a| a.name.clone());
-        let mode = self
-            .agent_config_view()
-            .into_iter()
-            .find(|o| o.category == "mode")
-            .filter(|o| o.choices.len() > 1);
-        let right = self.settings.agent_right;
-        let other = self.agent_other_folder();
-        let open_name = self
-            .root
-            .as_ref()
-            .map(|r| super::chats::folder_name(&r.display().to_string()));
-        let risky = mode.as_ref().is_some_and(|m| {
-            let c = m.current.to_ascii_lowercase();
-            c.contains("bypass")
-                || c.contains("yolo")
-                || c.contains("dontask")
-                || c.contains("dont_ask")
-        });
-        let live_email = self.agent.active_email.clone();
-        let live_tier = self.agent.active_tier.clone();
-        let def_label = fam.map(|f| {
-            let em = if current.is_none() {
-                live_email.as_deref()
-            } else {
-                None
-            };
-            let tr_s = if current.is_none() {
-                live_tier.as_deref()
-            } else {
-                None
-            };
-            let id = profile_identity(f, None, em, tr_s);
-            match id.email.or(id.key_mask) {
-                Some(tag) => format!("{} ({tag})", tr("Default")),
-                None => tr("Default").into(),
-            }
-        });
-        let acc_rows: Vec<(String, String)> = fam
-            .map(|f| {
-                accounts
-                    .iter()
-                    .map(|a| {
-                        let is_cur = current.as_deref() == Some(a.name.as_str());
-                        let em = if is_cur { live_email.as_deref() } else { None };
-                        let tr_s = if is_cur { live_tier.as_deref() } else { None };
-                        let id_info = profile_identity(f, Some(a), em, tr_s);
-                        let label = match id_info.email.or(id_info.key_mask) {
-                            Some(tag) => format!("{} ({tag})", a.name),
-                            None if !id_info.synced => {
-                                format!("{} ({})", a.name, tr("No key"))
-                            }
-                            None => a.name.clone(),
-                        };
-                        (a.name.clone(), label)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let weak = cx.entity().downgrade();
-        Button::new("ag-more")
-            .icon(Icon::new(IconName::Ellipsis).when(risky, |i| i.text_color(c(theme::WARN))))
-            .xsmall()
-            .ghost()
-            .selected(on || current.is_some() || other.is_some())
-            .loading(self.agent.worktree_busy)
-            .tooltip(match &mode {
-                Some(m) => crate::trf!("More · mode: {m}"; m => m.current_name()),
-                None => tr("More").to_string(),
-            })
-            .dropdown_menu(move |menu, _, _| {
-                let act = |label: String, checked: bool, f: Box<dyn Fn(&mut Workbench, &mut Window, &mut Context<Workbench>)>| {
-                    let weak = weak.clone();
-                    gpui_kit::component::menu::PopupMenuItem::new(label).checked(checked).on_click(move |_, w, cx| {
-                        _ = weak.update(cx, |this, cx| f(this, w, cx));
-                    })
-                };
-                let mut m = menu.min_w(px(240.));
-                if let Some(o) = &mode {
-                    m = m.label(tr("Mode"));
-                    for (v, name, _) in &o.choices {
-                        let (id, v) = (o.id.clone(), v.clone());
-                        m = m.item(act(name.clone(), *v == o.current, Box::new(move |this, _, cx| this.agent_set_option(&id, v.clone(), true, cx))));
-                    }
-                    m = m.separator();
-                }
-                m = m.label(tr("Folder"));
-                if let Some(n) = &open_name {
-                    m = m.item(act(crate::trf!("The open folder ({name})"; name => n), other.is_none(), Box::new(|this, _, cx| this.agent_use_folder(None, cx))));
-                }
-                m = m.item(act(
-                    match &other {
-                        Some(f) => crate::trf!("{name} (pick another…)"; name => super::chats::folder_name(&f.display().to_string())),
-                        None => tr("Another folder…").into(),
-                    },
-                    other.is_some(),
-                    Box::new(|this, w, cx| this.agent_pick_folder(w, cx)),
-                ));
-                m = m.separator();
-                m = m.item(act(
-                    if on { tr("Own worktree (on): remove it") } else { tr("Work in its own git worktree") }.into(),
-                    on,
-                    Box::new(|this, _, cx| this.agent_worktree_toggle(cx)),
-                ));
-                if let Some(f) = fam {
-                    m = m.separator().label(tr("Account"));
-                    m = m.item(act(
-                        def_label.clone().unwrap_or_else(|| tr("Default account").into()),
-                        current.is_none(),
-                        Box::new(|this, _, cx| this.agent_use_account(None, cx)),
-                    ));
-                    for (name, label) in &acc_rows {
-                        let is_cur = current.as_deref() == Some(name.as_str());
-                        let name_use = name.clone();
-                        m = m.item(act(label.clone(), is_cur, Box::new(move |this, _, cx| this.agent_use_account(Some(name_use.clone()), cx))));
-                    }
-                    if f == "antigravity" {
-                        m = m.item(act(tr("Choose login method…").into(), false, Box::new(|this, _, cx| this.agent_open_auth_picker(cx))));
-                    } else if f == "opencode" {
-                        m = m.item(act(tr("OpenCode API key…").into(), false, Box::new(|this, _, cx| this.agent_open_auth_picker(cx))));
-                    }
-                    m = match &waiting {
-                        Some(w) => m.item(act(crate::trf!("Waiting for {name} to sign in… (cancel)"; name => w), false, Box::new(|this, _, cx| this.agent_cancel_account(cx)))),
-                        None => m.item(act(
-                            if f == "opencode" {
-                                tr("Add API key profile…")
-                            } else {
-                                tr("Add account and sign in…")
-                            }
-                            .into(),
-                            false,
-                            Box::new(|this, _, cx| this.agent_add_account(cx)),
-                        )),
-                    };
-                    for a in &accounts {
-                        let name = a.name.clone();
-                        m = m.item(act(crate::trf!("Sign out of {name}"; name => a.name), false, Box::new(move |this, _, cx| this.agent_sign_out(name.clone(), cx))));
-                    }
-                }
-                m.separator()
-                    .item(act(
-                        if right { tr("Move to the left side bar") } else { tr("Move to the right side") }.into(),
-                        false,
-                        Box::new(|this, w, cx| this.agent_move_dock(w, cx)),
-                    ))
-                    .item(act(
-                        tr("Agent settings: model, permissions, browser").into(),
-                        false,
-                        Box::new(|this, w, cx| {
-                            if this.agent.show_options {
-                                this.agent_close_options(w, cx);
-                            } else {
-                                this.agent_open_options(w, cx);
-                            }
-                        }),
-                    ))
-            })
     }
 
     pub(crate) fn render_worktree_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

@@ -48,8 +48,11 @@ pub fn dominated_by_long_lines(text: &str) -> bool {
 }
 
 pub fn write_text(path: &Path, text: &str, crlf: bool) -> Result<(), String> {
-    let data = if crlf { text.replace("\r\n", "\n").replace('\n', "\r\n") } else { text.to_string() };
-    write_bytes(path, data.as_bytes())
+    write_bytes(path, encode_text(text, crlf).as_bytes())
+}
+
+pub fn encode_text(text: &str, crlf: bool) -> std::borrow::Cow<'_, str> {
+    if crlf { text.replace("\r\n", "\n").replace('\n', "\r\n").into() } else { text.into() }
 }
 
 pub fn write_bytes(path: &Path, data: &[u8]) -> Result<(), String> {

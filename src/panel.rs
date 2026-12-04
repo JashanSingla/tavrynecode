@@ -1106,13 +1106,7 @@ impl Workbench {
             return;
         };
         if self.docs[ix].dirty {
-            let doc = &mut self.docs[ix];
-            if let Some(ed) = doc.editor.as_ref() {
-                let text = ed.read(cx).value();
-                if crate::core::write_text(&doc.path, &text, doc.crlf).is_ok() {
-                    doc.dirty = false;
-                }
-            }
+            self.docs[ix].save_before_run(cx);
         }
         let path = self.docs[ix].path.clone();
         let wsl = self.wsl.clone();

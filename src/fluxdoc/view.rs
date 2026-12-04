@@ -73,7 +73,6 @@ pub struct Stroke {
     pub pts: Vec<(f32, f32)>,
 }
 
-#[derive(Clone, Default)]
 pub struct InkState {
     pub draw: bool,
     pub color: u32,
@@ -83,6 +82,9 @@ pub struct InkState {
     pub active: Option<Stroke>,
     pub copied_seq: u64,
     pub copied_ok: bool,
+    toolbar_bounds: Option<Bounds<Pixels>>,
+    #[cfg(windows)]
+    cursor: Option<crate::wintitle::InkCursor>,
 }
 
 impl InkState {
@@ -96,7 +98,60 @@ impl InkState {
             active: None,
             copied_seq: 0,
             copied_ok: false,
+            toolbar_bounds: None,
+            #[cfg(windows)]
+            cursor: None,
         }
+    }
+
+    fn set_draw(&mut self, draw: bool) {
+        self.draw = draw;
+        self.active = None;
+        self.toolbar_bounds = None;
+        #[cfg(windows)]
+        {
+            self.cursor = if draw {
+                crate::wintitle::InkCursor::install()
+            } else {
+                None
+            };
+        }
+    }
+
+    fn finish_stroke(&mut self) -> bool {
+        let Some(stroke) = self.active.take() else {
+            return false;
+        };
+        self.push_stroke(stroke);
+        true
+    }
+
+    pub(crate) fn handle_shortcut(&mut self, key: &Keystroke) -> bool {
+        let m = &key.modifiers;
+        let plain = !m.control && !m.alt && !m.platform && !m.shift;
+        let primary = !m.alt
+            && if cfg!(target_os = "macos") {
+                m.platform && !m.control
+            } else {
+                m.control && !m.platform
+            };
+        match key.key.as_str() {
+            "escape" if plain => self.set_draw(false),
+            "1" if plain => self.color = DRAW_COLORS[0],
+            "2" if plain => self.color = DRAW_COLORS[1],
+            "3" if plain => self.color = DRAW_COLORS[2],
+            "4" if plain => self.color = DRAW_COLORS[3],
+            "b" if plain => self.tool = self.tool.next(),
+            "z" if primary && !m.shift => {
+                self.finish_stroke();
+                return self.undo();
+            }
+            "y" if primary && !m.shift => return self.redo(),
+            "z" if primary && m.shift => return self.redo(),
+            "delete" | "backspace" if plain => self.clear(),
+            _ => return false,
+        }
+        true
     }
 
     pub(crate) fn push_stroke(&mut self, stroke: Stroke) {
@@ -1535,16 +1590,10 @@ fn merge(
 fn render_global_ink_layer(
     ink: Rc<RefCell<InkState>>,
     last_bounds: Rc<Cell<Option<RectBox>>>,
-    notify: Rc<dyn Fn(&mut App)>,
 ) -> AnyElement {
-    let ink_draw = ink.clone();
-    let ink_ev = ink;
-    let draw_on = ink_ev.borrow().draw;
     canvas(
-        move |bounds, window, _| {
-            draw_on.then(|| window.insert_hitbox(bounds, HitboxBehavior::Normal))
-        },
-        move |bounds, hitbox, window, _| {
+        |_, _, _| (),
+        move |bounds, _, window, _| {
             last_bounds.set(Some([
                 f32::from(bounds.origin.x),
                 f32::from(bounds.origin.y),
@@ -1553,7 +1602,7 @@ fn render_global_ink_layer(
             ]));
             let origin = bounds.origin;
             {
-                let st = ink_draw.borrow();
+                let st = ink.borrow();
                 for s in st.strokes.iter().chain(st.active.iter()) {
                     if s.pts.is_empty() {
                         continue;
@@ -1583,137 +1632,120 @@ fn render_global_ink_layer(
                     }
                 }
             }
-            let Some(hitbox) = hitbox else { return };
-            let (ink_down, notify_down) = (ink_ev.clone(), notify.clone());
-            let hb_down = hitbox.clone();
-            window.on_mouse_event(move |ev: &MouseDownEvent, phase, window, cx| {
-                if phase != DispatchPhase::Bubble || !hb_down.is_hovered(window) {
+        },
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
+}
+
+fn render_ink_input(
+    ink: Rc<RefCell<InkState>>,
+    last_bounds: Rc<Cell<Option<RectBox>>>,
+    notify: Rc<dyn Fn(&mut App)>,
+) -> impl IntoElement {
+    canvas(
+        |bounds, window, _| {
+            window.insert_hitbox(bounds, HitboxBehavior::BlockMouse);
+        },
+        move |_, _, window, _| {
+            let st = ink.borrow();
+            #[cfg(windows)]
+            let native_cursor = st.cursor.is_some();
+            #[cfg(not(windows))]
+            let native_cursor = false;
+            drop(st);
+            window.set_window_cursor_style(if native_cursor {
+                CursorStyle::Arrow
+            } else {
+                CursorStyle::Crosshair
+            });
+
+            let workspace = last_bounds.get().map(|[x, y, w, h]| {
+                Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
+            });
+            let stroke_point = move |position: Point<Pixels>| {
+                let bounds = workspace.filter(|bounds| bounds.contains(&position))?;
+                let local = position - bounds.origin;
+                Some((f32::from(local.x), f32::from(local.y)))
+            };
+            let (ink_down, notify_down) = (ink.clone(), notify.clone());
+            window.on_mouse_event(move |ev: &MouseDownEvent, phase, _, cx| {
+                if phase != DispatchPhase::Capture {
                     return;
                 }
-                if ev.button == MouseButton::Right {
-                    if ink_down.borrow_mut().undo() {
-                        cx.stop_propagation();
-                        notify_down(cx);
-                    }
-                    return;
-                }
-                if ev.button != MouseButton::Left {
-                    return;
-                }
-                let pt = (
-                    f32::from(ev.position.x - bounds.origin.x),
-                    f32::from(ev.position.y - bounds.origin.y),
-                );
                 let mut st = ink_down.borrow_mut();
-                let (color, width, alpha) = (st.color, st.tool.width(), st.tool.alpha());
-                st.active = Some(Stroke {
-                    color,
-                    width,
-                    alpha,
-                    pts: vec![pt],
-                });
-                drop(st);
+                if st.toolbar_bounds.is_some_and(|b| b.contains(&ev.position)) {
+                    return;
+                }
                 cx.stop_propagation();
+                match ev.button {
+                    MouseButton::Left => {
+                        let Some(pt) = stroke_point(ev.position) else { return };
+                        st.active = Some(Stroke {
+                            color: st.color,
+                            width: st.tool.width(),
+                            alpha: st.tool.alpha(),
+                            pts: vec![pt],
+                        });
+                    }
+                    MouseButton::Right if st.undo() => {}
+                    _ => return,
+                }
+                drop(st);
                 notify_down(cx);
             });
-            let (ink_move, notify_move) = (ink_ev.clone(), notify.clone());
+
+            let (ink_move, notify_move) = (ink.clone(), notify.clone());
             window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
-                if phase != DispatchPhase::Bubble {
+                if phase != DispatchPhase::Capture {
                     return;
                 }
+                let mut st = ink_move.borrow_mut();
+                if st.active.is_none() && st.toolbar_bounds.is_some_and(|b| b.contains(&ev.position)) {
+                    return;
+                }
+                cx.stop_propagation();
                 if ev.pressed_button != Some(MouseButton::Left) {
-                    let mut st = ink_move.borrow_mut();
-                    if let Some(s) = st.active.take() {
-                        st.push_stroke(s);
+                    if st.finish_stroke() {
                         drop(st);
                         notify_move(cx);
                     }
                     return;
                 }
-                let mut st = ink_move.borrow_mut();
-                let Some(active) = st.active.as_mut() else {
+                let (Some(active), Some(pt)) = (st.active.as_mut(), stroke_point(ev.position)) else {
                     return;
                 };
-                let pt = (
-                    f32::from(ev.position.x - bounds.origin.x),
-                    f32::from(ev.position.y - bounds.origin.y),
-                );
-                if active
-                    .pts
-                    .last()
-                    .is_none_or(|&(lx, ly)| (lx - pt.0).hypot(ly - pt.1) >= 1.5)
-                {
+                if active.pts.last().is_none_or(|&(x, y)| (x - pt.0).hypot(y - pt.1) >= 1.5) {
                     active.pts.push(pt);
                     drop(st);
                     notify_move(cx);
                 }
             });
-            let (ink_up, notify_up) = (ink_ev.clone(), notify.clone());
+
             window.on_mouse_event(move |ev: &MouseUpEvent, phase, _, cx| {
-                if phase != DispatchPhase::Bubble || ev.button != MouseButton::Left {
+                if phase != DispatchPhase::Capture {
                     return;
                 }
-                let mut st = ink_up.borrow_mut();
-                if let Some(s) = st.active.take() {
-                    st.push_stroke(s);
-                    drop(st);
-                    notify_up(cx);
+                let mut st = ink.borrow_mut();
+                let finished = ev.button == MouseButton::Left && st.finish_stroke();
+                if finished || !st.toolbar_bounds.is_some_and(|b| b.contains(&ev.position)) {
+                    cx.stop_propagation();
+                }
+                drop(st);
+                if finished {
+                    notify(cx);
                 }
             });
-            let (ink_key, notify_key) = (ink_ev, notify);
-            window.on_key_event::<KeyDownEvent>(move |ev, phase, _, cx| {
-                if phase != DispatchPhase::Bubble {
-                    return;
-                }
-                let mut st = ink_key.borrow_mut();
-                if !st.draw {
-                    return;
-                }
-                let m = &ev.keystroke.modifiers;
-                let plain = !m.control && !m.alt && !m.platform;
-                let changed = match ev.keystroke.key.as_str() {
-                    "escape" if plain => {
-                        st.draw = false;
-                        st.active = None;
-                        true
-                    }
-                    "1" if plain => {
-                        st.color = DRAW_COLORS[0];
-                        true
-                    }
-                    "2" if plain => {
-                        st.color = DRAW_COLORS[1];
-                        true
-                    }
-                    "3" if plain => {
-                        st.color = DRAW_COLORS[2];
-                        true
-                    }
-                    "4" if plain => {
-                        st.color = DRAW_COLORS[3];
-                        true
-                    }
-                    "b" if plain => {
-                        st.tool = st.tool.next();
-                        true
-                    }
-                    "z" if m.control && !m.alt && !m.platform && !m.shift => st.undo(),
-                    "y" if m.control && !m.alt && !m.platform && !m.shift => st.redo(),
-                    "z" if m.control && !m.alt && !m.platform && m.shift => st.redo(),
-                    _ => false,
-                };
-                drop(st);
-                if changed {
+            window.on_mouse_event(|_: &ScrollEvent, phase, _, cx| {
+                if phase == DispatchPhase::Capture {
                     cx.stop_propagation();
-                    notify_key(cx);
                 }
             });
         },
     )
     .absolute()
     .inset_0()
-    .when(draw_on, |d| d.cursor(CursorStyle::Crosshair))
-    .into_any_element()
 }
 
 pub fn is_flux(path: &std::path::Path) -> bool {
@@ -2056,6 +2088,30 @@ impl crate::workbench::Workbench {
             )
         };
         let has_strokes = stroke_count > 0;
+        let (undo_key, redo_key) = if cfg!(target_os = "macos") {
+            ("⌘Z", "⌘⇧Z")
+        } else {
+            ("Ctrl+Z", "Ctrl+Y / Ctrl+Shift+Z")
+        };
+        let shortcut_tip = |label, keys| -> SharedString {
+            if draw_on {
+                format!("{} ({keys})", tr(label)).into()
+            } else {
+                tr(label).into()
+            }
+        };
+        let undo_tip = shortcut_tip("Undo last stroke", undo_key);
+        let redo_tip = shortcut_tip("Redo last stroke", redo_key);
+        let clear_tip = shortcut_tip("Clear annotations", "Delete");
+        let pen_tip: SharedString = if draw_on {
+            format!(
+                "{}\n{undo_tip}\n{redo_tip}\n{clear_tip}",
+                tr("Exit annotation mode (Esc)")
+            )
+            .into()
+        } else {
+            tr("Annotate over workspace").into()
+        };
         let tool_tip: SharedString =
             crate::trf!("Brush: {tool} (B, right-click to undo)"; tool => tr(cur_tool.label()))
                 .into();
@@ -2108,16 +2164,13 @@ impl crate::workbench::Workbench {
             })
             .child(Icon::new(IconName::Pencil).size(theme::u(14.)))
             .tooltip(move |w, cx| {
-                gpui_kit::component::tooltip::Tooltip::new(if draw_on {
-                    tr("Exit annotation mode (Esc)")
-                } else {
-                    tr("Annotate over workspace")
-                })
-                .build(w, cx)
+                gpui_kit::component::tooltip::Tooltip::new(pen_tip.clone()).build(w, cx)
             })
             .on_click(cx.listener(|this, _, _, cx| this.ink_toggle_draw(cx)));
 
-        h_flex()
+        let ink = self.ink.clone();
+        let tools = h_flex()
+            .relative()
             .flex_none()
             .h_full()
             .items_center()
@@ -2173,21 +2226,21 @@ impl crate::workbench::Workbench {
                             bar.child(div().px_0p5().text_xs().text_color(c(theme::FG_DIM)).child(format!("{stroke_count}")))
                                 .child(
                                     ui::tool_button("tb-ink-undo", IconName::Undo, false)
-                                        .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(tr("Undo last stroke")).build(w, cx))
+                                        .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(undo_tip.clone()).build(w, cx))
                                         .on_click(cx.listener(|this, _, _, cx| this.ink_undo(cx))),
                                 )
                         })
                         .when(has_redo, |bar| {
                             bar.child(
                                 ui::tool_button("tb-ink-redo", IconName::Redo, false)
-                                    .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(tr("Redo last stroke")).build(w, cx))
+                                    .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(redo_tip.clone()).build(w, cx))
                                     .on_click(cx.listener(|this, _, _, cx| this.ink_redo(cx))),
                             )
                         })
                         .when(has_strokes, |bar| {
                             bar.child(
                                 ui::tool_button("tb-ink-clear", IconName::Delete, false)
-                                    .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(tr("Clear annotations")).build(w, cx))
+                                    .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(clear_tip.clone()).build(w, cx))
                                     .on_click(cx.listener(|this, _, _, cx| this.ink_clear(cx))),
                             )
                             .child(
@@ -2205,27 +2258,44 @@ impl crate::workbench::Workbench {
                         }),
                 )
             })
-            .child(toggle_btn)
-            .into_any_element()
+            .when(draw_on, |h| {
+                h.child(
+                    canvas(
+                        move |bounds, _, _| ink.borrow_mut().toolbar_bounds = Some(bounds),
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+            })
+            .child(toggle_btn);
+        if draw_on {
+            deferred(tools).with_priority(2).into_any_element()
+        } else {
+            tools.into_any_element()
+        }
     }
 
-    pub(crate) fn render_global_ink_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_global_ink_overlay(&self) -> Option<AnyElement> {
         let active = {
             let st = self.ink.borrow();
             st.draw || !st.strokes.is_empty() || st.active.is_some()
         };
-        if !active {
+        active.then(|| render_global_ink_layer(self.ink.clone(), self.ink_bounds.clone()))
+    }
+
+    pub(crate) fn render_global_ink_input(&self, cx: &mut Context<Self>) -> Option<Deferred> {
+        if !self.ink.borrow().draw {
             return None;
         }
         let weak = cx.entity().downgrade();
         let notify: Rc<dyn Fn(&mut App)> = Rc::new(move |cx| {
             _ = weak.update(cx, |_, cx| cx.notify());
         });
-        Some(render_global_ink_layer(
-            self.ink.clone(),
-            self.ink_bounds.clone(),
-            notify,
-        ))
+        Some(
+            deferred(render_ink_input(self.ink.clone(), self.ink_bounds.clone(), notify))
+                .with_priority(1),
+        )
     }
 
     fn ink_export_path(&self) -> PathBuf {
@@ -2240,8 +2310,8 @@ impl crate::workbench::Workbench {
 
     fn ink_toggle_draw(&mut self, cx: &mut Context<Self>) {
         let mut st = self.ink.borrow_mut();
-        st.draw = !st.draw;
-        st.active = None;
+        let draw = !st.draw;
+        st.set_draw(draw);
         drop(st);
         cx.notify();
     }
@@ -2674,6 +2744,33 @@ mod tests {
         assert!(st.redo.is_empty());
         st.clear();
         assert!(st.strokes.is_empty() && st.redo.is_empty());
+    }
+
+    #[test]
+    fn ink_shortcuts_handle_the_active_stroke_and_clear_history() {
+        let key = |shortcut| gpui_kit::Keystroke::parse(shortcut).unwrap();
+        let (undo, redo, alternate_redo) = if cfg!(target_os = "macos") {
+            ("cmd-z", "cmd-shift-z", "cmd-y")
+        } else {
+            ("ctrl-z", "ctrl-y", "ctrl-shift-z")
+        };
+        let mut ink = super::InkState::new();
+        ink.draw = true;
+        ink.active = Some(super::Stroke {
+            pts: vec![(20., 30.)],
+            ..Default::default()
+        });
+        assert!(ink.handle_shortcut(&key(undo)));
+        assert!(ink.active.is_none() && ink.strokes.is_empty());
+        assert!(ink.handle_shortcut(&key(redo)));
+        assert_eq!(ink.strokes.len(), 1);
+        assert!(ink.handle_shortcut(&key(undo)));
+        assert!(ink.handle_shortcut(&key(alternate_redo)));
+        assert!(ink.handle_shortcut(&key("delete")));
+        assert!(ink.strokes.is_empty() && ink.redo.is_empty());
+        assert!(!ink.handle_shortcut(&key(undo)));
+        assert!(ink.handle_shortcut(&key("escape")));
+        assert!(!ink.draw);
     }
 
     #[test]

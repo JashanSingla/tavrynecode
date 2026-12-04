@@ -54,6 +54,124 @@ pub enum TrayAction {
 }
 
 #[cfg(windows)]
+pub(crate) struct InkCursor(isize);
+
+#[cfg(windows)]
+mod ink_cursor {
+    use super::InkCursor;
+    use std::sync::OnceLock;
+
+    type Subclass = unsafe extern "system" fn(isize, u32, usize, isize, usize, usize) -> isize;
+    const SUBCLASS_ID: usize = 1;
+    const WM_SETCURSOR: u32 = 0x0020;
+    const WM_NCHITTEST: u32 = 0x0084;
+    const WM_NCDESTROY: u32 = 0x0082;
+    const HTCLIENT: isize = 1;
+    const IDC_ARROW: usize = 32512;
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetActiveWindow() -> isize;
+        fn CreateCursor(
+            instance: isize,
+            x: i32,
+            y: i32,
+            w: i32,
+            h: i32,
+            and: *const u8,
+            xor: *const u8,
+        ) -> isize;
+        fn GetCursor() -> isize;
+        fn LoadCursorW(instance: isize, name: *const u16) -> isize;
+        fn SetCursor(cursor: isize) -> isize;
+    }
+
+    #[link(name = "comctl32")]
+    extern "system" {
+        fn SetWindowSubclass(hwnd: isize, callback: Subclass, id: usize, data: usize) -> i32;
+        fn RemoveWindowSubclass(hwnd: isize, callback: Subclass, id: usize) -> i32;
+        fn DefSubclassProc(hwnd: isize, msg: u32, wp: usize, lp: isize) -> isize;
+    }
+
+    static CURSOR: OnceLock<isize> = OnceLock::new();
+
+    fn circle_cursor() -> isize {
+        let mut and = [0xff; 128];
+        let mut xor = [0; 128];
+        for y in 0..32 {
+            for x in 0..32 {
+                let dx = x as i32 - 16;
+                let dy = y as i32 - 16;
+                let radius_squared = dx * dx + dy * dy;
+                if (36..=100).contains(&radius_squared) {
+                    let index = y * 4 + x / 8;
+                    let bit = 0x80 >> (x % 8);
+                    and[index] &= !bit;
+                    if (49..=81).contains(&radius_squared) {
+                        xor[index] |= bit;
+                    }
+                }
+            }
+        }
+        unsafe { CreateCursor(0, 16, 16, 32, 32, and.as_ptr(), xor.as_ptr()) }
+    }
+
+    unsafe extern "system" fn ink_window(
+        hwnd: isize,
+        message: u32,
+        wp: usize,
+        lp: isize,
+        id: usize,
+        cursor: usize,
+    ) -> isize {
+        match message {
+            WM_SETCURSOR => {
+                SetCursor(cursor as isize);
+                1
+            }
+            // Keep native title-bar and resize clicks in the same input layer as workspace clicks.
+            WM_NCHITTEST => match DefSubclassProc(hwnd, message, wp, lp) {
+                2 | 3 | 8..=17 | 20 => HTCLIENT,
+                hit => hit,
+            },
+            WM_NCDESTROY => {
+                RemoveWindowSubclass(hwnd, ink_window, id);
+                DefSubclassProc(hwnd, message, wp, lp)
+            }
+            _ => DefSubclassProc(hwnd, message, wp, lp),
+        }
+    }
+
+    impl InkCursor {
+        pub(crate) fn install() -> Option<Self> {
+            let hwnd = unsafe { GetActiveWindow() };
+            let cursor = *CURSOR.get_or_init(circle_cursor);
+            if hwnd == 0 || cursor == 0 {
+                return None;
+            }
+            unsafe {
+                if SetWindowSubclass(hwnd, ink_window, SUBCLASS_ID, cursor as usize) == 0 {
+                    return None;
+                }
+                SetCursor(cursor);
+            }
+            Some(Self(hwnd))
+        }
+    }
+
+    impl Drop for InkCursor {
+        fn drop(&mut self) {
+            unsafe {
+                RemoveWindowSubclass(self.0, ink_window, SUBCLASS_ID);
+                if CURSOR.get() == Some(&GetCursor()) {
+                    SetCursor(LoadCursorW(0, IDC_ARROW as *const u16));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
 pub(crate) fn register_child_host_class(class_name: *const u16) -> bool {
     bg::register_child_host_class(class_name)
 }
