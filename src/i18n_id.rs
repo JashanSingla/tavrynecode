@@ -2682,6 +2682,8 @@ pub const ID: &[(&str, &str)] = &[
     ("Signing in…", "Sedang masuk…"),
     ("Show status bar", "Tampilkan status bar"),
     ("Show the bottom status bar.", "Tampilkan status bar di bagian bawah."),
+    ("Show breadcrumbs", "Tampilkan breadcrumbs"),
+    ("Show the file path breadcrumbs above the editor.", "Tampilkan path file breadcrumbs di atas editor."),
 ];
 
 #[cfg(test)]
