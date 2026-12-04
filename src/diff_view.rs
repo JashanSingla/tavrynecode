@@ -7,7 +7,7 @@ use gpui_kit::assets::IconName as Ico;
 use gpui_kit::component::{
     diff::{
         Diff, DiffChangeIndicator, DiffFile, DiffHoverHighlight, DiffMode, DiffOverviewMark,
-        DiffParseOptions, DiffState,
+        DiffParseOptions, DiffState, PreparedDiff,
     },
     h_flex, v_flex, Icon,
 };
@@ -319,58 +319,84 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let existing_ix = self.docs.iter().position(|d| d.path == spec.virtual_key);
-        let prev_mode = existing_ix
-            .and_then(|ix| self.docs[ix].diff.as_ref())
+        let default_context = (spec.multi_file || spec.scm_stage.is_some()).then_some(3);
+        let (prev_mode, prev_context) = self
+            .docs
+            .iter()
+            .find(|d| d.path == spec.virtual_key)
+            .and_then(|doc| doc.diff.as_ref())
             .and_then(|d| d.state.as_ref())
-            .map(|st| st.read(cx).mode())
-            .unwrap_or(DiffMode::Split);
-        let lang_hint = spec.target.as_deref().and_then(|p| {
-            let (l, _) = files::language_for(p, "");
-            (l != "text").then_some(l)
-        });
-        let files = if let Some(conflict_text) = &spec.conflict_text {
-            match DiffFile::parse_conflicts(spec.display_name.clone(), conflict_text) {
-                Ok(mut f) => {
-                    if let Some(l) = lang_hint {
-                        f = f.with_language(l);
-                    }
-                    vec![f]
+            .map(|st| {
+                let state = st.read(cx);
+                (state.mode(), state.context_lines())
+            })
+            .unwrap_or((DiffMode::Split, default_context));
+        let workspace_generation = self.scm.workspace_generation;
+        self.scm.diff_request_seq = self.scm.diff_request_seq.wrapping_add(1);
+        let request = self.scm.diff_request_seq;
+        let request_key = spec.virtual_key.clone();
+        self.scm.diff_requests.insert(request_key.clone(), request);
+
+        cx.spawn_in(window, async move |this, cx| {
+            let (spec, prepared) = cx
+                .background_spawn(async move {
+                    let lang_hint = spec.target.as_deref().and_then(|p| {
+                        let (l, _) = files::language_for(p, "");
+                        (l != "text").then_some(l)
+                    });
+                    let files = if let Some(conflict_text) = &spec.conflict_text {
+                        match DiffFile::parse_conflicts(spec.display_name.clone(), conflict_text) {
+                            Ok(mut file) => {
+                                if let Some(lang) = lang_hint {
+                                    file = file.with_language(lang);
+                                }
+                                vec![file]
+                            }
+                            Err(_) => parse_diff_files(&spec.patch, lang_hint),
+                        }
+                    } else {
+                        parse_diff_files(&spec.patch, lang_hint)
+                    };
+                    let added = files.iter().map(DiffFile::additions).sum();
+                    let removed = files.iter().map(DiffFile::deletions).sum();
+                    let prepared = (!files.is_empty())
+                        .then(|| DiffState::prepare(files, prev_mode, prev_context));
+                    (spec, (prepared, added, removed))
+                })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.scm.diff_requests.get(&request_key) != Some(&request) {
+                    return;
                 }
-                Err(_) => parse_diff_files(&spec.patch, lang_hint),
-            }
-        } else {
-            parse_diff_files(&spec.patch, lang_hint)
-        };
-
-        let (added, removed, state, empty_note) = if !files.is_empty() {
-            let added = files.iter().map(DiffFile::additions).sum();
-            let removed = files.iter().map(DiffFile::deletions).sum();
-            let context = if spec.multi_file || spec.scm_stage.is_some() {
-                Some(3)
-            } else {
-                None
-            };
-            let st = cx.new(|cx| {
-                DiffState::new(files, cx)
-                    .with_mode(prev_mode)
-                    .with_context_lines(context)
+                this.scm.diff_requests.remove(&request_key);
+                if this.scm.workspace_generation != workspace_generation {
+                    return;
+                }
+                this.install_scm_diff_tab(spec, prepared.0, prepared.1, prepared.2, window, cx);
             });
-            if !spec.multi_file && spec.scm_stage.is_none() {
-                st.update(cx, |s, cx| s.next_change(cx));
-            }
-            (added, removed, Some(st), None)
-        } else {
-            (
-                0,
-                0,
-                None,
-                Some(
-                    tr("No textual changes to compare (binary file or unchanged content).").into(),
-                ),
-            )
-        };
+        })
+        .detach();
+    }
 
+    fn install_scm_diff_tab(
+        &mut self,
+        spec: ScmDiffSpec,
+        prepared: Option<PreparedDiff>,
+        added: usize,
+        removed: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let state = prepared.map(|prepared| {
+            let state = cx.new(|cx| DiffState::from_prepared(prepared, cx));
+            if !spec.multi_file && spec.scm_stage.is_none() {
+                state.update(cx, |s, cx| s.next_change(cx));
+            }
+            state
+        });
+        let empty_note = state.is_none().then(|| {
+            tr("No textual changes to compare (binary file or unchanged content).").into()
+        });
         let scm_patch = spec
             .scm_stage
             .as_ref()
@@ -393,7 +419,7 @@ impl Workbench {
             virtual_tab: true,
         };
 
-        if let Some(ix) = existing_ix {
+        if let Some(ix) = self.docs.iter().position(|d| d.path == spec.virtual_key) {
             self.docs[ix].name = spec.tab_title.into();
             self.docs[ix].diff = Some(diff_doc);
             self.activate(ix, window, cx);
@@ -435,8 +461,7 @@ impl Workbench {
             runnable_runtime: None,
             disk: None,
         });
-        let ix = self.docs.len() - 1;
-        self.activate(ix, window, cx);
+        self.activate(self.docs.len() - 1, window, cx);
     }
 
     pub(crate) fn render_diff_doc(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {

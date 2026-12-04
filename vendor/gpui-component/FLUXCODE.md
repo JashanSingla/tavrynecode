@@ -36,6 +36,10 @@ split-column hits (`split_width` in `SelectionLayer`), `hunk_position`/`move_hun
 follow viewport scroll position via `partition_point`, and `rebuild()` fuses row
 indexing with compact 12-byte `overview_marks` into a single linear pass.
 
+4. Background diff preparation in `src/diff/{mod.rs, state.rs}`:
+
+**SCM diff tabs prepare rows off the UI thread.** `DiffState::prepare` projects and indexes initial rows into a `PreparedDiff` on a background thread, and `DiffState::from_prepared` constructs the entity from that snapshot.
+
 To update: copy the new upstream version over this folder (without `Cargo.toml.orig`,
 `Cargo.lock` and `.cargo_vcs_info.json`) and apply all three changes again unless upstream
 fixes them.

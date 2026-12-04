@@ -145,6 +145,15 @@ struct FileRows {
     modified: Vec<Option<usize>>,
 }
 
+/// Row data prepared without GPUI state, suitable for a background executor.
+pub struct PreparedDiff {
+    files: Vec<DiffFile>,
+    mode: DiffMode,
+    context_lines: Option<usize>,
+    rows: Vec<DisplayRow>,
+    index: RowIndex,
+}
+
 /// The selected source lines of one file, resolved for membership tests.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SelectedLines {
@@ -271,8 +280,55 @@ impl Focusable for DiffState {
 }
 
 impl DiffState {
+    /// Projects and indexes initial rows without creating GPUI state.
+    pub fn prepare(
+        files: impl IntoIterator<Item = DiffFile>,
+        mode: DiffMode,
+        context_lines: Option<usize>,
+    ) -> PreparedDiff {
+        let files = files.into_iter().collect::<Vec<_>>();
+        let expanded = vec![Vec::new(); files.len()];
+        let rows = project_rows(
+            &files,
+            mode,
+            context_lines,
+            &expanded,
+            2,
+            &HashSet::new(),
+            &HashMap::new(),
+        );
+        let index = index_rows(&files, &rows);
+        PreparedDiff {
+            files,
+            mode,
+            context_lines,
+            rows,
+            index,
+        }
+    }
+
+    /// Creates a viewer from rows prepared by [`DiffState::prepare`].
+    pub fn from_prepared(prepared: PreparedDiff, cx: &mut Context<Self>) -> Self {
+        let PreparedDiff {
+            files,
+            mode,
+            context_lines,
+            rows,
+            index,
+        } = prepared;
+        Self::new_inner(files, Some((mode, context_lines, rows, index)), cx)
+    }
+
     /// Creates a unified viewer with three unchanged lines around each change.
     pub fn new(files: impl IntoIterator<Item = DiffFile>, cx: &mut Context<Self>) -> Self {
+        Self::new_inner(files.into_iter().collect(), None, cx)
+    }
+
+    fn new_inner(
+        files: Vec<DiffFile>,
+        prepared: Option<(DiffMode, Option<usize>, Vec<DisplayRow>, RowIndex)>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let focus = cx.focus_handle().tab_stop(true);
         let selection = TextSelectionHandle::new("", cx);
         let geometry = Rc::new(RefCell::new(SelectionGeometry::default()));
@@ -350,14 +406,15 @@ impl DiffState {
             },
             cx,
         );
-        let files = files.into_iter().collect::<Vec<_>>();
         let mut state = Self {
             expanded: vec![Vec::new(); files.len()],
             presentations: vec![None; files.len()],
             file_ixs: file_ixs(&files),
             files,
-            mode: DiffMode::Unified,
-            context_lines: Some(3),
+            mode: prepared
+                .as_ref()
+                .map_or(DiffMode::Unified, |prepared| prepared.0),
+            context_lines: prepared.as_ref().map_or(Some(3), |prepared| prepared.1),
             expansion_lines: 20,
             min_collapsed_lines: 2,
             collapsed: HashSet::new(),
@@ -398,7 +455,11 @@ impl DiffState {
             _presentation: Task::ready(()),
             _selection_subscription,
         };
-        state.rebuild(true);
+        if let Some((_, _, rows, index)) = prepared {
+            state.install_projection(rows, index, true);
+        } else {
+            state.rebuild(true);
+        }
         state
     }
 
@@ -1450,6 +1511,10 @@ impl DiffState {
     fn rebuild(&mut self, reset: bool) {
         let rows = self.project_rows();
         let indexed = index_rows(&self.files, &rows);
+        self.install_projection(rows, indexed, reset);
+    }
+
+    fn install_projection(&mut self, rows: Vec<DisplayRow>, indexed: RowIndex, reset: bool) {
         self.file_rows = indexed.file_rows;
         self.change_rows = indexed.change_rows;
         self.hunk_rows = indexed.hunk_rows;
@@ -1476,49 +1541,15 @@ impl DiffState {
     }
 
     fn project_rows(&self) -> Vec<DisplayRow> {
-        let mut rows = Vec::new();
-        for (ix, file) in self.files.iter().enumerate() {
-            rows.push(DisplayRow::File(ix));
-            if self.collapsed.contains(file.path()) {
-                continue;
-            }
-            if file.pairs().is_empty() {
-                rows.push(DisplayRow::Notice(ix));
-            } else if file.status() == DiffFileStatus::Unchanged {
-                rows.extend((0..file.pairs().len()).map(|line| DisplayRow::Code {
-                    file: ix,
-                    original: None,
-                    modified: Some(line),
-                    changed: false,
-                }));
-            } else if file.status() == DiffFileStatus::Conflicted {
-                let resolutions = (0..file.conflicts().len())
-                    .map(|conflict| {
-                        self.resolutions
-                            .get(&(file.path().clone(), conflict))
-                            .copied()
-                    })
-                    .collect::<Vec<_>>();
-                let visible = visible_pairs(
-                    file,
-                    self.context_lines,
-                    self.min_collapsed_lines,
-                    &self.expanded[ix],
-                );
-                project_conflicts(&mut rows, ix, file, &visible, &resolutions);
-            } else {
-                project_file(
-                    &mut rows,
-                    ix,
-                    file,
-                    self.mode,
-                    self.context_lines,
-                    self.min_collapsed_lines,
-                    &self.expanded[ix],
-                );
-            }
-        }
-        rows
+        project_rows(
+            &self.files,
+            self.mode,
+            self.context_lines,
+            &self.expanded,
+            self.min_collapsed_lines,
+            &self.collapsed,
+            &self.resolutions,
+        )
     }
 
     /// Applies the row-height hint again once the list has laid out at a new
@@ -1637,6 +1668,51 @@ fn file_ixs(files: &[DiffFile]) -> HashMap<SharedString, usize> {
         ixs.entry(file.path().clone()).or_insert(ix);
     }
     ixs
+}
+
+fn project_rows(
+    files: &[DiffFile],
+    mode: DiffMode,
+    context_lines: Option<usize>,
+    expanded: &[Vec<Range<usize>>],
+    min_collapsed_lines: usize,
+    collapsed: &HashSet<SharedString>,
+    resolutions: &HashMap<(SharedString, usize), DiffConflictResolution>,
+) -> Vec<DisplayRow> {
+    let mut rows = Vec::new();
+    for (ix, file) in files.iter().enumerate() {
+        rows.push(DisplayRow::File(ix));
+        if collapsed.contains(file.path()) {
+            continue;
+        }
+        if file.pairs().is_empty() {
+            rows.push(DisplayRow::Notice(ix));
+        } else if file.status() == DiffFileStatus::Unchanged {
+            rows.extend((0..file.pairs().len()).map(|line| DisplayRow::Code {
+                file: ix,
+                original: None,
+                modified: Some(line),
+                changed: false,
+            }));
+        } else if file.status() == DiffFileStatus::Conflicted {
+            let resolutions = (0..file.conflicts().len())
+                .map(|conflict| resolutions.get(&(file.path().clone(), conflict)).copied())
+                .collect::<Vec<_>>();
+            let visible = visible_pairs(file, context_lines, min_collapsed_lines, &expanded[ix]);
+            project_conflicts(&mut rows, ix, file, &visible, &resolutions);
+        } else {
+            project_file(
+                &mut rows,
+                ix,
+                file,
+                mode,
+                context_lines,
+                min_collapsed_lines,
+                &expanded[ix],
+            );
+        }
+    }
+    rows
 }
 
 struct RowIndex {
@@ -1774,7 +1850,8 @@ mod overview_tests {
                 changed: true,
             },
         ];
-        let files = DiffFile::parse("--- a/a.rs\n+++ b/a.rs\n@@ -1,3 +1,2 @@\n-a\n-b\n c\n+d\n").unwrap();
+        let files =
+            DiffFile::parse("--- a/a.rs\n+++ b/a.rs\n@@ -1,3 +1,2 @@\n-a\n-b\n c\n+d\n").unwrap();
         let indexed = index_rows(&files, &rows);
         assert_eq!(indexed.header_rows, vec![0]);
         assert_eq!(indexed.hunk_rows, vec![1]);
