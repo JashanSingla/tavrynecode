@@ -194,7 +194,6 @@ impl Workbench {
             })
             .child(div().flex_1())
             .child(div().flex_none().child(self.render_agent_tools(cx)))
-            .child(div().flex_none().child(self.render_agent_more(cx)))
             .child({
                 let focused = !self.agent.full.left && !self.agent.full.right;
                 Button::new("agf-focus")

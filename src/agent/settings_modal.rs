@@ -1,6 +1,6 @@
 use super::{
     agent_glyph, agent_id, agent_name, menu::effort_note, model_groups, opencode_config_file,
-    ConfigOpt, Status,
+    opencode_project_config, ConfigOpt, Status,
 };
 use crate::i18n::tr;
 use crate::theme::{self, c, GlassExt};
@@ -11,6 +11,7 @@ use gpui_kit::component::{
     h_flex, v_flex, Disableable, Icon, IconName, Sizable,
 };
 use gpui_kit::{prelude::FluentBuilder, *};
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Tab {
@@ -65,6 +66,76 @@ impl Tab {
 const COMPACT: f32 = 600.;
 
 impl Workbench {
+    pub(crate) fn render_provider_settings_button(&self, cx: &mut Context<Self>) -> Button {
+        let label = crate::trf!("{name} settings"; name => agent_name());
+        Button::new("ag-provider-settings")
+            .icon(Lucide::Settings)
+            .xsmall()
+            .ghost()
+            .cursor_pointer()
+            .accessibility_label(label.clone())
+            .tooltip(label)
+            .on_click(cx.listener(|this, _, w, cx| {
+                let id = agent_id();
+                let config = if crate::acp::is_opencode(&id) {
+                    opencode_project_config(&this.agent_cwd()).or_else(opencode_config_file)
+                } else {
+                    this.provider_user_config(&id).filter(|path| path.is_file())
+                };
+                if let Some(path) = config {
+                    this.open_file(path, w, cx);
+                } else {
+                    this.agent.settings_tab = Tab::Agent;
+                    this.agent_open_options(w, cx);
+                }
+            }))
+    }
+
+    fn provider_user_config(&self, id: &str) -> Option<PathBuf> {
+        let env_path = |key| {
+            std::env::var_os(key)
+                .filter(|path| !path.is_empty())
+                .map(PathBuf::from)
+        };
+        let home = || env_path("USERPROFILE").or_else(|| env_path("HOME"));
+        let path = match id {
+            "claude-acp" => self
+                .agent_account()
+                .filter(|account| account.family == "claude")
+                .map(|account| account.dir)
+                .or_else(|| env_path("CLAUDE_CONFIG_DIR"))
+                .or_else(|| home().map(|home| home.join(".claude")))?
+                .join("settings.json"),
+            "codex-acp" => env_path("CODEX_HOME")
+                .or_else(|| home().map(|home| home.join(".codex")))?
+                .join("config.toml"),
+            "gemini" => env_path("GEMINI_CLI_HOME")
+                .or_else(home)?
+                .join(".gemini")
+                .join("settings.json"),
+            _ => return None,
+        };
+        Some(path)
+    }
+
+    pub(super) fn is_provider_config_path(&self, path: &Path) -> bool {
+        let user_config = |id| self.provider_user_config(id).as_deref() == Some(path);
+        match path.file_name().and_then(|name| name.to_str()) {
+            Some("opencode.json" | "opencode.jsonc") => true,
+            Some("config.toml") => path.ends_with(".codex/config.toml") || user_config("codex-acp"),
+            Some("settings.json") => {
+                path.ends_with(".claude/settings.json")
+                    || path.ends_with(".gemini/settings.json")
+                    || user_config("claude-acp")
+                    || user_config("gemini")
+                    || self.settings.agent_accounts.iter().any(|account| {
+                        account.family == "claude" && path.parent() == Some(account.dir.as_path())
+                    })
+            }
+            _ => false,
+        }
+    }
+
     pub(crate) fn render_agent_settings(
         &self,
         window: &mut Window,
@@ -669,7 +740,75 @@ impl Workbench {
                 });
             });
         let chats = self.agent.history.len();
+        let worktree_on = self.agent.worktree.is_some();
+        let other_folder = self.agent_other_folder();
         v_flex()
+            .child(row(
+                tr("Folder").into(),
+                Some(self.agent_cwd().display().to_string().into()),
+                h_flex()
+                    .flex_wrap()
+                    .gap_1()
+                    .child(
+                        Button::new("ag-set-folder")
+                            .label(tr("Another folder…"))
+                            .small()
+                            .disabled(worktree_on)
+                            .on_click(cx.listener(|this, _, w, cx| {
+                                this.agent_close_options(w, cx);
+                                this.agent_pick_folder(w, cx);
+                            })),
+                    )
+                    .when(other_folder.is_some() && self.root.is_some(), |h| {
+                        h.child(
+                            Button::new("ag-set-workspace-folder")
+                                .label(tr("Use the open folder"))
+                                .small()
+                                .ghost()
+                                .on_click(cx.listener(|this, _, _, cx| this.agent_use_folder(None, cx))),
+                        )
+                    })
+                    .into_any_element(),
+                compact,
+            ))
+            .child(divider())
+            .child(row(
+                tr("Worktree").into(),
+                None,
+                Button::new("ag-set-worktree")
+                    .label(if worktree_on {
+                        tr("Own worktree (on): remove it")
+                    } else {
+                        tr("Work in its own git worktree")
+                    })
+                    .small()
+                    .loading(self.agent.worktree_busy)
+                    .on_click(cx.listener(|this, _, w, cx| {
+                        this.agent_close_options(w, cx);
+                        this.agent_worktree_toggle(cx);
+                    }))
+                    .into_any_element(),
+                compact,
+            ))
+            .child(divider())
+            .child(row(
+                tr("Agent panel").into(),
+                None,
+                Button::new("ag-set-dock")
+                    .label(if self.settings.agent_right {
+                        tr("Move to the left side bar")
+                    } else {
+                        tr("Move to the right side")
+                    })
+                    .small()
+                    .on_click(cx.listener(|this, _, w, cx| {
+                        this.agent_close_options(w, cx);
+                        this.agent_move_dock(w, cx);
+                    }))
+                    .into_any_element(),
+                compact,
+            ))
+            .child(divider())
             .child(row(tr("Stop when idle").into(), Some(tr("FluxCode already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.").into()), idle.into_any_element(), false))
             .child(divider())
             .child(row(

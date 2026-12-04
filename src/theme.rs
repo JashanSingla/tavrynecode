@@ -259,29 +259,29 @@ pub static PALETTES: [Palette; 7] = [
     Palette {
         id: "flux-muara",
         name: "FluxMuara",
-        note: "Mist canvas, river-blue accent",
+        note: "Warm cream, river-blue accent",
         dark: false,
-        title: 0xeaf3f9,
-        side: 0xf0f7fb,
-        editor: 0xffffff,
-        elevated: 0xffffff,
-        hover: 0xf0f7fb,
-        border: 0xd9e5ed,
-        border_strong: 0xb9cfe0,
+        title: 0xe8dfce,
+        side: 0xf1e7d6,
+        editor: 0xf7efdf,
+        elevated: 0xf8eedb,
+        hover: 0xece0cb,
+        border: 0xd6c8b2,
+        border_strong: 0xbfac90,
         fg: 0x072033,
         strong: 0x031a28,
-        muted: 0x3b5a70,
-        dim: 0x47627a,
-        accent: 0x0369a1,
+        muted: 0x344f62,
+        dim: 0x3d5266,
+        accent: 0x035b8c,
         on_accent: 0xffffff,
-        accent_text: 0x0369a1,
+        accent_text: 0x035383,
         blue: 0x075985,
-        green: 0x0f766e,
-        warn: 0x9a3412,
-        danger: 0xbe123c,
+        green: 0x0b5852,
+        warn: 0x85300f,
+        danger: 0xa51235,
         folder: 0x075985,
-        select: 0xeaf3f9,
-        selection: 0xdcebf5,
+        select: 0xeaddc7,
+        selection: 0xe1d2b9,
         syntax: None,
     },
 
@@ -882,6 +882,19 @@ mod tests {
             let r = contrast(p.hex(Tok::OnAccent), p.hex(Tok::Accent));
             assert!(r >= 5.1, "{}: OnAccent on Accent is only {r:.2}:1", p.id);
         }
+        let cream = find("flux-muara").unwrap();
+        let (_, strongest) = glass_pop_opacity(cream.id, Some(Visibility::Strong));
+        let (_, subtle) = glass_pop_opacity(cream.id, Some(Visibility::Subtle));
+        assert!(strongest < subtle && subtle < glass_pop_opacity(cream.id, None).1);
+        let over_black = mix(0, cream.elevated, strongest);
+        for t in text {
+            let r = contrast(cream.hex(t), over_black);
+            assert!(
+                r >= 4.5,
+                "{}: {t:?} on popup over black is only {r:.2}:1",
+                cream.id
+            );
+        }
     }
 
     #[test]
@@ -979,8 +992,15 @@ pub fn glass_pop_fill() -> Background {
         l: (base.l + if dark { 0.05 } else { 0.03 }).clamp(0., 1.),
         ..base
     };
-    let (a_top, a_bottom) = (0.97, 0.95);
+    let (a_top, a_bottom) = glass_pop_opacity(palette().id, image());
     linear_gradient(180., linear_color_stop(top.opacity(a_top), 0.), linear_color_stop(base.opacity(a_bottom), 1.))
+}
+
+fn glass_pop_opacity(theme: &str, backdrop: Option<Visibility>) -> (f32, f32) {
+    match (theme, backdrop) {
+        ("flux-muara", Some(vis)) => (0.96 - vis.strength() * 0.28, 0.94 - vis.strength() * 0.36),
+        _ => (0.97, 0.95),
+    }
 }
 
 pub fn glass_pop_edge() -> Hsla {

@@ -633,13 +633,14 @@ impl Workbench {
                     let mut saved = Vec::new();
                     let mut last = String::new();
                     for step in &steps {
-                        match run_step(&dir, step, wsl.as_ref()) {
-                            Ok(out) => {
-                                if let Step::Save { path, gen, .. } = step {
-                                    saved.push((path.clone(), *gen));
-                                }
-                                last = out;
-                            }
+                        let result = match step {
+                            Step::Save { path, text, gen, crlf, nbt } =>
+                                crate::workbench::write_doc_to_disk(wsl.as_ref(), path, text, *crlf, *nbt)
+                                    .map(|version| { saved.push((path.clone(), *gen, version)); String::new() }),
+                            _ => run_step(&dir, step, wsl.as_ref()),
+                        };
+                        match result {
+                            Ok(out) => last = out,
                             Err(e) => return (saved, Err::<String, String>(e)),
                         }
                     }
@@ -650,13 +651,16 @@ impl Workbench {
                 if this.scm.workspace_generation != generation {
                     return;
                 }
-                for (path, gen) in saved {
+                for (path, gen, version) in saved {
                     if let Some(d) = this
                         .docs
                         .iter_mut()
-                        .find(|d| crate::panel::same_path(&d.path, &path) && d.gen == gen)
+                        .find(|d| crate::panel::same_path(&d.path, &path))
                     {
-                        d.dirty = false;
+                        d.disk = Some(crate::workbench::DiskFile::new(version));
+                        if d.gen == gen {
+                            d.dirty = false;
+                        }
                     }
                 }
                 this.scm.busy = None;

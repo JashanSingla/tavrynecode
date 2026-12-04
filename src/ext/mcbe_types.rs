@@ -452,6 +452,9 @@ pub fn hydrate_package_types(pkg: &str, npm_version: &str) -> Result<usize, Stri
 }
 
 fn load_cached_dts(pkg: &str, ver: &str) -> Option<String> {
+    if cfg!(test) {
+        return None;
+    }
     let raw = std::fs::read(cache_dir().join(cache_slug(pkg, ver))).ok()?;
     let bytes = miniz_oxide::inflate::decompress_to_vec(&raw).ok()?;
     String::from_utf8(bytes).ok()

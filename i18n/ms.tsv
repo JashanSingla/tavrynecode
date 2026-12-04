@@ -227,6 +227,7 @@ AI agents and GitHub	Ejen AI dan GitHub
 AI agent: turn off when idle	Ejen AI: matikan apabila melahu
 After 10 idle minutes the agent process stops and frees its memory (OpenCode uses several hundred MB). Your next message starts it again and continues the same chat.	Selepas 10 minit melahu, proses ejen berhenti dan membebaskan memorinya (OpenCode menggunakan beberapa ratus MB). Mesej anda yang seterusnya akan memulakannya semula dan meneruskan sembang yang sama.
 Agent panel on the right	Panel ejen di sebelah kanan
+Agent panel	Panel ejen
 Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.	Letakkan sembang ejen di sebelah editor dan bukan di bar sisi. Butang anak panah pada pengepalanya melakukan perkara yang sama.
 GitHub	GitHub
 Sign in so gh, git and OpenCode inside FluxCode can use your account (GH_TOKEN).	Log masuk supaya gh, git dan OpenCode dalam FluxCode boleh menggunakan akaun anda (GH_TOKEN).
@@ -602,7 +603,7 @@ Ink and ivory, ochre accent	Dakwat dan gading, aksen oker
 Paper and ink, umber accent	Kertas dan dakwat, aksen umber
 Grey UI, red only for errors	UI kelabu, merah hanya untuk ralat
 Dark oxblood, clay accent	Merah darah gelap, aksen tanah liat
-Mist canvas, river-blue accent	Kanvas kabus, aksen biru sungai
+Warm cream, river-blue accent	Krim hangat, aksen biru sungai
 Night water, river-blue accent	Air malam, aksen biru sungai
 Before	Sebelum
 installed now	dipasang sekarang
@@ -1054,6 +1055,7 @@ Show {n} earlier	Tunjukkan {n} yang lebih awal
 More · mode: {m}	Lagi · mod: {m}
 Own worktree (on): remove it	Worktree sendiri (hidup): alih keluar
 Work in its own git worktree	Bekerja dalam git worktree sendiri
+Worktree	Worktree
 Close Others	Tutup Yang Lain
 Close to the Right	Tutup di Sebelah Kanan
 Close Saved	Tutup Yang Disimpan

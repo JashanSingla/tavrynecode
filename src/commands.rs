@@ -273,7 +273,7 @@ impl Workbench {
                 })
                 .await;
             this.update_in(cx, |this, window, cx| match res {
-                Ok(()) => {
+                Ok(_) => {
                     this.open_file(dest, window, cx);
                     if this.root.is_some() {
                         this.refresh_tree(cx);
@@ -311,21 +311,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let Some(ix) = self.active else { return };
-        let Some(path) = self.docs.get(ix).map(|d| d.path.clone()) else {
-            return;
-        };
-        let Ok(file) = crate::core::read_text(&path) else {
-            self.status = crate::i18n::tr("File no longer exists on disk.").into();
-            cx.notify();
-            return;
-        };
-        if let Some(ed) = self.docs[ix].editor.clone() {
-            ed.update(cx, |s, cx| s.set_value(file.text.clone(), w, cx));
-        }
-        self.docs[ix].dirty = false;
-        self.docs[ix].crlf = file.crlf;
-        self.status = crate::i18n::tr("Reverted from disk").into();
-        cx.notify();
+        self.revert_from_disk(ix, w, cx);
     }
     pub(crate) fn on_close_folder(
         &mut self,
