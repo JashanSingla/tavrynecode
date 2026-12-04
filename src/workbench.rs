@@ -2677,6 +2677,7 @@ impl Workbench {
             return;
         }
         let closed = self.docs.remove(ix);
+        self.scm.diff_requests.remove(&closed.path);
         if !closed.read_only {
             self.copilot.did_close(&closed.path);
             self.closed_tabs.retain(|p| *p != closed.path);
@@ -4972,6 +4973,7 @@ impl Workbench {
             .collect();
         for &i in doomed.iter().rev() {
             let closed = self.docs.remove(i);
+            self.scm.diff_requests.remove(&closed.path);
             if !closed.read_only {
                 self.copilot.did_close(&closed.path);
                 self.closed_tabs.retain(|p| *p != closed.path);
