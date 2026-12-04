@@ -2680,6 +2680,8 @@ pub const ID: &[(&str, &str)] = &[
     ("{name}: API key {mask}", "{name}: API key {mask}"),
     ("No key", "Belum ada key"),
     ("Signing in…", "Sedang masuk…"),
+    ("Show status bar", "Tampilkan status bar"),
+    ("Show the bottom status bar.", "Tampilkan status bar di bagian bawah."),
 ];
 
 #[cfg(test)]

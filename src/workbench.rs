@@ -6782,7 +6782,9 @@ impl Render for Workbench {
             )
             .child(self.render_title_bar(window, cx))
             .child(main)
-            .child(self.render_status_bar(window, cx))
+            .when(self.settings.show_status_bar, |el| {
+                el.child(self.render_status_bar(window, cx))
+            })
             .when(self.quick.open, |v| {
                 v.child(self.render_quick_open(window, cx))
             })
