@@ -4776,27 +4776,29 @@ impl Workbench {
                                 }),
                         )
                     })
-                    .child(
-                        div()
-                            .id(("tab-x", id_hash))
-                            .flex_none()
-                            .size(theme::u(20.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(3.))
-                            .text_color(if d.dirty {
-                                c(theme::ACCENT_TEXT)
-                            } else {
-                                c(theme::FG_MUTED)
-                            })
-                            .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
-                            .child(if d.dirty { "●" } else { "×" })
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                cx.stop_propagation();
-                                this.close(ix, window, cx);
-                            })),
-                    )
+                    .when(self.settings.show_tab_close_button || Some(ix) == self.active || d.dirty, |el| {
+                        el.child(
+                            div()
+                                .id(("tab-x", id_hash))
+                                .flex_none()
+                                .size(theme::u(20.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(3.))
+                                .text_color(if d.dirty {
+                                    c(theme::ACCENT_TEXT)
+                                } else {
+                                    c(theme::FG_MUTED)
+                                })
+                                .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                                .child(if d.dirty { "●" } else { "×" })
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.close(ix, window, cx);
+                                })),
+                        )
+                    })
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.agent.user_nav = Some(std::time::Instant::now());
                         this.activate(ix, window, cx)
