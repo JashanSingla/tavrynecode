@@ -2706,6 +2706,10 @@ pub const ID: &[(&str, &str)] = &[
     ("Show the close button on inactive tabs.", "Tampilkan tombol tutup pada tab yang tidak aktif."),
     ("Line height", "Tinggi baris"),
     ("Line height multiplier of the editor.", "Pengali tinggi baris pada editor."),
+    ("Show activity bar", "Tampilkan activity bar"),
+    ("Show the side activity bar.", "Tampilkan activity bar di sisi samping."),
+    ("Compact mode", "Mode ringkas"),
+    ("Hide the activity bar, status bar, and breadcrumbs for more editor space.", "Sembunyikan activity bar, status bar, dan breadcrumbs untuk ruang editor lebih luas."),
 ];
 
 #[cfg(test)]

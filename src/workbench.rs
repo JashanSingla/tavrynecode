@@ -5084,7 +5084,7 @@ impl Workbench {
                     .flex_1()
                     .min_w_0()
                     .overflow_hidden()
-                    .when(self.settings.show_breadcrumbs, |el| {
+                    .when(self.settings.show_breadcrumbs && !self.settings.compact_mode, |el| {
                         el.child(self.render_breadcrumbs(ix))
                     }),
             )
@@ -6566,11 +6566,15 @@ impl Render for Workbench {
                 h_flex()
                     .size_full()
                     .child(center)
-                    .child(self.render_activity_bar(cx))
+                    .when(self.settings.show_activity_bar && !self.settings.compact_mode, |el| {
+                        el.child(self.render_activity_bar(cx))
+                    })
             } else {
                 h_flex()
                     .size_full()
-                    .child(self.render_activity_bar(cx))
+                    .when(self.settings.show_activity_bar && !self.settings.compact_mode, |el| {
+                        el.child(self.render_activity_bar(cx))
+                    })
                     .child(center)
             })
             .children(self.render_global_ink_overlay());
@@ -6627,8 +6631,12 @@ impl Render for Workbench {
                 let pane_x = if this.settings.sidebar_right { total - x } else { x };
                 match this.resizing {
                     1 => {
-                        this.sidebar_width =
-                            (pane_x - f32::from(theme::u(40.))).clamp(160., (total * 0.45).max(200.))
+                        let bar_width = if this.settings.show_activity_bar && !this.settings.compact_mode {
+                            f32::from(theme::u(40.))
+                        } else {
+                            0.
+                        };
+                        this.sidebar_width = (pane_x - bar_width).clamp(160., (total * 0.45).max(200.));
                     }
                     2 => this.agent_width = (total - pane_x).clamp(260., (total * 0.6).max(300.)),
                     3 | 4 => {
@@ -6849,7 +6857,7 @@ impl Render for Workbench {
             )
             .child(self.render_title_bar(window, cx))
             .child(main)
-            .when(self.settings.show_status_bar, |el| {
+            .when(self.settings.show_status_bar && !self.settings.compact_mode, |el| {
                 el.child(self.render_status_bar(window, cx))
             })
             .when(self.quick.open, |v| {

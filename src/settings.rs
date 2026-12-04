@@ -82,6 +82,10 @@ pub struct Settings {
     pub show_tab_close_button: bool,
     #[serde(default = "default_line_height")]
     pub editor_line_height: f32,
+    #[serde(default = "default_true")]
+    pub show_activity_bar: bool,
+    #[serde(default)]
+    pub compact_mode: bool,
     pub right_views: Vec<String>,
     #[serde(default)]
     pub left_views: Vec<String>,
@@ -159,6 +163,8 @@ impl Default for Settings {
             show_breadcrumbs: true,
             show_tab_close_button: true,
             editor_line_height: default_line_height(),
+            show_activity_bar: true,
+            compact_mode: false,
             right_views: Vec::new(),
             left_views: Vec::new(),
             glass: true,
@@ -304,6 +310,8 @@ impl Settings {
         self.show_status_bar = def.show_status_bar;
         self.show_breadcrumbs = def.show_breadcrumbs;
         self.show_tab_close_button = def.show_tab_close_button;
+        self.show_activity_bar = def.show_activity_bar;
+        self.compact_mode = def.compact_mode;
         self.bg_image = def.bg_image;
         self.bg_visibility = def.bg_visibility;
         self.glass = def.glass;
@@ -555,6 +563,8 @@ impl SettingsSection {
                     || s.show_status_bar != def.show_status_bar
                     || s.show_breadcrumbs != def.show_breadcrumbs
                     || s.show_tab_close_button != def.show_tab_close_button
+                    || s.show_activity_bar != def.show_activity_bar
+                    || s.compact_mode != def.compact_mode
                     || s.bg_image.is_some()
                     || s.bg_visibility != def.bg_visibility
                     || s.glass != def.glass
@@ -2647,6 +2657,8 @@ impl Workbench {
             SettingEntry::inline("Display & language", "Show status bar", tr("Show the bottom status bar.").into(), "status bar bottom visibility", settings_toggle("sb", "Show status bar", s.show_status_bar, cx, |w| w.settings.show_status_bar = !w.settings.show_status_bar)),
             SettingEntry::inline("Display & language", "Show breadcrumbs", tr("Show the file path breadcrumbs above the editor.").into(), "breadcrumbs path editor header", settings_toggle("bc", "Show breadcrumbs", s.show_breadcrumbs, cx, |w| w.settings.show_breadcrumbs = !w.settings.show_breadcrumbs)),
             SettingEntry::inline("Display & language", "Show tab close button", tr("Show the close button on inactive tabs.").into(), "tab close button", settings_toggle("tcb", "Show tab close button", s.show_tab_close_button, cx, |w| w.settings.show_tab_close_button = !w.settings.show_tab_close_button)),
+            SettingEntry::inline("Display & language", "Show activity bar", tr("Show the side activity bar.").into(), "activity bar side visibility", settings_toggle("ab", "Show activity bar", s.show_activity_bar, cx, |w| w.settings.show_activity_bar = !w.settings.show_activity_bar)),
+            SettingEntry::inline("Display & language", "Compact mode", tr("Hide the activity bar, status bar, and breadcrumbs for more editor space.").into(), "compact mode minimal zen", settings_toggle("cm", "Compact mode", s.compact_mode, cx, |w| w.settings.compact_mode = !w.settings.compact_mode)),
             SettingEntry::inline(
                 "Display & language",
                 "Language",
