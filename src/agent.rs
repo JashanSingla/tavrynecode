@@ -53,6 +53,7 @@ mod limit;
 pub(crate) mod mcp_heal;
 mod menu;
 pub(crate) mod opt;
+mod provider_form;
 mod saver;
 mod settings_modal;
 pub(crate) mod shots;
@@ -65,6 +66,7 @@ pub(crate) mod worktree;
 pub(crate) use menu::Menu;
 
 const MODE_ID: &str = "__mode";
+const MODEL_ID: &str = "__model";
 const FLAG_PREFIX: &str = "__flag:";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -74,25 +76,51 @@ pub struct ConfigOpt {
     pub category: String,
     pub current: String,
     pub choices: Vec<(String, String, String)>,
+    pub boolean: bool,
 }
 
 impl ConfigOpt {
-    fn select(option: &Value) -> Option<Self> {
+    fn from_acp(option: &Value) -> Option<Self> {
         let str_of = |o: &Value, k: &str| {
             o.get(k)
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_owned()
         };
-        if option
+        let kind = option
             .get("type")
             .and_then(Value::as_str)
-            .unwrap_or("select")
-            != "select"
-        {
+            .unwrap_or("select");
+        let id = str_of(option, "id");
+        if id.is_empty() {
             return None;
         }
-        let id = str_of(option, "id");
+        let name = option
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or(&id)
+            .to_owned();
+        if kind == "boolean" {
+            return Some(Self {
+                id,
+                name,
+                category: str_of(option, "category"),
+                current: option.get("currentValue")?.as_bool()?.to_string(),
+                choices: [("false", "Off"), ("true", "On")]
+                    .map(|(value, label)| {
+                        (
+                            value.into(),
+                            crate::i18n::tr(label).to_string(),
+                            String::new(),
+                        )
+                    })
+                    .into(),
+                boolean: true,
+            });
+        }
+        if kind != "select" {
+            return None;
+        }
         let category = str_of(option, "category");
         let category = match if category.is_empty() {
             id.as_str()
@@ -128,12 +156,13 @@ impl ConfigOpt {
                 Some((value, name, str_of(entry, "description")))
             })
             .collect();
-        (!id.is_empty() && !choices.is_empty()).then(|| Self {
+        (!choices.is_empty()).then(|| Self {
             id,
-            name: str_of(option, "name"),
+            name,
             category,
             current: str_of(option, "currentValue"),
             choices,
+            boolean: false,
         })
     }
 
@@ -143,6 +172,14 @@ impl ConfigOpt {
             .find(|c| c.0 == self.current)
             .map(|c| c.1.as_str())
             .unwrap_or(&self.current)
+    }
+}
+
+fn config_option_params(session: &str, id: &str, value: &str, boolean: bool) -> Value {
+    if boolean {
+        json!({ "sessionId": session, "configId": id, "type": "boolean", "value": value == "true" })
+    } else {
+        json!({ "sessionId": session, "configId": id, "value": value })
     }
 }
 
@@ -377,6 +414,7 @@ pub struct AgentState {
     pub geom: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     pub compose_w: std::rc::Rc<std::cell::Cell<f32>>,
     pub settings_tab: settings_modal::Tab,
+    provider_form: Option<Result<provider_form::Form, &'static str>>,
     pub settings_focus: FocusHandle,
     pub link_previews: crate::smart_link::LinkPreviewStore,
     _sub: Subscription,
@@ -799,6 +837,7 @@ impl AgentState {
             geom: std::rc::Rc::new(std::cell::Cell::new((0., 0.))),
             compose_w: std::rc::Rc::new(std::cell::Cell::new(0.)),
             settings_tab: Default::default(),
+            provider_form: None,
             settings_focus: cx.focus_handle(),
             link_previews: Default::default(),
             ask_inputs: crate::agent_ask::make_inputs(window, cx),
@@ -1083,9 +1122,7 @@ impl Workbench {
     }
 
     pub(crate) fn agent_proc_alive(&self) -> bool {
-        self.agent
-            .proc_id
-            .is_some_and(|id| self.procs.is_alive(id))
+        self.agent.proc_id.is_some_and(|id| self.procs.is_alive(id))
     }
 
     pub(crate) fn agent_wake_if_cooled(&mut self) {
@@ -1119,41 +1156,84 @@ impl Workbench {
     }
 
     fn agent_take_config(&mut self, v: &Value) {
-        let Some(opts) = v.get("configOptions").and_then(Value::as_array) else {
-            return;
-        };
-        let str_of =
-            |o: &Value, k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-        let config: Vec<_> = opts.iter().filter_map(ConfigOpt::select).collect();
-        let effort = |opts: &[ConfigOpt]| opts.iter().position(|o| o.category == "thought_level");
-        let old = effort(&self.agent.config).map(|i| &self.agent.config[i]);
-        let new = effort(&config).map(|i| &config[i]);
-        if old != new {
-            self.agent.effort_drag.set(None);
-            self.agent.effort_from.set(None);
-        }
-        self.agent.config = config;
-        if let Some(m) = v.get("modes").filter(|m| m.is_object()) {
-            if !self.agent.config.iter().any(|o| o.category == "mode") {
-                let choices: Vec<(String, String, String)> = m
-                    .get("availableModes")
-                    .and_then(Value::as_array)
-                    .map(|a| {
-                        a.iter()
-                            .map(|c| (str_of(c, "id"), str_of(c, "name"), str_of(c, "description")))
-                            .filter(|c| !c.0.is_empty())
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                if !choices.is_empty() {
-                    self.agent.config.push(ConfigOpt {
-                        id: MODE_ID.into(),
-                        name: "Mode".into(),
-                        category: "mode".into(),
-                        current: str_of(m, "currentModeId"),
-                        choices,
-                    });
+        if let Some(opts) = v.get("configOptions").and_then(Value::as_array) {
+            let mut config: Vec<_> = opts.iter().filter_map(ConfigOpt::from_acp).collect();
+            // Older agents can advertise models or modes separately from configOptions.
+            for legacy in self
+                .agent
+                .config
+                .iter()
+                .filter(|o| matches!(o.id.as_str(), MODE_ID | MODEL_ID))
+            {
+                if !config.iter().any(|o| o.category == legacy.category) {
+                    config.push(legacy.clone());
                 }
+            }
+            let effort =
+                |opts: &[ConfigOpt]| opts.iter().position(|o| o.category == "thought_level");
+            let old = effort(&self.agent.config).map(|i| &self.agent.config[i]);
+            let new = effort(&config).map(|i| &config[i]);
+            if old != new {
+                self.agent.effort_drag.set(None);
+                self.agent.effort_from.set(None);
+            }
+            self.agent.config = config;
+        }
+        for (id, name, category, group, available, value_key, current) in [
+            (
+                MODE_ID,
+                "Mode",
+                "mode",
+                "modes",
+                "availableModes",
+                "id",
+                "currentModeId",
+            ),
+            (
+                MODEL_ID,
+                "Model",
+                "model",
+                "models",
+                "availableModels",
+                "modelId",
+                "currentModelId",
+            ),
+        ] {
+            let Some(group) = v.get(group).filter(|m| m.is_object()) else {
+                continue;
+            };
+            self.agent.config.retain(|o| o.id != id);
+            if self.agent.config.iter().any(|o| o.category == category) {
+                continue;
+            }
+            let Some(available) = group.get(available).and_then(Value::as_array) else {
+                continue;
+            };
+            let choices: Vec<_> = available
+                .iter()
+                .filter_map(|option| {
+                    let value = option.get(value_key)?.as_str()?;
+                    let name = option.get("name").and_then(Value::as_str).unwrap_or(value);
+                    let desc = option
+                        .get("description")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    Some((value.into(), name.into(), desc.into()))
+                })
+                .collect();
+            if !choices.is_empty() {
+                self.agent.config.push(ConfigOpt {
+                    id: id.into(),
+                    name: name.into(),
+                    category: category.into(),
+                    current: group
+                        .get(current)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .into(),
+                    choices,
+                    boolean: false,
+                });
             }
         }
     }
@@ -1192,7 +1272,9 @@ impl Workbench {
             cx.notify();
             return false;
         }
+        let mut boolean = false;
         if let Some(o) = self.agent.config.iter_mut().find(|o| o.id == id) {
+            boolean = o.boolean;
             o.current = value.clone();
         }
         let sent = if let Some(session) = self.agent.session.clone() {
@@ -1206,11 +1288,17 @@ impl Workbench {
                     "session/set_mode",
                     json!({ "sessionId": session, "modeId": value }),
                 )
+            } else if id == MODEL_ID {
+                self.agent_request(
+                    req,
+                    "session/set_model",
+                    json!({ "sessionId": session, "modelId": value }),
+                )
             } else {
                 self.agent_request(
                     req,
                     "session/set_config_option",
-                    json!({ "sessionId": session, "configId": id, "value": value }),
+                    config_option_params(&session, id, &value, boolean),
                 )
             }
         } else {
@@ -1272,6 +1360,7 @@ impl Workbench {
                 category: f.category.into(),
                 current,
                 choices,
+                boolean: false,
             });
         }
         v
@@ -1362,6 +1451,9 @@ impl Workbench {
 
     pub(crate) fn agent_open_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.agent.show_options = true;
+        if self.agent.settings_tab == settings_modal::Tab::Config {
+            self.open_provider_form(window, cx);
+        }
         self.agent.menu.open = None;
         self.agent.usage.open = false;
         gpui_kit::base::TextSelection::clear(window, cx);
@@ -1373,6 +1465,7 @@ impl Workbench {
 
     pub(crate) fn agent_close_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.agent.show_options = false;
+        self.agent.provider_form = None;
         let h = self.agent.input.focus_handle(cx);
         h.focus(window, cx);
         cx.notify();
@@ -1686,9 +1779,8 @@ impl Workbench {
         self.agent.next_id += 1;
         let id = self.agent.next_id;
         self.agent.pending.insert(id, kind);
-        let ok = self.agent_write(
-            json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }),
-        );
+        let ok = self
+            .agent_write(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
         if !ok {
             self.agent.pending.remove(&id);
         }
@@ -7141,18 +7233,13 @@ impl Workbench {
 
         if is_secondary {
             card = card.child(
-                h_flex()
-                    .pt_0p5()
-                    .justify_end()
-                    .child(
-                        Button::new("ag-auth-def")
-                            .label(tr("Use default account"))
-                            .xsmall()
-                            .ghost()
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.agent_use_account(None, cx)),
-                            ),
-                    ),
+                h_flex().pt_0p5().justify_end().child(
+                    Button::new("ag-auth-def")
+                        .label(tr("Use default account"))
+                        .xsmall()
+                        .ghost()
+                        .on_click(cx.listener(|this, _, _, cx| this.agent_use_account(None, cx))),
+                ),
             );
         }
 
@@ -9607,8 +9694,26 @@ mod tests {
     }
 
     #[test]
+    fn parses_boolean_config_and_sends_typed_value() {
+        let option = super::ConfigOpt::from_acp(&serde_json::json!({
+            "id": "brave_mode", "type": "boolean", "currentValue": false
+        }))
+        .unwrap();
+        assert!(option.boolean);
+        assert_eq!(option.name, "brave_mode");
+        assert_eq!(
+            super::config_option_params("s", &option.id, "true", option.boolean),
+            serde_json::json!({"sessionId":"s","configId":"brave_mode","type":"boolean","value":true})
+        );
+        assert_eq!(
+            super::config_option_params("s", "model", "true", false)["value"],
+            "true"
+        );
+    }
+
+    #[test]
     fn parses_model_specific_effort_and_grouped_reasoning_choices() {
-        let gemini = super::ConfigOpt::select(&serde_json::json!({
+        let gemini = super::ConfigOpt::from_acp(&serde_json::json!({
             "id": "effort", "category": "thought_level", "currentValue": "default",
             "options": [{"value": "none", "name": "None"}, {"value": "max", "name": "Max"},
                         {"value": "default", "name": "Default"}]
@@ -9618,7 +9723,7 @@ mod tests {
         assert_eq!(gemini.choices.len(), 3);
         assert!(!gemini.choices.iter().any(|choice| choice.0 == "medium"));
 
-        let external = super::ConfigOpt::select(&serde_json::json!({
+        let external = super::ConfigOpt::from_acp(&serde_json::json!({
             "id": "reasoningEffort", "type": "select", "currentValue": "high",
             "options": [{"group": "Reasoning", "options": [
                 {"value": "low", "name": "Low"}, {"value": "high", "description": "Think longer"}
