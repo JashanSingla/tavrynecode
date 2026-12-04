@@ -2686,6 +2686,8 @@ pub const ID: &[(&str, &str)] = &[
     ("Show the file path breadcrumbs above the editor.", "Tampilkan path file breadcrumbs di atas editor."),
     ("Show tab close button", "Tampilkan tombol tutup tab"),
     ("Show the close button on inactive tabs.", "Tampilkan tombol tutup pada tab yang tidak aktif."),
+    ("Line height", "Tinggi baris"),
+    ("Line height multiplier of the editor.", "Pengali tinggi baris pada editor."),
 ];
 
 #[cfg(test)]
