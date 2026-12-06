@@ -99,11 +99,11 @@ fn main() {
     println!("cargo:rerun-if-env-changed=FLUXCODE_BUILD");
 
     let build = match std::env::var("FLUXCODE_BUILD") {
-        Ok(b) if valid(&b) => b,
+        Ok(b) if valid_tag(&b) => b,
         Ok(b) if !b.is_empty() => {
-            panic!("FLUXCODE_BUILD must look like BuildDev-2026-11-09-17-30-12, got {b:?}")
+            panic!("FLUXCODE_BUILD must look like v0.0.1-pre.1 or v0.1.0, got {b:?}")
         }
-        _ => utc_now(),
+        _ => default_version_tag(),
     };
     println!("cargo:rustc-env=FLUXCODE_BUILD={build}");
     compile_zig_accel();
@@ -118,25 +118,20 @@ fn main() {
     let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     std::fs::copy(manifest.join("assets/icon.ico"), out.join("fluxcode.ico")).expect("copy icon");
 
-    let n: Vec<u16> = build
-        .split('-')
-        .skip(1)
-        .map(|p| p.parse().unwrap_or(0))
-        .collect();
-    let (y, md, hm, s) = (n[0], n[1] * 100 + n[2], n[3] * 100 + n[4], n[5]);
+    let (v0, v1, v2, v3) = win_version(&build);
     let rc = format!(
         r#"1 ICON "fluxcode.ico"
 1 VERSIONINFO
-FILEVERSION {y},{md},{hm},{s}
-PRODUCTVERSION {y},{md},{hm},{s}
+FILEVERSION {v0},{v1},{v2},{v3}
+PRODUCTVERSION {v0},{v1},{v2},{v3}
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "MuaraAI"
-      VALUE "FileDescription", "FluxCode Development"
-      VALUE "ProductName", "FluxCode Development"
+      VALUE "FileDescription", "FluxCode"
+      VALUE "ProductName", "FluxCode"
       VALUE "FileVersion", "{build}"
       VALUE "ProductVersion", "{build}"
       VALUE "OriginalFilename", "FluxCode.exe"
@@ -260,20 +255,23 @@ fn release_builds(this_build: &str) {
     let mut tag_targets: Vec<(String, String)> = git(&[
         "for-each-ref",
         "--format=%(refname:short)%09%(*objectname)%09%(objectname)",
-        "refs/tags/BuildDev-*",
+        "refs/tags",
     ])
     .unwrap_or_default()
     .lines()
     .filter_map(|l| {
         let mut parts = l.split('\t');
         let tag = parts.next()?.trim();
+        if !is_any_release_tag(tag) {
+            return None;
+        }
         let deref = parts.next().unwrap_or("").trim();
         let obj = parts.next().unwrap_or("").trim();
         let sha = if deref.is_empty() { obj } else { deref };
         (!tag.is_empty() && !sha.is_empty()).then(|| (tag.to_string(), sha.to_string()))
     })
     .collect();
-    tag_targets.sort_by(|a, b| a.0.cmp(&b.0));
+    tag_targets.sort_by(|a, b| compare_release_tags(&a.0, &b.0));
 
     let mut earliest_tag: HashMap<String, String> = HashMap::new();
     let mut first_commit: HashMap<String, String> = HashMap::new();
@@ -288,7 +286,7 @@ fn release_builds(this_build: &str) {
                 parents_map.insert(sha.to_string(), it.map(str::to_string).collect());
             }
         }
-        // Propagate BuildDev-* tags in ascending order so first write per ancestor is earliest tag.
+        // Propagate release tags in ascending order so first write per ancestor is earliest tag.
         let mut stack: Vec<String> = Vec::new();
         for (tag, target) in tag_targets {
             stack.push(target);
@@ -355,11 +353,103 @@ fn release_builds(this_build: &str) {
             .unwrap_or(this_build);
         rows.push_str(&format!("    ({title:?}, {build:?}),\n"));
     }
-    let src = format!("/// (release title, the build it came in), from git; see build.rs.\npub const RELEASE_BUILDS: &[(&str, &str)] = &[\n{rows}];\n");
+
+    // Group recent non-merge commits by release tag so What's New always has real entries even when
+    // a hotfix ships without a manual prose section in changelog.flux.
+    let mut commit_groups: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut group_idx: HashMap<String, usize> = HashMap::new();
+    for line in git(&["log", "--no-merges", "-n", "80", "--format=%H\t%cs\t%s"])
+        .unwrap_or_default()
+        .lines()
+    {
+        let mut parts = line.splitn(3, '\t');
+        let Some(sha) = parts.next().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let Some(date) = parts.next().map(str::trim).filter(|s| s.len() == 10) else {
+            continue;
+        };
+        let Some(subject) = parts.next().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let tag = earliest_tag
+            .get(sha)
+            .map(String::as_str)
+            .unwrap_or(this_build)
+            .to_string();
+        if let Some(&idx) = group_idx.get(&tag) {
+            if commit_groups[idx].2.len() < 25 {
+                commit_groups[idx].2.push(subject.to_string());
+            }
+        } else if commit_groups.len() < 15 {
+            group_idx.insert(tag.clone(), commit_groups.len());
+            commit_groups.push((tag, date.to_string(), vec![subject.to_string()]));
+        }
+    }
+    let mut commit_rows = String::new();
+    for (tag, date, subjects) in commit_groups {
+        let items: String = subjects.iter().map(|s| format!("{s:?}, ")).collect();
+        commit_rows.push_str(&format!("    ({tag:?}, {date:?}, &[{items}]),\n"));
+    }
+
+    let src = format!(
+        "/// (release title, the build it came in), from git; see build.rs.\n\
+         pub const RELEASE_BUILDS: &[(&str, &str)] = &[\n{rows}];\n\
+         /// (release tag, date, commit subjects), from git; fallback when changelog.flux has no newer entry.\n\
+         pub const RELEASE_COMMITS: &[(&str, &str, &[&str])] = &[\n{commit_rows}];\n"
+    );
     std::fs::write(out.join("release_builds.rs"), src).expect("write release_builds.rs");
 }
 
-fn valid(b: &str) -> bool {
+fn default_version_tag() -> String {
+    let ver = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.0.1-pre.1".to_string());
+    if ver.starts_with('v') {
+        ver
+    } else {
+        format!("v{ver}")
+    }
+}
+
+fn parse_semver_tag(b: &str) -> Option<(u16, u16, u16, bool, String, u16)> {
+    let rest = b.strip_prefix('v')?;
+    let (core, pre) = match rest.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (rest, None),
+    };
+    let mut nums = core.split('.');
+    let major: u16 = nums.next()?.parse().ok()?;
+    let minor: u16 = nums.next()?.parse().ok()?;
+    let patch: u16 = nums.next()?.parse().ok()?;
+    if nums.next().is_some() {
+        return None;
+    }
+    match pre {
+        None => Some((major, minor, patch, true, String::new(), 0)),
+        Some(p) => {
+            if p.is_empty()
+                || !p
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
+            {
+                return None;
+            }
+            let (kind, num) = match p.rsplit_once('.') {
+                Some((k, n)) if !k.is_empty() => match n.parse::<u16>() {
+                    Ok(v) => (k.to_string(), v),
+                    Err(_) => (p.to_string(), 0),
+                },
+                _ => (p.to_string(), 0),
+            };
+            Some((major, minor, patch, false, kind, num))
+        }
+    }
+}
+
+fn valid_tag(b: &str) -> bool {
+    parse_semver_tag(b).is_some()
+}
+
+fn valid_legacy_build_dev(b: &str) -> bool {
     let Some(rest) = b.strip_prefix("BuildDev-") else {
         return false;
     };
@@ -372,25 +462,22 @@ fn valid(b: &str) -> bool {
             .all(|(p, w)| p.len() == w && p.bytes().all(|c| c.is_ascii_digit()))
 }
 
-fn utc_now() -> String {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
-    let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!(
-        "BuildDev-{y:04}-{m:02}-{d:02}-{:02}-{:02}-{:02}",
-        rem / 3600,
-        rem % 3600 / 60,
-        rem % 60
-    )
+fn is_any_release_tag(b: &str) -> bool {
+    valid_tag(b) || valid_legacy_build_dev(b)
+}
+
+fn compare_release_tags(a: &str, b: &str) -> std::cmp::Ordering {
+    match (parse_semver_tag(a), parse_semver_tag(b)) {
+        (Some(sa), Some(sb)) => sa.cmp(&sb),
+        (Some(_), None) => std::cmp::Ordering::Greater,
+        (None, Some(_)) => std::cmp::Ordering::Less,
+        (None, None) => a.cmp(b),
+    }
+}
+
+fn win_version(build: &str) -> (u16, u16, u16, u16) {
+    if let Some((maj, min, pat, _, _, pre_num)) = parse_semver_tag(build) {
+        return (maj, min, pat, pre_num);
+    }
+    (0, 0, 1, 0)
 }

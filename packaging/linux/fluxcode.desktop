@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=FluxCode Development
+Name=FluxCode
 GenericName=Code Editor
 Comment=Lightweight native code editor with an AI agent panel
 Exec=fluxcode %F

@@ -1,4 +1,3 @@
-
 use gpui_kit::component::{h_flex, v_flex, Icon, IconName, Sizable};
 use gpui_kit::{prelude::FluentBuilder, *};
 use std::path::{Path, PathBuf};
@@ -37,6 +36,94 @@ pub struct Release {
     pub url: String,
     pub size: u64,
     pub between: Vec<(String, String)>,
+    pub between_notes: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+enum TagOrder {
+    LegacyBuildDev(String),
+    Semver {
+        major: u32,
+        minor: u32,
+        patch: u32,
+        stable: bool,
+        pre_kind: String,
+        pre_num: u32,
+    },
+}
+
+fn parse_tag_order(tag: &str) -> Option<TagOrder> {
+    if let Some(rest) = tag.strip_prefix("BuildDev-") {
+        let parts: Vec<&str> = rest.split('-').collect();
+        let widths = [4, 2, 2, 2, 2, 2];
+        if parts.len() == 6
+            && parts
+                .iter()
+                .zip(widths)
+                .all(|(p, w)| p.len() == w && p.bytes().all(|c| c.is_ascii_digit()))
+        {
+            return Some(TagOrder::LegacyBuildDev(rest.to_string()));
+        }
+        return None;
+    }
+    let rest = tag.strip_prefix('v')?;
+    let (core, pre) = match rest.split_once('-') {
+        Some((c, p)) => (c, Some(p)),
+        None => (rest, None),
+    };
+    let mut nums = core.split('.');
+    let major: u32 = nums.next()?.parse().ok()?;
+    let minor: u32 = nums.next()?.parse().ok()?;
+    let patch: u32 = nums.next()?.parse().ok()?;
+    if nums.next().is_some() {
+        return None;
+    }
+    match pre {
+        None => Some(TagOrder::Semver {
+            major,
+            minor,
+            patch,
+            stable: true,
+            pre_kind: String::new(),
+            pre_num: 0,
+        }),
+        Some(p) => {
+            if p.is_empty()
+                || !p
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-')
+            {
+                return None;
+            }
+            let (pre_kind, pre_num) = match p.rsplit_once('.') {
+                Some((k, n)) if !k.is_empty() => match n.parse::<u32>() {
+                    Ok(v) => (k.to_string(), v),
+                    Err(_) => (p.to_string(), 0),
+                },
+                _ => (p.to_string(), 0),
+            };
+            Some(TagOrder::Semver {
+                major,
+                minor,
+                patch,
+                stable: false,
+                pre_kind,
+                pre_num,
+            })
+        }
+    }
+}
+
+pub fn is_release_tag(tag: &str) -> bool {
+    parse_tag_order(tag).is_some()
+}
+
+pub fn compare_tags(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    Some(parse_tag_order(a)?.cmp(&parse_tag_order(b)?))
+}
+
+pub fn is_newer_tag(candidate: &str, current: &str) -> bool {
+    compare_tags(candidate, current) == Some(std::cmp::Ordering::Greater)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -62,22 +149,46 @@ fn curl() -> std::process::Command {
 }
 
 pub fn check() -> Result<Option<Release>, String> {
-    match get(RELEASES, true).and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).map_err(|e| e.to_string())) {
+    match get(RELEASES, true)
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).map_err(|e| e.to_string()))
+    {
         Ok(list) => Ok(newest(&list, BUILD)),
-        Err(api) => check_feed().map_err(|feed| if feed == api { api } else { format!("{api}; {feed}") }),
+        Err(api) => check_feed().map_err(|feed| {
+            if feed == api {
+                api
+            } else {
+                format!("{api}; {feed}")
+            }
+        }),
     }
 }
 
 fn get(url: &str, api: bool) -> Result<Vec<u8>, String> {
     let mut cmd = curl();
-    cmd.args(["-s", "-S", "-f", "-L", "--max-time", "20", "-H", "User-Agent: FluxCode"]);
+    cmd.args([
+        "-s",
+        "-S",
+        "-f",
+        "-L",
+        "--max-time",
+        "20",
+        "-H",
+        "User-Agent: FluxCode",
+    ]);
     if api {
         cmd.args(["-H", "Accept: application/vnd.github+json"]);
     }
-    let out = cmd.arg(url).output().map_err(|e| format!("curl could not start ({e})"))?;
+    let out = cmd
+        .arg(url)
+        .output()
+        .map_err(|e| format!("curl could not start ({e})"))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
-        return Err(if err.is_empty() { "GitHub did not answer".into() } else { err });
+        return Err(if err.is_empty() {
+            "GitHub did not answer".into()
+        } else {
+            err
+        });
     }
     Ok(out.stdout)
 }
@@ -85,7 +196,9 @@ fn get(url: &str, api: bool) -> Result<Vec<u8>, String> {
 fn check_feed() -> Result<Option<Release>, String> {
     let body = get(FEED, false)?;
     let list = feed_releases(&String::from_utf8_lossy(&body));
-    let Some(mut best) = newest(&list, BUILD) else { return Ok(None) };
+    let Some(mut best) = newest(&list, BUILD) else {
+        return Ok(None);
+    };
     match size_of(&best.url) {
         Some(n) => best.size = n,
         None => {
@@ -98,7 +211,20 @@ fn check_feed() -> Result<Option<Release>, String> {
 }
 
 fn size_of(url: &str) -> Option<u64> {
-    let out = curl().args(["-s", "-f", "-I", "-L", "--max-time", "20", "-H", "User-Agent: FluxCode", url]).output().ok()?;
+    let out = curl()
+        .args([
+            "-s",
+            "-f",
+            "-I",
+            "-L",
+            "--max-time",
+            "20",
+            "-H",
+            "User-Agent: FluxCode",
+            url,
+        ])
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -106,9 +232,12 @@ fn size_of(url: &str) -> Option<u64> {
         .lines()
         .filter_map(|l| {
             let (k, v) = l.split_once(':')?;
-            k.trim().eq_ignore_ascii_case("content-length").then(|| v.trim().parse::<u64>().ok()).flatten()
+            k.trim()
+                .eq_ignore_ascii_case("content-length")
+                .then(|| v.trim().parse::<u64>().ok())
+                .flatten()
         })
-        .last()
+        .next_back()
         .filter(|n| *n > 0)
 }
 
@@ -117,10 +246,15 @@ fn feed_releases(xml: &str) -> serde_json::Value {
         .split("<entry>")
         .skip(1)
         .filter_map(|e| {
-            let title = between(e, "<title>", "</title>")?;
-            let tag = title.split_whitespace().find(|w| w.starts_with("BuildDev-"))?.to_string();
-            let notes = between(e, "<content type=\"html\">", "</content>").map(|h| feed_notes(&unescape(h))).unwrap_or_default();
             let page = between(e, "<link rel=\"alternate\" type=\"text/html\" href=\"", "\"").unwrap_or_default().to_string();
+            let title = between(e, "<title>", "</title>").unwrap_or_default();
+            let tag = page
+                .rsplit('/')
+                .next()
+                .filter(|t| is_release_tag(t))
+                .or_else(|| title.split_whitespace().find(|w| is_release_tag(w)))?
+                .to_string();
+            let notes = between(e, "<content type=\"html\">", "</content>").map(|h| feed_notes(&unescape(h))).unwrap_or_default();
             let name = format!("FluxCode-{tag}-{XZ_SUFFIX}");
             Some(serde_json::json!({
                 "tag_name": tag, "draft": false, "body": notes, "html_url": page,
@@ -138,7 +272,11 @@ fn between<'a>(s: &'a str, open: &str, close: &str) -> Option<&'a str> {
 }
 
 fn unescape(s: &str) -> String {
-    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+    s.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
 }
 
 fn feed_notes(html: &str) -> String {
@@ -173,29 +311,43 @@ fn feed_notes(html: &str) -> String {
 }
 
 fn newest(list: &serde_json::Value, current: &str) -> Option<Release> {
-    let mut between: Vec<(String, String)> = list
+    let mut newer_entries: Vec<(String, String, String)> = list
         .as_array()?
         .iter()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
         .filter_map(|r| {
             let tag = r["tag_name"].as_str()?;
-            (tag.starts_with("BuildDev-") && tag > current).then(|| {
-                let first = highlights(r["body"].as_str().unwrap_or_default(), 1).into_iter().next().unwrap_or_default();
-                (tag.to_string(), first)
+            is_newer_tag(tag, current).then(|| {
+                let body = r["body"].as_str().unwrap_or_default().to_string();
+                let first = highlights(&body, 1).into_iter().next().unwrap_or_default();
+                (tag.to_string(), first, body)
             })
         })
         .collect();
-    between.sort_by(|a, b| b.0.cmp(&a.0));
-    let mut best = list.as_array()?
+    newer_entries.sort_by(|a, b| compare_tags(&b.0, &a.0).unwrap_or_else(|| b.0.cmp(&a.0)));
+    let between: Vec<(String, String)> = newer_entries
+        .iter()
+        .map(|(t, first, _)| (t.clone(), first.clone()))
+        .collect();
+    let between_notes: Vec<(String, String)> = newer_entries
+        .into_iter()
+        .map(|(t, _, body)| (t, body))
+        .collect();
+    let mut best = list
+        .as_array()?
         .iter()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
         .filter_map(|r| {
             let tag = r["tag_name"].as_str()?;
-            if !tag.starts_with("BuildDev-") || tag <= current {
+            if !is_newer_tag(tag, current) {
                 return None;
             }
             let assets = r["assets"].as_array()?;
-            let named = |suffix: &str| assets.iter().find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(suffix)));
+            let named = |suffix: &str| {
+                assets
+                    .iter()
+                    .find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(suffix)))
+            };
             let asset = named(XZ_SUFFIX).or_else(|| named(ASSET_SUFFIX))?;
             let url = asset["browser_download_url"].as_str()?;
             if !url.starts_with("https://") {
@@ -208,10 +360,12 @@ fn newest(list: &serde_json::Value, current: &str) -> Option<Release> {
                 url: url.to_string(),
                 size: asset["size"].as_u64().unwrap_or(0),
                 between: Vec::new(),
+                between_notes: Vec::new(),
             })
         })
-        .max_by(|a, b| a.tag.cmp(&b.tag))?;
+        .max_by(|a, b| compare_tags(&a.tag, &b.tag).unwrap_or_else(|| a.tag.cmp(&b.tag)))?;
     best.between = between;
+    best.between_notes = between_notes;
     Some(best)
 }
 
@@ -278,14 +432,19 @@ fn staging_dir() -> PathBuf {
 }
 
 fn download_path(r: &Release) -> PathBuf {
-    let suffix = if r.url.ends_with(XZ_SUFFIX) { XZ_SUFFIX } else { ASSET_SUFFIX };
+    let suffix = if r.url.ends_with(XZ_SUFFIX) {
+        XZ_SUFFIX
+    } else {
+        ASSET_SUFFIX
+    };
     staging_dir().join(format!("FluxCode-{}-{suffix}", r.tag))
 }
 
 fn unpack_xz(archive: &Path) -> Result<Vec<u8>, String> {
     let f = std::fs::File::open(archive).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
-    lzma_rs::xz_decompress(&mut std::io::BufReader::new(f), &mut out).map_err(|e| format!("the download is damaged ({e})"))?;
+    lzma_rs::xz_decompress(&mut std::io::BufReader::new(f), &mut out)
+        .map_err(|e| format!("the download is damaged ({e})"))?;
     Ok(out)
 }
 
@@ -302,7 +461,17 @@ fn looks_like_exe(b: &[u8]) -> bool {
 fn download(r: &Release, to: &Path) -> Result<(), String> {
     let _ = std::fs::remove_file(to);
     let out = curl()
-        .args(["-s", "-S", "-f", "-L", "--max-time", "900", "-H", "User-Agent: FluxCode", "-o"])
+        .args([
+            "-s",
+            "-S",
+            "-f",
+            "-L",
+            "--max-time",
+            "900",
+            "-H",
+            "User-Agent: FluxCode",
+            "-o",
+        ])
         .arg(to)
         .arg(&r.url)
         .output()
@@ -323,12 +492,17 @@ fn unpack(archive: &Path) -> Result<Vec<u8>, String> {
     let entries = crate::docs::zip_entries(&b).ok_or("the download is not a valid ZIP")?;
     let (_, off, csize, method, _) = entries
         .iter()
-        .find(|e| e.0.rsplit('/').next().is_some_and(|n| n.eq_ignore_ascii_case("FluxCode.exe")))
+        .find(|e| {
+            e.0.rsplit('/')
+                .next()
+                .is_some_and(|n| n.eq_ignore_ascii_case("FluxCode.exe"))
+        })
         .ok_or("FluxCode.exe is missing from the download")?;
     let data = b.get(*off..*off + *csize).ok_or("the ZIP is cut short")?;
     match method {
         0 => Ok(data.to_vec()),
-        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, 512 << 20).map_err(|e| format!("{e:?}")),
+        8 => miniz_oxide::inflate::decompress_to_vec_with_limit(data, 512 << 20)
+            .map_err(|e| format!("{e:?}")),
         m => Err(format!("unsupported ZIP compression ({m})")),
     }
 }
@@ -338,7 +512,13 @@ fn unpack(archive: &Path) -> Result<Vec<u8>, String> {
     let dir = staging_dir().join(format!("unpack-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let out = std::process::Command::new("tar").arg("-xzf").arg(archive).arg("-C").arg(&dir).output().map_err(|e| format!("tar could not start ({e})"))?;
+    let out = std::process::Command::new("tar")
+        .arg("-xzf")
+        .arg(archive)
+        .arg("-C")
+        .arg(&dir)
+        .output()
+        .map_err(|e| format!("tar could not start ({e})"))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }
@@ -346,7 +526,13 @@ fn unpack(archive: &Path) -> Result<Vec<u8>, String> {
         .map_err(|e| e.to_string())?
         .flatten()
         .map(|e| e.path())
-        .flat_map(|p| [p.join("FluxCode.app/Contents/MacOS/fluxcode"), p.join("fluxcode"), p])
+        .flat_map(|p| {
+            [
+                p.join("FluxCode.app/Contents/MacOS/fluxcode"),
+                p.join("fluxcode"),
+                p,
+            ]
+        })
         .find(|p| p.is_file() && p.file_name().is_some_and(|n| n == "fluxcode"))
         .ok_or("fluxcode is missing from the download")?;
     let bytes = std::fs::read(found).map_err(|e| e.to_string());
@@ -355,20 +541,30 @@ fn unpack(archive: &Path) -> Result<Vec<u8>, String> {
 }
 
 fn sibling(exe: &Path, ext: &str) -> PathBuf {
-    let name = exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let name = exe
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     exe.with_file_name(format!("{name}.{ext}"))
 }
 
 fn install(archive: &Path, tag: &str) -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let bytes = if archive.to_string_lossy().ends_with(".xz") { unpack_xz(archive)? } else { unpack(archive)? };
+    let bytes = if archive.to_string_lossy().ends_with(".xz") {
+        unpack_xz(archive)?
+    } else {
+        unpack(archive)?
+    };
     if bytes.len() < 1 << 20 || !looks_like_exe(&bytes) {
         return Err("the download is not a FluxCode executable".into());
     }
     let new = sibling(&exe, "new");
     let old = sibling(&exe, "old");
     std::fs::write(&new, &bytes).map_err(|e| match e.kind() {
-        std::io::ErrorKind::PermissionDenied => format!("no permission to write to {}", exe.parent().unwrap_or(&exe).display()),
+        std::io::ErrorKind::PermissionDenied => format!(
+            "no permission to write to {}",
+            exe.parent().unwrap_or(&exe).display()
+        ),
         _ => e.to_string(),
     })?;
     #[cfg(unix)]
@@ -384,16 +580,29 @@ fn install(archive: &Path, tag: &str) -> Result<PathBuf, String> {
     }
     let _ = std::fs::remove_file(archive);
     #[cfg(target_os = "macos")]
-    if let Some(app) = exe.ancestors().nth(3).filter(|a| a.extension().is_some_and(|e| e == "app")) {
+    if let Some(app) = exe
+        .ancestors()
+        .nth(3)
+        .filter(|a| a.extension().is_some_and(|e| e == "app"))
+    {
         let _ = std::fs::remove_file(&old);
-        let _ = std::process::Command::new("/usr/bin/codesign").args(["--force", "--deep", "--sign", "-"]).arg(app).output();
+        let _ = std::process::Command::new("/usr/bin/codesign")
+            .args(["--force", "--deep", "--sign", "-"])
+            .arg(app)
+            .output();
     }
     refresh_icon(&exe);
     #[cfg(windows)]
     {
         let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FluxCode";
-        if crate::proc::command("reg").args(["query", key]).output().is_ok_and(|o| o.status.success()) {
-            let _ = crate::proc::command("reg").args(["add", key, "/v", "DisplayVersion", "/d", tag, "/f"]).output();
+        if crate::proc::command("reg")
+            .args(["query", key])
+            .output()
+            .is_ok_and(|o| o.status.success())
+        {
+            let _ = crate::proc::command("reg")
+                .args(["add", key, "/v", "DisplayVersion", "/d", tag, "/f"])
+                .output();
         }
     }
     let _ = tag;
@@ -415,7 +624,12 @@ fn refresh_icon(exe: &Path) {
         use std::os::windows::ffi::OsStrExt;
         #[link(name = "shell32")]
         extern "system" {
-            fn SHChangeNotify(event: i32, flags: u32, item1: *const std::ffi::c_void, item2: *const std::ffi::c_void);
+            fn SHChangeNotify(
+                event: i32,
+                flags: u32,
+                item1: *const std::ffi::c_void,
+                item2: *const std::ffi::c_void,
+            );
         }
         const SHCNE_UPDATEITEM: i32 = 0x0000_2000;
         const SHCNE_ASSOCCHANGED: i32 = 0x0800_0000;
@@ -423,8 +637,18 @@ fn refresh_icon(exe: &Path) {
         const SHCNF_PATHW: u32 = 0x0005;
         let path: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
         unsafe {
-            SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, path.as_ptr().cast(), std::ptr::null());
-            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, std::ptr::null(), std::ptr::null());
+            SHChangeNotify(
+                SHCNE_UPDATEITEM,
+                SHCNF_PATHW,
+                path.as_ptr().cast(),
+                std::ptr::null(),
+            );
+            SHChangeNotify(
+                SHCNE_ASSOCCHANGED,
+                SHCNF_IDLIST,
+                std::ptr::null(),
+                std::ptr::null(),
+            );
         }
     }
     let _ = exe;
@@ -438,18 +662,28 @@ impl Workbench {
             loop {
                 cx.background_executor().timer(wait).await;
                 wait = EVERY;
-                let on = this.update(cx, |this, _| this.settings.update_check).unwrap_or(false);
+                let on = this
+                    .update(cx, |this, _| this.settings.update_check)
+                    .unwrap_or(false);
                 if !on {
                     continue;
                 }
                 let busy = this
-                    .update(cx, |this, _| matches!(this.update.phase, Phase::Downloading(_) | Phase::Installing(_)))
+                    .update(cx, |this, _| {
+                        matches!(
+                            this.update.phase,
+                            Phase::Downloading(_) | Phase::Installing(_)
+                        )
+                    })
                     .unwrap_or(true);
                 if busy {
                     continue;
                 }
                 let r = cx.background_spawn(async move { check() }).await;
-                if this.update(cx, |this, cx| this.update_checked(r, cx)).is_err() {
+                if this
+                    .update(cx, |this, cx| this.update_checked(r, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -458,7 +692,10 @@ impl Workbench {
     }
 
     pub(crate) fn check_updates_now(&mut self, cx: &mut Context<Self>) {
-        if matches!(self.update.phase, Phase::Downloading(_) | Phase::Installing(_)) {
+        if matches!(
+            self.update.phase,
+            Phase::Downloading(_) | Phase::Installing(_)
+        ) {
             return;
         }
         self.update.manual = true;
@@ -483,8 +720,12 @@ impl Workbench {
                     self.update.phase = Phase::Available(rel);
                 }
             }
-            Ok(None) if manual => self.status = crate::trf!("You have the newest build ({0})"; 0 => BUILD).into(),
-            Err(e) if manual => self.status = crate::trf!("Could not check for updates: {0}"; 0 => e).into(),
+            Ok(None) if manual => {
+                self.status = crate::trf!("You have the newest build ({0})"; 0 => BUILD).into()
+            }
+            Err(e) if manual => {
+                self.status = crate::trf!("Could not check for updates: {0}"; 0 => e).into()
+            }
             _ => {}
         }
         cx.notify();
@@ -501,7 +742,9 @@ impl Workbench {
         cx.notify();
         let poll = path.clone();
         cx.spawn(async move |this, cx| loop {
-            cx.background_executor().timer(Duration::from_millis(120)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(120))
+                .await;
             let size = std::fs::metadata(&poll).map(|m| m.len()).unwrap_or(0);
             let going = this
                 .update(cx, |this, cx| {
@@ -586,11 +829,21 @@ impl Workbench {
         };
         let full: SharedString = if tag.is_empty() {
             SharedString::default()
+        } else if let Some(t) = build_time(&tag) {
+            let when = crate::trf!("Build from {0}"; 0 => t);
+            format!(
+                "{when}\n{}",
+                crate::trf!("{0}\nInstalled: {1}"; 0 => &tag, 1 => BUILD)
+            )
+            .into()
         } else {
-            let when = build_time(&tag).map(|t| crate::trf!("Build from {0}"; 0 => t)).unwrap_or_else(|| tag.to_string());
-            format!("{when}\n{}", crate::trf!("{0}\nInstalled: {1}"; 0 => &tag, 1 => BUILD)).into()
+            crate::trf!("{0}\nInstalled: {1}"; 0 => &tag, 1 => BUILD).into()
         };
-        let accent = if failed { theme::DANGER } else { theme::ACCENT_TEXT };
+        let accent = if failed {
+            theme::DANGER
+        } else {
+            theme::ACCENT_TEXT
+        };
         let busy = matches!(u.phase, Phase::Downloading(_) | Phase::Installing(_));
         let page = rel.map(|r| r.page.clone()).unwrap_or_default();
         let notes_for = rel.cloned();
@@ -685,19 +938,48 @@ impl Workbench {
                 )
             });
         let sub: Option<AnyElement> = match &u.phase {
-            Phase::Available(r) => highlights(&r.notes, 1).into_iter().next().map(|l| div().truncate().child(l).into_any_element()),
+            Phase::Available(r) => highlights(&r.notes, 1)
+                .into_iter()
+                .next()
+                .map(|l| div().truncate().child(l).into_any_element()),
             Phase::Downloading(r) => {
-                let frac = if r.size > 0 { (u.done as f32 / r.size as f32).clamp(0., 1.) } else { 0. };
+                let frac = if r.size > 0 {
+                    (u.done as f32 / r.size as f32).clamp(0., 1.)
+                } else {
+                    0.
+                };
                 let mb = |b: u64| format!("{:.1}", b as f64 / 1_048_576.);
                 Some(
                     h_flex()
                         .gap_2()
-                        .child(div().flex_1().h(px(3.)).rounded_full().bg(c(theme::FG_DIM).opacity(0.2)).child(div().h_full().rounded_full().bg(c(theme::ACCENT)).w(relative(frac))))
-                        .child(div().flex_none().child(crate::trf!("{0} of {1} MB"; 0 => mb(u.done), 1 => mb(r.size))))
+                        .child(
+                            div()
+                                .flex_1()
+                                .h(px(3.))
+                                .rounded_full()
+                                .bg(c(theme::FG_DIM).opacity(0.2))
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .rounded_full()
+                                        .bg(c(theme::ACCENT))
+                                        .w(relative(frac)),
+                                ),
+                        )
+                        .child(
+                            div().flex_none().child(
+                                crate::trf!("{0} of {1} MB"; 0 => mb(u.done), 1 => mb(r.size)),
+                            ),
+                        )
                         .into_any_element(),
                 )
             }
-            Phase::Installing(_) => Some(div().truncate().child(tr("Restarting in a moment; your files come back.")).into_any_element()),
+            Phase::Installing(_) => Some(
+                div()
+                    .truncate()
+                    .child(tr("Restarting in a moment; your files come back."))
+                    .into_any_element(),
+            ),
             Phase::Failed(_, e) => Some(div().line_clamp(2).child(e.clone()).into_any_element()),
             Phase::Idle => None,
         };
@@ -715,15 +997,24 @@ impl Workbench {
             .rounded(px(10.))
             .occlude()
             .child(head)
-            .children(sub.map(|s| div().pl(theme::u(21.)).pr_1().text_xs().text_color(c(theme::FG_DIM)).child(s)));
+            .children(sub.map(|s| {
+                div()
+                    .pl(theme::u(21.))
+                    .pr_1()
+                    .text_xs()
+                    .text_color(c(theme::FG_DIM))
+                    .child(s)
+            }));
 
         let key: SharedString = format!("update-in-{tag}").into();
         let el = if cx.reduce_motion() {
             card.bottom(theme::u(34.)).into_any_element()
         } else {
-            card.with_animation(key, Animation::new(Duration::from_millis(240)).with_easing(ease_out_quint()), |el, t| {
-                el.bottom(theme::u(34.) + px((1. - t) * 10.)).opacity(t)
-            })
+            card.with_animation(
+                key,
+                Animation::new(Duration::from_millis(240)).with_easing(ease_out_quint()),
+                |el, t| el.bottom(theme::u(34.) + px((1. - t) * 10.)).opacity(t),
+            )
             .into_any_element()
         };
         Some(el)
@@ -741,15 +1032,18 @@ pub fn build_time(tag: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_time, feed_releases, highlights, newest, ASSET_SUFFIX, BUILD, XZ_SUFFIX};
+    use super::{
+        build_time, compare_tags, feed_releases, highlights, is_newer_tag, is_release_tag, newest,
+        ASSET_SUFFIX, BUILD, XZ_SUFFIX,
+    };
 
     #[test]
     fn reads_the_releases_feed() {
         let xml = r#"<feed><title>Release notes from FluxCode</title>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/MuaraAI/FluxCode/releases/tag/BuildDev-2999-01-02-00-00-00"/>
-    <title>FluxCode BuildDev-2999-01-02-00-00-00</title>
-    <content type="html">&lt;p&gt;Development build, made from &lt;code&gt;0b745e2&lt;/code&gt;.&lt;/p&gt;
+    <link rel="alternate" type="text/html" href="https://github.com/MuaraAI/FluxCode/releases/tag/v99.0.0-pre.2"/>
+    <title>FluxCode v99.0.0-pre.2</title>
+    <content type="html">&lt;p&gt;Pre-release build, made from &lt;code&gt;0b745e2&lt;/code&gt;.&lt;/p&gt;
 &lt;h2&gt;What changed&lt;/h2&gt;
 &lt;ul&gt;
 &lt;li&gt;French and Malay interface; quieter update toast&lt;/li&gt;
@@ -758,24 +1052,53 @@ mod tests {
 &lt;h2&gt;Download&lt;/h2&gt;
 &lt;table&gt;&lt;tr&gt;&lt;td&gt;x&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</content>
   </entry>
-  <entry><title>FluxCode BuildDev-2999-01-01-00-00-00</title><content type="html">&lt;ul&gt;&lt;li&gt;Older&lt;/li&gt;&lt;/ul&gt;</content></entry>
+  <entry>
+    <link rel="alternate" type="text/html" href="https://github.com/MuaraAI/FluxCode/releases/tag/v99.0.0-pre.1"/>
+    <title>FluxCode v99.0.0-pre.1</title>
+    <content type="html">&lt;ul&gt;&lt;li&gt;Older&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
 </feed>"#;
         let list = feed_releases(xml);
         let r = newest(&list, BUILD).unwrap();
-        assert_eq!(r.tag, "BuildDev-2999-01-02-00-00-00");
-        assert_eq!(r.page, "https://github.com/MuaraAI/FluxCode/releases/tag/BuildDev-2999-01-02-00-00-00");
-        assert!(r.url.ends_with(&format!("/BuildDev-2999-01-02-00-00-00/FluxCode-BuildDev-2999-01-02-00-00-00-{XZ_SUFFIX}")), "{}", r.url);
-        assert!(r.url.starts_with("https://github.com/MuaraAI/FluxCode/releases/download/"));
-        assert!(!r.notes.contains("Download") && !r.notes.contains('<'), "{}", r.notes);
-        assert_eq!(highlights(&r.notes, 2), vec!["French and Malay interface; quieter update toast", "Liquid glass across popups & menus"]);
+        assert_eq!(r.tag, "v99.0.0-pre.2");
+        assert_eq!(
+            r.page,
+            "https://github.com/MuaraAI/FluxCode/releases/tag/v99.0.0-pre.2"
+        );
+        assert!(
+            r.url.ends_with(&format!(
+                "/v99.0.0-pre.2/FluxCode-v99.0.0-pre.2-{XZ_SUFFIX}"
+            )),
+            "{}",
+            r.url
+        );
+        assert!(r
+            .url
+            .starts_with("https://github.com/MuaraAI/FluxCode/releases/download/"));
+        assert!(
+            !r.notes.contains("Download") && !r.notes.contains('<'),
+            "{}",
+            r.notes
+        );
+        assert_eq!(
+            highlights(&r.notes, 2),
+            vec![
+                "French and Malay interface; quieter update toast",
+                "Liquid glass across popups & menus"
+            ]
+        );
         assert_eq!(r.between.len(), 2);
-        assert_eq!(r.between[1], ("BuildDev-2999-01-01-00-00-00".to_string(), "Older".to_string()));
+        assert_eq!(
+            r.between[1],
+            ("v99.0.0-pre.1".to_string(), "Older".to_string())
+        );
+        assert_eq!(r.between_notes.len(), 2);
     }
 
     #[test]
     fn prefers_the_xz_file_and_reads_it() {
         let list: serde_json::Value = serde_json::from_str(
-            &r#"[{ "tag_name": "BuildDev-2999-01-01-00-00-00", "draft": false, "body": "", "html_url": "p",
+            &r#"[{ "tag_name": "v99.0.0-pre.1", "draft": false, "body": "", "html_url": "p",
                   "assets": [{ "name": "a-OLD", "browser_download_url": "https://example.com/old", "size": 9 },
                              { "name": "a-NEW", "browser_download_url": "https://example.com/new", "size": 5 }] }]"#
                 .replace("OLD", ASSET_SUFFIX)
@@ -785,7 +1108,7 @@ mod tests {
         let r = newest(&list, BUILD).unwrap();
         assert_eq!((r.url.as_str(), r.size), ("https://example.com/new", 5));
         let old: serde_json::Value = serde_json::from_str(
-            &r#"[{ "tag_name": "BuildDev-2999-01-01-00-00-00", "draft": false, "assets": [{ "name": "a-OLD", "browser_download_url": "https://example.com/old", "size": 9 }] }]"#.replace("OLD", ASSET_SUFFIX),
+            &r#"[{ "tag_name": "v99.0.0-pre.1", "draft": false, "assets": [{ "name": "a-OLD", "browser_download_url": "https://example.com/old", "size": 9 }] }]"#.replace("OLD", ASSET_SUFFIX),
         )
         .unwrap();
         assert_eq!(newest(&old, BUILD).unwrap().url, "https://example.com/old");
@@ -793,9 +1116,12 @@ mod tests {
         let _ = std::fs::create_dir_all(&dir);
         let f = dir.join("t.update.xz");
         const PY: [u8; 84] = [
-            0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00, 0x00, 0x04, 0xe6, 0xd6, 0xb4, 0x46, 0x02, 0x00, 0x21, 0x01, 0x1c, 0x00, 0x00, 0x00, 0x10, 0xcf, 0x58, 0xcc, 0xe0, 0x01, 0xc1, 0x00,
-            0x12, 0x5d, 0x00, 0x23, 0x1b, 0x0a, 0xa7, 0xb6, 0x1f, 0x53, 0x09, 0xdb, 0x20, 0x7c, 0xa6, 0x60, 0x59, 0x09, 0x74, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9c, 0x56, 0x6a, 0x82,
-            0x1a, 0x6d, 0x51, 0x92, 0x00, 0x01, 0x2e, 0xc2, 0x03, 0x00, 0x00, 0x00, 0xce, 0xa4, 0x93, 0x7f, 0xb1, 0xc4, 0x67, 0xfb, 0x02, 0x00, 0x00, 0x00, 0x00, 0x04, 0x59, 0x5a,
+            0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00, 0x00, 0x04, 0xe6, 0xd6, 0xb4, 0x46, 0x02, 0x00,
+            0x21, 0x01, 0x1c, 0x00, 0x00, 0x00, 0x10, 0xcf, 0x58, 0xcc, 0xe0, 0x01, 0xc1, 0x00,
+            0x12, 0x5d, 0x00, 0x23, 0x1b, 0x0a, 0xa7, 0xb6, 0x1f, 0x53, 0x09, 0xdb, 0x20, 0x7c,
+            0xa6, 0x60, 0x59, 0x09, 0x74, 0x00, 0x00, 0x00, 0x00, 0x00, 0x9c, 0x56, 0x6a, 0x82,
+            0x1a, 0x6d, 0x51, 0x92, 0x00, 0x01, 0x2e, 0xc2, 0x03, 0x00, 0x00, 0x00, 0xce, 0xa4,
+            0x93, 0x7f, 0xb1, 0xc4, 0x67, 0xfb, 0x02, 0x00, 0x00, 0x00, 0x00, 0x04, 0x59, 0x5a,
         ];
         std::fs::write(&f, PY).unwrap();
         assert_eq!(super::unpack_xz(&f).unwrap(), b"FluxCode ".repeat(50));
@@ -805,40 +1131,68 @@ mod tests {
         std::fs::write(&f, &xz).unwrap();
         assert_eq!(super::unpack_xz(&f).unwrap(), data);
         std::fs::write(&f, &xz[..xz.len() - 4]).unwrap();
-        assert!(super::unpack_xz(&f).is_err(), "a cut-off download is refused");
+        assert!(
+            super::unpack_xz(&f).is_err(),
+            "a cut-off download is refused"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn build_time_reads_the_tag() {
-        assert_eq!(build_time("BuildDev-2026-11-10-16-49-52").as_deref(), Some("2026-11-10 16:49"));
+        assert_eq!(
+            build_time("BuildDev-2026-11-10-16-49-52").as_deref(),
+            Some("2026-11-10 16:49")
+        );
+        assert_eq!(build_time("v0.0.1-pre.1"), None);
         assert_eq!(build_time("gpui-v0.9.1-dev"), None);
+    }
+
+    #[test]
+    fn compares_semver_prerelease_and_legacy_tags() {
+        assert!(is_release_tag("v0.0.1-pre.1"));
+        assert!(is_release_tag("v0.1.0"));
+        assert!(is_release_tag("BuildDev-2026-12-04-21-18-18"));
+        assert!(!is_release_tag("gpui-v0.9.1-dev"));
+        assert!(is_newer_tag("v0.0.1-pre.1", "BuildDev-2026-12-04-21-18-18"));
+        assert!(is_newer_tag("v0.0.1-pre.10", "v0.0.1-pre.2"));
+        assert!(is_newer_tag("v0.0.1", "v0.0.1-pre.10"));
+        assert!(!is_newer_tag("v0.0.1-pre.1", "v0.0.1-pre.1"));
+        assert_eq!(
+            compare_tags("v0.0.1-pre.2", "v0.0.1-pre.10"),
+            Some(std::cmp::Ordering::Less)
+        );
     }
 
     #[test]
     fn picks_the_newest_newer_build_with_this_platforms_file() {
         let text = r#"[
-            { "tag_name": "BuildDev-2026-11-10-08-00-00", "draft": false, "body": "- **Faster** start\n- See [notes](https://x)",
-              "html_url": "https://github.com/r/1", "assets": [{ "name": "FluxCode-BuildDev-2026-11-10-08-00-00-SUFFIX", "browser_download_url": "https://dl/1", "size": 10 }] },
-            { "tag_name": "BuildDev-2026-11-11-08-00-00", "draft": true, "assets": [] },
-            { "tag_name": "BuildDev-2026-11-12-08-00-00", "draft": false, "assets": [{ "name": "something-else.zip", "browser_download_url": "x", "size": 1 }] },
+            { "tag_name": "v0.0.1-pre.2", "draft": false, "prerelease": true, "body": "- **Faster** start\n- See [notes](https://x)",
+              "html_url": "https://github.com/r/1", "assets": [{ "name": "FluxCode-v0.0.1-pre.2-SUFFIX", "browser_download_url": "https://dl/1", "size": 10 }] },
+            { "tag_name": "v0.0.1-pre.3", "draft": true, "assets": [] },
+            { "tag_name": "v0.0.1-pre.4", "draft": false, "assets": [{ "name": "something-else.zip", "browser_download_url": "x", "size": 1 }] },
             { "tag_name": "gpui-v0.9.1-dev", "draft": false, "assets": [] }
         ]"#
         .replace("SUFFIX", ASSET_SUFFIX);
         let list: serde_json::Value = serde_json::from_str(&text).unwrap();
-        let r = newest(&list, "BuildDev-2026-11-09-17-00-00").unwrap();
-        assert_eq!(r.tag, "BuildDev-2026-11-10-08-00-00");
+        let r = newest(&list, "v0.0.1-pre.1").unwrap();
+        assert_eq!(r.tag, "v0.0.1-pre.2");
         assert_eq!(r.size, 10);
         assert_eq!(highlights(&r.notes, 3), vec!["Faster start", "See notes"]);
         let wrapped = "## What changed\n\n- One thing that wraps\n  onto a second line. More detail.\n- Two\n\nText";
-        assert_eq!(highlights(wrapped, 3), vec!["One thing that wraps onto a second line.", "Two"]);
-        assert!(newest(&list, "BuildDev-2026-11-10-08-00-00").is_none());
+        assert_eq!(
+            highlights(wrapped, 3),
+            vec!["One thing that wraps onto a second line.", "Two"]
+        );
+        assert!(newest(&list, "v0.0.1-pre.2").is_none());
+        let from_dev = newest(&list, "BuildDev-2026-12-04-21-18-18").unwrap();
+        assert_eq!(from_dev.tag, "v0.0.1-pre.2");
     }
 
     #[test]
     fn build_id_has_the_expected_shape() {
-        assert_eq!(BUILD.len(), "BuildDev-2026-11-09-17-30-12".len());
-        assert!(BUILD.starts_with("BuildDev-"));
+        assert!(BUILD.starts_with('v'), "{BUILD}");
+        assert!(is_release_tag(BUILD), "{BUILD}");
     }
 }
 

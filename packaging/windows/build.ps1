@@ -1,6 +1,6 @@
 # Build a release of FluxCode on Windows and pack it like CI does:
 #   powershell -ExecutionPolicy Bypass -File packaging/windows/build.ps1 [-Install]
-# Output: dist\FluxCode-BuildDev-YYYY-MM-DD-HH-MM-SS-windows-x64.zip
+# Output: dist\FluxCode-v0.0.1-pre.1-windows-x64.zip
 # -Install also installs it for this user (install.ps1).
 #
 # CARGO_TARGET_DIR defaults to a path without spaces (MinGW windres breaks on them).
@@ -12,9 +12,10 @@ if (-not $env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR = "$env:USERPROFILE\.flu
 if (-not $env:GPUI_FXC_PATH -and (Test-Path "$env:USERPROFILE\.fluxcode-tools\fxc.exe")) {
   $env:GPUI_FXC_PATH = "$env:USERPROFILE\.fluxcode-tools\fxc.exe"
 }
-# Same clock as CI: Asia/Jakarta (UTC+7).
-$jakarta = [DateTime]::UtcNow.AddHours(7)
-$env:FLUXCODE_BUILD = "BuildDev-" + $jakarta.ToString("yyyy-MM-dd-HH-mm-ss")
+if (-not $env:FLUXCODE_BUILD) {
+  $ver = (Select-String -Path (Join-Path $root "Cargo.toml") -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+  $env:FLUXCODE_BUILD = "v$ver"
+}
 Write-Host "Building $env:FLUXCODE_BUILD"
 
 Push-Location $root

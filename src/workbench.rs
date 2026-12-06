@@ -1356,7 +1356,7 @@ impl Workbench {
                 &mut this.settings.last_build,
                 crate::update::BUILD.to_string(),
             );
-            if crate::whatsnew::build_date(&before).is_some() {
+            if crate::update::is_release_tag(&before) {
                 this.whats_new = Some(crate::whatsnew::Page::after_update(&before));
             } else if before.is_empty() && crate::settings::existed_before_start() {
                 this.whats_new = Some(crate::whatsnew::Page::after_update(""));
@@ -1858,7 +1858,11 @@ impl Workbench {
                     if let Some(v) = this
                         .docs
                         .iter_mut()
-                        .find(|d| d.editor.as_ref().is_some_and(|ed| ed.entity_id() == editor_id))
+                        .find(|d| {
+                            d.editor
+                                .as_ref()
+                                .is_some_and(|ed| ed.entity_id() == editor_id)
+                        })
                         .and_then(|d| d.flux.as_mut())
                         .filter(|v| v.pending)
                     {
@@ -2047,15 +2051,24 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) {
         let doc = &self.docs[ix];
-        let focus_editor = self.active == Some(ix) && doc.editor.as_ref().is_none_or(|ed| {
-            ed.focus_handle(cx).is_focused(window) || doc.diff.as_ref().and_then(|d| d.state.as_ref())
-                .is_some_and(|state| state.focus_handle(cx).is_focused(window))
-        });
+        let focus_editor = self.active == Some(ix)
+            && doc.editor.as_ref().is_none_or(|ed| {
+                ed.focus_handle(cx).is_focused(window)
+                    || doc
+                        .diff
+                        .as_ref()
+                        .and_then(|d| d.state.as_ref())
+                        .is_some_and(|state| state.focus_handle(cx).is_focused(window))
+            });
         let (start, end, reversed, scroll) = if let Some(ed) = &doc.editor {
             let state = ed.read(cx);
             let range = state.selected_range();
-            (state.text().offset_to_position(range.start), state.text().offset_to_position(range.end),
-             state.is_selection_reversed(), state.scroll_offset())
+            (
+                state.text().offset_to_position(range.start),
+                state.text().offset_to_position(range.end),
+                state.is_selection_reversed(),
+                state.scroll_offset(),
+            )
         } else {
             (doc.saved_cursor, doc.saved_cursor, false, doc.saved_scroll)
         };
@@ -2766,7 +2779,11 @@ impl Workbench {
                 doc.nbt_format,
             )
         };
-        let expected = self.docs[ix].disk.as_ref().filter(|_| auto).map(DiskFile::version);
+        let expected = self.docs[ix]
+            .disk
+            .as_ref()
+            .filter(|_| auto)
+            .map(DiskFile::version);
         let editor_id = ed.entity_id();
         let off_thread = self.wsl.is_some()
             || crate::remote::WslTarget::from_path(&path).is_some()
@@ -2805,7 +2822,12 @@ impl Workbench {
     ) -> bool {
         match r {
             Ok(version) => {
-                if let Some(d) = self.docs.iter_mut().find(|d| d.path.as_path() == path && d.editor.as_ref().is_some_and(|ed| ed.entity_id() == editor_id)) {
+                if let Some(d) = self.docs.iter_mut().find(|d| {
+                    d.path.as_path() == path
+                        && d.editor
+                            .as_ref()
+                            .is_some_and(|ed| ed.entity_id() == editor_id)
+                }) {
                     if d.gen == gen {
                         d.dirty = false;
                     }
@@ -3374,8 +3396,7 @@ impl Workbench {
 
     fn on_about(&mut self, _: &About, _: &mut Window, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(crate::update::BUILD.to_string()));
-        self.status =
-            crate::trf!("FluxCode Development, {0} (copied)"; 0 => crate::update::BUILD).into();
+        self.status = crate::trf!("FluxCode {0} (copied)"; 0 => crate::update::BUILD).into();
         cx.notify();
     }
 
@@ -3556,15 +3577,36 @@ impl Workbench {
                     .id("build-mark")
                     .mr_2()
                     .flex_none()
-                    .px_1()
+                    .px_1p5()
+                    .py(px(1.))
                     .rounded(px(3.))
                     .border_1()
-                    .border_color(c(theme::BORDER_STRONG))
+                    .border_color(c(theme::BORDER))
                     .text_size(theme::u(10.))
+                    .font_family("Cascadia Code")
                     .text_color(c(theme::FG_MUTED))
-                    .child("DEV")
+                    .cursor_pointer()
+                    .hover(|s| {
+                        s.bg(c(theme::BG_HOVER))
+                            .border_color(c(theme::BORDER_STRONG))
+                            .text_color(c(theme::FG_STRONG))
+                    })
+                    .occlude()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.settings_open = false;
+                            this.whats_new = Some(crate::whatsnew::Page::all());
+                            cx.notify();
+                        }),
+                    )
+                    .child(crate::update::BUILD)
                     .tooltip(|w, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(crate::trf!("Development build {0}"; 0 => crate::update::BUILD)).build(w, cx)
+                        gpui_kit::component::tooltip::Tooltip::new(
+                            crate::trf!("FluxCode {0} · Click to view changelog"; 0 => crate::update::BUILD),
+                        )
+                        .build(w, cx)
                     }),
             )
             .when(!cfg!(target_os = "macos"), |el| {
@@ -4823,29 +4865,34 @@ impl Workbench {
                                 }),
                         )
                     })
-                    .when(self.settings.show_tab_close_button || Some(ix) == self.active || d.dirty, |el| {
-                        el.child(
-                            div()
-                                .id(("tab-x", id_hash))
-                                .flex_none()
-                                .size(theme::u(20.))
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .rounded(px(3.))
-                                .text_color(if d.dirty {
-                                    c(theme::ACCENT_TEXT)
-                                } else {
-                                    c(theme::FG_MUTED)
-                                })
-                                .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
-                                .child(if d.dirty { "●" } else { "×" })
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    this.close(ix, window, cx);
-                                })),
-                        )
-                    })
+                    .when(
+                        self.settings.show_tab_close_button || Some(ix) == self.active || d.dirty,
+                        |el| {
+                            el.child(
+                                div()
+                                    .id(("tab-x", id_hash))
+                                    .flex_none()
+                                    .size(theme::u(20.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(3.))
+                                    .text_color(if d.dirty {
+                                        c(theme::ACCENT_TEXT)
+                                    } else {
+                                        c(theme::FG_MUTED)
+                                    })
+                                    .hover(|s| {
+                                        s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG))
+                                    })
+                                    .child(if d.dirty { "●" } else { "×" })
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.close(ix, window, cx);
+                                    })),
+                            )
+                        },
+                    )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.agent.user_nav = Some(std::time::Instant::now());
                         this.activate(ix, window, cx)
@@ -5079,15 +5126,10 @@ impl Workbench {
             .flex_none()
             .pr_2()
             .gap_2()
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .when(self.settings.show_breadcrumbs && !self.settings.compact_mode, |el| {
-                        el.child(self.render_breadcrumbs(ix))
-                    }),
-            )
+            .child(div().flex_1().min_w_0().overflow_hidden().when(
+                self.settings.show_breadcrumbs && !self.settings.compact_mode,
+                |el| el.child(self.render_breadcrumbs(ix)),
+            ))
             .child(tools)
     }
 
@@ -5296,7 +5338,9 @@ impl Workbench {
                                 .h_full()
                                 .font_family(mono_font)
                                 .text_size(px(self.settings.font_size))
-                                .line_height(relative(self.settings.editor_line_height.clamp(1.0, 2.5))),
+                                .line_height(relative(
+                                    self.settings.editor_line_height.clamp(1.0, 2.5),
+                                )),
                         )
                         .child(self.smooth_scroll_layer(ScrollTarget::Editor(ed.clone()), cx))
                         .when_some(
@@ -6563,18 +6607,17 @@ impl Render for Workbench {
             .min_h_0()
             .size_full()
             .child(if self.settings.sidebar_right {
-                h_flex()
-                    .size_full()
-                    .child(center)
-                    .when(self.settings.show_activity_bar && !self.settings.compact_mode, |el| {
-                        el.child(self.render_activity_bar(cx))
-                    })
+                h_flex().size_full().child(center).when(
+                    self.settings.show_activity_bar && !self.settings.compact_mode,
+                    |el| el.child(self.render_activity_bar(cx)),
+                )
             } else {
                 h_flex()
                     .size_full()
-                    .when(self.settings.show_activity_bar && !self.settings.compact_mode, |el| {
-                        el.child(self.render_activity_bar(cx))
-                    })
+                    .when(
+                        self.settings.show_activity_bar && !self.settings.compact_mode,
+                        |el| el.child(self.render_activity_bar(cx)),
+                    )
                     .child(center)
             })
             .children(self.render_global_ink_overlay());
@@ -6628,15 +6671,21 @@ impl Render for Workbench {
             .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, window, cx| {
                 let total = f32::from(window.viewport_size().width);
                 let x = f32::from(ev.position.x);
-                let pane_x = if this.settings.sidebar_right { total - x } else { x };
+                let pane_x = if this.settings.sidebar_right {
+                    total - x
+                } else {
+                    x
+                };
                 match this.resizing {
                     1 => {
-                        let bar_width = if this.settings.show_activity_bar && !this.settings.compact_mode {
-                            f32::from(theme::u(40.))
-                        } else {
-                            0.
-                        };
-                        this.sidebar_width = (pane_x - bar_width).clamp(160., (total * 0.45).max(200.));
+                        let bar_width =
+                            if this.settings.show_activity_bar && !this.settings.compact_mode {
+                                f32::from(theme::u(40.))
+                            } else {
+                                0.
+                            };
+                        this.sidebar_width =
+                            (pane_x - bar_width).clamp(160., (total * 0.45).max(200.));
                     }
                     2 => this.agent_width = (total - pane_x).clamp(260., (total * 0.6).max(300.)),
                     3 | 4 => {
@@ -6857,9 +6906,10 @@ impl Render for Workbench {
             )
             .child(self.render_title_bar(window, cx))
             .child(main)
-            .when(self.settings.show_status_bar && !self.settings.compact_mode, |el| {
-                el.child(self.render_status_bar(window, cx))
-            })
+            .when(
+                self.settings.show_status_bar && !self.settings.compact_mode,
+                |el| el.child(self.render_status_bar(window, cx)),
+            )
             .when(self.quick.open, |v| {
                 v.child(self.render_quick_open(window, cx))
             })

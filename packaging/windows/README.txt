@@ -1,4 +1,4 @@
-FluxCode Development for Windows 10/11 (64-bit)
+FluxCode for Windows 10/11 (64-bit)
 
 Install
   1. Extract this ZIP anywhere.
@@ -8,7 +8,7 @@ Install
 FluxCode is installed in %USERPROFILE%\.fluxcode\app and updates itself there:
 when a new build is published, a card in the bottom-right corner offers it.
 
-Uninstall: Settings > Apps > FluxCode Development > Uninstall.
+Uninstall: Settings > Apps > FluxCode > Uninstall.
 Settings and the session stay in %APPDATA%\FluxCode-GPUI.
 
 Without installing: FluxCode.exe also runs straight from this folder.

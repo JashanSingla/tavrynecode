@@ -263,14 +263,15 @@ Remove from the queue	Retirer de la file d'attente
 Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	Joindre des fichiers : images, PDF, Word, Excel, PowerPoint, code… (ou déposez-les / collez-les)
 Mention a file in the project	Mentionner un fichier du projet
 Stop the answer	Arrêter la réponse
-FluxCode is open source under the GPL-3.0 license and still in development, so expect rough edges and frequent builds. The code, every build and the issue tracker are on GitHub.	FluxCode est open source sous licence GPL-3.0 et encore en développement : attendez-vous à quelques imperfections et à des builds fréquents. Le code, tous les builds et le suivi des problèmes sont sur GitHub.
+FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	FluxCode est open source sous licence GPL-3.0 (pré-version). Prêt pour un usage quotidien, avec des mises à jour régulières sur GitHub.
 A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.	Un projet MuaraAI. Copyright (C) 2026 MuaraAI et ses contributeurs.
 Open the repository	Ouvrir le dépôt
 Report a problem	Signaler un problème
 What changed	Ce qui a changé
 Check for Updates	Rechercher les mises à jour
-FluxCode Development, {0} (copied)	FluxCode Development, {0} (copié)
-Development build {0}	Build de développement {0}
+FluxCode {0} (copied)	FluxCode {0} (copié)
+FluxCode {0} · Click to view changelog	FluxCode {0} · Cliquer pour voir le journal des modifications
+Show all releases	Afficher toutes les versions
 Updates	Mises à jour
 Check for new builds	Rechercher de nouveaux builds
 FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	FluxCode demande à github.com la liste de ses releases au démarrage, puis toutes les 6 heures. Aucune information sur vous, ce PC ou vos fichiers n'est envoyée. Version actuelle : {0}.
@@ -1110,7 +1111,7 @@ Theme, language, interface size, and the picture behind the panels.	Thème, lang
 Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	Police, retour à la ligne, numéros de ligne et suggestions Copilot affichées pendant la saisie.
 Read folders inside a WSL distro through a helper, instead of the slow Windows share.	Lire les dossiers d'une distribution WSL via un utilitaire, au lieu du partage Windows, plus lent.
 What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	Ce que l'agent peut faire, où il s'ancre, et les connexions GitHub et Copilot.
-Check for new development builds and whether FluxCode looks for them.	Rechercher de nouveaux builds de développement et choisir si FluxCode les recherche.
+Check for new pre-release builds and whether FluxCode looks for them.	Rechercher de nouvelles pré-versions et choisir si FluxCode les recherche.
 What FluxCode is, where its code lives, and how to report a problem.	Ce qu'est FluxCode, où se trouve son code et comment signaler un problème.
 Agent instructions	Instructions de l'agent
 Move to Left Side Bar	Déplacer vers la barre latérale gauche

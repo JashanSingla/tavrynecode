@@ -1,5 +1,5 @@
 ; FluxCode's Windows installer: one .exe that installs for the current user (no admin).
-;   makensis /DBUILD=BuildDev-2026-11-10-21-00-00 /DEXE=path\FluxCode.exe /DOUT=dist\FluxCode-Setup.exe packaging\windows\installer.nsi
+;   makensis /DBUILD=v0.0.1-pre.1 /DEXE=path\FluxCode.exe /DOUT=dist\FluxCode-Setup.exe packaging\windows\installer.nsi
 ;
 ; It does what install.ps1 does, so either can install or replace the other: the app in
 ; %USERPROFILE%\.fluxcode\app (where FluxCode updates itself), a Start Menu shortcut (so
@@ -12,7 +12,7 @@
 ; AppData\Local are redirected into that host's private folder.
 
 !ifndef BUILD
-  !error "pass /DBUILD=BuildDev-..."
+  !error "pass /DBUILD=v0.0.1-pre.1"
 !endif
 !ifndef EXE
   !error "pass /DEXE=path\to\FluxCode.exe"
@@ -28,7 +28,7 @@ SetCompressor /SOLID lzma
 ; The whole exe in one window: LZMA finds more repeats than with the default 8 MB.
 SetCompressorDictSize 64
 
-!define APP "FluxCode Development"
+!define APP "FluxCode"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FluxCode"
 
 Name "${APP}"
@@ -81,8 +81,8 @@ Section "FluxCode" SecApp
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   SetOutPath "$PROFILE"
-  CreateShortcut "$SMPROGRAMS\FluxCode.lnk" "$INSTDIR\FluxCode.exe" "" "$INSTDIR\FluxCode.exe" 0 SW_SHOWNORMAL "" "FluxCode Development - lightweight native code editor"
-  CreateShortcut "$DESKTOP\FluxCode.lnk" "$INSTDIR\FluxCode.exe" "" "$INSTDIR\FluxCode.exe" 0 SW_SHOWNORMAL "" "FluxCode Development - lightweight native code editor"
+  CreateShortcut "$SMPROGRAMS\FluxCode.lnk" "$INSTDIR\FluxCode.exe" "" "$INSTDIR\FluxCode.exe" 0 SW_SHOWNORMAL "" "FluxCode - lightweight native code editor"
+  CreateShortcut "$DESKTOP\FluxCode.lnk" "$INSTDIR\FluxCode.exe" "" "$INSTDIR\FluxCode.exe" 0 SW_SHOWNORMAL "" "FluxCode - lightweight native code editor"
 
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${BUILD}"

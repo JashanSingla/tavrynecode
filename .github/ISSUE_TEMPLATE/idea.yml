@@ -19,6 +19,6 @@ body:
   - type: input
     id: build
     attributes:
-      label: Build
+      label: Version
       description: Optional. Help > About FluxCode copies it to the clipboard.
-      placeholder: BuildDev-2026-11-09-17-30-12
+      placeholder: v0.0.1-pre.1

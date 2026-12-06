@@ -10,6 +10,26 @@
 //   @en / @id                the Markdown that follows is English / Indonesian
 // Lines starting with // before the first @release are comments.
 
+@release 2026-12-06
+@title en: First pre-release (v0.0.1-pre.1), reliable in-app changelog, visual ACP settings, and workspace layout controls
+@title id: Pre-release pertama (v0.0.1-pre.1), changelog dalam aplikasi yang selalu tampil, form pengaturan ACP, dan kontrol tata letak workspace
+@en
+**Pre-release `v0.0.1-pre.1` & cleaner title bar**: FluxCode moves from `BuildDev-*` development snapshots to versioned pre-release builds starting at `v0.0.1-pre.1`. The static `DEV` badge in the title bar is replaced with the running release version (`v0.0.1-pre.1`), which opens the changelog when clicked. The built-in updater compares both SemVer pre-release tags (`v*`) and legacy `BuildDev-*` tags so older installs upgrade cleanly.
+
+**Reliable changelog system**: fixed three bugs that caused What's New to open empty after an update or before downloading one. The `changelog.flux` parser no longer merges entries if an `@release` header is missing (and fixed three earlier entries from 2026-11-15), What's New now falls back to GitHub release notes before updating and embedded git commit history after updating whenever `changelog.flux` has no newer prose entry, and a **Show all releases** button lets you view the full history in one click. Pull requests touching application code now also check that `changelog.flux` is updated.
+
+**Visual ACP settings & agent reliability**: edit ACP agent settings in a visual form instead of raw JSON ([#167](https://github.com/MuaraAI/FluxCode/pull/167)), auto-heal failing MCP servers on startup and prompt retry, and fix OpenCode/ACP cold-start and idle stalls with API key authentication support.
+
+**Appearance, Git gutter, & platform polish**: added toggles for **Compact mode**, **Show activity bar**, **Show status bar**, **Show breadcrumbs**, **Show tab close button**, **Sidebar on the right**, and **Editor line height** ([#156](https://github.com/MuaraAI/FluxCode/pull/156)-[#161](https://github.com/MuaraAI/FluxCode/pull/161)). Source Control now renders an index-to-buffer gutter with inline hunk preview ([#164](https://github.com/MuaraAI/FluxCode/pull/164)) and prepares diff rows and commit graphs off the UI thread ([#163](https://github.com/MuaraAI/FluxCode/pull/163)). Also added auto-reload for externally modified clean files, VS Code-style terminal shell profiles and scrollable tabs, hardened WebView2/VS Code extension hosting, and macOS Open With, native menus, and `Cmd` shortcut sync.
+@id
+**Pre-release `v0.0.1-pre.1` & title bar lebih bersih**: FluxCode beralih dari build pengembangan `BuildDev-*` ke rilis pre-release berversi mulai dari `v0.0.1-pre.1`. Badge `DEV` di title bar dihapus dan diganti dengan versi rilis aktif (`v0.0.1-pre.1`) yang bisa diklik untuk langsung membuka changelog. Updater bawaan mendukung perbandingan tag SemVer pre-release (`v*`) maupun `BuildDev-*` lama agar instalasi lama tetap bisa naik versi dengan rapi.
+
+**Sistem changelog yang selalu tampil**: memperbaiki tiga bug yang membuat halaman Yang Baru kadang kosong setelah update atau saat melihat catatan update. Parser `changelog.flux` kini tidak menimpa entri bila header `@release` terlewat (serta memperbaiki tiga entri 2026-11-15 yang tergabung), halaman Yang Baru memakai fallback catatan rilis GitHub sebelum update dan daftar commit bawaan setelah update bila `changelog.flux` belum punya entri baru, serta tersedia tombol **Tampilkan semua rilis** untuk melihat seluruh riwayat dalam satu klik. Pull request yang mengubah kode aplikasi kini juga dicek agar menyertakan pembaruan `changelog.flux`.
+
+**Form pengaturan ACP visual & keandalan agent**: ubah konfigurasi agent ACP lewat form visual tanpa edit JSON mentah ([#167](https://github.com/MuaraAI/FluxCode/pull/167)), auto-heal server MCP yang gagal saat startup dan retry prompt, serta perbaikan cold-start/stagnasi OpenCode/ACP dan dukungan autentikasi API key.
+
+**Tampilan, gutter Git, & penyempurnaan platform**: tambahan toggle **Mode ringkas**, **Tampilkan activity bar**, **Tampilkan status bar**, **Tampilkan breadcrumbs**, **Tampilkan tombol tutup tab**, **Sidebar di kanan**, serta pengaturan **Tinggi baris editor** ([#156](https://github.com/MuaraAI/FluxCode/pull/156)-[#161](https://github.com/MuaraAI/FluxCode/pull/161)). Source Control kini menampilkan gutter perubahan terhadap index beserta pratinjau hunk inline ([#164](https://github.com/MuaraAI/FluxCode/pull/164)) dan menyiapkan baris diff serta grafik commit di luar thread UI ([#163](https://github.com/MuaraAI/FluxCode/pull/163)). Turut hadir muat ulang otomatis untuk file bersih yang berubah di disk, profil shell terminal & tab yang bisa digulir, perbaikan host ekstensi WebView2/VS Code, serta Open With, menu native, dan sinkronisasi pintasan `Cmd` di macOS.
+
 @release 2026-11-25
 @title en: A WSL folder no longer freezes the window at startup
 @title id: Folder WSL tidak lagi membekukan jendela saat mulai
@@ -117,6 +137,7 @@ status bar menampilkan chip **Copilot** kecil yang menyebutkan apa yang
 kurang dan membuka Settings saat diklik; chip itu hilang sendiri setelah
 saran siap.
 
+@release 2026-11-15
 @title en: HTML preview says it runs a WebView
 @title id: Pratinjau HTML bilang ia menjalankan WebView
 @en
@@ -124,6 +145,7 @@ Opening the HTML preview now shows a notice first: the preview runs a WebView (W
 @id
 Membuka pratinjau HTML sekarang menampilkan pemberitahuan dulu: pratinjau menjalankan WebView (WebView2), bukan UI Rust native FluxCode. Pratinjau baru berjalan setelah kamu menekan Lanjutkan; Batal tidak membuka apa pun. Kotak "Jangan tampilkan lagi" membuat pemberitahuan tidak muncul lagi.
 
+@release 2026-11-15
 @title en: File links for WSL and network folders
 @title id: Tautan file untuk folder WSL dan jaringan
 @en
@@ -138,6 +160,7 @@ VS Code. Path WSL yang ditulis dengan garis miring biasa atau campuran dikenali
 sebagai folder WSL yang sama, dan tautan `file://wsl.localhost/...` yang
 tercetak di terminal membuka filenya.
 
+@release 2026-11-15
 @title en: What's new shows only what is new
 @title id: What's new hanya menampilkan yang baru
 @en

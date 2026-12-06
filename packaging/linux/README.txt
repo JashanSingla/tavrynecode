@@ -1,8 +1,8 @@
-FluxCode Development for Linux (x86_64)
+FluxCode for Linux (x86_64)
 
 Install
-  tar -xzf FluxCode-BuildDev-*-linux-x64.tar.gz
-  cd FluxCode-BuildDev-*-linux-x64
+  tar -xzf FluxCode-v*-linux-x64.tar.gz
+  cd FluxCode-v*-linux-x64
   ./install.sh
 
 It installs for your user only: the binary in ~/.local/share/fluxcode (FluxCode

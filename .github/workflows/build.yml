@@ -1,6 +1,6 @@
-# Builds FluxCode for Windows, Linux and macOS. On main, every push becomes a release
-# tagged BuildDev-YYYY-MM-DD-HH-MM-SS (Asia/Jakarta time); installed copies of
-# FluxCode find it on their own. Pull requests only build and test.
+# Builds FluxCode for Windows, Linux and macOS. On main, every push becomes a versioned
+# release (for example v0.0.1-pre.1, auto-incremented per push for pre-releases);
+# installed copies of FluxCode find it on their own. Pull requests only build and test.
 
 name: Build
 
@@ -31,9 +31,33 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.s.outputs.build }}
+      prerelease: ${{ steps.s.outputs.prerelease }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: s
-        run: echo "build=$(TZ=Asia/Jakarta date +BuildDev-%Y-%m-%d-%H-%M-%S)" >> "$GITHUB_OUTPUT"
+        run: |
+          ver=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ -z "$ver" ]; then echo "::error::missing version in Cargo.toml"; exit 1; fi
+          if echo "$ver" | grep -q '-'; then
+            prefix="v${ver%.*}.";
+            base_n="${ver##*.}"
+            max_n=$(git tag -l "${prefix}*" | sed "s/^${prefix}//" | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)
+            if [ -n "$max_n" ] && [ "$max_n" -ge "$base_n" ]; then
+              next=$((max_n + 1))
+            else
+              next="$base_n"
+            fi
+            build="${prefix}${next}"
+            pre="true"
+          else
+            build="v${ver}"
+            pre="false"
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          echo "Stamped release: $build (prerelease=$pre)"
 
   windows:
     needs: stamp
@@ -257,6 +281,7 @@ jobs:
       contents: write
     env:
       BUILD: ${{ needs.stamp.outputs.build }}
+      PRERELEASE: ${{ needs.stamp.outputs.prerelease }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -268,7 +293,10 @@ jobs:
           merge-multiple: true
       - name: Release notes
         run: |
-          prev=$(git tag -l 'BuildDev-*' | sort | tail -n 1)
+          prev=$(git tag -l 'v*' --sort=-version:refname | head -n 1)
+          if [ -z "$prev" ]; then
+            prev=$(git tag -l 'BuildDev-*' | sort | tail -n 1)
+          fi
           # The macOS screenshot is a CI artifact, not a release file.
           rm -f dist/*.png
           setup=$(cd dist && ls *windows-x64-setup.exe)
@@ -276,14 +304,18 @@ jobs:
           lin=$(cd dist && ls *linux-x64.tar.gz)
           mac=$(cd dist && ls *macos-universal.dmg 2>/dev/null || true)
           {
-            echo "Development build of FluxCode, made from \`${GITHUB_SHA::7}\`."
+            if [ "$PRERELEASE" = "true" ]; then
+              echo "Pre-release of FluxCode, made from \`${GITHUB_SHA::7}\`."
+            else
+              echo "Release of FluxCode, made from \`${GITHUB_SHA::7}\`."
+            fi
             echo
             echo "## What changed"
             echo
             if [ -n "$prev" ]; then
               git log --no-merges --format='- %s' "$prev..HEAD"
               echo
-              echo "Compared with [$prev](https://github.com/$GITHUB_REPOSITORY/compare/$prev...$BUILD). Every build: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."
+              echo "Compared with [$prev](https://github.com/$GITHUB_REPOSITORY/compare/$prev...$BUILD). Full history: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."
             else
               awk '/^## /{n++; if (n==1) next} n==1' CHANGELOG.md
             fi
@@ -299,7 +331,7 @@ jobs:
             echo "| Linux, x64 (glibc 2.35+) | \`$lin\` | Extract, run \`./install.sh\` |"
             echo "| Windows, portable | \`$win\` | Extract; \`FluxCode.exe\` runs from the folder, \`Install.cmd\` installs it |"
             echo
-            echo "Already installed? FluxCode offers this build in the bottom-right corner and updates itself."
+            echo "Already installed? FluxCode offers this release in the bottom-right corner and updates itself."
             if [ -z "$mac" ]; then
               echo
               echo "No macOS files this time: GitHub had no macOS runner free for this build. The next build brings them back."
@@ -308,10 +340,18 @@ jobs:
           cat notes.md
       - name: Publish
         run: |
-          gh release create "$BUILD" dist/* \
-            --target "$GITHUB_SHA" \
-            --title "FluxCode $BUILD" \
-            --notes-file notes.md \
-            --latest
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release create "$BUILD" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "FluxCode $BUILD" \
+              --notes-file notes.md \
+              --prerelease
+          else
+            gh release create "$BUILD" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "FluxCode $BUILD" \
+              --notes-file notes.md \
+              --latest
+          fi
             
 

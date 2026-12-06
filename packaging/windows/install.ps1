@@ -20,7 +20,7 @@ if (-not (Test-Path $Exe)) { throw "FluxCode.exe not found at $Exe" }
 Get-Process FluxCode -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dir, "OrdinalIgnoreCase") } | Stop-Process -Force
 New-Item -ItemType Directory -Force $Dir | Out-Null
 Copy-Item $Exe "$Dir\FluxCode.exe" -Force
-# The build ID (BuildDev-YYYY-MM-DD-HH-MM-SS) is the exe's product version.
+# The release version (for example v0.0.1-pre.1) is the exe's product version.
 $build = (Get-Item "$Dir\FluxCode.exe").VersionInfo.ProductVersion
 
 $shortcut = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\FluxCode.lnk"
@@ -41,7 +41,7 @@ $lnk = $ws.CreateShortcut($shortcut)
 $lnk.TargetPath = "$Dir\FluxCode.exe"
 $lnk.WorkingDirectory = $env:USERPROFILE
 $lnk.IconLocation = "$Dir\FluxCode.exe,0"
-$lnk.Description = "FluxCode Development - lightweight native code editor"
+$lnk.Description = "FluxCode - lightweight native code editor"
 $lnk.Save()
 # The shell caches the shortcut's icon by path; a reinstall with a new icon kept the
 # old one on the taskbar and in Start until this.
@@ -54,7 +54,7 @@ Start-Process -FilePath "$Dir\FluxCode.exe" -ArgumentList $shellArg -Wait -Error
 New-Item -Path $regKey -Force | Out-Null
 $size = [int]((Get-Item "$Dir\FluxCode.exe").Length / 1KB)
 $props = @{
-  DisplayName = "FluxCode Development"; DisplayVersion = $build; Publisher = "MuaraAI"
+  DisplayName = "FluxCode"; DisplayVersion = $build; Publisher = "MuaraAI"
   DisplayIcon = "$Dir\FluxCode.exe,0"; InstallLocation = $Dir
   URLInfoAbout = "https://github.com/MuaraAI/FluxCode"
   UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$Dir\uninstall.ps1`""

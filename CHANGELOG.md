@@ -1,9 +1,26 @@
 # Changelog
 
-FluxCode is in development and has no version numbers. Each build is named after the
-moment it was made, `BuildDev-YYYY-MM-DD-HH-MM-SS` (Asia/Jakarta time). Every change
-merged into `main` becomes a build on the [Releases](https://github.com/MuaraAI/FluxCode/releases)
-page, and installed copies offer it on their own. Newest first.
+FluxCode ships versioned pre-release builds (`v0.0.1-pre.N`) from `main` on the
+[Releases](https://github.com/MuaraAI/FluxCode/releases) page, and installed copies
+offer updates automatically. Earlier builds before `v0.0.1-pre.1` used `BuildDev-YYYY-MM-DD-HH-MM-SS`
+tags. Newest first.
+
+## v0.0.1-pre.1: First pre-release, reliable in-app changelog, visual ACP settings, and workspace layout controls (6 December 2026)
+
+- **Pre-release `v0.0.1-pre.1` & cleaner title bar**:
+  - Switched from `BuildDev-*` development snapshots to versioned pre-release tags starting at `v0.0.1-pre.1`.
+  - Removed the `DEV` badge in the title bar and replaced it with a clickable release version chip (`v0.0.1-pre.1`) that opens the in-app changelog.
+  - Updated the built-in updater to compare SemVer pre-release tags (`v*`) numerically alongside legacy `BuildDev-*` tags.
+- **Reliable changelog system**:
+  - Fixed `changelog.flux` parsing when `@release` headers are missing (and restored three merged 2026-11-15 entries).
+  - Added automatic fallbacks to GitHub release notes (before updating) and embedded git commit history (after updating) so What's New never opens blank.
+  - Added a **Show all releases** button in What's New and a PR check reminding contributors to update `changelog.flux` when changing application code.
+- **Visual ACP settings & agent reliability**:
+  - Added a visual form for editing ACP agent settings (#167), MCP server auto-heal on startup/retry, and OpenCode/ACP cold-start and API key auth fixes.
+- **Appearance, Git gutter, & platform polish**:
+  - Added **Compact mode**, **Show activity bar**, **Show status bar**, **Show breadcrumbs**, **Show tab close button**, **Sidebar on the right**, and **Line height** settings (#156-#161).
+  - Added index-to-buffer Git editor gutter with inline hunk preview (#164) and off-thread diff/commit graph preparation (#163).
+  - Added auto-reload for externally modified clean files, scrollable terminal tabs & shell profiles, WebView2/extension host fixes, and macOS Open With, native menus, and `Cmd` shortcut sync.
 
 ## A WSL folder no longer freezes the window at startup (25 November 2026)
 
