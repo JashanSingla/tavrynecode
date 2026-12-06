@@ -46,12 +46,29 @@ jobs:
             similar.sort((a, b) => b.score - a.score);
             const top = similar.slice(0, 3);
 
-            // Build ID, and whether a newer build exists.
-            const build = (issue.body || '').match(/BuildDev-\d{4}(-\d{2}){5}/)?.[0];
+            // Build ID, and whether a newer release exists.
+            const TAG_RE = /\b(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?|BuildDev-\d{4}(?:-\d{2}){5})\b/;
+            const build = (issue.body || '').match(TAG_RE)?.[1];
+            const parseTag = (t) => {
+              if (t.startsWith('BuildDev-')) return [0, t];
+              const m = t.match(/^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/);
+              if (!m) return null;
+              const pre = m[4] || '';
+              const pm = pre.match(/^(.*)\.(\d+)$/);
+              return [1, +m[1], +m[2], +m[3], pre ? 0 : 1, pm ? pm[1] : pre, pm ? +pm[2] : 0];
+            };
+            const cmpTag = (a, b) => {
+              const pa = parseTag(a), pb = parseTag(b);
+              if (!pa || !pb) return a.localeCompare(b);
+              for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+                if (pa[i] !== pb[i]) return pa[i] < pb[i] ? -1 : 1;
+              }
+              return 0;
+            };
             let newest = null;
             try {
               const { data } = await github.rest.repos.listReleases({ owner, repo, per_page: 20 });
-              newest = data.map((r) => r.tag_name).filter((t) => t.startsWith('BuildDev-')).sort().pop() ?? null;
+              newest = data.filter((r) => !r.draft).map((r) => r.tag_name).filter((t) => parseTag(t)).sort(cmpTag).pop() ?? null;
             } catch (e) {
               core.info(`releases: ${e.message}`);
             }
@@ -75,13 +92,13 @@ jobs:
             }
             if (top.length) lines.push('');
             if (!build) {
-              lines.push('- Build: not given. Please add the build ID from Help > About FluxCode (it looks like `BuildDev-2026-11-09-17-30-12`).');
+              lines.push('- Version: not given. Please add the version from Help > About FluxCode (it looks like `v0.0.1-pre.1`).');
               labels.push('needs-info');
-            } else if (newest && build < newest) {
-              lines.push(`- Build: ${build}. A newer build, ${newest}, is out. Please check whether it still happens there.`);
+            } else if (newest && cmpTag(build, newest) < 0) {
+              lines.push(`- Version: ${build}. A newer release, ${newest}, is out. Please check whether it still happens there.`);
               labels.push('needs-info');
             } else {
-              lines.push(`- Build: ${build}${newest === build ? ' (the newest)' : ''}.`);
+              lines.push(`- Version: ${build}${newest === build ? ' (the newest)' : ''}.`);
             }
             if (!labels.length) labels.push('triage');
 

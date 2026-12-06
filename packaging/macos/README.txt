@@ -1,7 +1,7 @@
-FluxCode Development for macOS 11 or newer (Apple silicon and Intel)
+FluxCode for macOS 11 or newer (Apple silicon and Intel)
 
 Install
-  1. Open FluxCode-BuildDev-*-macos-universal.dmg.
+  1. Open FluxCode-v*-macos-universal.dmg.
   2. Drag FluxCode to Applications.
   3. Open FluxCode from Applications or Spotlight.
 

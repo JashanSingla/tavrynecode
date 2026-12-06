@@ -1,7 +1,6 @@
 [package]
-# No version while FluxCode is in development: each build is named
-# BuildDev-YYYY-MM-DD-HH-MM-SS (see build.rs).
 name = "fluxcode"
+version = "0.0.1-pre.1"
 description = "FluxCode: a lightweight native code editor with an AI agent panel"
 edition = "2021"
 license = "GPL-3.0-or-later"

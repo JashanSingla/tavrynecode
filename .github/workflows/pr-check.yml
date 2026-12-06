@@ -27,7 +27,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never
   # Same build ID on both sides, so build.rs embeds the same string.
-  FLUXCODE_BUILD: BuildDev-2000-01-01-00-00-00
+  FLUXCODE_BUILD: v0.0.1-pre.0
 
 jobs:
   quality:
@@ -106,7 +106,11 @@ jobs:
       - name: Build main
         run: |
           git -C pr worktree add --detach ../build HEAD^1
-          cargo build --release --locked --manifest-path build/Cargo.toml --bin fluxcode
+          if grep -q 'BuildDev-2026-11-09' build/build.rs; then
+            FLUXCODE_BUILD=BuildDev-2000-01-01-00-00-00 cargo build --release --locked --manifest-path build/Cargo.toml --bin fluxcode
+          else
+            cargo build --release --locked --manifest-path build/Cargo.toml --bin fluxcode
+          fi
           cp target/release/fluxcode "$RUNNER_TEMP/fluxcode-base"
       - name: Build the pull request
         run: |

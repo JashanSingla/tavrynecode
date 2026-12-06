@@ -263,14 +263,15 @@ Remove from the queue	Alih keluar daripada baris gilir
 Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	Lampirkan fail: imej, PDF, Word, Excel, PowerPoint, kod… (atau lepaskan / tampal)
 Mention a file in the project	Sebut fail dalam projek
 Stop the answer	Hentikan jawapan
-FluxCode is open source under the GPL-3.0 license and still in development, so expect rough edges and frequent builds. The code, every build and the issue tracker are on GitHub.	FluxCode ialah sumber terbuka di bawah lesen GPL-3.0 dan masih dalam pembangunan, jadi mungkin ada kekurangan dan binaan baharu kerap dikeluarkan. Kod, setiap binaan dan penjejak isu ada di GitHub.
+FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	FluxCode ialah sumber terbuka di bawah lesen GPL-3.0 (pra-keluaran). Sedia untuk kegunaan harian, dengan kemas kini berkala di GitHub.
 A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.	Projek MuaraAI. Hak cipta (C) 2026 MuaraAI dan penyumbang.
 Open the repository	Buka repositori
 Report a problem	Laporkan masalah
 What changed	Apa yang berubah
 Check for Updates	Semak Kemas Kini
-FluxCode Development, {0} (copied)	FluxCode Development, {0} (disalin)
-Development build {0}	Binaan pembangunan {0}
+FluxCode {0} (copied)	FluxCode {0} (disalin)
+FluxCode {0} · Click to view changelog	FluxCode {0} · Klik untuk lihat log perubahan
+Show all releases	Tunjukkan semua keluaran
 Updates	Kemas kini
 Check for new builds	Semak binaan baharu
 FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	FluxCode meminta senarai keluaran daripada github.com semasa dimulakan dan setiap 6 jam. Tiada maklumat tentang anda, PC ini atau fail anda dihantar. Ini ialah {0}.
@@ -1110,7 +1111,7 @@ Theme, language, interface size, and the picture behind the panels.	Tema, bahasa
 Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	Fon, balut baris, nombor baris dan cadangan Copilot yang dipaparkan oleh editor semasa anda menaip.
 Read folders inside a WSL distro through a helper, instead of the slow Windows share.	Baca folder dalam distro WSL melalui pembantu, dan bukan melalui perkongsian Windows yang perlahan.
 What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	Perkara yang boleh dilakukan oleh ejen, kedudukannya, dan log masuk GitHub serta Copilot.
-Check for new development builds and whether FluxCode looks for them.	Semak binaan pembangunan baharu dan sama ada FluxCode mencarinya.
+Check for new pre-release builds and whether FluxCode looks for them.	Semak pra-keluaran baharu dan sama ada FluxCode mencarinya.
 What FluxCode is, where its code lives, and how to report a problem.	Apa itu FluxCode, di mana kodnya berada, dan cara melaporkan masalah.
 Agent instructions	Arahan ejen
 Move to Left Side Bar	Pindah ke Bar Sisi Kiri

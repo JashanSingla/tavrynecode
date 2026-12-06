@@ -1,6 +1,6 @@
 #!/bin/sh
 # Pack a FluxCode binary as FluxCode.app, then as a disk image and an update archive:
-#   packaging/macos/bundle.sh BuildDev-2026-11-10-21-00-00 target/fluxcode dist
+#   packaging/macos/bundle.sh v0.0.1-pre.1 target/fluxcode dist
 # Output, in the given folder:
 #   FluxCode-<build>-macos-universal.dmg     drag FluxCode to Applications
 #   FluxCode-<build>-macos-universal.tar.gz  FluxCode.app, for the built-in updater
@@ -30,11 +30,21 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$set_dir" -o "$app/Contents/Resources/FluxCode.icns"
 
-# Numeric versions from the build time: 2026.1110.2100 and 20261110210000.
-y=$(echo "$build" | cut -d- -f2); mo=$(echo "$build" | cut -d- -f3); d=$(echo "$build" | cut -d- -f4)
-h=$(echo "$build" | cut -d- -f5); mi=$(echo "$build" | cut -d- -f6); s=$(echo "$build" | cut -d- -f7)
-short="$y.$mo$d.$h$mi"
-long="$y$mo$d$h$mi$s"
+# Numeric versions for Info.plist: 0.0.1 and 0.0.1.1 (with legacy BuildDev-* fallback).
+case "$build" in
+  v*)
+    core=$(echo "$build" | sed 's/^v//' | cut -d- -f1)
+    pre=$(echo "$build" | sed -n 's/^v[^-]*-.*[^0-9]\([0-9][0-9]*\)$/\1/p')
+    short="$core"
+    long="$core.${pre:-0}"
+    ;;
+  *)
+    y=$(echo "$build" | cut -d- -f2); mo=$(echo "$build" | cut -d- -f3); d=$(echo "$build" | cut -d- -f4)
+    h=$(echo "$build" | cut -d- -f5); mi=$(echo "$build" | cut -d- -f6); s=$(echo "$build" | cut -d- -f7)
+    short="$y.$mo$d.$h$mi"
+    long="$y$mo$d$h$mi$s"
+    ;;
+esac
 sed -e "s/@BUILD@/$build/g" -e "s/@SHORT@/$short/g" -e "s/@LONG@/$long/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 

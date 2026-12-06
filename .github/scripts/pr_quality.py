@@ -124,6 +124,29 @@ def rustfmt(repo, lines, edition):
     return res
 
 
+def check_changelog(repo, base):
+    """Require a changelog.flux entry whenever a pull request edits application code."""
+    changed = [
+        p.strip()
+        for p in git(repo, "diff", "--name-only", base, "HEAD").splitlines()
+        if p.strip()
+    ]
+    app_changed = any(
+        p.startswith("src/") or p in ("build.rs", "Cargo.toml")
+        for p in changed
+    )
+    if app_changed and "changelog.flux" not in changed:
+        return [{
+            "level": "fail",
+            "kind": "changelog",
+            "code": "",
+            "path": "changelog.flux",
+            "line": 1,
+            "message": "every PR that changes application code must update changelog.flux",
+        }]
+    return []
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True)
@@ -139,6 +162,7 @@ def main():
     lines = added(a.repo, a.base)
     issues, compile_error = clippy(a.clippy, lines, set(cfg["fail_lint_groups"]))
     issues += rustfmt(a.repo, lines, edition)
+    issues += check_changelog(a.repo, a.base)
     for f, ls in lines.items():
         for n, text in ls.items():
             code = text.split("//")[0]

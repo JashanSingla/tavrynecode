@@ -545,7 +545,7 @@ impl SettingsSection {
             SettingsSection::Agents => "What the agent may do, how it docks, and the GitHub and Copilot sign-ins.",
             SettingsSection::SoulFiles => "The files each installed agent reads for its standing instructions and character. Open one to read or edit it; a missing one can be created empty.",
             SettingsSection::Shortcuts => "VS Code's keys. Ctrl+Shift+P (or F1) opens every command with its keys; type to filter.",
-            SettingsSection::Updates => "Check for new development builds and whether FluxCode looks for them.",
+            SettingsSection::Updates => "Check for new pre-release builds and whether FluxCode looks for them.",
             SettingsSection::About => "What FluxCode is, where its code lives, and how to report a problem.",
         }
     }
@@ -2971,7 +2971,12 @@ impl Workbench {
                             .w_full()
                             .gap_2p5()
                             .text_xs()
-                            .child(div().text_sm().text_color(c(theme::FG_STRONG)).child(tr("FluxCode is open source under the GPL-3.0 license and still in development, so expect rough edges and frequent builds. The code, every build and the issue tracker are on GitHub.")))
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(c(theme::FG_STRONG))
+                                    .child(tr("FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.")),
+                            )
                             .child(div().text_color(c(theme::FG_MUTED)).child(tr("A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.")))
                             .child(
                                 h_flex()
