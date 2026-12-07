@@ -1161,9 +1161,11 @@ Beach	Pantai
 Mountains	Pegunungan
 Anime	Anime
 None	Tidak ada
-Animated background	Latar animasi
-Background animation	Animasi latar
-Your background image shows instead. Remove it to see the scene.	Gambar latar kamu yang tampil. Hapus gambarnya untuk melihat scene.
+Wallpaper	Wallpaper
+Built-in wallpaper	Wallpaper bawaan
+Screentone	Screentone
+Your background image shows instead. Remove it to see the built-in wallpaper.	Gambar latar kamu yang tampil. Hapus gambarnya untuk melihat wallpaper bawaan.
+Halftone screentone wallpaper that adapts to light and dark themes.	Wallpaper screentone halftone yang menyesuaikan tema terang dan gelap.
 {0} more matches	{0} hasil lagi
 Checking Copilot…	Memeriksa Copilot…
 Ready, signed in as {user}. Suggestions appear as ghost text a moment after you stop typing; Tab accepts.	Siap, masuk sebagai {user}. Saran muncul sebagai teks abu-abu sesaat setelah kamu berhenti mengetik; Tab untuk menerima.
@@ -1250,7 +1252,7 @@ Copy the file path	Salin path file
 {cli} found · adds its ACP bridge	{cli} ditemukan · tinggal tambah jembatan ACP-nya
 Clouds	Awan
 Dusk sky and clouds, peach accent	Langit senja dan awan, aksen persik
-Twelve scenes drawn live in your theme's colors: change the theme and the scene changes with it. Nothing to download, and they fit any window size.	Dua belas scene yang digambar langsung dengan warna tema kamu: ganti tema, scene-nya ikut berubah. Tidak perlu diunduh, dan pas di ukuran jendela apa pun.
+Choose a scene for your workspace. The previews use your current theme's colors.	Pilih scene untuk workspace kamu. Pratinjau mengikuti warna tema aktif.
 Lake	Danau
 City	Kota
 Aurora	Aurora

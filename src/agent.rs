@@ -1787,6 +1787,25 @@ impl Workbench {
         ok
     }
 
+    fn agent_config_has_mcp_server(&self, target: &str) -> bool {
+        let id = agent_id();
+        let account_dir = self.agent_account().map(|a| a.dir);
+        for path in mcp_heal::config_paths_for(&id, account_dir.as_deref()) {
+            let Ok(raw) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let Ok(v) = serde_json::from_str::<Value>(&raw) else {
+                continue;
+            };
+            if let Some(map) = v.get("mcpServers").and_then(Value::as_object) {
+                if map.keys().any(|k| k.eq_ignore_ascii_case(target)) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     fn agent_mcp_servers(&self) -> Value {
         let s = &self.settings;
         let mut list: Vec<Value> = crate::browser::mcp_server(
@@ -1796,9 +1815,11 @@ impl Workbench {
         )
         .into_iter()
         .collect();
-        if let Some(gf) = crate::gflow::mcp_server_entry(s.agent_gflow_mcp) {
-            list.push(gf);
-        }
+        let has_native_gflow = self.agent_config_has_mcp_server("gflow");
+        list.extend(crate::gflow::mcp_server_entries(
+            s.agent_gflow_mcp,
+            has_native_gflow,
+        ));
         list.retain(|entry| {
             let name = entry
                 .get("name")
@@ -3216,7 +3237,7 @@ impl Workbench {
                 self.agent.active_tier = result
                     .pointer("/_meta/antigravity/tier/name")
                     .and_then(Value::as_str)
-                    .map(String::from);
+                    .and_then(worktree::normalize_tier);
                 self.agent.auth_required = None;
                 if !self.agent.auth_picker_pinned {
                     self.agent.auth_picker_open = false;
@@ -3976,7 +3997,7 @@ impl Workbench {
                         h.children(self.render_agent_opt_badge(cx))
                     })
                     .when(self.agent_width >= 640., |h| {
-                        h.children(self.render_agent_profile_pill(cx))
+                        h.children(self.render_agent_profile_pill(false, cx))
                     })
                     .child(div().flex_1())
                     .child(div().flex_none().child(self.render_agent_tools(cx)))
@@ -4307,7 +4328,11 @@ impl Workbench {
         )
     }
 
-    pub(crate) fn render_agent_profile_pill(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_agent_profile_pill(
+        &self,
+        in_strip: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let fam = worktree::family(&agent_id())?;
         let id = self.agent_active_identity()?;
         let is_default = self.agent_account().is_none();
@@ -4359,7 +4384,9 @@ impl Workbench {
                 .id("ag-profile-pill")
                 .flex_shrink(1.)
                 .min_w_0()
-                .max_w(theme::u(240.))
+                .overflow_hidden()
+                .when(in_strip, |h| h.max_w_full())
+                .when(!in_strip, |h| h.max_w(theme::u(230.)))
                 .h(theme::u(20.))
                 .px_1p5()
                 .gap_1()
@@ -4392,6 +4419,7 @@ impl Workbench {
                 .child(div().size(px(5.)).flex_none().rounded_full().bg(c(dot_col)))
                 .child(
                     div()
+                        .flex_1()
                         .min_w_0()
                         .truncate()
                         .text_size(theme::u(11.))
@@ -4399,16 +4427,26 @@ impl Workbench {
                         .child(label),
                 )
                 .when_some(id.tier.as_ref(), |h, tier| {
+                    let is_free = tier.eq_ignore_ascii_case("Free Plan");
                     let short_tier = tier.strip_prefix("Google AI ").unwrap_or(tier.as_str());
                     h.child(
                         div()
                             .flex_none()
+                            .whitespace_nowrap()
                             .px_1()
                             .rounded(px(3.))
-                            .bg(c(theme::ACCENT).opacity(0.14))
+                            .when(is_free, |d| {
+                                d.border_1()
+                                    .border_color(c(theme::BORDER_STRONG))
+                                    .bg(c(theme::BG_EDITOR).opacity(0.7))
+                                    .text_color(c(theme::FG_MUTED))
+                            })
+                            .when(!is_free, |d| {
+                                d.bg(c(theme::ACCENT).opacity(0.16))
+                                    .text_color(c(theme::ACCENT_TEXT))
+                            })
                             .text_size(theme::u(9.5))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(c(theme::ACCENT_TEXT))
                             .child(short_tier.to_string()),
                     )
                 })
@@ -4417,15 +4455,23 @@ impl Workbench {
     }
 
     fn render_agent_opt_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let wide_header =
-            self.agent_full || (self.settings.agent_right && self.agent_width >= 640.);
+        let panel_w = self.agent_panel_width();
+        let wide_header = if self.agent_full {
+            panel_w >= 720.
+        } else {
+            self.settings.agent_right && self.agent_width >= 640.
+        };
+        let opt_in_header = if self.agent_full {
+            panel_w >= 560.
+        } else {
+            self.settings.agent_right && self.agent_width >= 520.
+        };
         let id = agent_id();
         let has_opt = crate::acp::locate(&id).is_some() && opt::is_optimized(&id);
         let pill = (!wide_header)
-            .then(|| self.render_agent_profile_pill(cx))
+            .then(|| self.render_agent_profile_pill(true, cx))
             .flatten();
-        let show_opt_in_strip = has_opt
-            && !(self.agent_full || (self.settings.agent_right && self.agent_width >= 520.));
+        let show_opt_in_strip = has_opt && !opt_in_header && panel_w >= 260.;
         if !show_opt_in_strip && pill.is_none() {
             return None;
         }
@@ -4434,9 +4480,10 @@ impl Workbench {
             .relative()
             .flex_none()
             .w_full()
-            .h(theme::u(24.))
+            .min_w_0()
+            .h(theme::u(26.))
             .px_2()
-            .gap_2()
+            .gap_1p5()
             .items_center()
             .justify_between()
             .overflow_hidden()
@@ -4450,7 +4497,15 @@ impl Workbench {
             strip = strip.bg(c(theme::BG_ELEVATED).opacity(0.32));
         }
         if let Some(p) = pill {
-            strip = strip.child(div().flex_1().min_w_0().flex().items_center().child(p));
+            strip = strip.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .flex()
+                    .items_center()
+                    .child(p),
+            );
         }
         if show_opt_in_strip {
             if let Some(badge) = self.render_agent_opt_badge(cx) {
@@ -4497,6 +4552,7 @@ impl Workbench {
                 gpui_kit::transparent_black()
             })
             .cursor_pointer()
+            .whitespace_nowrap()
             .text_xs()
             .text_color(c(if on { theme::FG_STRONG } else { theme::FG_DIM }))
             .hover(|s| {

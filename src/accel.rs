@@ -31,6 +31,7 @@ extern "C" {
     fn flux_find_bytes(hay: *const u8, hay_len: usize, needle: *const u8, needle_len: usize) -> usize;
     fn flux_find_ascii_ci(hay: *const u8, hay_len: usize, needle_lower: *const u8, needle_len: usize) -> usize;
     fn flux_fuzzy_score(q: *const u8, q_len: usize, p: *const u8, p_len: usize, out_score: *mut i32) -> u8;
+    #[allow(dead_code)]
     fn flux_raster_ridge(tops3: *const f32, w: usize, h: usize, r: u8, g: u8, b: u8, dst: *mut u8);
 }
 
@@ -130,6 +131,7 @@ pub fn fuzzy_score(q: &[u8], p: &[u8]) -> Option<i32> {
     }
 }
 
+#[allow(dead_code)]
 pub fn raster_ridge(tops3: &[f32], w: usize, h: usize, rgb: [u8; 3], dst: &mut [u8]) {
     assert_eq!(tops3.len(), w * 3);
     assert_eq!(dst.len(), w * h * 4);
@@ -267,7 +269,8 @@ pub(crate) mod fallback {
         Some(score * 10 - p.len() as i32)
     }
 
-    pub fn raster_ridge(tops3: &[f32], w: usize, h: usize, rgb: [u8; 3], dst: &mut [u8]) {
+    #[allow(dead_code)]
+pub fn raster_ridge(tops3: &[f32], w: usize, h: usize, rgb: [u8; 3], dst: &mut [u8]) {
         let [r, g, b] = rgb;
         let solid = [b, g, r, 255];
         let stride = w * 4;

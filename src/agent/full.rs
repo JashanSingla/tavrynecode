@@ -190,7 +190,7 @@ impl Workbench {
             .child(div().flex_none().child(self.render_agent_switch(cx)))
             .when(w >= 560., |h| h.children(self.render_agent_opt_badge(cx)))
             .when(w >= 720., |h| {
-                h.children(self.render_agent_profile_pill(cx))
+                h.children(self.render_agent_profile_pill(false, cx))
             })
             .child(div().flex_1())
             .child(div().flex_none().child(self.render_agent_tools(cx)))
