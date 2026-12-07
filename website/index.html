@@ -893,9 +893,9 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         <h1 id="hero-title" data-i18n-html="hero.title">A <span class="accent">16 MB</span> code editor with AI agents built in</h1>
         <p class="lead" data-i18n-html="hero.lead">Rust, drawn by the GPU. Opens in <strong>10 ms</strong>, idles at <strong>1.4 MB RAM</strong>, sends no telemetry.</p>
         <p class="release-line">
-          <span class="mono" data-live="tag">v0.0.1-pre.1</span>
+          <span class="mono" data-live="tag">v0.0.1-pre.2</span>
           <span class="sep" aria-hidden="true">/</span>
-          <span><span data-i18n="release.released">released</span> <time data-live="published" datetime="2026-12-06T01:45:00Z">6 Dec 2026</time></span>
+          <span><span data-i18n="release.released">released</span> <time data-live="published" datetime="2026-12-07T02:34:59Z">7 Dec 2026</time></span>
           <span class="sep" aria-hidden="true">/</span>
           <span data-dl-meta>GPL-3.0, free</span>
           <span class="sep" aria-hidden="true">/</span>
@@ -1057,7 +1057,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     <div class="wrap">
       <div class="head">
         <h2 id="download-title" data-i18n="dl.title">Download FluxCode</h2>
-        <p><span data-i18n="dl.latest">Latest build</span> <span class="mono" data-live="tag">v0.0.1-pre.1</span>, <span data-i18n="release.released">released</span> <time data-live="published" datetime="2026-12-06T01:45:00Z">6 Dec 2026</time>.</p>
+        <p><span data-i18n="dl.latest">Latest build</span> <span class="mono" data-live="tag">v0.0.1-pre.2</span>, <span data-i18n="release.released">released</span> <time data-live="published" datetime="2026-12-07T02:34:59Z">7 Dec 2026</time>.</p>
       </div>
       <div class="dl-list">
         <div class="dl-row" data-asset="windows-setup">
@@ -1082,7 +1082,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         </div>
       </div>
       <div class="dl-foot">
-        <span data-i18n="dl.note">No version numbers yet: each build is named after its time.</span>
+        <span data-i18n="dl.note">Pre-release builds install directly and update themselves inside FluxCode.</span>
         <a href="https://github.com/MuaraAI/FluxCode/releases" target="_blank" rel="noopener" data-i18n="dl.all">All builds on GitHub</a>
       </div>
     </div>
@@ -1316,7 +1316,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     "dl.mac": "Pratinjau. Belum dinotarisasi Apple.",
     "dl.linux": "Ekstrak, jalankan <span class=\"mono\">./install.sh</span>. Tanpa root.",
     "dl.get": "Unduh",
-    "dl.note": "Belum ada nomor versi: tiap build dinamai waktunya.",
+    "dl.note": "Build pre-release langsung terpasang dan memperbarui dirinya otomatis di dalam FluxCode.",
     "dl.all": "Semua build di GitHub",
     "open.title": "Dibangun terbuka",
     "open.sub": "Langsung dari GitHub, diperbarui tiap 5 menit.",
@@ -1477,11 +1477,11 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   var REPO = "MuaraAI/FluxCode";
   var API = "https://api.github.com/repos/" + REPO;
   var REFRESH_MS = 300000;
-  var CACHE_KEY = "fluxcode-site-v2";
+  var CACHE_KEY = "fluxcode-site-v3";
 
   // The newest build when this page was written, so downloads work before GitHub
   // answers, offline, or when the API's hourly limit is used up.
-  var TAG = "v0.0.1-pre.1";
+  var TAG = "v0.0.1-pre.2";
   function fallbackAsset(suffix, size) {
     var name = "FluxCode-" + TAG + "-" + suffix;
     return { name: name, url: "https://github.com/" + REPO + "/releases/download/" + TAG + "/" + name, size: size, downloads: null };
@@ -1491,7 +1491,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     repo: null,
     release: {
       tag: TAG,
-      published: "2026-12-06T01:45:00Z",
+      published: "2026-12-07T02:34:59Z",
       assets: {
         "windows-setup": fallbackAsset("windows-x64-setup.exe", 5929431),
         "windows-zip": fallbackAsset("windows-x64.zip", 7829769),
@@ -1789,6 +1789,49 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   function matchAsset(name) {
     return Object.keys(ASSET_SUFFIX).filter(function (k) { return name.slice(-ASSET_SUFFIX[k].length) === ASSET_SUFFIX[k]; })[0];
   }
+  function parseReleaseTag(tag) {
+    if (typeof tag !== "string") return null;
+    if (tag.indexOf("BuildDev-") === 0) {
+      return { kind: 0, legacy: tag.slice(9) };
+    }
+    var m = /^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(tag);
+    if (!m) return null;
+    var pre = m[4] || "";
+    var preKind = pre, preNum = 0;
+    if (pre) {
+      var dot = pre.lastIndexOf(".");
+      if (dot > 0 && /^\d+$/.test(pre.slice(dot + 1))) {
+        preKind = pre.slice(0, dot);
+        preNum = Number(pre.slice(dot + 1));
+      }
+    }
+    return { kind: 1, major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), stable: pre ? 0 : 1, preKind: preKind, preNum: preNum };
+  }
+  function compareReleaseTags(a, b) {
+    var pa = parseReleaseTag(a), pb = parseReleaseTag(b);
+    if (!pa && !pb) return 0;
+    if (!pa) return -1;
+    if (!pb) return 1;
+    if (pa.kind !== pb.kind) return pa.kind - pb.kind;
+    if (pa.kind === 0) return pa.legacy < pb.legacy ? -1 : pa.legacy > pb.legacy ? 1 : 0;
+    if (pa.major !== pb.major) return pa.major - pb.major;
+    if (pa.minor !== pb.minor) return pa.minor - pb.minor;
+    if (pa.patch !== pb.patch) return pa.patch - pb.patch;
+    if (pa.stable !== pb.stable) return pa.stable - pb.stable;
+    if (pa.preKind !== pb.preKind) return pa.preKind < pb.preKind ? -1 : 1;
+    return pa.preNum - pb.preNum;
+  }
+  function pickNewestRelease(list) {
+    var withAssets = list.filter(function (rel) {
+      return (rel.assets || []).some(function (a) { return !!matchAsset(a.name); });
+    });
+    var pool = withAssets.length ? withAssets : list;
+    var best = pool[0];
+    for (var i = 1; i < pool.length; i++) {
+      if (compareReleaseTags(pool[i].tag_name, best.tag_name) > 0) best = pool[i];
+    }
+    return best;
+  }
   function applyReleases(list) {
     list = list.filter(function (r) { return !r.draft; });
     if (!list.length) return;
@@ -1796,7 +1839,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     list.forEach(function (rel) {
       (rel.assets || []).forEach(function (a) { if (matchAsset(a.name)) total += a.download_count || 0; });
     });
-    var latest = list[0];
+    var latest = pickNewestRelease(list);
     var assets = {};
     (latest.assets || []).forEach(function (a) {
       var k = matchAsset(a.name);
@@ -1804,6 +1847,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     });
     state.release = {
       tag: latest.tag_name,
+      prerelease: !!latest.prerelease,
       published: latest.published_at || latest.created_at,
       assets: Object.keys(assets).length ? assets : state.release.assets,
       builds: list.length,
@@ -2813,7 +2857,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   /* ---------- Start ---------- */
   try {
     var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    if (cached && cached.release && cached.release.tag) state = cached;
+    if (cached && cached.release && cached.release.tag && compareReleaseTags(cached.release.tag, TAG) >= 0) state = cached;
   } catch (e) { /* no storage */ }
 
   var start = "en";
