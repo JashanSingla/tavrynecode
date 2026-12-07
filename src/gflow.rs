@@ -56,9 +56,7 @@ impl LoginBrowser {
 
     pub fn blurb(self) -> &'static str {
         match self {
-            Self::Auto => {
-                "Uses Google Chrome when installed, otherwise gflow's built-in Chromium."
-            }
+            Self::Auto => "Uses Google Chrome when installed, otherwise gflow's built-in Chromium.",
             Self::Chrome => "Uses Google Chrome directly for Flow sign-in and cookie capture.",
             Self::Internal => "Uses gflow's isolated built-in Chromium browser.",
         }
@@ -537,7 +535,7 @@ pub fn login_profile(profile_name: &str, browser: LoginBrowser) -> Result<String
                 .chain(out_txt.lines())
                 .map(str::trim)
                 .filter(|l| !l.is_empty())
-                .last()
+                .next_back()
                 .unwrap_or("Flow sign-in was cancelled or did not complete.");
             return Err(detail.to_string());
         }
@@ -1959,8 +1957,10 @@ mod tests {
             LoginBrowser::from_setting("internal"),
             LoginBrowser::Internal
         );
-        let parsed = parse_cli_json("A newer gflow-cli is available.\n{\"status\":\"ok\",\"total_credits\":42}")
-            .expect("json after banner");
+        let parsed = parse_cli_json(
+            "A newer gflow-cli is available.\n{\"status\":\"ok\",\"total_credits\":42}",
+        )
+        .expect("json after banner");
         assert_eq!(parsed["total_credits"], 42);
         let _ = fs::remove_dir_all(&root);
     }

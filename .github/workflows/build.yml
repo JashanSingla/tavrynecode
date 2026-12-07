@@ -338,6 +338,48 @@ jobs:
             fi
           } > notes.md
           cat notes.md
+      - name: Update legacy BuildDev upgrade bridge
+        if: env.PRERELEASE == 'true'
+        run: |
+          # Old BuildDev-* installs only recognize tags starting with "BuildDev-".
+          # Keeping one prerelease bridge (updated before publishing $BUILD so $BUILD
+          # always stays newest at the top of Releases) lets legacy installs upgrade
+          # straight to the latest versioned pre-release in one click.
+          BRIDGE_TAG="BuildDev-2026-12-31-23-59-59"
+          prev_legacy=$(git tag -l 'BuildDev-*' | grep -v "^${BRIDGE_TAG}$" | sort | tail -n 1 || true)
+          if [ -n "$prev_legacy" ]; then
+            BRIDGE_TARGET=$(git rev-list -n 1 "$prev_legacy")
+          else
+            BRIDGE_TARGET="$GITHUB_SHA"
+          fi
+          mkdir -p bridge
+          for f in dist/*.update.xz; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            suffix="${base#FluxCode-${BUILD}-}"
+            cp "$f" "bridge/FluxCode-${BRIDGE_TAG}-${suffix}"
+          done
+          if [ -n "$(ls -A bridge 2>/dev/null)" ]; then
+            cat > bridge-notes.md <<EOF
+          - Upgrade legacy BuildDev directly to **FluxCode ${BUILD}** (pre-release).
+          - After restarting, FluxCode switches automatically to the versioned pre-release channel.
+
+          Full release notes: [${BUILD}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${BUILD}).
+          EOF
+            if gh release view "$BRIDGE_TAG" >/dev/null 2>&1; then
+              gh release edit "$BRIDGE_TAG" \
+                --title "Upgrade ${BRIDGE_TAG} to FluxCode ${BUILD}" \
+                --notes-file bridge-notes.md \
+                --prerelease
+              gh release upload "$BRIDGE_TAG" bridge/* --clobber
+            else
+              gh release create "$BRIDGE_TAG" bridge/* \
+                --target "$BRIDGE_TARGET" \
+                --title "Upgrade ${BRIDGE_TAG} to FluxCode ${BUILD}" \
+                --notes-file bridge-notes.md \
+                --prerelease
+            fi
+          fi
       - name: Publish
         run: |
           if [ "$PRERELEASE" = "true" ]; then

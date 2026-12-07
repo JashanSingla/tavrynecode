@@ -1224,6 +1224,12 @@ impl Workbench {
             None
         } else {
             let mut liq = self.menubar.bar_liq.borrow_mut();
+            if liq
+                .hover_ix
+                .is_some_and(|ix| ix != OVERFLOW_IX && ix >= vis_count)
+            {
+                liq.hover_clear(now);
+            }
             let act_rect = active_ix.and_then(rect_for);
             liq.sync_active(active_ix, act_rect, bar_h, 195, now);
             let hov_rect = liq.hover_ix.and_then(rect_for);
@@ -1299,7 +1305,6 @@ impl Workbench {
                 })
                 .cursor_pointer()
                 .aria_label(tr(aria))
-                .occlude()
                 .text_color(c(if active {
                     theme::FG_STRONG
                 } else {
@@ -1341,10 +1346,14 @@ impl Workbench {
                     )
                 })
                 .on_hover(cx.listener(move |this, entered: &bool, window, cx| {
+                    let now = Instant::now();
                     if !*entered {
+                        let is_hovered = this.menubar.bar_liq.borrow().hover_ix == Some(ix);
+                        if is_hovered && this.menubar.bar_liq.borrow_mut().hover_clear(now) {
+                            cx.notify();
+                        }
                         return;
                     }
-                    let now = Instant::now();
                     if let Some((bx, bw)) = this.menubar.btn_rects.borrow().get(ix).and_then(|o| *o)
                     {
                         let ox = this.menubar.bar_origin_x.get();
@@ -1397,8 +1406,10 @@ impl Workbench {
             .id("menubar-strip")
             .relative()
             .flex_none()
+            .h(px(bar_h))
             .items_center()
             .gap(px(gap))
+            .occlude()
             .track_focus(&self.menubar.focus)
             .on_hover(cx.listener(|this, entered: &bool, _, cx| {
                 if !*entered

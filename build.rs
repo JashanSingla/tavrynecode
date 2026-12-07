@@ -462,8 +462,10 @@ fn valid_legacy_build_dev(b: &str) -> bool {
             .all(|(p, w)| p.len() == w && p.bytes().all(|c| c.is_ascii_digit()))
 }
 
+const LEGACY_BRIDGE_TAG: &str = "BuildDev-2026-12-31-23-59-59";
+
 fn is_any_release_tag(b: &str) -> bool {
-    valid_tag(b) || valid_legacy_build_dev(b)
+    b != LEGACY_BRIDGE_TAG && (valid_tag(b) || valid_legacy_build_dev(b))
 }
 
 fn compare_release_tags(a: &str, b: &str) -> std::cmp::Ordering {

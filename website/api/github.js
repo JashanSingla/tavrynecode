@@ -29,10 +29,11 @@ async function releases() {
     all = all.concat(r.data);
     if (!/rel="next"/.test(r.link)) break;
   }
-  // Only what the page shows: tags, dates and the installer assets' counts.
+  // Only what the page shows: tags, pre-release flag, dates and the installer assets' counts.
   return all.map((rel) => ({
     tag_name: rel.tag_name,
     draft: rel.draft,
+    prerelease: !!rel.prerelease,
     published_at: rel.published_at,
     created_at: rel.created_at,
     assets: (rel.assets || []).map((a) => ({ name: a.name, browser_download_url: a.browser_download_url, size: a.size, download_count: a.download_count })),

@@ -10,6 +10,26 @@
 //   @en / @id                the Markdown that follows is English / Indonesian
 // Lines starting with // before the first @release are comments.
 
+@release 2026-12-07
+@title en: Compact assistant UI, Free Plan label, working Google Flow, Screentone wallpaper, and menubar hover fix
+@title id: UI assistant lebih ringkas, label Free Plan, Google Flow siap pakai, wallpaper Screentone, dan perbaikan hover menubar
+@en
+**Menubar hover fix**: fixed the top menubar liquid hover pill getting stuck or flickering when moving the cursor off `File`/`Edit`/`Selection` triggers by moving occlusion to the strip container, pinning the strip height, and clearing hover cleanly on pointer leave.
+
+**Pre-release distribution & legacy upgrade bridge**: legacy `BuildDev-*` installs now receive an automatic upgrade notification directly to the newest `v0.0.1-pre.x` pre-release via a dedicated migration bridge release, and the website automatically resolves and downloads the highest SemVer pre-release for your platform.
+
+**Compact assistant UI & Free Plan**: split Antigravity/OpenCode account cards into two rows so badges no longer collide with action buttons or crush emails to `...`, normalized starter/free tiers (such as `Antigravity Starter Quota`) to **Free Plan**, and gave the sidebar profile pill full width.
+
+**Working Google Flow & Screentone wallpaper**: replaced the non-working default-browser Flow slot with real `gflow auth login` (`auto`/`chrome`/`internal`) and `gflow auth status` against `flow.google.com`, fixed `gflow_run` flags and MCP server naming (`fluxcode-gflow`), and switched the wallpaper gallery to light/dark Screentone presets.
+@id
+**Perbaikan hover menubar atas**: memperbaiki pill hover menubar yang nyangkut atau berkedip saat kursor keluar dari tombol menu (`File`/`Edit`/`Selection`) dengan memindahkan `occlude` ke container strip, mengunci tinggi strip, dan membersihkan state hover saat pointer keluar.
+
+**Distribusi pre-release & jembatan upgrade build lama**: instalasi `BuildDev-*` lama sekarang langsung mendapat notifikasi update ke pre-release `v0.0.1-pre.x` terbaru lewat rilis jembatan migrasi, dan website otomatis memilih serta mengunduh installer pre-release SemVer terbaru untuk sistem kamu.
+
+**UI assistant ringkas & Free Plan**: memecah kartu akun Antigravity/OpenCode menjadi 2 baris agar badge tidak menabrak tombol aksi atau memotong email jadi `...`, menormalisasi tier starter/free (`Antigravity Starter Quota`) menjadi **Free Plan**, serta memberi lebar penuh pada pill profil di sidebar.
+
+**Google Flow aktif penuh & wallpaper Screentone**: mengganti mode login browser default yang tidak fungsional dengan `gflow auth login` (`auto`/`chrome`/`internal`) dan `gflow auth status` asli ke `flow.google.com`, memperbaiki flag `gflow_run` serta penamaan MCP (`fluxcode-gflow`), dan mengganti galeri wallpaper ke preset Screentone terang/gelap.
+
 @release 2026-12-06
 @title en: First pre-release (v0.0.1-pre.1), reliable in-app changelog, visual ACP settings, and workspace layout controls
 @title id: Pre-release pertama (v0.0.1-pre.1), changelog dalam aplikasi yang selalu tampil, form pengaturan ACP, dan kontrol tata letak workspace
