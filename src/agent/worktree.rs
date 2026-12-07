@@ -141,6 +141,20 @@ pub fn acp_token_signature(base_home: &Path) -> Option<String> {
     Some(format!("{h:016x}"))
 }
 
+pub fn normalize_tier(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let low = trimmed.to_ascii_lowercase();
+    if low.contains("starter")
+        || matches!(low.as_str(), "free" | "free tier" | "free quota" | "free plan")
+    {
+        return Some("Free Plan".into());
+    }
+    Some(trimmed.to_string())
+}
+
 fn read_profile_meta_file(dir: &Path) -> ProfileMetaFile {
     std::fs::read(dir.join(".fluxcode-profile.json"))
         .ok()
@@ -164,7 +178,7 @@ pub fn detect_antigravity_profile_meta_in(
         if meta.token_sig.as_deref() == Some(sig.as_str()) {
             return (
                 meta.email.and_then(|e| valid_email(&e)),
-                meta.tier.filter(|t| !t.trim().is_empty()),
+                meta.tier.as_deref().and_then(normalize_tier),
             );
         }
         return (None, None);
@@ -173,7 +187,7 @@ pub fn detect_antigravity_profile_meta_in(
         .email
         .and_then(|e| valid_email(&e))
         .or_else(|| detect_antigravity_email(base_home));
-    (email, meta.tier.filter(|t| !t.trim().is_empty()))
+    (email, meta.tier.as_deref().and_then(normalize_tier))
 }
 
 fn url_encode_form_component(s: &str) -> String {
@@ -416,8 +430,8 @@ pub fn save_profile_meta_sig(
     if let Some(e) = email.and_then(valid_email) {
         prev.email = Some(e);
     }
-    if let Some(t) = tier.filter(|t| !t.trim().is_empty()) {
-        prev.tier = Some(t.to_string());
+    if let Some(t) = tier.and_then(normalize_tier) {
+        prev.tier = Some(t);
     }
     if let Some(m) = auth_method.filter(|m| !m.trim().is_empty()) {
         prev.auth_method = Some(m.to_string());
@@ -638,13 +652,8 @@ pub fn profile_identity(
             .find(|p| p.is_default && p.email.is_none())
     };
     let tier = live_tier
-        .filter(|t| !t.trim().is_empty())
-        .map(String::from)
-        .or_else(|| {
-            account
-                .and_then(|a| a.tier.clone())
-                .filter(|t| !t.trim().is_empty())
-        })
+        .and_then(normalize_tier)
+        .or_else(|| account.and_then(|a| a.tier.as_deref()).and_then(normalize_tier))
         .or(meta_tier);
     let key_mask = match family {
         "opencode" => detect_opencode_key_mask(account),
@@ -1612,6 +1621,16 @@ mod tests {
         let id = profile_identity("antigravity", Some(&acc), None, None);
         assert_eq!(id.email.as_deref(), Some("kiworaid2@gmail.com"));
         assert_eq!(id.tier.as_deref(), Some("Google AI Pro"));
+        assert_eq!(
+            super::normalize_tier("Antigravity Starter Quota").as_deref(),
+            Some("Free Plan")
+        );
+        assert_eq!(super::normalize_tier("free").as_deref(), Some("Free Plan"));
+        assert_eq!(
+            super::normalize_tier("Google AI Pro").as_deref(),
+            Some("Google AI Pro")
+        );
+        assert_eq!(super::normalize_tier("   "), None);
         assert_eq!(id.initial, "K");
         assert!(id.synced);
         let _ = std::fs::remove_dir_all(&dir);

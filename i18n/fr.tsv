@@ -1162,9 +1162,11 @@ Beach	Plage
 Mountains	Montagnes
 Anime	Anime
 None	Aucun
-Animated background	Arrière-plan animé
-Background animation	Animation d'arrière-plan
-Your background image shows instead. Remove it to see the scene.	Votre image d'arrière-plan s'affiche à la place. Supprimez-la pour voir la scène.
+Wallpaper	Fond d'écran
+Built-in wallpaper	Fond d'écran intégré
+Screentone	Screentone
+Your background image shows instead. Remove it to see the built-in wallpaper.	Votre image d'arrière-plan s'affiche à la place. Supprimez-la pour voir le fond d'écran intégré.
+Halftone screentone wallpaper that adapts to light and dark themes.	Fond d'écran tramé screentone adapté aux thèmes clairs et sombres.
 {0} more matches	{0} autres correspondances
 Checking Copilot…	Vérification de Copilot…
 Ready, signed in as {user}. Suggestions appear as ghost text a moment after you stop typing; Tab accepts.	Prêt, connecté en tant que {user}. Les suggestions apparaissent en texte fantôme un instant après que vous avez cessé de taper ; Tab accepte.
@@ -1251,7 +1253,7 @@ Copy the file path	Copier le chemin du fichier
 {cli} found · adds its ACP bridge	{cli} trouvé · ajoute son pont ACP
 Clouds	Nuages
 Dusk sky and clouds, peach accent	Ciel du soir et nuages, accent pêche
-Twelve scenes drawn live in your theme's colors: change the theme and the scene changes with it. Nothing to download, and they fit any window size.	Douze scènes dessinées en direct aux couleurs de votre thème : changez de thème et la scène change avec lui. Rien à télécharger, et elles s'adaptent à toute taille de fenêtre.
+Choose a scene for your workspace. The previews use your current theme's colors.	Choisissez une scène pour votre espace de travail. Les aperçus reprennent les couleurs du thème actuel.
 Lake	Lac
 City	Ville
 Aurora	Aurore

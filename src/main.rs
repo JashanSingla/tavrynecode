@@ -29,7 +29,6 @@ mod i18n_id;
 mod instance;
 mod memtrim;
 mod menubar;
-mod motion_check;
 mod nbt;
 mod panel;
 mod preview;
@@ -38,7 +37,6 @@ mod proc;
 mod quick;
 mod remote;
 mod scene;
-mod scene_art;
 mod scm;
 mod scm_editor;
 mod scm_git;
@@ -188,6 +186,9 @@ struct AppAssets;
 
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<std::borrow::Cow<'static, [u8]>>> {
+        if let Some(bytes) = scene::load_asset(path) {
+            return Ok(Some(std::borrow::Cow::Borrowed(bytes)));
+        }
         if let Some(bytes) = ext::mcbe_view::load_mcbe_asset(path) {
             return Ok(Some(std::borrow::Cow::Borrowed(bytes)));
         }

@@ -577,7 +577,8 @@ pub fn has_scene_backdrop() -> bool {
 }
 
 fn strength(v: Visibility) -> f32 {
-    v.strength() * if SCENE.load(Ordering::Relaxed) { 2.2 } else { 1. }
+    // Calibrated at 1.35x so dark screentone branches stay >= 4.5:1 AA on light themes at Balanced.
+    v.strength() * if SCENE.load(Ordering::Relaxed) { 1.35 } else { 1. }
 }
 
 pub fn set_glass(on: bool) {

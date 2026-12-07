@@ -13,6 +13,57 @@ const PROFILE_PREFIX: &str = "profile_";
 const STATE_FILE: &str = "accounts_router.json";
 const MAX_VIDEO_BYTES: u64 = 1024 * 1024 * 1024; // 1 GiB Flow edit cap
 const VIDEO_EXTS: &[&str] = &["mp4", "m4v", "mov", "webm", "3gp", "avi"];
+pub const FLOW_URL: &str = "https://flow.google.com/";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum LoginBrowser {
+    #[default]
+    Auto,
+    Chrome,
+    Internal,
+}
+
+impl LoginBrowser {
+    pub const ALL: [LoginBrowser; 3] = [
+        LoginBrowser::Auto,
+        LoginBrowser::Chrome,
+        LoginBrowser::Internal,
+    ];
+
+    pub fn from_setting(s: &str) -> Self {
+        match s.trim() {
+            "chrome" => Self::Chrome,
+            "internal" => Self::Internal,
+            _ => Self::Auto,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Chrome => "chrome",
+            Self::Internal => "internal",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto",
+            Self::Chrome => "Chrome",
+            Self::Internal => "Built-in",
+        }
+    }
+
+    pub fn blurb(self) -> &'static str {
+        match self {
+            Self::Auto => {
+                "Uses Google Chrome when installed, otherwise gflow's built-in Chromium."
+            }
+            Self::Chrome => "Uses Google Chrome directly for Flow sign-in and cookie capture.",
+            Self::Internal => "Uses gflow's isolated built-in Chromium browser.",
+        }
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -307,7 +358,8 @@ pub fn discover_profiles_in(home: &Path, state: &RouterState) -> Vec<FlowProfile
     dirs.into_iter()
         .map(|(name, dir)| {
             let email = read_trimmed(&dir.join(".gflow_account"))
-                .or_else(|| read_chrome_preferences_email(&dir));
+                .or_else(|| read_chrome_preferences_email(&dir))
+                .or_else(|| state.credits_cache.get(&name).and_then(|c| c.email.clone()));
             let cookies_present = dir
                 .join("Default")
                 .join("Network")
@@ -424,41 +476,95 @@ pub fn harden_profile_acl(dir: &Path) -> bool {
     }
 }
 
-/// Registers a Flow profile directory + router slot for default-browser login without spawning an isolated browser.
-pub fn register_profile_slot_in(home: &Path, profile_name: &str) -> Result<PathBuf, String> {
+fn gflow_cmd(bin: &Path, home: &Path) -> std::process::Command {
+    let mut cmd = crate::proc::command(&bin.to_string_lossy());
+    cmd.env("GFLOW_CLI_HOME", home)
+        .env("GFLOW_CLI_OUTPUT_DIR", output_dir())
+        .env("GFLOW_CLI_UPDATE_CHECK", "0")
+        .env("NO_COLOR", "1");
+    cmd
+}
+
+/// Extracts JSON payload from CLI stdout even if a banner/notice line precedes it.
+pub fn parse_cli_json(raw: &str) -> Result<Value, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Empty output from gflow CLI.".into());
+    }
+    if let Ok(v) = serde_json::from_str::<Value>(trimmed) {
+        return Ok(v);
+    }
+    for (idx, ch) in trimmed.char_indices() {
+        if matches!(ch, '{' | '[') {
+            if let Ok(v) = serde_json::from_str::<Value>(&trimmed[idx..]) {
+                return Ok(v);
+            }
+        }
+    }
+    Err("Invalid JSON output from gflow CLI.".into())
+}
+
+/// Signs in to a Flow profile using the real `gflow auth login` workflow when `gflow` CLI is
+/// installed (auto-detecting completion and verifying cookies against flow.google.com), or falls
+/// back to launching an isolated Chromium profile directly to flow.google.com.
+pub fn login_profile(profile_name: &str, browser: LoginBrowser) -> Result<String, String> {
     if !is_safe_name(profile_name) {
         return Err("Profile name may only contain letters, digits, '-' and '_'.".into());
     }
-    let dir = home.join(format!("{PROFILE_PREFIX}{profile_name}"));
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    harden_profile_acl(&dir);
-    let _ = fs::write(dir.join(".gflow_browser_strategy"), b"default-browser");
-    let mut state = load_state_in(home);
-    if !state.order.iter().any(|p| p == profile_name) {
-        state.order.push(profile_name.to_string());
-    }
-    state.auth_expired.remove(profile_name);
-    let _ = save_state_in(home, &state);
-    Ok(dir)
-}
-
-pub fn register_profile_slot(profile_name: &str) -> Result<PathBuf, String> {
-    register_profile_slot_in(&gflow_home(), profile_name)
-}
-
-/// Launches an isolated native browser window directly into Google Flow so the user can sign in once.
-pub fn launch_browser_login(profile_name: &str) -> Result<String, String> {
-    if !is_safe_name(profile_name) {
-        return Err("Profile name may only contain letters, digits, '-' and '_'.".into());
-    }
-    let Some((kind, exe)) = chrome_binary() else {
-        return Err("No Chrome, Edge, or Brave browser found on this PC.".into());
-    };
     let home = gflow_home();
     let dir = home.join(format!("{PROFILE_PREFIX}{profile_name}"));
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     harden_profile_acl(&dir);
-    let _ = fs::write(dir.join(".gflow_browser_strategy"), kind.as_bytes());
+
+    if let Some(bin) = gflow_cli_bin() {
+        let mut cmd = gflow_cmd(&bin, &home);
+        cmd.args([
+            "auth",
+            "login",
+            "--profile",
+            profile_name,
+            "--browser",
+            browser.as_str(),
+        ]);
+        let out = cmd
+            .output()
+            .map_err(|e| format!("Failed to launch gflow auth login: {e}"))?;
+        if !out.status.success() {
+            let err_txt = String::from_utf8_lossy(&out.stderr);
+            let out_txt = String::from_utf8_lossy(&out.stdout);
+            let detail = err_txt
+                .lines()
+                .chain(out_txt.lines())
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .last()
+                .unwrap_or("Flow sign-in was cancelled or did not complete.");
+            return Err(detail.to_string());
+        }
+        let mut state = load_state_in(&home);
+        if !state.order.iter().any(|p| p == profile_name) {
+            state.order.push(profile_name.to_string());
+        }
+        state.auth_expired.remove(profile_name);
+        state.cooldowns.remove(profile_name);
+        let _ = save_state_in(&home, &state);
+        return Ok(format!(
+            "Flow profile '{profile_name}' signed in and verified."
+        ));
+    }
+
+    let Some((kind, exe)) = chrome_binary() else {
+        return Err(
+            "Neither gflow CLI nor a Chromium browser (Chrome/Edge/Brave) was found on this PC."
+                .into(),
+        );
+    };
+    let strategy = if kind == "chrome" {
+        "chrome"
+    } else {
+        "internal"
+    };
+    let _ = fs::write(dir.join(".gflow_browser_strategy"), strategy.as_bytes());
 
     let mut cmd = std::process::Command::new(&exe);
     cmd.arg(format!("--user-data-dir={}", dir.display())).args([
@@ -466,7 +572,7 @@ pub fn launch_browser_login(profile_name: &str) -> Result<String, String> {
         "--no-default-browser-check",
         "--window-size=1280,900",
         "--disable-features=CloudSyncedFolderChecker",
-        "https://labs.google/fx/tools/flow?hl=en",
+        FLOW_URL,
     ]);
     cmd.spawn()
         .map_err(|e| format!("Could not launch browser {}: {e}", exe.display()))?;
@@ -477,7 +583,70 @@ pub fn launch_browser_login(profile_name: &str) -> Result<String, String> {
     }
     state.auth_expired.remove(profile_name);
     let _ = save_state_in(&home, &state);
-    Ok(kind.to_string())
+    Ok(format!(
+        "Opened {kind} for Flow profile '{profile_name}' (install gflow-cli for live credit checks and media generation)."
+    ))
+}
+
+/// Launches real Flow sign-in for a profile (used by MCP `gflow_accounts_login`).
+pub fn launch_browser_login(profile_name: &str) -> Result<String, String> {
+    login_profile(profile_name, LoginBrowser::Auto)
+}
+
+/// Verifies a Flow profile's saved session against flow.google.com without spending credits.
+pub fn verify_profile_in(home: &Path, profile_name: &str) -> Result<Value, String> {
+    if !is_safe_name(profile_name) {
+        return Err("Invalid profile name.".into());
+    }
+    let Some(bin) = gflow_cli_bin() else {
+        let state = load_state_in(home);
+        let profiles = discover_profiles_in(home, &state);
+        let found = profiles
+            .into_iter()
+            .find(|p| p.name == profile_name)
+            .ok_or_else(|| format!("Profile '{profile_name}' not found."))?;
+        return Ok(json!({
+            "status": if found.ready { "local_ok" } else { "unverified" },
+            "profile": profile_name,
+            "authenticated": found.cookies_present && !found.auth_expired,
+            "source": "pure-rust",
+            "note": "gflow CLI not installed; checked local cookies only.",
+        }));
+    };
+    let mut cmd = gflow_cmd(&bin, home);
+    cmd.args(["auth", "status", "--profile", profile_name]);
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed to run gflow auth status: {e}"))?;
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&out.stderr).trim().to_string();
+    let ok = out.status.success();
+    let mut state = load_state_in(home);
+    if ok {
+        state.auth_expired.remove(profile_name);
+    } else {
+        let combined = format!("{stdout}\n{stderr}").to_ascii_lowercase();
+        if combined.contains("expired")
+            || combined.contains("signed out")
+            || combined.contains("missing")
+            || combined.contains("not authenticated")
+            || combined.contains("revoked")
+        {
+            state.auth_expired.insert(profile_name.to_string(), true);
+        }
+    }
+    let _ = save_state_in(home, &state);
+    Ok(json!({
+        "status": if ok { "authenticated" } else { "unauthenticated" },
+        "profile": profile_name,
+        "authenticated": ok,
+        "source": "gflow-cli",
+        "detail": if !stdout.is_empty() { stdout } else { stderr },
+    }))
+}
+
+pub fn verify_profile(profile_name: &str) -> Result<Value, String> {
+    verify_profile_in(&gflow_home(), profile_name)
 }
 
 pub fn remove_profile(profile_name: &str) -> Result<(), String> {
@@ -776,12 +945,11 @@ pub fn check_credits(refresh: bool) -> Result<CreditsReport, String> {
         });
     };
 
-    let mut cmd = crate::proc::command(&bin.to_string_lossy());
+    let mut cmd = gflow_cmd(&bin, &home);
     cmd.args(["credits", "list", "--json"]);
     if refresh {
         cmd.arg("--refresh");
     }
-    cmd.env("GFLOW_CLI_HOME", &home);
     let out = cmd
         .output()
         .map_err(|e| format!("Failed to run gflow: {e}"))?;
@@ -795,7 +963,7 @@ pub fn check_credits(refresh: bool) -> Result<CreditsReport, String> {
             err
         });
     }
-    let parsed: Value = serde_json::from_str(trimmed)
+    let parsed: Value = parse_cli_json(trimmed)
         .map_err(|e| format!("Invalid JSON from gflow credits list: {e}"))?;
     let now_iso = Utc::now().to_rfc3339();
     let mut items = Vec::new();
@@ -1086,21 +1254,40 @@ pub fn open_file_in_os(path: &Path) {
     }
 }
 
-/// Returns the ACP `mcpServers` entry launching this `fluxcode.exe --gflow-mcp` binary directly.
-pub fn mcp_server_entry(enabled: bool) -> Option<Value> {
+/// Returns ACP `mcpServers` entries for Flow multi-account routing (`fluxcode-gflow`)
+/// and, when `gflow` CLI is installed and not already configured by the agent, the native
+/// `gflow mcp run` server so agents have the full Flow image/video toolset.
+pub fn mcp_server_entries(enabled: bool, agent_already_has_gflow: bool) -> Vec<Value> {
     if !enabled {
-        return None;
+        return Vec::new();
     }
-    let exe = std::env::current_exe().ok()?;
-    Some(json!({
-        "name": "gflow",
-        "command": exe,
-        "args": ["--gflow-mcp"],
-        "env": [
-            { "name": "GFLOW_CLI_OUTPUT_DIR", "value": output_dir().to_string_lossy().into_owned() },
-            { "name": "GFLOW_CLI_HOME", "value": gflow_home().to_string_lossy().into_owned() }
-        ]
-    }))
+    let out_dir = output_dir().to_string_lossy().into_owned();
+    let home = gflow_home().to_string_lossy().into_owned();
+    let env = json!([
+        { "name": "GFLOW_CLI_OUTPUT_DIR", "value": out_dir },
+        { "name": "GFLOW_CLI_HOME", "value": home },
+        { "name": "GFLOW_CLI_UPDATE_CHECK", "value": "0" }
+    ]);
+    let mut entries = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        entries.push(json!({
+            "name": "fluxcode-gflow",
+            "command": exe,
+            "args": ["--gflow-mcp"],
+            "env": env.clone()
+        }));
+    }
+    if !agent_already_has_gflow {
+        if let Some(bin) = gflow_cli_bin() {
+            entries.push(json!({
+                "name": "gflow",
+                "command": bin,
+                "args": ["mcp", "run"],
+                "env": env
+            }));
+        }
+    }
+    entries
 }
 
 fn mcp_tools_schema() -> Value {
@@ -1164,10 +1351,23 @@ fn mcp_tools_schema() -> Value {
         },
         {
             "name": "gflow_accounts_login",
-            "description": "Open a native Windows Chrome window for an isolated Flow profile (e.g. akun1, akun2) so the user can sign in.",
+            "description": "Sign in to an isolated Google Flow profile (e.g. akun1, akun2) via gflow auth login (auto/chrome/internal browser).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "profile": { "type": "string" },
+                    "browser": { "type": "string", "enum": ["auto", "chrome", "internal"] }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "gflow_auth_status",
+            "description": "Verify whether a saved Google Flow profile session is authenticated against flow.google.com (spends 0 credits).",
             "inputSchema": {
                 "type": "object",
                 "properties": { "profile": { "type": "string" } },
+                "required": ["profile"],
                 "additionalProperties": false
             }
         },
@@ -1186,7 +1386,7 @@ fn mcp_tools_schema() -> Value {
         },
         {
             "name": "gflow_run",
-            "description": "Generate or edit Flow media (image t2i, video t2v/i2v/r2v/edit/extend) with automatic multi-account profile selection via optional installed gflow CLI.",
+            "description": "Generate or edit Flow media (image t2i, video t2v/i2v/r2v/edit/extend) with automatic multi-account profile selection via installed gflow CLI.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1194,6 +1394,8 @@ fn mcp_tools_schema() -> Value {
                     "prompt": { "type": "string" },
                     "source": { "type": "string" },
                     "aspect": { "type": "string" },
+                    "model": { "type": "string" },
+                    "duration": { "type": "integer", "minimum": 3, "maximum": 15 },
                     "profile": { "type": "string" },
                     "max_credits": { "type": "integer", "minimum": 0 }
                 },
@@ -1282,13 +1484,27 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
                 .filter(|s| !s.is_empty())
                 .map(String::from)
                 .unwrap_or_else(|| next_profile_name(&existing));
-            let kind = launch_browser_login(&name)?;
+            let browser = args
+                .get("browser")
+                .and_then(Value::as_str)
+                .map(LoginBrowser::from_setting)
+                .unwrap_or(LoginBrowser::Auto);
+            let message = login_profile(&name, browser)?;
             Ok(json!({
                 "status": "ok",
                 "profile": name,
-                "browser": kind,
-                "message": "Opened isolated browser window for Flow login."
+                "browser": browser.as_str(),
+                "message": message
             }))
+        }
+        "gflow_auth_status" => {
+            let profile = args
+                .get("profile")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .ok_or("profile required")?;
+            verify_profile_in(home, profile)
         }
         "gflow_accounts_video_inspect" => {
             let recent = args
@@ -1340,20 +1556,43 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
                     .profile
                 }
             };
-            let mut cmd = crate::proc::command(&bin.to_string_lossy());
+            let out_dir = output_dir();
+            let _ = fs::create_dir_all(&out_dir);
+            let out_dir_s = out_dir.to_string_lossy().into_owned();
+            let mut cmd = gflow_cmd(&bin, home);
+            let is_image = action == "image_t2i";
             match action {
                 "image_t2i" => {
                     cmd.args(["image", "t2i", prompt, "--profile", &profile, "--json"]);
                 }
                 "video_t2v" => {
-                    cmd.args(["video", "t2v", prompt, "--profile", &profile, "--json"]);
+                    cmd.args([
+                        "video",
+                        "t2v",
+                        prompt,
+                        "--profile",
+                        &profile,
+                        "--out-dir",
+                        &out_dir_s,
+                        "--json",
+                    ]);
                 }
                 "video_i2v" => {
                     let src = args
                         .get("source")
                         .and_then(Value::as_str)
                         .ok_or("source required")?;
-                    cmd.args(["video", "i2v", src, prompt, "--profile", &profile, "--json"]);
+                    cmd.args([
+                        "video",
+                        "i2v",
+                        src,
+                        prompt,
+                        "--profile",
+                        &profile,
+                        "--out-dir",
+                        &out_dir_s,
+                        "--json",
+                    ]);
                 }
                 "video_r2v" => {
                     let src = args
@@ -1368,6 +1607,8 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
                         prompt,
                         "--profile",
                         &profile,
+                        "--out-dir",
+                        &out_dir_s,
                         "--json",
                     ]);
                 }
@@ -1383,6 +1624,8 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
                         prompt,
                         "--profile",
                         &profile,
+                        "--out-dir",
+                        &out_dir_s,
                         "--json",
                     ]);
                 }
@@ -1398,6 +1641,7 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
                         prompt,
                         "--profile",
                         &profile,
+                        "--yes",
                         "--json",
                     ]);
                 }
@@ -1410,17 +1654,28 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
             {
                 cmd.args(["--aspect", aspect]);
             }
-            if let Some(cap) = args.get("max_credits").and_then(Value::as_i64) {
-                cmd.args(["--max-credits", &cap.to_string()]);
+            if let Some(model) = args
+                .get("model")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+            {
+                cmd.args(["--model", model]);
             }
-            cmd.env("GFLOW_CLI_HOME", home);
+            if !is_image {
+                if let Some(dur) = args.get("duration").and_then(Value::as_i64) {
+                    cmd.args(["--duration", &dur.to_string()]);
+                }
+                if let Some(cap) = args.get("max_credits").and_then(Value::as_i64) {
+                    cmd.args(["--max-credits", &cap.to_string()]);
+                }
+            }
             let out = cmd
                 .output()
                 .map_err(|e| format!("Failed to run gflow: {e}"))?;
             let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
             if out.status.success() {
                 let _ = report_outcome_in(home, &profile, "ok", None, None);
-                Ok(serde_json::from_str(&text).unwrap_or_else(
+                Ok(parse_cli_json(&text).unwrap_or_else(
                     |_| json!({ "status": "ok", "profile": profile, "output": text }),
                 ))
             } else {
@@ -1429,6 +1684,8 @@ fn dispatch_mcp_tool(name: &str, args: &Value, home: &Path) -> Result<Value, Str
                     let _ = report_outcome_in(home, &profile, "waf_403", None, None);
                 } else if err_txt.contains("RateLimit") || err_txt.contains("429") {
                     let _ = report_outcome_in(home, &profile, "rate_limited", None, None);
+                } else if err_txt.contains("AuthExpired") || err_txt.contains("AuthMissing") {
+                    let _ = report_outcome_in(home, &profile, "auth_expired", None, None);
                 }
                 Err(err_txt.trim().to_string())
             }
@@ -1695,12 +1952,16 @@ mod tests {
             call["result"]["structuredContent"]["profiles"][0]["name"],
             "akun1"
         );
-        let dir = register_profile_slot_in(&root, "akun9").expect("slot");
-        assert!(dir.is_dir());
+        assert_eq!(LoginBrowser::from_setting("default"), LoginBrowser::Auto);
+        assert_eq!(LoginBrowser::from_setting("isolated"), LoginBrowser::Auto);
+        assert_eq!(LoginBrowser::from_setting("chrome"), LoginBrowser::Chrome);
         assert_eq!(
-            read_trimmed(&dir.join(".gflow_browser_strategy")).as_deref(),
-            Some("default-browser")
+            LoginBrowser::from_setting("internal"),
+            LoginBrowser::Internal
         );
+        let parsed = parse_cli_json("A newer gflow-cli is available.\n{\"status\":\"ok\",\"total_credits\":42}")
+            .expect("json after banner");
+        assert_eq!(parsed["total_credits"], 42);
         let _ = fs::remove_dir_all(&root);
     }
 }

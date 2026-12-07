@@ -338,9 +338,9 @@ impl Workbench {
             .min_w_0()
             .min_h_0()
             .overflow_y_scroll()
-            .px_5()
-            .pt_4()
-            .pb_5()
+            .px_4()
+            .pt_3()
+            .pb_4()
             .gap_1()
             .child(
                 div()
@@ -351,7 +351,7 @@ impl Workbench {
             )
             .child(
                 div()
-                    .pb_2()
+                    .pb_1p5()
                     .text_xs()
                     .text_color(c(theme::FG_DIM))
                     .child(tr(tab.blurb())),
@@ -368,12 +368,16 @@ impl Workbench {
         };
         let header = h_flex()
             .flex_none()
-            .h(theme::u(48.))
-            .px_4()
-            .gap_2p5()
+            .w_full()
+            .min_w_0()
+            .overflow_hidden()
+            .h(theme::u(44.))
+            .px_3p5()
+            .gap_2()
+            .items_center()
             .border_b_1()
             .border_color(c(theme::BORDER))
-            .child(agent_glyph(&agent_id(), 20.))
+            .child(div().flex_none().child(agent_glyph(&agent_id(), 18.)))
             .child(
                 div()
                     .min_w_0()
@@ -389,15 +393,17 @@ impl Workbench {
                     .px_2()
                     .h(theme::u(20.))
                     .gap_1p5()
+                    .items_center()
                     .rounded(px(3.))
                     .border_1()
                     .border_color(c(theme::BORDER))
+                    .whitespace_nowrap()
                     .text_xs()
                     .text_color(c(theme::FG_MUTED))
-                    .child(div().size(px(6.)).rounded_full().bg(c(dot)))
+                    .child(div().flex_none().size(px(6.)).rounded_full().bg(c(dot)))
                     .child(state),
             )
-            .when(crate::acp::locate(&agent_id()).is_some(), |h| {
+            .when(!compact && crate::acp::locate(&agent_id()).is_some(), |h| {
                 h.child(super::menu::optimized_badge())
             })
             .child(div().flex_1())
@@ -405,6 +411,7 @@ impl Workbench {
                 h.child(
                     div()
                         .flex_none()
+                        .whitespace_nowrap()
                         .text_xs()
                         .text_color(c(theme::FG_DIM))
                         .child(tr("Esc closes")),
@@ -900,12 +907,28 @@ impl Workbench {
             .child(row(
                 tr("Program").into(),
                 None,
-                div()
-                    .text_xs()
-                    .font_family("Cascadia Code")
-                    .text_color(c(theme::FG_MUTED))
-                    .child(path)
-                    .into_any_element(),
+                {
+                    let tip = path.clone();
+                    div()
+                        .id("ag-set-program-path")
+                        .w_full()
+                        .min_w_0()
+                        .px_2()
+                        .py_1()
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(c(theme::BORDER))
+                        .bg(c(theme::BG_EDITOR).opacity(0.65))
+                        .truncate()
+                        .text_xs()
+                        .font_family("Cascadia Code")
+                        .text_color(c(theme::FG_MUTED))
+                        .tooltip(move |w, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx)
+                        })
+                        .child(path)
+                        .into_any_element()
+                },
                 true,
             ));
         if crate::acp::locate(&id).is_some() {
@@ -985,15 +1008,122 @@ impl Workbench {
                     theme::WARN
                 };
                 let detail = id_info.email.clone();
-                h_flex()
+                let is_free_tier = id_info
+                    .tier
+                    .as_deref()
+                    .is_some_and(|t| t.eq_ignore_ascii_case("Free Plan"));
+                let meta_row = h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .flex_wrap()
+                    .gap_1p5()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(6.))
+                            .rounded_full()
+                            .bg(c(status_col)),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .text_xs()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(theme::FG_STRONG))
+                            .child(id_info.name),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .px_1p5()
+                            .py(px(1.))
+                            .rounded(px(4.))
+                            .border_1()
+                            .border_color(c(status_col).opacity(0.42))
+                            .bg(c(status_col).opacity(0.10))
+                            .text_size(theme::u(10.))
+                            .text_color(c(status_col))
+                            .child(status_label),
+                    )
+                    .when_some(id_info.tier, |h, tier| {
+                        h.child(
+                            div()
+                                .flex_none()
+                                .whitespace_nowrap()
+                                .px_1p5()
+                                .py(px(1.))
+                                .rounded(px(4.))
+                                .when(is_free_tier, |d| {
+                                    d.border_1()
+                                        .border_color(c(theme::BORDER_STRONG))
+                                        .bg(c(theme::BG_EDITOR).opacity(0.7))
+                                        .text_color(c(theme::FG_MUTED))
+                                })
+                                .when(!is_free_tier, |d| {
+                                    d.bg(c(theme::ACCENT).opacity(0.16))
+                                        .text_color(c(theme::ACCENT_TEXT))
+                                })
+                                .text_size(theme::u(10.))
+                                .child(tier),
+                        )
+                    })
+                    .when_some(id_info.flow_profile, |h, fp| {
+                        h.child(
+                            div()
+                                .flex_none()
+                                .whitespace_nowrap()
+                                .px_1p5()
+                                .py(px(1.))
+                                .rounded(px(4.))
+                                .border_1()
+                                .border_color(c(theme::BORDER))
+                                .text_size(theme::u(10.))
+                                .text_color(c(theme::FG_MUTED))
+                                .child(format!("Flow: {fp}")),
+                        )
+                    });
+
+                let bottom_row = h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .flex_wrap()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(match detail {
+                        Some(em) => {
+                            let tip: SharedString = em.clone().into();
+                            let email_id = SharedString::from(format!("{card_id}-em"));
+                            div()
+                                .id(email_id)
+                                .flex_1()
+                                .min_w(theme::u(110.))
+                                .truncate()
+                                .text_xs()
+                                .text_color(c(theme::FG_MUTED))
+                                .tooltip(move |w, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                                        .build(w, cx)
+                                })
+                                .child(em)
+                                .into_any_element()
+                        }
+                        None => div().flex_1().into_any_element(),
+                    })
+                    .child(actions);
+
+                v_flex()
                     .id(SharedString::from(card_id))
                     .relative()
                     .w_full()
-                    .flex_wrap()
+                    .min_w_0()
+                    .overflow_hidden()
                     .px_2p5()
                     .py_2()
-                    .gap_2()
-                    .items_center()
+                    .gap_1p5()
                     .rounded(px(6.))
                     .border_1()
                     .border_color(if is_active {
@@ -1008,72 +1138,8 @@ impl Workbench {
                     } else {
                         c(theme::BG_ELEVATED).into()
                     })
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_w(theme::u(160.))
-                            .gap_1p5()
-                            .items_center()
-                            .child(
-                                div()
-                                    .flex_none()
-                                    .size(px(6.))
-                                    .rounded_full()
-                                    .bg(c(status_col)),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(c(theme::FG_STRONG))
-                                    .child(id_info.name),
-                            )
-                            .child(
-                                div()
-                                    .px_1p5()
-                                    .rounded(px(4.))
-                                    .border_1()
-                                    .border_color(c(status_col).opacity(0.42))
-                                    .bg(c(status_col).opacity(0.10))
-                                    .text_size(theme::u(10.))
-                                    .text_color(c(status_col))
-                                    .child(status_label),
-                            )
-                            .when_some(detail, |h, em| {
-                                h.child(
-                                    div()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_xs()
-                                        .text_color(c(theme::FG_MUTED))
-                                        .child(em),
-                                )
-                            })
-                            .when_some(id_info.tier, |h, tier| {
-                                h.child(
-                                    div()
-                                        .px_1p5()
-                                        .rounded(px(4.))
-                                        .bg(c(theme::ACCENT).opacity(0.14))
-                                        .text_size(theme::u(10.))
-                                        .text_color(c(theme::ACCENT_TEXT))
-                                        .child(tier),
-                                )
-                            })
-                            .when_some(id_info.flow_profile, |h, fp| {
-                                h.child(
-                                    div()
-                                        .px_1p5()
-                                        .rounded(px(4.))
-                                        .border_1()
-                                        .border_color(c(theme::BORDER))
-                                        .text_size(theme::u(10.))
-                                        .text_color(c(theme::FG_MUTED))
-                                        .child(format!("Flow: {fp}")),
-                                )
-                            }),
-                    )
-                    .child(actions)
+                    .child(meta_row)
+                    .child(bottom_row)
             };
 
             let def_id = crate::agent::worktree::profile_identity(
@@ -1109,7 +1175,7 @@ impl Workbench {
                             .label(if f == "opencode" {
                                 tr("API key…")
                             } else {
-                                tr("Choose login method…")
+                                tr("Sign in…")
                             })
                             .xsmall()
                             .ghost()
@@ -1170,7 +1236,7 @@ impl Workbench {
                             .label(if f == "opencode" {
                                 tr("API key…")
                             } else {
-                                tr("Sign in / Switch login")
+                                tr("Sign in…")
                             })
                             .xsmall()
                             .ghost()
@@ -1287,15 +1353,85 @@ impl Workbench {
     pub(crate) fn render_gflow_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let state = crate::gflow::load_state();
         let profiles = crate::gflow::discover_profiles();
+        let cli_ready = crate::gflow::gflow_cli_bin().is_some();
         let chrome_info = crate::gflow::chrome_binary();
         let has_google_chrome = chrome_info.as_ref().is_some_and(|(k, _)| *k == "chrome");
+        let login_browser = crate::gflow::LoginBrowser::from_setting(&self.settings.agent_gflow_browser);
         let weak = cx.entity().downgrade();
         let weak2 = weak.clone();
 
-        let mcp_toggle = h_flex()
+        let runtime_strip = h_flex()
+            .w_full()
+            .min_w_0()
             .flex_wrap()
             .items_center()
-            .gap_2()
+            .gap_1p5()
+            .child(
+                h_flex()
+                    .flex_none()
+                    .px_1p5()
+                    .py(px(1.))
+                    .gap_1()
+                    .items_center()
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(c(if cli_ready { theme::GREEN } else { theme::WARN }).opacity(0.42))
+                    .bg(c(if cli_ready { theme::GREEN } else { theme::WARN }).opacity(0.10))
+                    .whitespace_nowrap()
+                    .text_size(theme::u(10.5))
+                    .text_color(c(if cli_ready { theme::GREEN } else { theme::WARN }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(5.))
+                            .rounded_full()
+                            .bg(c(if cli_ready { theme::GREEN } else { theme::WARN })),
+                    )
+                    .child(if cli_ready {
+                        tr("gflow CLI ready")
+                    } else {
+                        tr("gflow CLI not found")
+                    }),
+            )
+            .child(
+                div()
+                    .flex_none()
+                    .px_1p5()
+                    .py(px(1.))
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(c(theme::BORDER))
+                    .whitespace_nowrap()
+                    .text_size(theme::u(10.5))
+                    .text_color(c(theme::FG_MUTED))
+                    .child(if has_google_chrome {
+                        tr("Google Chrome detected")
+                    } else if cli_ready {
+                        tr("Built-in Chromium ready")
+                    } else {
+                        tr("Fallback browser")
+                    }),
+            )
+            .when(!profiles.is_empty(), |h| {
+                let ready_n = profiles.iter().filter(|p| p.ready).count();
+                h.child(
+                    div()
+                        .flex_none()
+                        .px_1p5()
+                        .py(px(1.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(c(theme::BORDER))
+                        .whitespace_nowrap()
+                        .text_size(theme::u(10.5))
+                        .text_color(c(theme::FG_MUTED))
+                        .child(crate::trf!("{ready}/{total} ready"; ready => ready_n, total => profiles.len())),
+                )
+            });
+
+        let mcp_toggle = h_flex()
+            .items_center()
+            .gap_1p5()
             .child(
                 crate::ui::McToggle::new("ag-gf-mcp")
                     .small()
@@ -1317,9 +1453,8 @@ impl Workbench {
             );
 
         let sync_toggle = h_flex()
-            .flex_wrap()
             .items_center()
-            .gap_2()
+            .gap_1p5()
             .child(
                 crate::ui::McToggle::new("ag-gf-sync")
                     .small()
@@ -1357,22 +1492,16 @@ impl Workbench {
             }),
         );
 
-        let use_default_browser = self.settings.agent_gflow_browser != "isolated";
         let browser_bar = crate::ui::SegmentedControl::new(
             "ag-gf-browser",
-            [
-                ("default", tr("Default browser")),
-                ("isolated", tr("Isolated Chrome")),
-            ]
-            .into_iter()
-            .map(|(id, label)| {
-                let on = (id == "default") == use_default_browser;
+            crate::gflow::LoginBrowser::ALL.into_iter().map(|b| {
+                let on = login_browser == b;
                 crate::ui::SegItem::new(
-                    SharedString::from(format!("ag-gf-br-{id}")),
-                    label,
+                    SharedString::from(format!("ag-gf-br-{}", b.as_str())),
+                    tr(b.label()),
                     on,
                     cx.listener(move |this, _, _, cx| {
-                        this.settings.agent_gflow_browser = id.into();
+                        this.settings.agent_gflow_browser = b.as_str().into();
                         this.settings.save();
                         cx.notify();
                     }),
@@ -1382,7 +1511,9 @@ impl Workbench {
 
         let next_name = crate::gflow::next_profile_name(&profiles);
         let out_dir = crate::gflow::output_dir();
+        let has_profiles = !profiles.is_empty();
         let actions = h_flex()
+            .w_full()
             .flex_wrap()
             .gap_1p5()
             .child(
@@ -1390,40 +1521,37 @@ impl Workbench {
                     .label(tr("Add Flow account"))
                     .xsmall()
                     .primary()
+                    .loading(self.agent.gflow_busy)
+                    .disabled(self.agent.gflow_busy)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let name = next_name.clone();
-                        if this.settings.agent_gflow_browser != "isolated" {
-                            match crate::gflow::register_profile_slot(&name) {
-                                Ok(_) => {
-                                    cx.open_url("https://labs.google/fx/tools/flow?hl=en");
-                                    this.agent.gflow_note = Some((
-                                        crate::trf!(
-                                            "Opened Google Flow in your default browser for {name}.";
-                                            name => name
-                                        ),
-                                        false,
-                                    ));
-                                }
-                                Err(e) => this.agent.gflow_note = Some((e, true)),
-                            }
-                            cx.notify();
+                        if this.agent.gflow_busy {
                             return;
                         }
+                        let name = next_name.clone();
+                        let browser = crate::gflow::LoginBrowser::from_setting(
+                            &this.settings.agent_gflow_browser,
+                        );
+                        this.agent.gflow_busy = true;
                         this.agent.gflow_note = Some((
-                            crate::trf!("Opened browser for Flow profile {name}."; name => name),
+                            crate::trf!(
+                                "Opening Flow sign-in window for {name}… Complete login in the browser.";
+                                name => name
+                            ),
                             false,
                         ));
                         cx.notify();
                         cx.spawn(async move |this, cx| {
                             let res = cx
                                 .background_spawn(async move {
-                                    crate::gflow::launch_browser_login(&name)
+                                    crate::gflow::login_profile(&name, browser)
                                 })
                                 .await;
                             _ = this.update(cx, |this, cx| {
-                                if let Err(e) = res {
-                                    this.agent.gflow_note = Some((e, true));
-                                }
+                                this.agent.gflow_busy = false;
+                                this.agent.gflow_note = Some(match res {
+                                    Ok(msg) => (msg, false),
+                                    Err(e) => (e, true),
+                                });
                                 cx.notify();
                             });
                         })
@@ -1435,11 +1563,13 @@ impl Workbench {
                     .label(tr("Check credits"))
                     .xsmall()
                     .loading(self.agent.gflow_busy)
+                    .disabled(self.agent.gflow_busy || !has_profiles)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if this.agent.gflow_busy {
                             return;
                         }
                         this.agent.gflow_busy = true;
+                        this.agent.gflow_note = Some((tr("Checking Flow credits…").into(), false));
                         cx.notify();
                         cx.spawn(async move |this, cx| {
                             let res = cx
@@ -1478,30 +1608,46 @@ impl Workbench {
             )
             .child(
                 Button::new("ag-gf-out")
-                    .label(tr("Open folder"))
+                    .label(tr("Output folder"))
                     .xsmall()
                     .ghost()
                     .on_click(move |_, _, cx| {
                         let _ = std::fs::create_dir_all(&out_dir);
                         cx.reveal_path(&out_dir);
                     }),
+            )
+            .child(
+                Button::new("ag-gf-web")
+                    .label(tr("Open Flow web"))
+                    .xsmall()
+                    .ghost()
+                    .on_click(|_, _, cx| {
+                        cx.open_url(crate::gflow::FLOW_URL);
+                    }),
             );
 
         let mut col = v_flex()
             .w_full()
+            .min_w_0()
             .gap_2()
+            .child(runtime_strip)
             .child(
                 h_flex()
+                    .w_full()
                     .flex_wrap()
-                    .gap_4()
+                    .gap_x_4()
+                    .gap_y_1p5()
                     .child(mcp_toggle)
                     .child(sync_toggle),
             )
             .child(
                 v_flex()
+                    .w_full()
+                    .min_w_0()
                     .gap_1()
                     .child(
                         h_flex()
+                            .w_full()
                             .flex_wrap()
                             .gap_2()
                             .items_center()
@@ -1522,9 +1668,12 @@ impl Workbench {
             )
             .child(
                 v_flex()
+                    .w_full()
+                    .min_w_0()
                     .gap_1()
                     .child(
                         h_flex()
+                            .w_full()
                             .flex_wrap()
                             .gap_2()
                             .items_center()
@@ -1540,26 +1689,25 @@ impl Workbench {
                         div()
                             .text_xs()
                             .text_color(c(theme::FG_DIM))
-                            .child(if use_default_browser {
-                                tr("Opens Google Flow in your system default browser so you can pick any signed-in Google account.")
-                            } else {
-                                tr("Opens an isolated Chrome profile window for multi-account Flow automation.")
-                            }),
+                            .child(tr(login_browser.blurb())),
                     ),
             )
-            .when(!use_default_browser && !has_google_chrome, |v| {
-                v.child(
-                    div()
-                        .p_2()
-                        .rounded(px(6.))
-                        .bg(c(theme::WARN).opacity(0.10))
-                        .text_xs()
-                        .text_color(c(theme::FG))
-                        .child(tr(
-                            "Google Chrome not detected; install Google Chrome for full Flow login compatibility (fallback uses Edge/Brave).",
-                        )),
-                )
-            })
+            .when(
+                login_browser == crate::gflow::LoginBrowser::Chrome && !has_google_chrome,
+                |v| {
+                    v.child(
+                        div()
+                            .p_2()
+                            .rounded(px(6.))
+                            .bg(c(theme::WARN).opacity(0.10))
+                            .text_xs()
+                            .text_color(c(theme::FG))
+                            .child(tr(
+                                "Google Chrome is not installed on this PC. Switch to Auto or Built-in to sign in with gflow's bundled Chromium.",
+                            )),
+                    )
+                },
+            )
             .child(actions);
 
         if profiles.is_empty() {
@@ -1567,12 +1715,17 @@ impl Workbench {
                 div()
                     .text_xs()
                     .text_color(c(theme::FG_DIM))
-                    .child(tr("No saved Flow profiles yet. Click Add Flow account to sign in with an isolated Chrome window.")),
+                    .child(if cli_ready {
+                        tr("No saved Flow profiles yet. Click Add Flow account to sign in and verify a session on flow.google.com.")
+                    } else {
+                        tr("No saved Flow profiles yet. Install gflow-cli and click Add Flow account to sign in.")
+                    }),
             );
         } else {
             for p in profiles {
                 let p_pin = p.name.clone();
                 let p_login = p.name.clone();
+                let p_verify = p.name.clone();
                 let p_rm = p.name.clone();
                 let is_pinned = state.sticky_profile.as_deref() == Some(p.name.as_str())
                     || (state.sticky_profile.is_none() && p.is_default);
@@ -1584,22 +1737,37 @@ impl Workbench {
                     .map(|c| c.to_ascii_uppercase().to_string())
                     .unwrap_or_else(|| "F".into());
                 let email = p.email.unwrap_or_else(|| tr("Not signed in").to_string());
+                let email_tip: SharedString = email.clone().into();
                 let strat_label: SharedString = if p.chrome_strategy {
                     tr("Chrome").into()
-                } else if p.strategy == "default-browser" {
-                    tr("Default browser").into()
+                } else if p.strategy == "internal" {
+                    tr("Built-in").into()
                 } else {
                     p.strategy.clone().into()
+                };
+                let (st_label, st_col) = if p.in_cooldown {
+                    (tr("Cooldown"), theme::WARN)
+                } else if p.auth_expired {
+                    (tr("Expired"), theme::DANGER)
+                } else if p.ready {
+                    (tr("Ready"), theme::GREEN)
+                } else {
+                    (tr("Sign in required"), theme::WARN)
                 };
                 col = col.child(
                     v_flex()
                         .relative()
                         .w_full()
-                        .p_2()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .px_2p5()
+                        .py_2()
                         .gap_1p5()
                         .rounded(px(6.))
                         .border_1()
-                        .border_color(if theme::glass() {
+                        .border_color(if is_pinned {
+                            c(theme::ACCENT).opacity(0.45)
+                        } else if theme::glass() {
                             theme::glass_edge()
                         } else {
                             c(theme::BORDER)
@@ -1609,16 +1777,17 @@ impl Workbench {
                         } else {
                             c(theme::BG_ELEVATED).into()
                         })
-                        .child(crate::ui::liquid::fresnel_top_sheen())
                         .child(
                             h_flex()
+                                .w_full()
+                                .min_w_0()
                                 .flex_wrap()
                                 .gap_1p5()
                                 .items_center()
                                 .child(
                                     div()
                                         .flex_none()
-                                        .size(theme::u(20.))
+                                        .size(theme::u(18.))
                                         .rounded_full()
                                         .bg(c(theme::ACCENT).opacity(0.12))
                                         .border_1()
@@ -1626,136 +1795,242 @@ impl Workbench {
                                         .flex()
                                         .items_center()
                                         .justify_center()
-                                        .text_size(theme::u(10.))
+                                        .text_size(theme::u(9.5))
                                         .font_weight(FontWeight::BOLD)
                                         .text_color(c(theme::ACCENT_TEXT))
                                         .child(initial),
                                 )
                                 .child(
                                     div()
+                                        .flex_none()
+                                        .whitespace_nowrap()
                                         .text_xs()
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(c(theme::FG_STRONG))
                                         .child(p.name.clone()),
                                 )
-                                .child(div().text_xs().text_color(c(theme::FG)).child(email))
                                 .child(
                                     div()
+                                        .flex_none()
+                                        .whitespace_nowrap()
                                         .px_1p5()
+                                        .py(px(1.))
                                         .rounded(px(4.))
                                         .border_1()
-                                        .border_color(
-                                            c(if p.chrome_strategy {
-                                                theme::GREEN
-                                            } else {
-                                                theme::BORDER
-                                            })
-                                            .opacity(if p.chrome_strategy { 0.45 } else { 1.0 }),
-                                        )
-                                        .bg(c(theme::BG_ELEVATED))
-                                        .text_size(theme::u(10.5))
-                                        .text_color(c(if p.chrome_strategy {
-                                            theme::GREEN
-                                        } else {
-                                            theme::FG_MUTED
-                                        }))
+                                        .border_color(c(st_col).opacity(0.42))
+                                        .bg(c(st_col).opacity(0.10))
+                                        .text_size(theme::u(10.))
+                                        .text_color(c(st_col))
+                                        .child(st_label),
+                                )
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .whitespace_nowrap()
+                                        .px_1p5()
+                                        .py(px(1.))
+                                        .rounded(px(4.))
+                                        .border_1()
+                                        .border_color(c(theme::BORDER))
+                                        .text_size(theme::u(10.))
+                                        .text_color(c(theme::FG_MUTED))
                                         .child(strat_label),
                                 )
                                 .when_some(p.cached_credits, |h, cred| {
                                     h.child(
                                         div()
+                                            .flex_none()
+                                            .whitespace_nowrap()
                                             .px_1p5()
+                                            .py(px(1.))
                                             .rounded(px(4.))
-                                            .border_1()
-                                            .border_color(c(theme::BORDER))
-                                            .text_size(theme::u(10.5))
-                                            .text_color(c(theme::FG))
+                                            .bg(c(theme::ACCENT).opacity(0.14))
+                                            .text_size(theme::u(10.))
+                                            .text_color(c(theme::ACCENT_TEXT))
                                             .child(crate::trf!("{n} credits"; n => cred)),
-                                    )
-                                })
-                                .when(p.in_cooldown, |h| {
-                                    h.child(
-                                        div()
-                                            .px_1p5()
-                                            .rounded(px(4.))
-                                            .bg(c(theme::WARN).opacity(0.14))
-                                            .text_size(theme::u(10.5))
-                                            .text_color(c(theme::WARN))
-                                            .child(tr("Cooldown")),
                                     )
                                 }),
                         )
                         .child(
                             h_flex()
+                                .w_full()
+                                .min_w_0()
                                 .flex_wrap()
-                                .gap_1()
+                                .items_center()
+                                .justify_between()
+                                .gap_2()
                                 .child(
-                                    Button::new(SharedString::from(format!(
-                                        "ag-gf-pin-{}",
-                                        p.name
-                                    )))
-                                    .label(tr(if is_pinned { "Pinned" } else { "Pin" }))
-                                    .xsmall()
-                                    .when(is_pinned, |b| b.primary())
-                                    .when(!is_pinned, |b| b.ghost())
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        let _ = crate::gflow::set_mode(
-                                            crate::gflow::RoutingMode::Sticky,
-                                            Some(p_pin.clone()),
-                                            None,
-                                            None,
-                                        );
-                                        this.agent.gflow_note = None;
-                                        cx.notify();
-                                    })),
+                                    div()
+                                        .id(SharedString::from(format!("ag-gf-em-{}", p.name)))
+                                        .flex_1()
+                                        .min_w(theme::u(110.))
+                                        .truncate()
+                                        .text_xs()
+                                        .text_color(c(theme::FG_MUTED))
+                                        .tooltip(move |w, cx| {
+                                            gpui_kit::component::tooltip::Tooltip::new(
+                                                email_tip.clone(),
+                                            )
+                                            .build(w, cx)
+                                        })
+                                        .child(email),
                                 )
                                 .child(
-                                    Button::new(SharedString::from(format!("ag-gf-in-{}", p.name)))
-                                        .label(tr("Open login"))
-                                        .xsmall()
-                                        .ghost()
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            let name = p_login.clone();
-                                            if this.settings.agent_gflow_browser != "isolated" {
-                                                let _ = crate::gflow::register_profile_slot(&name);
-                                                cx.open_url("https://labs.google/fx/tools/flow?hl=en");
+                                    h_flex()
+                                        .flex_none()
+                                        .flex_wrap()
+                                        .gap_1()
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "ag-gf-pin-{}",
+                                                p.name
+                                            )))
+                                            .label(tr(if is_pinned { "Pinned" } else { "Pin" }))
+                                            .xsmall()
+                                            .when(is_pinned, |b| b.primary())
+                                            .when(!is_pinned, |b| b.ghost())
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                let _ = crate::gflow::set_mode(
+                                                    crate::gflow::RoutingMode::Sticky,
+                                                    Some(p_pin.clone()),
+                                                    None,
+                                                    None,
+                                                );
+                                                this.agent.gflow_note = None;
+                                                cx.notify();
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "ag-gf-in-{}",
+                                                p.name
+                                            )))
+                                            .label(tr("Sign in"))
+                                            .xsmall()
+                                            .ghost()
+                                            .disabled(self.agent.gflow_busy)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                if this.agent.gflow_busy {
+                                                    return;
+                                                }
+                                                let name = p_login.clone();
+                                                let browser =
+                                                    crate::gflow::LoginBrowser::from_setting(
+                                                        &this.settings.agent_gflow_browser,
+                                                    );
+                                                this.agent.gflow_busy = true;
                                                 this.agent.gflow_note = Some((
                                                     crate::trf!(
-                                                        "Opened Google Flow in your default browser for {name}.";
+                                                        "Opening Flow sign-in window for {name}… Complete login in the browser.";
                                                         name => name
                                                     ),
                                                     false,
                                                 ));
                                                 cx.notify();
-                                                return;
-                                            }
-                                            cx.spawn(async move |this, cx| {
-                                                let res = cx
-                                                    .background_spawn(async move {
-                                                        crate::gflow::launch_browser_login(&name)
-                                                    })
-                                                    .await;
-                                                _ = this.update(cx, |this, cx| {
-                                                    if let Err(e) = res {
-                                                        this.agent.gflow_note = Some((e, true));
-                                                    }
-                                                    cx.notify();
-                                                });
-                                            })
-                                            .detach();
-                                        })),
-                                )
-                                .child(
-                                    Button::new(SharedString::from(format!("ag-gf-rm-{}", p.name)))
-                                        .label(tr("Remove"))
-                                        .xsmall()
-                                        .ghost()
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if let Err(e) = crate::gflow::remove_profile(&p_rm) {
-                                                this.agent.gflow_note = Some((e, true));
-                                            }
-                                            cx.notify();
-                                        })),
+                                                cx.spawn(async move |this, cx| {
+                                                    let res = cx
+                                                        .background_spawn(async move {
+                                                            crate::gflow::login_profile(
+                                                                &name, browser,
+                                                            )
+                                                        })
+                                                        .await;
+                                                    _ = this.update(cx, |this, cx| {
+                                                        this.agent.gflow_busy = false;
+                                                        this.agent.gflow_note = Some(match res {
+                                                            Ok(msg) => (msg, false),
+                                                            Err(e) => (e, true),
+                                                        });
+                                                        cx.notify();
+                                                    });
+                                                })
+                                                .detach();
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "ag-gf-ver-{}",
+                                                p.name
+                                            )))
+                                            .label(tr("Verify"))
+                                            .xsmall()
+                                            .ghost()
+                                            .disabled(self.agent.gflow_busy)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                if this.agent.gflow_busy {
+                                                    return;
+                                                }
+                                                let name = p_verify.clone();
+                                                this.agent.gflow_busy = true;
+                                                this.agent.gflow_note = Some((
+                                                    crate::trf!(
+                                                        "Verifying Flow session for {name}…";
+                                                        name => name
+                                                    ),
+                                                    false,
+                                                ));
+                                                cx.notify();
+                                                cx.spawn(async move |this, cx| {
+                                                    let res = cx
+                                                        .background_spawn(async move {
+                                                            crate::gflow::verify_profile(&name)
+                                                        })
+                                                        .await;
+                                                    _ = this.update(cx, |this, cx| {
+                                                        this.agent.gflow_busy = false;
+                                                        this.agent.gflow_note = Some(match res {
+                                                            Ok(v) => {
+                                                                let ok = v
+                                                                    .get("authenticated")
+                                                                    .and_then(|b| b.as_bool())
+                                                                    .unwrap_or(false);
+                                                                let detail = v
+                                                                    .get("detail")
+                                                                    .and_then(|s| s.as_str())
+                                                                    .filter(|s| !s.is_empty());
+                                                                if ok {
+                                                                    (
+                                                                        tr("Flow session verified.")
+                                                                            .into(),
+                                                                        false,
+                                                                    )
+                                                                } else {
+                                                                    (
+                                                                        detail
+                                                                            .unwrap_or(tr(
+                                                                                "Flow session is not authenticated. Click Sign in.",
+                                                                            ))
+                                                                            .to_string(),
+                                                                        true,
+                                                                    )
+                                                                }
+                                                            }
+                                                            Err(e) => (e, true),
+                                                        });
+                                                        cx.notify();
+                                                    });
+                                                })
+                                                .detach();
+                                            })),
+                                        )
+                                        .child(
+                                            Button::new(SharedString::from(format!(
+                                                "ag-gf-rm-{}",
+                                                p.name
+                                            )))
+                                            .label(tr("Remove"))
+                                            .xsmall()
+                                            .ghost()
+                                            .disabled(self.agent.gflow_busy)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                if let Err(e) = crate::gflow::remove_profile(&p_rm) {
+                                                    this.agent.gflow_note = Some((e, true));
+                                                } else {
+                                                    this.agent.gflow_note = None;
+                                                }
+                                                cx.notify();
+                                            })),
+                                        ),
                                 ),
                         ),
                 );
@@ -1765,6 +2040,7 @@ impl Workbench {
         if let Some((note, is_err)) = &self.agent.gflow_note {
             col = col.child(
                 div()
+                    .w_full()
                     .text_xs()
                     .text_color(c(if *is_err {
                         theme::DANGER
@@ -1789,11 +2065,19 @@ fn row(title: SharedString, desc: Option<SharedString>, control: AnyElement, sta
             v.child(div().text_xs().text_color(c(theme::FG_DIM)).child(d))
         });
     if stacked {
-        v_flex().py_3().gap_2().child(text).child(control)
+        v_flex()
+            .w_full()
+            .min_w_0()
+            .py_2p5()
+            .gap_1p5()
+            .child(text)
+            .child(div().w_full().min_w_0().child(control))
     } else {
         h_flex()
-            .py_3()
-            .gap_4()
+            .w_full()
+            .min_w_0()
+            .py_2p5()
+            .gap_3()
             .items_start()
             .child(text)
             .child(div().flex_none().pt(px(2.)).child(control))
