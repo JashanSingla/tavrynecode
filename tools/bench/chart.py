@@ -1,6 +1,6 @@
-"""Draw the README charts from the current FluxCode results and archived comparison.
+"""Draw the README benchmark from the published Windows comparison results.
 
-    python tools/bench/chart.py
+    python tools/bench/chart.py [path/to/comparison.json]
 
 Writes assets/benchmarks/benchmark-light.svg and benchmark-dark.svg (GitHub shows one
 or the other through <picture>), and prints the README's exact-numbers table.
@@ -44,21 +44,14 @@ def short_version(v):
 
 def read_results(name):
     with open(os.path.join(HERE, name), encoding="utf-8-sig") as f:
-        return json.load(f)
+        data = json.load(f)
+    if "VS Code window_ms was corrected" in data.get("method", ""):
+        raise ValueError("The November archive estimates VS Code workbench readiness. Use a measured comparison file.")
+    return data
 
 
 def read_comparison():
-    current = read_results("windows-pre.6-empty.json")
-    archive = read_results("results.json")
-    competitors = [app for app in archive["apps"] if app["name"] != "FluxCode"]
-    # The archived VS Code timing estimates workbench readiness.
-    for app in competitors:
-        if app["name"] == "VS Code":
-            for run in app["runs"]:
-                run["window_ms"] = None
-    current["apps"].extend(competitors)
-    current["archive_date"] = archive["date"]
-    return current
+    return read_results("windows-2026-12-09-comparison.json")
 
 
 def run_values(app, key):
@@ -92,6 +85,8 @@ def panel(x, y, w, metric, apps, t, subject):
     plot_w = w - label_w - 150
     parts = []
     sub = f"{unit}, lower is better" if unit else "lower is better"
+    if key == "window_ms":
+        sub = "ms to first visible titled window"
     parts.append(f'<text x="{x}" y="{y + 14}" font-size="13.5" font-weight="600" fill="{t["text"]}">{esc(title)}</text>')
     parts.append(f'<text x="{x}" y="{y + 31}" font-size="11.5" fill="{t["muted"]}">{esc(sub)}</text>')
     gy = y + 44
@@ -104,7 +99,7 @@ def panel(x, y, w, metric, apps, t, subject):
         me = name == subject
         weight = "700" if me else "400"
         parts.append(f'<text x="{x}" y="{ry + 11}" font-size="12.5" font-weight="{weight}" fill="{t["text"]}">{esc(name)}</text>')
-        bw = 0 if not v else max(2.0, plot_w * v / top)
+        bw = plot_w * (v or 0) / top
         color = t["accent"] if me else t["other"]
         parts.append(f'<rect x="{x + label_w}" y="{ry}" width="{bw:.1f}" height="{bar_h}" rx="2" fill="{color}"/>')
         val = fmt(v, dec)
@@ -131,12 +126,9 @@ def svg(data, theme, subject="FluxCode"):
     foot = [
         f'{m["os"]} · {m["cpu"]} · {m["ram_gb"]:g} GiB RAM',
         versions,
-        f'Medians from {data["date"]}, fresh profiles with no folder open.',
-        "Reproduce with tools/bench/bench.ps1.",
+        f'{data["date"]} · median of {len(apps[0]["runs"])} runs per editor · {data["workspace"]}',
+        "FluxCode project measurement. Raw runs and reproduction steps are linked in the README.",
     ]
-    if "archive_date" in data:
-        foot[2] = f'FluxCode {data["date"]} · Zed and VS Code {data["archive_date"]} (archived).'
-        foot[3] = "Five runs per editor, fresh profiles with no folder open. VS Code first-window timing unavailable."
     for k, line in enumerate(foot):
         out.append(f'<text x="8" y="{y + k * 17}" font-size="11.5" fill="{t["muted"]}">{esc(line)}</text>')
     h = y + len(foot) * 17

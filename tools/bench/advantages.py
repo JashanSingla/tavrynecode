@@ -49,8 +49,8 @@ NUMERIC = [
         "key": "window_ms",
         "unit": "ms",
         "decimals": 0,
-        "en": ("1. Window open after launch", "Time until the first visible window.", "ms, shorter is better"),
-        "id": ("1. Kecepatan buka jendela", "Waktu sampai jendela pertama terlihat.", "ms, makin pendek makin baik"),
+        "en": ("1. Window open after launch", "Time until the first visible titled window.", "ms, shorter is better"),
+        "id": ("1. Kecepatan buka jendela", "Waktu sampai jendela berjudul pertama terlihat.", "ms, makin pendek makin baik"),
     },
     {
         "key": "memory_mb",
@@ -165,7 +165,7 @@ COPY = {
         "part_a": "PART 1  /  SPEED & FOOTPRINT (SHORTER BAR WINS)",
         "part_b": "PART 2  /  BUILT-IN CAPABILITIES (OUT OF THE BOX)",
         "legend": "Filled accent square = built in  ·  Grey square = partial or via extension  ·  Empty square = not available",
-        "foot": "FluxCode {current} · Zed and VS Code {archive} (archived) · five runs per editor, no folder",
+        "foot": "{date} · FluxCode project benchmark · {runs} runs per editor · no folder",
     },
     "id": {
         "title": "Keunggulan FluxCode vs Zed & VS Code",
@@ -173,7 +173,7 @@ COPY = {
         "part_a": "BAGIAN 1  /  KECEPATAN & RINGAN (BATANG MAKIN PENDEK MAKIN BAIK)",
         "part_b": "BAGIAN 2  /  FITUR BAWAAN (LANGSUNG ADA TANPA RIBET)",
         "legend": "Kotak warna = bawaan lengkap  ·  Kotak abu = sebagian / perlu ekstensi  ·  Kotak kosong = belum tersedia",
-        "foot": "FluxCode {current} · Zed dan VS Code {archive} (arsip) · lima kali uji per editor, tanpa folder",
+        "foot": "{date} · Benchmark proyek FluxCode · {runs} kali uji per editor · tanpa folder",
     },
 }
 
@@ -225,7 +225,7 @@ def render(lang, theme, data):
             ry = gy + i * row_h
             me = name == "FluxCode"
             weight = "700" if me else "400"
-            bw = max(3.0, plot_w * val / top) if val else 0
+            bw = plot_w * (val or 0) / top
             color = t["accent"] if me else t["other"]
             if val is None:
                 txt = "First-window timing unavailable" if lang == "en" else "Waktu jendela pertama tidak tersedia"
@@ -282,7 +282,7 @@ def render(lang, theme, data):
         y += card_h + 10
 
     y += 10
-    foot = c["foot"].format(current=data["date"], archive=data["archive_date"])
+    foot = c["foot"].format(date=data["date"], runs=len(data["apps"][0]["runs"]))
     out.append(f'<text x="{pad}" y="{y}" font-size="11" fill="{t["faint"]}">{esc(foot)}</text>')
     h = y + 18
 

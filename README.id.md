@@ -36,37 +36,36 @@ Satu file executable dengan agent AI bawaan, penganalisis disk WizTree, dan nol 
   <img src="assets/benchmarks/benchmark-light.svg" width="100%" alt="Grafik benchmark Windows untuk FluxCode, Zed, dan VS Code. Angka dan tanggal uji ada di tabel di bawah.">
 </picture>
 
-Median lima kali uji per skenario pada 9 Des 2026. PC memakai Ryzen 5 7535HS, 12 logical core, RAM 15 GiB setelah dibulatkan, dan Windows 11 build 26200. Pengujian memakai build release x64 GNU [FluxCode v0.0.1-pre.6](https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.6) yang dikompilasi lokal dengan Rust 1.100.0. Skenario workspace membuka checkout FluxCode dengan 1.911 file yang dilacak Git.
+Ketiga editor Windows x64 diuji di PC yang sama pada 9 Des 2026. Angka di tabel adalah median lima kali peluncuran per editor. PC memakai Ryzen 5 7535HS, 12 logical core, RAM 15 GiB setelah dibulatkan, serta Windows 11 build 26200 dengan mode daya Balanced. Benchmark ini dikelola oleh proyek FluxCode.
 
-Kolom FluxCode berisi hasil uji 9 Des 2026 tanpa membuka folder. Kolom Zed dan VS Code memakai [hasil uji 10 Nov 2026](tools/bench/results.json) di Windows 11 build 26100 dengan profil kosong.
+Kami memakai paket dari pengembang masing-masing untuk [ZIP FluxCode pre.6](https://github.com/MuaraAI/FluxCode/releases/download/v0.0.1-pre.6/FluxCode-v0.0.1-pre.6-windows-x64.zip), [installer Zed 1.31.0](https://github.com/zed-industries/zed/releases/download/v1.31.0/Zed-x86_64.exe), dan [ZIP VS Code 1.150.0](https://update.code.visualstudio.com/1.150.0/win32-x64-archive/stable). SHA-256 setiap paket dicocokkan dengan nilai yang diterbitkan. Tanda tangan Windows pada Zed dan VS Code juga diverifikasi. [Ketentuan Zed](https://zed.dev/terms/zed) · [Lisensi VS Code](https://code.visualstudio.com/license)
 
-| Metrik (makin rendah makin baik) | FluxCode | Zed 1.27.0 | VS Code 1.145.2 |
+| Metrik (makin rendah makin baik) | FluxCode | Zed 1.31.0 | VS Code 1.150.0 |
 | --- | --- | --- | --- |
-| Jendela tampil | 214 ms | 688 ms | n/a |
-| RAM idle (Task Manager) | 1,5 MiB | 66,2 MiB | 929,2 MiB |
-| Memori reservasi | 106,1 MiB | 154,2 MiB | 1.315,3 MiB |
-| CPU idle (% dari 1 core) | 0,05% | 1,46% | 5,89% |
-| Proses | 1 | 2 | 9 |
-| Ukuran di disk | 22,9 MiB | 260,6 MiB | 1.043,8 MiB |
+| Jendela tampil | 229 ms | 340 ms | 356 ms |
+| RAM idle (Task Manager) | 1,5 MiB | 68,5 MiB | 879,0 MiB |
+| Memori reservasi | 106,1 MiB | 116,3 MiB | 1.336,9 MiB |
+| CPU idle (% dari 1 core) | 0,05% | 1,87% | 5,11% |
+| Proses | 1 | 1 | 9 |
+| Ukuran di disk | 22,1 MiB | 267,6 MiB | 960,6 MiB |
 
-Dengan folder sumber terbuka, median waktu sampai jendela tampil adalah 226 ms. Median memorinya 7,5 MiB *private working set*, 15,5 MiB *total working set*, dan 117,8 MiB *private bytes*. Tanpa folder, *total working set* tercatat 3,2 MiB. Keduanya memakai satu proses editor dengan CPU idle 0,05% dari satu logical core.
+Median *total working set*, termasuk memori bersama, tercatat 3,2 MiB untuk FluxCode, 170,1 MiB untuk Zed, dan 1.541,2 MiB untuk VS Code.
 
-Setiap peluncuran memakai profil baru, tema dan wallpaper bawaan, update nonaktif, tanpa ekstensi pengguna dan tanpa agen AI yang berjalan. Cache sistem file dikelola Windows seperti biasa. Skrip mengukur dari luar aplikasi sampai jendela berjudul pertama terlihat. Memori diambil sekitar 9 detik setelah peluncuran. CPU diukur selama 30 detik berikutnya sebagai persentase satu logical core. Pengukuran proses mencakup executable editor.
+[Uji workspace FluxCode](tools/bench/windows-pre.6-workspace.json) dilakukan terpisah dengan build lokal pre.6 dan checkout berisi 1.911 file yang dilacak Git. Median sampai jendela terlihat adalah 226 ms. Median memorinya 7,5 MiB *private working set*, 15,5 MiB *total working set*, dan 117,8 MiB *private bytes*.
+
+Setiap peluncuran memakai profil baru tanpa folder atau ekstensi pengguna. Pemeriksaan update dan telemetri dimatikan di pengaturan editor. Urutan editor bergilir tiap putaran dan cache file dikelola Windows. Timer Windows yang sama mengukur sejak proses diluncurkan sampai jendela berjudul milik proses itu pertama terlihat. Pengukuran berhenti saat jendela muncul. Waktu hingga editor siap menerima input adalah metrik terpisah. Memori diambil sekitar 9 detik setelah peluncuran, lalu CPU diukur selama 30 detik sebagai persentase satu logical core. Pengukuran resource mencakup proses yang menjalankan executable editor.
 
 RAM idle memakai *private working set*, yaitu memori fisik yang eksklusif untuk proses tersebut. *Total working set* mencakup halaman memori bersama. Memori reservasi memakai *private bytes*, yaitu memori privat yang sudah dikomit, termasuk halaman di luar RAM. Ukuran di disk dihitung dari executable FluxCode atau folder instalasi Zed dan VS Code.
 
-Sampel mentah, commit sumber, dan SHA-256 executable tersedia untuk skenario [tanpa folder](tools/bench/windows-pre.6-empty.json) dan [workspace](tools/bench/windows-pre.6-workspace.json). Jalankan [skrip PowerShell](tools/bench/bench.ps1) dari checkout bersih dan simpan output build di direktori terpisah. Build release di Windows memakai compiler shader `fxc.exe` dari Windows SDK.
+[Data mentah perbandingan](tools/bench/windows-2026-12-09-comparison.json) memuat 15 sampel, urutan peluncuran, dan SHA-256 setiap executable. Tutup ketiga editor sebelum menjalankan [skrip PowerShell](tools/bench/bench.ps1). Isi `$fluxExe`, `$zedExe`, dan `$codeExe` dengan path executable Windows x64 dari tautan rilis di atas. Skrip grafik menghitung median langsung dari file mentah.
 
 ```powershell
-$target = Join-Path $env:TEMP 'fluxcode-bench-build'
-cargo build --locked --release --target-dir $target
-$exe = Join-Path $target 'release/fluxcode.exe'
-$commit = git rev-parse HEAD
-./tools/bench/bench.ps1 -FluxExe $exe -FluxOnly -BuildCommit $commit -Runs 5 -Out "$env:TEMP/fluxcode-empty.json"
-./tools/bench/bench.ps1 -FluxExe $exe -FluxOnly -BuildCommit $commit -Runs 5 -Workspace (Get-Location).Path -Out "$env:TEMP/fluxcode-workspace.json"
+./tools/bench/bench.ps1 -FluxExe $fluxExe -ZedExe $zedExe -CodeExe $codeExe `
+  -BuildCommit a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5 -Runs 5 -Out "$env:TEMP/fluxcode-comparison.json"
+python tools/bench/chart.py "$env:TEMP/fluxcode-comparison.json"
 ```
 
-Data November mencatat perkiraan sekitar 3 detik sampai workbench VS Code siap dipakai. Data tersebut tidak memuat waktu sampai jendela pertama VS Code terlihat. Median build FluxCode lama di data itu adalah 221 ms sampai jendela tampil. Angka 10 ms yang dulu tampil berasal dari [override manual pada grafik](tools/bench/manual.json).
+Pengukuran lama tersedia di [arsip November](tools/bench/results.json) dan [uji lokal FluxCode tanpa folder](tools/bench/windows-pre.6-empty.json). Angka VS Code November adalah perkiraan sampai workbench siap, sementara angka 10 ms pada grafik FluxCode lama berasal dari [override manual](tools/bench/manual.json). Tabel dan grafik memakai waktu jendela pertama dari hasil pengujian baru.
 
 ## FluxCode vs Zed vs VS Code
 
@@ -80,8 +79,8 @@ Tanggal pengujian dan cara mengukur waktu buka serta RAM idle ada di bagian [ben
 | Fitur | FluxCode | Zed | VS Code |
 | --- | --- | --- | --- |
 | Teknologi | Rust + GPUI | Rust + GPUI | TypeScript + Electron |
-| Buka / RAM Idle | 214 ms / 1,5 MiB | 688 ms / 66,2 MiB | n/a / 929,2 MiB |
-| Disk / Proses | 22,9 MiB / 1 | 260,6 MiB / 2 | 1.043,8 MiB / 9 |
+| Buka / RAM Idle | 229 ms / 1,5 MiB | 340 ms / 68,5 MiB | 356 ms / 879,0 MiB |
+| Disk / Proses | 22,1 MiB / 1 | 267,6 MiB / 1 | 960,6 MiB / 9 |
 | Telemetri | Tidak ada | Opt-out | Opt-out |
 | Agent AI | ACP, antrean, Force Send, EcoQoS, Hemat Token | Bawaan + ACP | Copilot + extension |
 | Penganalisis Disk | WizTree bawaan + `@wiztree` | Tidak | Hanya extension |
