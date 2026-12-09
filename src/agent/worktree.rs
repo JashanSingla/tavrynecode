@@ -710,6 +710,20 @@ pub fn family(id: &str) -> Option<&'static str> {
     }
 }
 
+pub(super) fn antigravity_default_signed_in() -> bool {
+    antigravity_credentials_present(&default_home_dir(), &antigravity_meta_dir(None))
+}
+
+fn antigravity_credentials_present(home: &Path, profile: &Path) -> bool {
+    let gem = home.join(".gemini");
+    gem.join("antigravity-acp").join("acp_token.json").is_file()
+        || gem.join("oauth_creds.json").is_file()
+        || gem.join("google_accounts.json").is_file()
+        || gem.join("credentials.json").is_file()
+        || gem.join(".fluxcode-account-ready").is_file()
+        || profile.join(".fluxcode-apikey").is_file()
+}
+
 pub fn signed_in(a: &Account) -> bool {
     let has = |p: PathBuf, any: &[&str]| {
         std::fs::read_to_string(p).is_ok_and(|s| any.iter().any(|k| s.contains(k)))
@@ -723,13 +737,7 @@ pub fn signed_in(a: &Account) -> bool {
                 )
         }
         "antigravity" => {
-            let gem = a.dir.join(".gemini");
-            gem.join("oauth_creds.json").is_file()
-                || gem.join("google_accounts.json").is_file()
-                || gem.join("credentials.json").is_file()
-                || gem.join("antigravity-acp").join("acp_token.json").is_file()
-                || gem.join(".fluxcode-account-ready").is_file()
-                || a.dir.join(".fluxcode-apikey").is_file()
+            antigravity_credentials_present(&a.dir, &a.dir)
                 || detect_antigravity_email(&a.dir).is_some()
         }
         _ => {

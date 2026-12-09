@@ -989,6 +989,9 @@ pub const ID: &[(&str, &str)] = &[
     ("{name} asks", "{name} bertanya"),
     ("{name}'s own commands appear once it is on", "Perintah {name} muncul setelah dinyalakan"),
     ("↑↓ choose · Tab fills · Enter runs · Esc closes", "↑↓ pilih · Tab isi · Enter jalankan · Esc tutup"),
+    ("Working on your request…", "Sedang mengerjakan permintaanmu…"),
+    ("Message the agent…", "Kirim pesan ke agen…"),
+    ("What should we build in {workspace}?", "Mau bikin apa di {workspace}?"),
     ("Activity", "Aktivitas"),
     ("Connecting…", "Menyambung…"),
     ("Copy invite code", "Salin kode undangan"),
@@ -1558,6 +1561,8 @@ pub const ID: &[(&str, &str)] = &[
     ("Completions", "Saran kode"),
     ("Permissions & behavior", "Izin & perilaku"),
     ("Accounts", "Akun"),
+    ("Google accounts", "Akun Google"),
+    ("Google accounts ({n})", "Akun Google ({n})"),
     ("Engine", "Mesin"),
     ("Native GPU UI with SIMD acceleration for large files and search.", "UI GPU native dengan akselerasi SIMD untuk file besar dan pencarian cepat."),
     ("Rust + Zig SIMD", "Rust + Zig SIMD"),
@@ -1942,6 +1947,7 @@ pub const ID: &[(&str, &str)] = &[
     ("Zoom In", "Perbesar"),
     ("Zoom Out", "Perkecil"),
     ("Optimized", "Teroptimasi"),
+    ("Optimized · {state}", "Teroptimasi · {state}"),
     (
         "ACP optimizer active: adaptive Working Set trimming, EcoQoS when idle, lossless delta context, and frame-paced streaming.",
         "Optimasi ACP aktif: pangkas Working Set adaptif, EcoQoS saat idle, konteks delta tanpa hilang data, dan streaming selaras frame.",
@@ -2693,7 +2699,10 @@ pub const ID: &[(&str, &str)] = &[
         "{name} disconnected: restarting session and resending…",
         "{name} terputus: memulai ulang sesi dan mengirim ulang…",
     ),
-    ("{name} stopped responding.", "{name} berhenti merespons."),
+    (
+        "{name} stopped responding. Send a message to reconnect.",
+        "{name} berhenti merespons. Kirim pesan untuk menyambung ulang.",
+    ),
     (
         "{name} stopped responding after being idle: restarting session and resending…",
         "{name} berhenti merespons setelah idle: memulai ulang sesi dan mengirim ulang…",

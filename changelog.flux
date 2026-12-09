@@ -14,10 +14,14 @@
 @title en: Vietnamese UI localization, full agent polish, and instant diff jump
 @title id: Lokalisasi UI bahasa Vietnam, perbaikan UI Full Agent, dan lompat diff instan
 @en
+Fullscreen agent chat hides the file explorer and puts chat history on the left. The message box uses a solid background, and the Antigravity header shows the Google logo and account count. Account details are in Agent settings. If a provider goes silent after idle, FluxCode retries once and shows a reconnect error if the new session stays silent. ([#173](https://github.com/MuaraAI/FluxCode/pull/173))
+
 **Vietnamese UI localization**: added a Vietnamese (`Tiếng Việt`) interface translation covering 2,184 UI strings across menus, settings, panels, and messages, with automatic Windows and POSIX locale detection and a `Tiếng Việt` option in Settings > Language ([#172](https://github.com/MuaraAI/FluxCode/pull/172)). Also synced `i18n/source.tsv` with the French and Malay packs.
 
 **Full agent polish & instant diff jump**: removed the 40-frame line-by-line edit replay loop so edits apply once and jump straight to the first changed line, moved agent diff preparation off the UI thread with automatic jump to the first hunk, unified full-agent header width checks to stop duplicate account pills and truncated agent names (`Go...`), removed the left vertical bar on active chat cards, and moved chat row hover buttons into a hover-only overlay so chat metadata gets full width ([#171](https://github.com/MuaraAI/FluxCode/pull/171)).
 @id
+Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwayat chat di kiri. Kolom pesan memakai latar solid, dan header Antigravity menampilkan logo Google serta jumlah akun. Detail akun tersedia di pengaturan Agen. Jika provider diam setelah idle, FluxCode mencoba lagi sekali dan menampilkan pesan untuk menyambung ulang jika sesi baru juga diam. ([#173](https://github.com/MuaraAI/FluxCode/pull/173))
+
 **Lokalisasi UI bahasa Vietnam**: menambahkan terjemahan antarmuka bahasa Vietnam (`Tiếng Việt`) yang mencakup 2.184 string UI di menu, pengaturan, panel, dan pesan, lengkap dengan deteksi bahasa sistem otomatis di Windows dan POSIX serta pilihan `Tiếng Việt` di Settings > Language ([#172](https://github.com/MuaraAI/FluxCode/pull/172)). Turut menyinkronkan `i18n/source.tsv` dengan paket bahasa Prancis dan Melayu.
 
 **Perbaikan UI Full Agent & lompat diff instan**: menghapus animasi replay edit 40 frame per baris agar perubahan diterapkan sekali dan langsung melompat ke baris yang berubah, memindahkan persiapan diff agent ke luar UI thread dengan lompat otomatis ke hunk pertama, menyatukan perhitungan lebar header Full Agent agar pill akun tidak muncul ganda atau memotong nama agent (`Go...`), menghapus garis vertikal di sisi kiri kartu chat aktif, dan memindahkan tombol hover chat ke overlay agar teks tidak terpotong ([#171](https://github.com/MuaraAI/FluxCode/pull/171)).

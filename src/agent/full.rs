@@ -1,6 +1,6 @@
 use super::{ago, when_label, Item, HISTORY_FILE};
 use crate::i18n::tr;
-use crate::theme::{self, c, GlassExt};
+use crate::theme::{self, c};
 use crate::workbench::{tool_button, Workbench};
 use gpui_kit::assets::IconName as Ico;
 use gpui_kit::component::{
@@ -37,7 +37,7 @@ impl Default for FullState {
     fn default() -> Self {
         FullState {
             left: true,
-            right: true,
+            right: false,
             rename: None,
             drag: None,
         }
@@ -68,36 +68,25 @@ impl Workbench {
         if self.settings.show_activity_bar && !self.settings.compact_mode {
             w -= f32::from(theme::u(40.));
         }
-        if self.sidebar_open {
-            w -= self.sidebar_width + 4.;
-        }
         w.max(0.)
     }
 
     pub(crate) fn full_panels_visible(&self, window_w: f32) -> (bool, bool) {
         let area = self.full_area_width(window_w);
-        (
-            self.agent.full.left && area >= MEDIUM,
-            self.agent.full.right && area >= WIDE,
-        )
+        let left = self.agent.full.left && area >= MEDIUM && area - self.full_left_w() >= 420.;
+        let center = area - if left { self.full_left_w() } else { 0. };
+        let right = self.agent.full.right && area >= WIDE && center - self.full_right_w() >= 500.;
+        (left, right)
     }
 
     pub(crate) fn full_center_width(&self, window_w: f32) -> f32 {
         let area = self.full_area_width(window_w);
         let (left, right) = self.full_panels_visible(window_w);
-        let gap = f32::from(theme::u(10.));
-        let mut center = area - 2. * gap;
-        center -= if left { self.full_left_w() + gap } else { gap };
-        center -= if right {
-            self.full_right_w() + gap
-        } else {
-            gap
-        };
+        let gap = f32::from(theme::u(6.));
+        let mut center = area;
+        center -= if left { self.full_left_w() + gap } else { 0. };
+        center -= if right { self.full_right_w() + gap } else { 0. };
         center.max(0.)
-    }
-
-    pub(crate) fn full_header_slots(center_w: f32) -> (bool, bool) {
-        (center_w >= 540., center_w >= 820.)
     }
 
     pub(crate) fn render_agent_full(
@@ -107,7 +96,7 @@ impl Workbench {
     ) -> AnyElement {
         let w = f32::from(window.viewport_size().width);
         let (left, right) = self.full_panels_visible(w);
-        let gap = theme::u(10.);
+        let gap = theme::u(6.);
         let edge = |id: &'static str, which: u8, this: &Self, cx: &mut Context<Self>| {
             let on = this.resizing == which;
             div()
@@ -146,18 +135,20 @@ impl Workbench {
         h_flex()
             .id("ag-full")
             .size_full()
-            .p(gap)
+            .bg(c(theme::BG_SIDE).alpha(1.))
             .when(left, |d| {
-                d.child(self.render_full_chats(window, cx))
+                d.child(self.render_full_chats(cx))
                     .child(edge("agf-edge-l", 3, self, cx))
             })
-            .when(!left, |d| d.child(div().w(gap).flex_none()))
             .child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .glass()
+                    .bg(c(theme::BG_EDITOR).alpha(1.))
+                    .border_color(c(theme::BORDER))
+                    .when(left, |d| d.border_l_1())
+                    .when(right, |d| d.border_r_1())
                     .overflow_hidden()
                     .child(self.render_full_top(w, cx))
                     .children(self.render_worktree_strip(cx))
@@ -175,20 +166,13 @@ impl Workbench {
                 d.child(edge("agf-edge-r", 4, self, cx))
                     .child(self.render_full_changes(cx))
             })
-            .when(!right, |d| d.child(div().w(gap).flex_none()))
-            .with_animation(
-                "ag-full-in",
-                Animation::new(std::time::Duration::from_millis(180)).with_easing(ease_out_quint()),
-                |d, t| d.opacity(t),
-            )
             .into_any_element()
     }
 
     fn render_full_top(&self, w: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let area = self.full_area_width(w);
-        let (left_vis, _) = self.full_panels_visible(w);
+        let (left_vis, right_vis) = self.full_panels_visible(w);
         let center_w = self.full_center_width(w);
-        let (opt_in_header, profile_in_header) = Self::full_header_slots(center_w);
         let toggle = |id: &'static str, icon: IconName, on: bool, can: bool, tip: &'static str| {
             Button::new(id)
                 .icon(Icon::new(icon))
@@ -206,12 +190,12 @@ impl Workbench {
             .px_3()
             .gap_1()
             .border_b_1()
-            .border_color(theme::glass_edge())
+            .border_color(c(theme::BORDER))
             .child(
                 toggle(
                     "agf-left",
                     IconName::PanelLeft,
-                    self.agent.full.left,
+                    left_vis,
                     area >= MEDIUM,
                     tr("Chats"),
                 )
@@ -222,14 +206,15 @@ impl Workbench {
             )
             .child(
                 div()
-                    .flex_none()
+                    .min_w_0()
+                    .flex_shrink(1.)
+                    .overflow_hidden()
                     .child(self.render_agent_picker_for(center_w, cx)),
             )
             .child(div().flex_none().child(self.render_agent_switch(cx)))
-            .when(opt_in_header, |h| {
-                h.children(self.render_agent_opt_badge(cx))
-            })
-            .when(profile_in_header, |h| {
+            .children(self.render_agent_opt_badge(center_w, cx))
+            .children(self.render_antigravity_accounts(cx))
+            .when(center_w >= 820., |h| {
                 h.children(self.render_agent_profile_pill(false, cx))
             })
             .child(div().flex_1())
@@ -238,29 +223,11 @@ impl Workbench {
                     .flex_none()
                     .child(self.render_agent_tools_for(left_vis, cx)),
             )
-            .child({
-                let focused = !self.agent.full.left && !self.agent.full.right;
-                Button::new("agf-focus")
-                    .icon(Icon::new(Ico::Focus))
-                    .xsmall()
-                    .ghost()
-                    .selected(focused)
-                    .tooltip(if focused {
-                        tr("Show chats and changes")
-                    } else {
-                        tr("Only the chat")
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.agent.full.left = focused;
-                        this.agent.full.right = focused;
-                        cx.notify();
-                    }))
-            })
             .child(
                 toggle(
                     "agf-right",
                     IconName::PanelRight,
-                    self.agent.full.right,
+                    right_vis,
                     area >= WIDE,
                     tr("Changes"),
                 )
@@ -329,17 +296,11 @@ impl Workbench {
         cx.notify();
     }
 
-    fn render_full_chats(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_full_chats(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use super::chats::{self, ChatView};
         let a = &self.agent;
         let busy = a.run.working();
         let view = ChatView::from_id(&self.settings.chat_view);
-        let motion = !cx.reduce_motion();
-        let view_id = window.current_view();
-        let liq = crate::ui::liquid::keyed_state("agf-chats-liq", window, cx);
-        let row_cross = 240.0f32;
-        let mut chat_ix = 0usize;
-        let mut active_chat_ix = None;
         let mut rows_box = v_flex().w_full().gap_px();
         let fresh = a.chat_id.is_none() && a.items.iter().any(|i| matches!(i, Item::User(_)));
         if fresh && view != ChatView::Archived {
@@ -354,34 +315,18 @@ impl Workbench {
                     }
                 })
                 .unwrap_or_default();
-            active_chat_ix = Some(chat_ix);
-            let probe = crate::ui::liquid::keyed_item_probe(liq.clone(), chat_ix, view_id);
-            let liq_h = liq.clone();
-            let ix_now = chat_ix;
-            chat_ix += 1;
-            rows_box = rows_box.child(
-                chat_row(
-                    "agf-now",
-                    title,
-                    tr("Now").into(),
-                    Flags {
-                        current: true,
-                        working: busy,
-                        archived: false,
-                        pinned: false,
-                        mark: Some(c(theme::GREEN)),
-                        motion,
-                    },
-                )
-                .on_hover(move |entered: &bool, _, cx| {
-                    if *entered && motion {
-                        crate::ui::liquid::keyed_hover_enter(
-                            &liq_h, ix_now, true, row_cross, 145, view_id, cx,
-                        );
-                    }
-                })
-                .child(probe),
-            );
+            rows_box = rows_box.child(chat_row(
+                "agf-now",
+                title,
+                tr("Now").into(),
+                Flags {
+                    current: true,
+                    working: busy,
+                    archived: false,
+                    pinned: false,
+                    mark: Some(c(theme::GREEN)),
+                },
+            ));
         }
         let busy_ids = a.working_ids();
         let now = super::now_ms();
@@ -498,13 +443,6 @@ impl Workbench {
                     );
                     continue;
                 }
-                let r_ix = chat_ix;
-                chat_ix += 1;
-                if current {
-                    active_chat_ix = Some(r_ix);
-                }
-                let probe = crate::ui::liquid::keyed_item_probe(liq.clone(), r_ix, view_id);
-                let liq_h = liq.clone();
                 let clock = when_label(chat.updated);
                 let mut when = if clock.contains(' ') {
                     clock
@@ -598,17 +536,8 @@ impl Workbench {
                             archived,
                             pinned,
                             mark,
-                            motion,
                         },
                     )
-                    .on_hover(move |entered: &bool, _, cx| {
-                        if *entered && motion {
-                            crate::ui::liquid::keyed_hover_enter(
-                                &liq_h, r_ix, true, row_cross, 145, view_id, cx,
-                            );
-                        }
-                    })
-                    .child(probe)
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, e: &MouseDownEvent, w, cx| {
@@ -676,38 +605,6 @@ impl Workbench {
                     .child(text),
             );
         }
-        let (frame, _) = crate::ui::liquid::keyed_sync_and_sample(
-            &liq,
-            true,
-            chat_ix,
-            active_chat_ix,
-            row_cross,
-            175,
-            motion,
-        );
-        let layer = frame.map(|fr| {
-            crate::ui::liquid::render_coalesced_layer(
-                "agf-chats-liq-l",
-                true,
-                crate::ui::liquid::agent_liquid_style(row_cross, 5.0),
-                fr,
-            )
-        });
-        let list_inner = v_flex()
-            .id("agf-chats-inner")
-            .relative()
-            .w_full()
-            .on_hover({
-                let h = liq.clone();
-                move |entered: &bool, _, cx| {
-                    if !*entered && motion {
-                        crate::ui::liquid::keyed_hover_leave(&h, view_id, cx);
-                    }
-                }
-            })
-            .child(crate::ui::liquid::keyed_origin_probe(liq, view_id))
-            .children(layer)
-            .child(rows_box);
         let list = v_flex()
             .id("agf-chats")
             .flex_1()
@@ -715,11 +612,12 @@ impl Workbench {
             .px_2()
             .pb_2()
             .overflow_y_scroll()
-            .child(list_inner);
+            .child(rows_box);
         let weak = cx.entity().downgrade();
         let view_menu = Button::new("agf-view")
             .icon(Icon::new(Ico::ListFilter))
-            .label(tr(view.label()))
+            .accessibility_label(tr(view.label()))
+            .tooltip(tr(view.label()))
             .xsmall()
             .ghost()
             .dropdown_menu(
@@ -753,7 +651,6 @@ impl Workbench {
             .w(px(self.full_left_w()))
             .flex_none()
             .h_full()
-            .glass()
             .overflow_hidden()
             .child(
                 h_flex()
@@ -905,7 +802,6 @@ impl Workbench {
             .w(px(self.full_right_w()))
             .flex_none()
             .h_full()
-            .glass()
             .overflow_hidden()
             .child(
                 h_flex()
@@ -914,7 +810,7 @@ impl Workbench {
                     .px_3()
                     .gap_2()
                     .border_b_1()
-                    .border_color(theme::glass_edge())
+                    .border_color(c(theme::BORDER))
                     .child(
                         Icon::new(gpui_kit::assets::IconName::FileDiff)
                             .size(theme::u(14.))
@@ -991,7 +887,6 @@ struct Flags {
     archived: bool,
     pinned: bool,
     mark: Option<Hsla>,
-    motion: bool,
 }
 
 fn recency_color(r: super::chats::Recency) -> Option<Hsla> {
@@ -1016,7 +911,6 @@ fn chat_row(
         archived,
         pinned,
         mark,
-        motion,
     } = f;
     h_flex()
         .id(id)
@@ -1028,15 +922,8 @@ fn chat_row(
         .relative()
         .rounded(px(5.))
         .cursor_pointer()
-        .border_1()
-        .border_color(gpui_kit::transparent_black())
-        .when(current && !motion, |d| {
-            d.bg(c(theme::ACCENT).opacity(0.10))
-                .border_color(c(theme::ACCENT).opacity(0.28))
-        })
-        .when(!current && !motion, |d| {
-            d.hover(|s| s.bg(c(theme::BG_HOVER)))
-        })
+        .when(current, |d| d.bg(c(theme::SELECT)))
+        .when(!current, |d| d.hover(|s| s.bg(c(theme::BG_HOVER))))
         .when(working, |d| {
             d.child(
                 div().flex_none().pr_1().child(
@@ -1128,17 +1015,5 @@ fn tr_dyn(s: &str) -> String {
         "No folder" => tr("No folder").into(),
         "Unknown agent" => tr("Unknown agent").into(),
         other => other.to_string(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::workbench::Workbench;
-
-    #[test]
-    fn full_header_slots_scale_with_center_width() {
-        assert_eq!(Workbench::full_header_slots(420.), (false, false));
-        assert_eq!(Workbench::full_header_slots(640.), (true, false));
-        assert_eq!(Workbench::full_header_slots(900.), (true, true));
     }
 }
