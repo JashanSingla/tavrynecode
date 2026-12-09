@@ -1,13 +1,14 @@
 <#
 FluxCode benchmark: FluxCode, Zed and VS Code on the same Windows PC, same method.
 
-Each app starts with a fresh, empty, throwaway profile (telemetry and update checks
-off, no extensions, no folder open), and per run this records:
+Each app starts with a fresh profile, update checks and telemetry off, and no
+user extensions. Pass -FluxOnly -Workspace to measure FluxCode with a folder open.
 
   window_ms   launch to the first visible top-level window
   memory_mb   Task Manager's "Memory" (private working set), summed over all of the
               app's processes, 9 s after launch
-  commit_mb   memory reserved (private bytes), summed, 9 s after launch
+  total_ws_mb total working set (private and shared pages), summed, 9 s after launch
+  commit_mb   private bytes, summed, 9 s after launch
   cpu_pct     CPU used while idle from 9 s to 39 s after launch, in % of one core
   processes   how many processes the app runs
 
@@ -19,6 +20,9 @@ README charts from that file.
 #>
 param(
     [Parameter(Mandatory)] [string]$FluxExe,
+    [switch]$FluxOnly,
+    [string]$Workspace,
+    [string]$BuildCommit,
     [int]$Runs = 5,
     [string]$Out = (Join-Path $PSScriptRoot "results.json")
 )
@@ -39,20 +43,33 @@ public class Bench {
   }
 }
 "@
-$tmp = Join-Path ([IO.Path]::GetTempPath()) "fluxcode-bench"
-Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force $tmp | Out-Null
-
 $fluxExe = (Resolve-Path $FluxExe).Path
+if ($Workspace) {
+    if (-not $FluxOnly) { throw "-Workspace requires -FluxOnly." }
+    $Workspace = (Resolve-Path -LiteralPath $Workspace).Path
+    if (-not (Test-Path -LiteralPath $Workspace -PathType Container)) {
+        throw "Workspace must be a directory."
+    }
+}
+$tempRoot = Get-Item -LiteralPath ([IO.Path]::GetTempPath())
+$runId = [Guid]::NewGuid().ToString("N").Substring(0, 8)
+$tmp = (New-Item -ItemType Directory (Join-Path $tempRoot.FullName "fluxcode-bench-$runId")).FullName
+$fluxProc = "FluxBench-$runId"
+$benchExe = Join-Path $tmp "$fluxProc.exe"
+Copy-Item -LiteralPath $fluxExe -Destination $benchExe
 $code = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe"
 $zed = "$env:LOCALAPPDATA\Programs\Zed\zed.exe"
-$fluxProc = [IO.Path]::GetFileNameWithoutExtension($fluxExe)
 
 $apps = @(
     @{ name = "FluxCode"; exe = $fluxExe; proc = $fluxProc; dir = $null; prep = {
         param($d)
-        $p = New-Object Diagnostics.ProcessStartInfo $fluxExe
+        $config = Join-Path $d "FluxCode-GPUI"
+        New-Item -ItemType Directory $config | Out-Null
+        Set-Content -Encoding utf8 (Join-Path $config "settings.json") '{"update_check":false,"last_build":"benchmark"}'
+        $p = New-Object Diagnostics.ProcessStartInfo $benchExe
         $p.UseShellExecute = $false; $p.EnvironmentVariables["APPDATA"] = $d; $p.EnvironmentVariables["USERPROFILE"] = $d
+        $p.Arguments = "--new-window"
+        if ($Workspace) { $p.Arguments += " `"$Workspace`"" }
         $p } },
     @{ name = "Zed"; exe = $zed; proc = "zed"; dir = (Split-Path $zed); prep = {
         param($d)
@@ -71,10 +88,13 @@ $apps = @(
         $p.Arguments = "--user-data-dir `"$d`" --extensions-dir `"$d\ext`" --disable-extensions --skip-welcome --skip-release-notes --disable-workspace-trust --new-window"
         $p } }
 )
+if ($FluxOnly) { $apps = @($apps[0]) }
 
 function Sum-PrivateWs($proc) {
-    $c = Get-Counter "\Process($proc*)\Working Set - Private" -ErrorAction SilentlyContinue
-    ($c.CounterSamples | Where-Object { $_.InstanceName -like "$($proc.ToLower())*" } | Measure-Object CookedValue -Sum).Sum / 1MB
+    $c = Get-Counter "\Process($proc*)\Working Set - Private"
+    $samples = @($c.CounterSamples | Where-Object { $_.InstanceName -match "^$([regex]::Escape($proc))(#\d+)?$" })
+    if (-not $samples.Count) { throw "No private working set sample for $proc." }
+    ($samples | Measure-Object CookedValue -Sum).Sum / 1MB
 }
 function Procs($proc) { @(Get-Process -Name $proc -ErrorAction SilentlyContinue) }
 
@@ -91,16 +111,19 @@ foreach ($a in $apps) {
         $sw = [Diagnostics.Stopwatch]::StartNew()
         $root = [Diagnostics.Process]::Start($psi)
         $ms = $null
+        $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
+        $null = $pids.Add([uint32]$root.Id)
         while ($sw.ElapsedMilliseconds -lt 20000) {
-            $pids = New-Object 'System.Collections.Generic.HashSet[uint32]'
-            $null = $pids.Add([uint32]$root.Id)
-            Procs $a.proc | ForEach-Object { $null = $pids.Add([uint32]$_.Id) }
+            if ($a.name -ne "FluxCode") {
+                Procs $a.proc | ForEach-Object { $null = $pids.Add([uint32]$_.Id) }
+            }
             if ([Bench]::AnyVisible($pids)) { $ms = $sw.Elapsed.TotalMilliseconds; break }
             Start-Sleep -Milliseconds 2
         }
         Start-Sleep -Milliseconds ([math]::Max(0, 9000 - $sw.ElapsedMilliseconds))
         $mem = Sum-PrivateWs $a.proc
         $ps = Procs $a.proc
+        $totalWs = ($ps | Measure-Object WorkingSet64 -Sum).Sum / 1MB
         $commit = ($ps | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB
         $cpu0 = ($ps | ForEach-Object { $_.TotalProcessorTime.TotalMilliseconds } | Measure-Object -Sum).Sum
         Start-Sleep -Seconds 30
@@ -109,6 +132,7 @@ foreach ($a in $apps) {
         $samples += [ordered]@{
             window_ms = if ($ms) { [math]::Round($ms) } else { $null }
             memory_mb = [math]::Round($mem, 1)
+            total_ws_mb = [math]::Round($totalWs, 1)
             commit_mb = [math]::Round($commit, 1)
             cpu_pct = [math]::Round(($cpu1 - $cpu0) / 30000 * 100, 2)
             processes = $ps2.Count
@@ -122,6 +146,8 @@ foreach ($a in $apps) {
     $results += [ordered]@{
         name = $a.name
         version = if ($a.name -eq "FluxCode") { ([string]$ver.FileVersion).Trim() } else { ([string]$ver.ProductVersion).Trim() }
+        build_commit = if ($a.name -eq "FluxCode" -and $BuildCommit) { $BuildCommit }
+        sha256 = (Get-FileHash -LiteralPath $a.exe -Algorithm SHA256).Hash.ToLower()
         disk_mb = [math]::Round($size / 1MB, 1)
         runs = $samples
     }
@@ -132,9 +158,13 @@ $os = (Get-CimInstance Win32_OperatingSystem)
 $doc = [ordered]@{
     date = (Get-Date -Format "yyyy-MM-dd")
     machine = [ordered]@{ cpu = $cpuName; cores = $cores; ram_gb = $ram; os = "$($os.Caption) $($os.BuildNumber)" }
-    method = "Fresh empty profile per run, telemetry and update checks off, no extensions, no folder open. window_ms: launch to first visible window. memory_mb / commit_mb: 9 s after launch, summed over all processes. cpu_pct: idle CPU from 9 s to 39 s, % of one core. disk_mb: install folder (FluxCode: its one program file)."
+    workspace = if ($Workspace) { Split-Path -Leaf $Workspace } else { "no folder" }
+    method = "Fresh profiles, update checks and telemetry off, no user extensions. window_ms: external polling from launch to the first visible titled window. memory_mb / total_ws_mb / commit_mb: private working set, total working set and private bytes, sampled at about 9 s. cpu_pct: CPU from about 9 s to 39 s, as % of one logical core. Memory and CPU cover processes with the app's executable name and exclude helpers with other names. Disk sizes are in MiB (FluxCode: one program file)."
     apps = $results
 }
 $doc | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $Out
 Write-Host "Wrote $Out"
-Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+$resolvedTemp = Get-Item -LiteralPath $tmp
+if ($resolvedTemp.Parent.FullName -eq $tempRoot.FullName -and $resolvedTemp.Name -eq "fluxcode-bench-$runId") {
+    Remove-Item -LiteralPath $resolvedTemp.FullName -Recurse -Force
+}

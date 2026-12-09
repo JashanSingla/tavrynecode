@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-09",
+  "machine": {
+    "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics",
+    "cores": 12,
+    "ram_gb": 15.0,
+    "os": "Microsoft Windows 11 IoT Enterprise LTSC 26200"
+  },
+  "workspace": "no folder",
+  "method": "Fresh profiles, update checks and telemetry off, no user extensions. window_ms: external polling from launch to the first visible titled window. memory_mb / total_ws_mb / commit_mb: private working set, total working set and private bytes, sampled at about 9 s. cpu_pct: CPU from about 9 s to 39 s, as % of one logical core. Memory and CPU cover processes with the app's executable name and exclude helpers with other names. Disk sizes are in MiB (FluxCode: one program file).",
+  "apps": [
+    {
+      "name": "FluxCode",
+      "version": "v0.0.1-pre.6",
+      "build_commit": "a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5",
+      "sha256": "7154b55030824a8965f1992922284803f5342c1ac608277b2579ebaa941b8ff9",
+      "disk_mb": 22.9,
+      "runs": [
+        {
+          "window_ms": 243.0,
+          "memory_mb": 1.6,
+          "total_ws_mb": 3.3,
+          "commit_mb": 106.1,
+          "cpu_pct": 0.0,
+          "processes": 1
+        },
+        {
+          "window_ms": 211.0,
+          "memory_mb": 1.5,
+          "total_ws_mb": 3.2,
+          "commit_mb": 106.1,
+          "cpu_pct": 0.0,
+          "processes": 1
+        },
+        {
+          "window_ms": 210.0,
+          "memory_mb": 1.4,
+          "total_ws_mb": 2.9,
+          "commit_mb": 105.8,
+          "cpu_pct": 0.05,
+          "processes": 1
+        },
+        {
+          "window_ms": 214.0,
+          "memory_mb": 1.6,
+          "total_ws_mb": 3.2,
+          "commit_mb": 105.9,
+          "cpu_pct": 0.05,
+          "processes": 1
+        },
+        {
+          "window_ms": 232.0,
+          "memory_mb": 1.5,
+          "total_ws_mb": 3.2,
+          "commit_mb": 106.2,
+          "cpu_pct": 0.05,
+          "processes": 1
+        }
+      ]
+    }
+  ]
+}
