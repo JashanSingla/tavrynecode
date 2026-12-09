@@ -272,6 +272,7 @@ section { scroll-margin-top: calc(var(--header-space) + 16px); }
 .hero .btn-ghost { background: rgba(10, 12, 24, 0.4); border-color: rgba(235, 228, 214, 0.22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .hero .btn-ghost:hover { background: rgba(10, 12, 24, 0.6); border-color: rgba(235, 228, 214, 0.4); }
 .release-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; align-items: center; font-size: 0.88rem; color: #a7a3b8; margin: 0; }
+[data-release-info][hidden] { display: none; }
 .release-line a { color: #cfcbe0; text-underline-offset: 3px; }
 .release-line a:hover { color: var(--ink); }
 .release-line .sep { color: rgba(235, 228, 214, 0.25); }
@@ -892,10 +893,10 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         <p class="fh-eyebrow"><b data-i18n="fh.eyebrow">Free and open source</b><span>GPL-3.0</span></p>
         <h1 id="hero-title" data-i18n-html="hero.title">A <span class="accent">16 MB</span> code editor with AI agents built in</h1>
         <p class="lead" data-i18n-html="hero.lead">Rust, drawn by the GPU. Opens in <strong>10 ms</strong>, idles at <strong>1.4 MB RAM</strong>, sends no telemetry.</p>
-        <p class="release-line">
-          <span class="mono" data-live="tag">v0.0.1-pre.2</span>
+        <p class="release-line" data-release-info hidden>
+          <span class="mono" data-live="tag"></span>
           <span class="sep" aria-hidden="true">/</span>
-          <span><span data-i18n="release.released">released</span> <time data-live="published" datetime="2026-12-07T02:34:59Z">7 Dec 2026</time></span>
+          <span><span data-i18n="release.released">released</span> <time data-live="published"></time></span>
           <span class="sep" aria-hidden="true">/</span>
           <span data-dl-meta>GPL-3.0, free</span>
           <span class="sep" aria-hidden="true">/</span>
@@ -1057,28 +1058,28 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     <div class="wrap">
       <div class="head">
         <h2 id="download-title" data-i18n="dl.title">Download FluxCode</h2>
-        <p><span data-i18n="dl.latest">Latest build</span> <span class="mono" data-live="tag">v0.0.1-pre.2</span>, <span data-i18n="release.released">released</span> <time data-live="published" datetime="2026-12-07T02:34:59Z">7 Dec 2026</time>.</p>
+        <p data-release-info hidden><span data-i18n="dl.latest">Latest build</span> <span class="mono" data-live="tag"></span>, <span data-i18n="release.released">released</span> <time data-live="published"></time>.</p>
       </div>
       <div class="dl-list">
         <div class="dl-row" data-asset="windows-setup">
           <div><h3>Windows <span class="yours" hidden data-i18n="dl.yours">Your system</span></h3><div class="req" data-i18n="dl.winreq">Windows 10 and 11, x64</div></div>
           <div><div class="note" data-i18n="dl.win">Installer. No admin rights needed.</div><div class="file" data-file></div></div>
-          <a class="btn btn-ghost" data-dl-btn href="https://github.com/MuaraAI/FluxCode/releases"><span data-i18n="dl.get">Download</span>&nbsp;.exe</a>
+          <a class="btn btn-ghost" data-dl-btn=".exe" href="https://github.com/MuaraAI/FluxCode/releases">View releases</a>
         </div>
         <div class="dl-row" data-asset="windows-zip">
           <div><h3>Windows portable</h3><div class="req" data-i18n="dl.winreq">Windows 10 and 11, x64</div></div>
           <div><div class="note" data-i18n="dl.zip">Unzip and run. Nothing to install.</div><div class="file" data-file></div></div>
-          <a class="btn btn-ghost" data-dl-btn href="https://github.com/MuaraAI/FluxCode/releases"><span data-i18n="dl.get">Download</span>&nbsp;.zip</a>
+          <a class="btn btn-ghost" data-dl-btn=".zip" href="https://github.com/MuaraAI/FluxCode/releases">View releases</a>
         </div>
         <div class="dl-row" data-asset="macos-dmg">
           <div><h3>macOS <span class="yours" hidden data-i18n="dl.yours">Your system</span></h3><div class="req" data-i18n="dl.macreq">macOS 11+, Apple silicon and Intel</div></div>
           <div><div class="note" data-i18n="dl.mac">Preview. Not notarized by Apple yet.</div><div class="file" data-file></div></div>
-          <a class="btn btn-ghost" data-dl-btn href="https://github.com/MuaraAI/FluxCode/releases"><span data-i18n="dl.get">Download</span>&nbsp;.dmg</a>
+          <a class="btn btn-ghost" data-dl-btn=".dmg" href="https://github.com/MuaraAI/FluxCode/releases">View releases</a>
         </div>
         <div class="dl-row" data-asset="linux-tar">
           <div><h3>Linux <span class="yours" hidden data-i18n="dl.yours">Your system</span></h3><div class="req">x64, glibc 2.35+, Vulkan</div></div>
           <div><div class="note" data-i18n-html="dl.linux">Unpack, run <span class="mono">./install.sh</span>. No root.</div><div class="file" data-file></div></div>
-          <a class="btn btn-ghost" data-dl-btn href="https://github.com/MuaraAI/FluxCode/releases"><span data-i18n="dl.get">Download</span>&nbsp;.tar.gz</a>
+          <a class="btn btn-ghost" data-dl-btn=".tar.gz" href="https://github.com/MuaraAI/FluxCode/releases">View releases</a>
         </div>
       </div>
       <div class="dl-foot">
@@ -1315,7 +1316,6 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     "dl.macreq": "macOS 11+, Apple silicon dan Intel",
     "dl.mac": "Pratinjau. Belum dinotarisasi Apple.",
     "dl.linux": "Ekstrak, jalankan <span class=\"mono\">./install.sh</span>. Tanpa root.",
-    "dl.get": "Unduh",
     "dl.note": "Build pre-release langsung terpasang dan memperbarui dirinya otomatis di dalam FluxCode.",
     "dl.all": "Semua build di GitHub",
     "open.title": "Dibangun terbuka",
@@ -1363,6 +1363,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       peopleErr: "Couldn't load contributors. ", seeGitHub: "See them on GitHub",
       noPeople: "No contributors recorded yet.", commit: "commit", commits: "commits",
       downloads: "downloads", downloadFor: "Download for ", pick: "Choose a system",
+      download: "Download", viewReleases: "View releases",
       metaFree: "GPL-3.0, free", metaPick: "For Windows, macOS and Linux computers", unknown: "unknown",
       title: "FluxCode: a 16 MB native code editor with AI agents built in",
       desc: "FluxCode is a native code editor for Windows, macOS and Linux. One 16 MB program written in Rust and drawn by the GPU, with an ACP agent panel, Source Control, WizTree disk analyzer and no telemetry.",
@@ -1378,6 +1379,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       peopleErr: "Kontributor belum bisa dimuat. ", seeGitHub: "Lihat di GitHub",
       noPeople: "Belum ada kontributor yang tercatat.", commit: "commit", commits: "commit",
       downloads: "unduhan", downloadFor: "Unduh untuk ", pick: "Pilih sistem untuk diunduh",
+      download: "Unduh", viewReleases: "Lihat rilis",
       metaFree: "GPL-3.0, gratis", metaPick: "Untuk komputer Windows, macOS, dan Linux", unknown: "tanpa nama",
       title: "FluxCode: editor kode native 16 MB dengan agen AI di dalamnya",
       desc: "FluxCode adalah editor kode native untuk Windows, macOS, dan Linux. Satu program 16 MB yang ditulis dalam Rust dan digambar GPU, dengan panel agen ACP, Source Control, analisis disk WizTree, dan tanpa telemetri.",
@@ -1476,28 +1478,16 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   /* ---------- Data ---------- */
   var REPO = "MuaraAI/FluxCode";
   var API = "https://api.github.com/repos/" + REPO;
+  var RELEASES_URL = "https://github.com/" + REPO + "/releases";
   var REFRESH_MS = 300000;
-  var CACHE_KEY = "fluxcode-site-v3";
-
-  // The newest build when this page was written, so downloads work before GitHub
-  // answers, offline, or when the API's hourly limit is used up.
-  var TAG = "v0.0.1-pre.2";
-  function fallbackAsset(suffix, size) {
-    var name = "FluxCode-" + TAG + "-" + suffix;
-    return { name: name, url: "https://github.com/" + REPO + "/releases/download/" + TAG + "/" + name, size: size, downloads: null };
-  }
+  var CACHE_KEY = "fluxcode-site-v4";
   var state = {
     fetchedAt: null,
     repo: null,
     release: {
-      tag: TAG,
-      published: "2026-12-07T02:34:59Z",
-      assets: {
-        "windows-setup": fallbackAsset("windows-x64-setup.exe", 5929431),
-        "windows-zip": fallbackAsset("windows-x64.zip", 7829769),
-        "macos-dmg": fallbackAsset("macos-universal.dmg", 13024006),
-        "linux-tar": fallbackAsset("linux-x64.tar.gz", 12379740)
-      },
+      tag: null,
+      published: null,
+      assets: {},
       builds: null,
       downloads: null
     },
@@ -1557,8 +1547,12 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
 
   function renderRelease() {
     var r = state.release;
-    setLive("tag", r.tag);
-    $all('[data-live="published"]').forEach(function (n) { setTime(n, r.published); });
+    var hasRelease = !!(r.tag && r.published);
+    $all("[data-release-info]").forEach(function (n) { n.hidden = !hasRelease; });
+    if (hasRelease) {
+      setLive("tag", r.tag);
+      $all('[data-live="published"]').forEach(function (n) { setTime(n, r.published); });
+    }
 
     $all(".dl-row").forEach(function (row) {
       var key = row.getAttribute("data-asset");
@@ -1571,6 +1565,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       if (badge) badge.hidden = !mine;
       btn.classList.toggle("btn-primary", mine);
       btn.classList.toggle("btn-ghost", !mine);
+      btn.textContent = a ? t("download") + " " + btn.getAttribute("data-dl-btn") : t("viewReleases");
       if (a) {
         btn.href = a.url;
         btn.setAttribute("download", a.name);
@@ -1578,6 +1573,11 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         var bits = [a.name, mb(a.size)];
         if (a.downloads != null) bits.push(nf.format(a.downloads) + " " + t("downloads"));
         file.textContent = bits.filter(Boolean).join("  /  ");
+      } else {
+        btn.href = RELEASES_URL;
+        btn.removeAttribute("download");
+        delete btn.dataset.name;
+        file.textContent = "";
       }
     });
 
@@ -1794,6 +1794,9 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     if (tag.indexOf("BuildDev-") === 0) {
       return { kind: 0, legacy: tag.slice(9) };
     }
+    // The old date-stamped dev tags predate the current version numbering.
+    var dev = /^v\d+\.\d+\.\d+-dev\.(\d{4}-\d{2}-\d{2}-\d+)$/.exec(tag);
+    if (dev) return { kind: 0, legacy: dev[1] };
     var m = /^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(tag);
     if (!m) return null;
     var pre = m[4] || "";
@@ -1822,10 +1825,10 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     return pa.preNum - pb.preNum;
   }
   function pickNewestRelease(list) {
-    var withAssets = list.filter(function (rel) {
-      return (rel.assets || []).some(function (a) { return !!matchAsset(a.name); });
+    var pool = list.filter(function (rel) {
+      return parseReleaseTag(rel.tag_name) && (rel.published_at || rel.created_at)
+        && (rel.assets || []).some(function (a) { return !!matchAsset(a.name); });
     });
-    var pool = withAssets.length ? withAssets : list;
     var best = pool[0];
     for (var i = 1; i < pool.length; i++) {
       if (compareReleaseTags(pool[i].tag_name, best.tag_name) > 0) best = pool[i];
@@ -1840,6 +1843,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       (rel.assets || []).forEach(function (a) { if (matchAsset(a.name)) total += a.download_count || 0; });
     });
     var latest = pickNewestRelease(list);
+    if (!latest || compareReleaseTags(latest.tag_name, state.release.tag) < 0) return;
     var assets = {};
     (latest.assets || []).forEach(function (a) {
       var k = matchAsset(a.name);
@@ -1849,7 +1853,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       tag: latest.tag_name,
       prerelease: !!latest.prerelease,
       published: latest.published_at || latest.created_at,
-      assets: Object.keys(assets).length ? assets : state.release.assets,
+      assets: assets,
       builds: list.length,
       downloads: total
     };
@@ -2857,7 +2861,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   /* ---------- Start ---------- */
   try {
     var cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    if (cached && cached.release && cached.release.tag && compareReleaseTags(cached.release.tag, TAG) >= 0) state = cached;
+    if (cached && cached.release && parseReleaseTag(cached.release.tag)) state = cached;
   } catch (e) { /* no storage */ }
 
   var start = "en";
