@@ -10,7 +10,7 @@ fn pack_languages() {
     let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let level = pack_deflate_level();
-    for lang in ["fr", "ms"] {
+    for lang in ["fr", "ms", "vi"] {
         let src = manifest.join("i18n").join(format!("{lang}.tsv"));
         println!("cargo:rerun-if-changed={}", src.display());
         let text = std::fs::read(&src).unwrap_or_default();
