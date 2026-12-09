@@ -380,6 +380,11 @@ impl EditorOpts {
         cx: &mut Context<gpui_kit::component::input::EditorState>,
     ) {
         e.set_line_number(self.line_numbers, window, cx);
+        e.set_scrollbar_renderer(if self.line_numbers {
+            Some(std::rc::Rc::new(theme::editor_scrollbar))
+        } else {
+            None
+        });
         e.set_folding(self.folding, window, cx);
         e.set_auto_close(self.auto_close, window, cx);
         e.set_smart_indent(self.smart_indent, window, cx);

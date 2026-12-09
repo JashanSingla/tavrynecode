@@ -716,6 +716,38 @@ pub fn editor_wash() -> Background {
     }
 }
 
+fn editor_gutter_color() -> Hsla {
+    c(BG_EDITOR).alpha(1.)
+}
+
+pub(crate) fn editor_scrollbar(
+    viewport: gpui_kit::base::input::EditorScrollbarContext,
+    _: &mut gpui_kit::Window,
+    _: &mut gpui_kit::App,
+) -> gpui_kit::AnyElement {
+    use gpui_kit::base::{Scrollbar, ScrollbarHandle};
+    use gpui_kit::prelude::FluentBuilder as _;
+    use gpui_kit::{div, px, IntoElement, ParentElement, Styled};
+
+    let width = (-viewport.offset().x)
+        .min(viewport.viewport_bounds().size.width)
+        .clamp(px(0.), px(12.));
+    div()
+        .relative()
+        .size_full()
+        .when(width > px(0.), |d| {
+            let color = editor_gutter_color();
+            let fade = linear_gradient(
+                90.,
+                linear_color_stop(color, 0.),
+                linear_color_stop(color.alpha(0.), 1.),
+            );
+            d.child(div().absolute().left_0().top_0().w(width).h_full().bg(fade))
+        })
+        .child(Scrollbar::new(&viewport).axis(viewport.axis()))
+        .into_any_element()
+}
+
 const MONO_FALLBACKS: &[&str] = &[
     "Cascadia Code",
     "Cascadia Mono",
@@ -841,7 +873,7 @@ pub fn apply(cx: &mut App) {
         }
         let st = &mut hl.style;
         st.editor_background = Some(if image().is_some() { gpui_kit::transparent_black() } else { c(BG_EDITOR) });
-        st.editor_gutter_background = st.editor_background;
+        st.editor_gutter_background = Some(editor_gutter_color());
         st.editor_foreground = Some(c(FG));
         st.editor_active_line = Some(c(FG).opacity(0.05));
         st.editor_line_number = Some(c(FG_DIM));
