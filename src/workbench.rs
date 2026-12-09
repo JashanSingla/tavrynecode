@@ -869,7 +869,6 @@ pub struct Workbench {
     pub(crate) tab_liq_scroll_x: std::cell::Cell<f32>,
     pub(crate) problems_scroll: UniformListScrollHandle,
     pub(crate) side_anim: std::cell::Cell<(bool, u64)>,
-    pub(crate) full_anim: std::cell::Cell<(bool, u64)>,
     pub(crate) panel_anim: std::cell::Cell<(bool, u64)>,
     pub(crate) right_anim: std::cell::Cell<(bool, u64)>,
     pub(crate) panel_tab_anim: std::cell::Cell<(PanelTab, u64)>,
@@ -1282,7 +1281,6 @@ impl Workbench {
             tab_liq_scroll_x: std::cell::Cell::new(0.),
             problems_scroll: UniformListScrollHandle::new(),
             side_anim: std::cell::Cell::new((true, 0)),
-            full_anim: std::cell::Cell::new((false, 0)),
             panel_anim: std::cell::Cell::new((false, 0)),
             right_anim: std::cell::Cell::new((false, 0)),
             panel_tab_anim: std::cell::Cell::new((PanelTab::Terminal, 0)),
@@ -3263,6 +3261,11 @@ impl Workbench {
     }
 
     fn on_toggle_sidebar(&mut self, _: &ToggleSidebar, _: &mut Window, cx: &mut Context<Self>) {
+        if self.agent_full && self.agent_docked_visible() {
+            self.agent_full = false;
+            self.set_sidebar_open(true, cx);
+            return;
+        }
         self.set_sidebar_open(!self.sidebar_open, cx);
     }
 
@@ -3876,6 +3879,8 @@ impl Workbench {
     pub(crate) fn primary_ab_slot(&self) -> Option<usize> {
         if self.settings_open {
             None
+        } else if self.agent_full && self.agent_docked_visible() {
+            Some(self.side_view_slot(SideView::Agent))
         } else if self.mcbe.page && self.has_mcbe_workspace() {
             Some(6)
         } else if self.wiztree.page {
@@ -4345,6 +4350,8 @@ impl Workbench {
                         .child(self.render_agent_picker(cx)),
                 )
                 .child(div().flex_none().child(self.render_agent_switch(cx)))
+                .children(self.render_agent_opt_badge(self.sidebar_width, cx))
+                .children(self.render_antigravity_accounts(cx))
                 .child(div().flex_1())
             })
             .when(view == SideView::Scm && self.scm.repo.is_some(), |h| {
@@ -6146,12 +6153,6 @@ impl Render for Workbench {
                 .detach();
             }
         }
-        if std::mem::take(&mut self.agent.placeholder_dirty) {
-            let name = crate::agent::agent_name();
-            self.agent.input.update(cx, |s, cx| {
-                s.set_placeholder(crate::trf!("Ask {name}…"; name => name), window, cx)
-            });
-        }
         if !self.agent.follow_q.is_empty() {
             self.apply_agent_follow(window, cx);
         }
@@ -6391,30 +6392,15 @@ impl Render for Workbench {
                 )
                 .into_any_element()
             };
-        let (was_full, mut full_gen) = self.full_anim.get();
-        if was_full != vis.agent_full {
-            full_gen += 1;
-            self.full_anim.set((vis.agent_full, full_gen));
-        }
         let (was_settings, mut settings_gen) = self.settings_anim.get();
         if was_settings != vis.settings {
             settings_gen += 1;
             self.settings_anim.set((vis.settings, settings_gen));
         }
         let settings_open = vis.settings;
-        let fade = move |el: Div, key: &'static str| -> AnyElement {
+        let fade = move |el: Div| -> AnyElement {
             if !motion {
                 return el.into_any_element();
-            }
-            if full_gen > 0 {
-                return el
-                    .with_animation(
-                        SharedString::from(format!("{key}-{full_gen}")),
-                        Animation::new(Duration::from_millis(200))
-                            .with_easing(gpui_kit::ease_out_quint()),
-                        |d, t| d.opacity(0.35 + 0.65 * t),
-                    )
-                    .into_any_element();
             }
             if settings_gen > 0 && !settings_open {
                 return el
@@ -6448,42 +6434,13 @@ impl Render for Workbench {
                 box_el.into_any_element()
             }
         } else if vis.agent_full {
-            let agent = fade(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_hidden()
-                    .child(self.render_agent_full(window, cx)),
-                "full-in",
-            );
-            if vis.sidebar {
-                if self.settings.sidebar_right {
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .child(agent)
-                        .when(self.sidebar_open, |h| {
-                            h.child(handle("sidebar-resize", 1, self, cx))
-                        })
-                        .child(side_column(self, window, cx))
-                        .into_any_element()
-                } else {
-                    h_flex()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .child(side_column(self, window, cx))
-                        .when(self.sidebar_open, |h| {
-                            h.child(handle("sidebar-resize", 1, self, cx))
-                        })
-                        .child(agent)
-                        .into_any_element()
-                }
-            } else {
-                agent
-            }
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .overflow_hidden()
+                .child(self.render_agent_full(window, cx))
+                .into_any_element()
         } else {
             let ep = editor_and_panel.unwrap_or_else(|| div().into_any_element());
             if vis.sidebar {
@@ -6494,7 +6451,6 @@ impl Render for Workbench {
                         .h_full()
                         .overflow_hidden()
                         .child(ep),
-                    "editor-in",
                 );
                 if self.settings.sidebar_right {
                     h_flex()
@@ -6527,7 +6483,6 @@ impl Render for Workbench {
                         .h_full()
                         .overflow_hidden()
                         .child(ep),
-                    "editor-in",
                 )
             }
         };
@@ -7293,7 +7248,7 @@ pub(crate) fn compute_visible_regions(
         editor_area,
         preview: editor_area && preview_open && !editor_full_page,
         panel: editor_area && panel_visible,
-        sidebar: !settings && sidebar_visible,
+        sidebar: editor_area && sidebar_visible,
         right_dock: !settings && !agent_full && right_dock_visible,
     }
 }
@@ -7396,9 +7351,8 @@ impl Workbench {
         self.scm.message.update(cx, |s, cx| {
             s.set_placeholder(tr("Commit message"), window, cx)
         });
-        let name = crate::agent::agent_name();
         self.agent.input.update(cx, |s, cx| {
-            s.set_placeholder(crate::trf!("Ask {name}…"; name => name), window, cx)
+            s.set_placeholder(tr("Message the agent…"), window, cx)
         });
         #[cfg(target_os = "macos")]
         set_macos_menus(cx);
@@ -7794,7 +7748,7 @@ mod fit_tests {
         );
 
         let full_agent = compute_visible_regions(false, true, true, true, true, true, false);
-        assert!(full_agent.agent_full && full_agent.sidebar);
+        assert!(full_agent.agent_full && !full_agent.sidebar);
         assert!(
             !full_agent.editor_area
                 && !full_agent.panel

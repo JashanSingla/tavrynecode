@@ -132,6 +132,7 @@ impl Workbench {
 
     pub(crate) fn view_shown(&self, view: SideView) -> bool {
         !self.settings_open
+            && (!self.agent_full || view == SideView::Agent || !self.agent_docked_visible())
             && if self.on_right(view) {
                 self.right_dock_on() && self.right_view == view
             } else {
@@ -140,6 +141,9 @@ impl Workbench {
     }
 
     pub(crate) fn reveal_view(&mut self, view: SideView, cx: &mut Context<Self>) {
+        if view != SideView::Agent {
+            self.agent_full = false;
+        }
         self.settings_open = false;
         self.settings_theme_open = false;
         self.settings_icon_open = false;

@@ -364,13 +364,13 @@ pub struct AgentState {
     pub(crate) run: Run,
     pub(crate) runs: Vec<Run>,
     pub(crate) bg: bool,
-    pub(crate) placeholder_dirty: bool,
     pub attachments: Vec<PathBuf>,
     chips_scroll: ScrollHandle,
     pub reloads: Vec<PathBuf>,
     pub follow_q: Vec<PathBuf>,
     pub(crate) user_nav: Option<std::time::Instant>,
     pub account_wait: Option<worktree::Account>,
+    antigravity_default_signed_in: std::cell::Cell<Option<bool>>,
     pub auth_key_input: Entity<InputState>,
     pub gflow_busy: bool,
     pub gflow_note: Option<(String, bool)>,
@@ -495,7 +495,6 @@ pub struct Run {
     pub(crate) prompt_gen: u64,
     pub(crate) prompt_activity: bool,
     pub(crate) prompt_retries: u8,
-    pub(crate) last_io_at: Option<std::time::Instant>,
     pub(crate) mcp_disabled: HashSet<String>,
     pub(crate) mcp_heal_retries: u8,
     pub(crate) mcp_retry_prompt: Option<(String, Vec<PathBuf>)>,
@@ -586,7 +585,6 @@ impl Run {
             prompt_gen: 0,
             prompt_activity: false,
             prompt_retries: 0,
-            last_io_at: None,
             mcp_disabled: HashSet::new(),
             mcp_heal_retries: 0,
             mcp_retry_prompt: None,
@@ -762,7 +760,7 @@ impl AgentState {
             TextareaState::new(window, cx)
                 .auto_grow(1, 8)
                 .submit_on_enter(true)
-                .placeholder(crate::trf!("Ask {name}…"; name => agent_name()))
+                .placeholder(tr("Message the agent…"))
         });
         let sub = cx.subscribe_in(
             &input,
@@ -792,7 +790,6 @@ impl AgentState {
             run: Run::new(String::new(), None),
             runs: Vec::new(),
             bg: false,
-            placeholder_dirty: false,
             attachments: Vec::new(),
             chips_scroll: ScrollHandle::new(),
             reloads: Vec::new(),
@@ -802,6 +799,7 @@ impl AgentState {
             lightbox: None,
             full: Default::default(),
             account_wait: None,
+            antigravity_default_signed_in: std::cell::Cell::new(None),
             auth_key_input,
             gflow_busy: false,
             gflow_note: None,
@@ -1052,7 +1050,6 @@ impl Workbench {
             next.config = r.config.clone();
             next.thermal =
                 std::mem::replace(&mut r.thermal, opt::ThermalController::for_agent(&r.agent));
-            next.last_io_at = r.last_io_at.take();
             next.ctx_cache.clear();
             r.ctx_cache.clear();
             next.folder = Some(next_cwd);
@@ -1089,7 +1086,6 @@ impl Workbench {
             self.procs.kill(id);
         }
         set_choice(&self.agent.run.agent);
-        self.agent.placeholder_dirty = true;
         if handoff {
             let resume = self.agent.resume_id.take();
             if !new_session {
@@ -1499,6 +1495,7 @@ impl Workbench {
         if fam != "antigravity" {
             return;
         }
+        self.agent.antigravity_default_signed_in.set(None);
         let mut targets: Vec<(Option<String>, PathBuf, PathBuf)> = vec![(
             None,
             worktree::default_home_dir(),
@@ -1952,7 +1949,6 @@ impl Workbench {
         self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
         self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
         self.agent.prompt_activity = false;
-        self.agent.last_io_at = Some(std::time::Instant::now());
         self.agent.framer.clear();
         self.agent.coalescer.reset();
         self.agent.notify_pending = false;
@@ -2003,6 +1999,7 @@ impl Workbench {
                     }
                     // If session/load hung on a stale remote session ID, fall back cleanly to a fresh session.
                     if this.agent.loading_id.take().is_some() && this.agent_proc_alive() {
+                        this.agent.pending.retain(|_, req| !matches!(req, Req::LoadSession));
                         this.agent.silent_load = false;
                         if this.agent.carry.is_none()
                             && this
@@ -2162,7 +2159,6 @@ impl Workbench {
         self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
         self.agent.pending_startup_opts = 0;
         self.agent.prompt_activity = false;
-        self.agent.last_io_at = None;
         self.agent.mcp_retry_prompt = None;
         if let Some(id) = self.agent.proc_id.take() {
             self.procs.kill(id);
@@ -2243,6 +2239,34 @@ enum SendRoute {
     NewSessionOnLiveProc,
     RecoverAndStart,
     StartFresh,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum PromptWatchdogAction {
+    Wait,
+    Retry,
+    Stop,
+}
+
+fn prompt_watchdog_action(
+    disconnected: bool,
+    waking: bool,
+    elapsed: std::time::Duration,
+    activity: bool,
+    awaiting_user: bool,
+    retries: u8,
+) -> PromptWatchdogAction {
+    let timed_out = (waking || retries > 0)
+        && elapsed >= std::time::Duration::from_secs(30)
+        && !activity
+        && !awaiting_user;
+    if !disconnected && !timed_out {
+        PromptWatchdogAction::Wait
+    } else if retries == 0 && !activity && !awaiting_user {
+        PromptWatchdogAction::Retry
+    } else {
+        PromptWatchdogAction::Stop
+    }
 }
 
 fn route_send(
@@ -2342,9 +2366,11 @@ impl Workbench {
             return self.agent_send_edit(ix, text, cx);
         }
         let files = std::mem::take(&mut self.agent.attachments);
-        self.agent.mcp_heal_retries = 0;
-        self.agent.mcp_retry_prompt = None;
-        self.agent.prompt_retries = 0;
+        if !matches!(self.agent.status, Status::Starting | Status::Busy) {
+            self.agent.mcp_heal_retries = 0;
+            self.agent.mcp_retry_prompt = None;
+            self.agent.prompt_retries = 0;
+        }
         let was_empty = self.agent.queue.is_empty();
         self.agent.queue.push(Queued { text, files });
         if was_empty {
@@ -2410,9 +2436,11 @@ impl Workbench {
             return self.agent_send_edit(ix, text, cx);
         }
         let files = std::mem::take(&mut self.agent.attachments);
-        self.agent.mcp_heal_retries = 0;
-        self.agent.mcp_retry_prompt = None;
-        self.agent.prompt_retries = 0;
+        if !matches!(self.agent.status, Status::Starting | Status::Busy) {
+            self.agent.mcp_heal_retries = 0;
+            self.agent.mcp_retry_prompt = None;
+            self.agent.prompt_retries = 0;
+        }
         self.agent_force_send_item(Queued { text, files }, cx);
     }
 
@@ -2500,6 +2528,8 @@ impl Workbench {
                 false,
             ));
         }
+        self.agent.mcp_heal_retries = 0;
+        self.agent.prompt_retries = 0;
         self.agent.turn_start_ix = self.agent.items.len();
         self.agent.active_user_prompt = (!item.text.trim().is_empty()).then(|| item.text.clone());
         self.agent.items.push(Item::User(if shown.is_empty() {
@@ -2609,7 +2639,11 @@ impl Workbench {
         let cut = self.agent.turn_start_ix.min(self.agent.items.len());
         let earlier = transcript(&self.agent.items[..cut]);
         let prior_carry = (!earlier.is_empty()).then_some(earlier);
+        let active_prompt = self.agent.active_user_prompt.take();
+        let queue_paused = self.agent.queue_paused;
         self.agent_stop(cx);
+        self.agent.active_user_prompt = active_prompt;
+        self.agent.queue_paused = queue_paused;
         if let Some(n) = note {
             self.agent.items.push(Item::Note(n, false));
         }
@@ -2628,62 +2662,50 @@ impl Workbench {
     ) {
         let key = self.agent.key;
         cx.spawn(async move |this, cx| {
-            let mut ticks = 0u32;
+            let started = std::time::Instant::now();
             loop {
                 cx.background_executor()
                     .timer(std::time::Duration::from_secs(15))
                     .await;
-                ticks += 1;
                 let mut keep = false;
-                let retry_text_c = retry_text.clone();
-                let retry_files_c = retry_files.clone();
                 let ok = this.update(cx, |this, cx| {
                     this.agent_with_run(key, cx, |this, cx| {
                         if this.agent.prompt_gen != pgen || this.agent.status != Status::Busy {
                             return;
                         }
-                        if !this.agent_proc_alive() {
-                            if this.agent.prompt_retries == 0 {
+                        let disconnected = !this.agent_proc_alive();
+                        match prompt_watchdog_action(
+                            disconnected,
+                            was_idle_stale,
+                            started.elapsed(),
+                            this.agent.prompt_activity,
+                            this.agent.permission.is_some() || this.agent.ask.is_some(),
+                            this.agent.prompt_retries,
+                        ) {
+                            PromptWatchdogAction::Wait => keep = true,
+                            PromptWatchdogAction::Retry => {
                                 this.agent.prompt_retries += 1;
+                                let note = if disconnected {
+                                    crate::trf!("{name} disconnected: restarting session and resending…"; name => agent_name())
+                                } else {
+                                    crate::trf!("{name} stopped responding after being idle: restarting session and resending…"; name => agent_name())
+                                };
                                 this.agent_recover_prompt(
-                                    retry_text_c,
-                                    retry_files_c,
-                                    Some(crate::trf!(
-                                        "{name} disconnected: restarting session and resending…";
-                                        name => agent_name()
-                                    )),
+                                    retry_text.clone(),
+                                    retry_files.clone(),
+                                    Some(note),
                                     cx,
                                 );
-                            } else {
+                            }
+                            PromptWatchdogAction::Stop => {
+                                this.agent.carry = Some(transcript(&this.agent.items));
                                 this.agent_stop(cx);
                                 this.agent.status = Status::Error(
-                                    crate::trf!("{name} stopped responding."; name => agent_name()),
+                                    crate::trf!("{name} stopped responding. Send a message to reconnect."; name => agent_name()),
                                 );
                                 cx.notify();
                             }
-                            return;
                         }
-                        // An idle session that emits zero JSON-RPC frames for 30s likely lost its internal transport.
-                        if was_idle_stale
-                            && ticks == 2
-                            && !this.agent.prompt_activity
-                            && this.agent.permission.is_none()
-                            && this.agent.ask.is_none()
-                            && this.agent.prompt_retries == 0
-                        {
-                            this.agent.prompt_retries += 1;
-                            this.agent_recover_prompt(
-                                retry_text_c,
-                                retry_files_c,
-                                Some(crate::trf!(
-                                    "{name} stopped responding after being idle: restarting session and resending…";
-                                    name => agent_name()
-                                )),
-                                cx,
-                            );
-                            return;
-                        }
-                        keep = true;
                     });
                 });
                 if ok.is_err() || !keep {
@@ -2707,7 +2729,7 @@ impl Workbench {
         let was_idle_stale = self.agent.thermal.eco_active
             || self
                 .agent
-                .last_io_at
+                .last_active
                 .is_some_and(|t| t.elapsed() >= std::time::Duration::from_secs(45));
         if !self.agent_proc_alive() {
             if self.agent.prompt_retries == 0 {
@@ -2893,12 +2915,6 @@ impl Workbench {
                 urgent = true;
             }
         }
-        if !msgs.is_empty() {
-            self.agent.last_io_at = Some(std::time::Instant::now());
-            if self.agent.status == Status::Busy {
-                self.agent.prompt_activity = true;
-            }
-        }
         for msg in msgs {
             self.agent_on_message(msg, cx);
         }
@@ -2914,7 +2930,6 @@ impl Workbench {
         self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
         self.agent.pending_startup_opts = 0;
         self.agent.prompt_activity = false;
-        self.agent.last_io_at = None;
         self.agent.proc_id = None;
         self.agent.session = None;
         self.agent.pending.clear();
@@ -3015,6 +3030,7 @@ impl Workbench {
                         self.agent.items.push(Item::Note(crate::i18n::tr("This looks like a problem with the model. Pick another one with the model button under the message box, then send again.").into(), false));
                     }
                     self.sync_tray_agent_state();
+                    self.agent_schedule_idle(false, cx);
                 }
                 Req::SetOption { silent, .. } => {
                     if !silent {
@@ -3409,7 +3425,6 @@ impl Workbench {
         self.agent.startup_opts_gen = self.agent.startup_opts_gen.wrapping_add(1);
         self.agent.silent_load = false;
         self.agent.loading_id = None;
-        self.agent.last_io_at = Some(std::time::Instant::now());
         self.agent.status = Status::Ready;
         self.agent_refresh_profile_identity(cx);
         if let Some((text, files)) = self.agent.mcp_retry_prompt.take() {
@@ -3488,6 +3503,18 @@ impl Workbench {
         }
         let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).map(String::from);
         let kind_now = u.get("sessionUpdate").and_then(Value::as_str).unwrap_or("");
+        if self.agent.status == Status::Busy
+            && matches!(
+                kind_now,
+                "agent_message_chunk"
+                    | "agent_thought_chunk"
+                    | "tool_call"
+                    | "tool_call_update"
+                    | "plan"
+            )
+        {
+            self.agent.prompt_activity = true;
+        }
         if kind_now != "agent_thought_chunk" {
             self.agent_close_thought();
         }
@@ -3627,6 +3654,9 @@ impl Workbench {
     }
 
     fn agent_on_request(&mut self, id: Value, method: &str, params: Value, cx: &mut Context<Self>) {
+        if self.agent.status == Status::Busy {
+            self.agent.prompt_activity = true;
+        }
         let respond = |this: &mut Self, result: Result<Value, String>| {
             let msg = match result {
                 Ok(r) => json!({ "jsonrpc": "2.0", "id": id, "result": r }),
@@ -3989,9 +4019,8 @@ impl Workbench {
                             .child(self.render_agent_picker(cx)),
                     )
                     .child(div().flex_none().child(self.render_agent_switch(cx)))
-                    .when(self.agent_width >= 520., |h| {
-                        h.children(self.render_agent_opt_badge(cx))
-                    })
+                    .children(self.render_agent_opt_badge(self.agent_width, cx))
+                    .children(self.render_antigravity_accounts(cx))
                     .when(self.agent_width >= 640., |h| {
                         h.children(self.render_agent_profile_pill(false, cx))
                     })
@@ -4061,9 +4090,6 @@ impl Workbench {
         self.agent.active_tier = None;
         self.agent.config.clear();
         self.agent.usage = Default::default();
-        self.agent.input.update(cx, |s, cx| {
-            s.set_placeholder(crate::trf!("Ask {name}…"; name => name), window, cx)
-        });
         self.agent_refresh_profile_identity(cx);
         if !self.agent.queue.is_empty() {
             self.agent_start(cx);
@@ -4093,7 +4119,12 @@ impl Workbench {
         let open = self.agent.menu.open == Some(Menu::Agent);
         let full_name = agent_name();
         let compact_hdr = width < 500.;
-        let icon_only = !self.agent_full && width < f32::from(theme::u(265.));
+        let name_min_width = if worktree::family(&current) == Some("antigravity") {
+            390.
+        } else {
+            320.
+        };
+        let icon_only = width < f32::from(theme::u(name_min_width));
         let display_name = if compact_hdr {
             full_name.strip_prefix("Google ").unwrap_or(full_name)
         } else {
@@ -4294,7 +4325,11 @@ impl Workbench {
         }
     }
 
-    pub(crate) fn render_agent_opt_badge(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_agent_opt_badge(
+        &self,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let id = agent_id();
         if crate::acp::locate(&id).is_none() || !opt::is_optimized(&id) {
             return None;
@@ -4307,26 +4342,73 @@ impl Workbench {
             tr("Auto RAM & delta")
         };
         let tip: SharedString = crate::trf!(
-            "ACP optimizer ({state}): adaptive Working Set trimming, EcoQoS when idle, lossless delta context, and frame-paced streaming.";
+            "Optimized · {state}";
             state => state_label
         )
         .into();
         Some(
-            div()
-                .id("ag-opt-badge")
-                .flex_none()
-                .cursor_pointer()
-                .rounded(px(4.))
-                .hover(|s| s.opacity(0.88))
-                .tooltip(move |w, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx)
+            Button::new("ag-opt-badge")
+                .xsmall()
+                .ghost()
+                .when(width >= f32::from(theme::u(330.)), |b| {
+                    b.label(tr("Optimized"))
                 })
+                .when(width < f32::from(theme::u(330.)), |b| {
+                    b.icon(gpui_kit::assets::IconName::Gauge)
+                })
+                .accessibility_label(tr("Optimization"))
+                .tooltip(tip)
                 .on_click(cx.listener(|this, _, w, cx| {
                     cx.stop_propagation();
                     this.agent.settings_tab = settings_modal::Tab::Agent;
                     this.agent_open_options(w, cx);
                 }))
-                .child(menu::optimized_badge())
+                .into_any_element(),
+        )
+    }
+
+    pub(crate) fn render_antigravity_accounts(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if worktree::family(&self.agent.agent) != Some("antigravity") {
+            return None;
+        }
+        let profiles = self
+            .settings
+            .agent_accounts
+            .iter()
+            .filter(|a| a.family == "antigravity");
+        let signed_in = self
+            .agent
+            .antigravity_default_signed_in
+            .get()
+            .unwrap_or_else(|| {
+                let signed_in = worktree::antigravity_default_signed_in();
+                self.agent
+                    .antigravity_default_signed_in
+                    .set(Some(signed_in));
+                signed_in
+            });
+        let count = profiles.count() + usize::from(signed_in);
+        Some(
+            Button::new("ag-google-accounts")
+                .xsmall()
+                .ghost()
+                .child(
+                    h_flex()
+                        .gap_1()
+                        .child(
+                            img(SharedString::from("material-icons/google.svg"))
+                                .flex_none()
+                                .size(theme::u(14.))
+                                .object_fit(ObjectFit::Contain),
+                        )
+                        .child(count.to_string()),
+                )
+                .accessibility_label(crate::trf!("Google accounts ({n})"; n => count))
+                .tooltip(tr("Google accounts"))
+                .on_click(cx.listener(|this, _, w, cx| {
+                    this.agent.settings_tab = settings_modal::Tab::Agent;
+                    this.agent_open_options(w, cx);
+                }))
                 .into_any_element(),
         )
     }
@@ -4337,6 +4419,9 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let fam = worktree::family(&agent_id())?;
+        if fam == "antigravity" {
+            return None;
+        }
         let id = self.agent_active_identity()?;
         let is_default = self.agent_account().is_none();
         let label = if let Some(em) = &id.email {
@@ -4457,71 +4542,41 @@ impl Workbench {
         )
     }
 
-    fn render_agent_opt_strip(
+    fn render_agent_profile_strip(
         &self,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let panel_w = if self.agent_full {
-            self.full_center_width(f32::from(window.viewport_size().width))
+        let wide_header = if self.agent_full {
+            self.full_center_width(f32::from(window.viewport_size().width)) >= 820.
         } else {
-            self.agent_panel_width()
+            self.settings.agent_right && self.agent_width >= 640.
         };
-        let (opt_in_header, wide_header) = if self.agent_full {
-            Self::full_header_slots(panel_w)
-        } else {
-            (
-                self.settings.agent_right && self.agent_width >= 520.,
-                self.settings.agent_right && self.agent_width >= 640.,
-            )
-        };
-        let id = agent_id();
-        let has_opt = crate::acp::locate(&id).is_some() && opt::is_optimized(&id);
-        let pill = (!wide_header)
-            .then(|| self.render_agent_profile_pill(true, cx))
-            .flatten();
-        let show_opt_in_strip = has_opt && !opt_in_header && panel_w >= 260.;
-        if !show_opt_in_strip && pill.is_none() {
+        if wide_header {
             return None;
         }
-        let mut strip = h_flex()
-            .id("ag-opt-strip")
-            .relative()
-            .flex_none()
-            .w_full()
-            .min_w_0()
-            .h(theme::u(26.))
-            .px_2()
-            .gap_1p5()
-            .items_center()
-            .justify_between()
-            .overflow_hidden()
-            .border_b_1()
-            .border_color(if theme::glass() {
-                theme::glass_edge()
-            } else {
-                c(theme::BORDER)
-            });
-        if theme::glass() {
-            strip = strip.bg(c(theme::BG_ELEVATED).opacity(0.32));
-        }
-        if let Some(p) = pill {
-            strip = strip.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .overflow_hidden()
-                    .flex()
-                    .items_center()
-                    .child(p),
-            );
-        }
-        if show_opt_in_strip {
-            if let Some(badge) = self.render_agent_opt_badge(cx) {
-                strip = strip.child(div().flex_none().child(badge));
-            }
-        }
-        Some(strip.into_any_element())
+        let pill = self.render_agent_profile_pill(true, cx)?;
+        Some(
+            h_flex()
+                .id("ag-profile-strip")
+                .flex_none()
+                .w_full()
+                .min_w_0()
+                .h(theme::u(26.))
+                .px_2()
+                .overflow_hidden()
+                .border_b_1()
+                .border_color(if theme::glass() {
+                    theme::glass_edge()
+                } else {
+                    c(theme::BORDER)
+                })
+                .when(theme::glass(), |h| {
+                    h.bg(c(theme::BG_ELEVATED).opacity(0.32))
+                })
+                .child(pill)
+                .into_any_element(),
+        )
     }
 
     pub(crate) fn render_agent_switch(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -6060,18 +6115,10 @@ impl Workbench {
     }
 
     fn agent_status_line(&self) -> Option<(theme::Tok, String)> {
-        if self.agent.permission.is_some() {
-            return Some((theme::WARN, crate::i18n::tr("Waiting for you").into()));
-        }
-        match &self.agent.status {
-            Status::Busy => Some((theme::BLUE, crate::i18n::tr("Working…").into())),
-            Status::Starting if self.agent.loading_id.is_some() => Some((
-                theme::FG_MUTED,
-                crate::i18n::tr("Opening the session…").into(),
-            )),
-            Status::Starting => Some((theme::FG_MUTED, crate::i18n::tr("Starting…").into())),
-            _ => None,
-        }
+        self.agent
+            .permission
+            .is_some()
+            .then(|| (theme::WARN, tr("Waiting for you").into()))
     }
 
     fn agent_chip_go(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -6627,21 +6674,9 @@ impl Workbench {
 
     fn render_agent_body(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let a = &self.agent;
-        let (dot, label) = match &a.status {
-            Status::Off => (theme::FG_DIM, crate::i18n::tr("Off").to_string()),
-            Status::Starting if a.loading_id.is_some() => (
-                theme::FG_MUTED,
-                crate::i18n::tr("Opening the session…").into(),
-            ),
-            Status::Starting => (theme::FG_MUTED, crate::i18n::tr("Starting…").into()),
-            Status::Ready => (theme::GREEN, crate::i18n::tr("Ready").into()),
-            Status::Busy => (theme::BLUE, crate::i18n::tr("Working…").into()),
-            Status::Error(_) => (theme::DANGER, "Error".into()),
-        };
         let on = matches!(a.status, Status::Starting | Status::Ready | Status::Busy);
-        let _ = (dot, label);
         let header = self
-            .render_agent_opt_strip(window, cx)
+            .render_agent_profile_strip(window, cx)
             .unwrap_or_else(|| div().into_any_element());
         if a.show_history {
             return v_flex()
@@ -6676,12 +6711,6 @@ impl Workbench {
             }
         };
         let waiting_row = if a.permission.is_none() && a.ask.is_none() {
-            let awaiting_turn = a
-                .items
-                .iter()
-                .rev()
-                .take_while(|i| !matches!(i, Item::User(_)))
-                .all(|i| matches!(i, Item::Note(_, false)));
             match &a.status {
                 Status::Starting if a.loading_id.is_some() => Some((
                     theme::FG_MUTED,
@@ -6691,10 +6720,7 @@ impl Workbench {
                     theme::FG_MUTED,
                     crate::trf!("{name} is starting…"; name => agent_name()),
                 )),
-                Status::Busy if awaiting_turn => Some((
-                    theme::BLUE,
-                    crate::trf!("{name} is thinking…"; name => agent_name()),
-                )),
+                Status::Busy => Some((theme::BLUE, tr("Working on your request…").to_string())),
                 _ => None,
             }
             .map(|(wdot, wlabel)| {
@@ -6713,15 +6739,42 @@ impl Workbench {
         } else {
             None
         };
+        let centered_empty = self.agent_full
+            && a.items.is_empty()
+            && matches!(a.status, Status::Off | Status::Ready)
+            && auth_card.is_none()
+            && a.installing.is_none()
+            && a.install_err.is_none()
+            && crate::acp::locate(&a.agent).is_some();
         let log: AnyElement = if a.items.is_empty() {
             v_flex()
                 .id("ag-log")
-                .size_full()
+                .w_full()
+                .when(!centered_empty, |v| v.h_full().overflow_y_scroll())
                 .px_3()
                 .pb_3()
-                .overflow_y_scroll()
                 .children(
-                    (error.is_none() && auth_card.is_none())
+                    centered_empty.then(|| {
+                        let workspace = self
+                            .root
+                            .as_ref()
+                            .and_then(|p| p.file_name())
+                            .map(|s| s.to_string_lossy());
+                        div()
+                            .pt_2()
+                            .pb_3()
+                            .text_size(theme::u(22.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_center()
+                            .text_color(c(theme::FG_STRONG))
+                            .child(match workspace {
+                                Some(workspace) => crate::trf!("What should we build in {workspace}?"; workspace => workspace),
+                                None => tr("New chat").to_string(),
+                            })
+                    }),
+                )
+                .children(
+                    (!centered_empty && error.is_none() && auth_card.is_none())
                         .then(|| self.render_agent_welcome(on, cx)),
                 )
                 .children(auth_card)
@@ -6990,19 +7043,27 @@ impl Workbench {
         v_flex()
             .id("agent-panel")
             .size_full()
+            .when(centered_empty, |v| v.justify_center())
             .drag_over::<ExternalPaths>(|s, _, _, _| s.bg(c(theme::BG_HOVER)))
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| {
                 cx.stop_propagation();
                 this.agent_attach(paths.paths().to_vec(), cx);
             }))
-            .child(header)
-            .child(div().flex_1().min_h_0().relative().child(log))
+            .child(
+                div()
+                    .when(centered_empty, |d| d.absolute().top_0().left_0().right_0())
+                    .child(header),
+            )
+            .child(
+                div()
+                    .when(!centered_empty, |v| v.flex_1())
+                    .min_h_0()
+                    .relative()
+                    .child(log),
+            )
             .children(self.render_agent_ask(cx))
             .when_some(permission, |v, p| v.child(p))
-            .when_some(
-                changes.filter(|_| !(self.agent_full && self.agent_docked_visible())),
-                |v, ch| v.child(ch),
-            )
+            .children(changes)
             .children(self.render_queue(cx))
             .children(self.render_slash_popup(window, cx))
             .children(self.render_edit_strip(cx))
@@ -8333,19 +8394,14 @@ impl Workbench {
         let boxed = v_flex()
             .id("ag-composer")
             .relative()
-            .rounded(px(6.))
+            .rounded(px(8.))
             .border_1()
-            .border_color(if theme::glass() {
-                theme::glass_pop_edge()
+            .border_color(if a.input.focus_handle(cx).is_focused(window) {
+                c(theme::ACCENT)
             } else {
                 c(theme::BORDER_STRONG)
             })
-            .bg(if theme::glass() {
-                theme::glass_pop_fill()
-            } else {
-                c(theme::BG_ELEVATED).into()
-            })
-            .child(crate::ui::liquid::fresnel_top_sheen())
+            .bg(c(theme::BG_ELEVATED).alpha(1.))
             .cursor_text()
             .on_click(cx.listener(|this, _, w, cx| {
                 let h = this.agent.input.focus_handle(cx);
@@ -8389,7 +8445,7 @@ impl Workbench {
                 )
             })
             .child(
-                div().px_1().pt_1().key_context("AgentInput").child(
+                div().px_2().pt_2().key_context("AgentInput").child(
                     Textarea::new(&a.input).appearance(false).on_paste(move |item, _, cx| {
                         let mut files: Vec<PathBuf> = Vec::new();
                         for entry in item.entries() {
@@ -9892,6 +9948,23 @@ mod tests {
         ));
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn prompt_watchdog_recovers_once_after_idle() {
+        use super::{prompt_watchdog_action as action, PromptWatchdogAction::*};
+        use std::time::Duration;
+
+        let before_timeout = Duration::from_secs(29);
+        let timeout = Duration::from_secs(30);
+        assert_eq!(action(false, true, before_timeout, false, false, 0), Wait);
+        assert_eq!(action(false, true, timeout, false, false, 0), Retry);
+        assert_eq!(action(false, false, before_timeout, false, false, 1), Wait);
+        assert_eq!(action(false, false, timeout, false, false, 1), Stop);
+        assert_eq!(action(false, false, timeout, false, false, 0), Wait);
+        assert_eq!(action(false, true, timeout, false, true, 0), Wait);
+        assert_eq!(action(false, true, timeout, true, false, 0), Wait);
+        assert_eq!(action(true, true, timeout, true, false, 0), Stop);
     }
 
     #[test]
