@@ -2,10 +2,9 @@
 
 # FluxCode
 
-**English** · [Bahasa Indonesia](README.id.md) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Discussions](https://github.com/MuaraAI/FluxCode/discussions)
+**English** · [Bahasa Indonesia](README.id.md) · [Website](https://fluxcode.muaraai.com/) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Discussions](https://github.com/MuaraAI/FluxCode/discussions)
 
-Native GPU-rendered code editor in Rust (GPUI) for Windows, macOS, and Linux.
-Single executable with built-in AI agents, WizTree disk analysis, and zero telemetry.
+FluxCode is a lightweight native code editor with AI coding agents for Windows, macOS, and Linux. Write code, delegate tasks, and review the files your agent changed in the same workspace.
 
 [![Pre-release](https://img.shields.io/github/v/release/MuaraAI/FluxCode?include_prereleases&display_name=tag&label=pre-release)](https://github.com/MuaraAI/FluxCode/releases)
 [![Last commit](https://img.shields.io/github/last-commit/MuaraAI/FluxCode?label=last%20commit)](https://github.com/MuaraAI/FluxCode/commits/main)
@@ -20,7 +19,7 @@ Single executable with built-in AI agents, WizTree disk analysis, and zero telem
 | --- | --- |
 | **Speed & Size** | [Windows benchmark](#benchmark) with raw samples and a reproduction command |
 | **AI Agents (ACP)** | OpenCode 2, Claude, Codex, Gemini, Copilot; FIFO queue, Force Send (`Ctrl+Enter`), diff/undo |
-| **Live RAM Optimizer** | Trims idle agent working sets and applies EcoQoS on Windows |
+| **Agent Memory Optimizer** | On Windows, reclaims RAM from idle agents and enables power saving while keeping the session open |
 | **Agent Lifecycle** | Isolated Job Object, close-to-tray while active, zero zombie processes on exit |
 | **WizTree Disk Analyzer** | Built-in Rust treemap (`Ctrl+Shift+Y`) + `@wiztree` AI context in 0-1 tool calls |
 | **Multi-Language Terminal** | Multi-tab shell with clickable `file:line:col` error jumps across 15+ languages |
@@ -29,6 +28,13 @@ Single executable with built-in AI agents, WizTree disk analysis, and zero telem
 | **VS Code Extensions** | Almost all VS Code extensions supported (icons, themes, AI, and more); report extension bugs in [Issues](https://github.com/MuaraAI/FluxCode/issues) |
 | **Privacy & Keys** | VS Code layout and shortcuts, zero telemetry |
 
+## AI coding agents
+
+Open the agent panel with `Ctrl+L`, choose a provider such as Codex, Claude, OpenCode, Gemini, or GitHub Copilot, and give it a coding task. Review the changes file by file and undo an agent turn when needed.
+
+- **Memory Optimizer** gives Windows back some of the RAM held by idle agent processes. Windows runs those processes in a lower-power mode until work resumes.
+- **Token Saver** asks the agent for shorter replies, smaller code diffs, and shorter tool output. Optional automatic compaction manages long chats as they approach the provider's context limit. Savings depend on the model and task.
+
 ## Benchmark
 
 <picture>
@@ -36,36 +42,35 @@ Single executable with built-in AI agents, WizTree disk analysis, and zero telem
   <img src="assets/benchmarks/benchmark-light.svg" width="100%" alt="Windows benchmark bars for FluxCode, Zed and VS Code. Values and test dates are in the table below.">
 </picture>
 
-We ran all three Windows x64 editors on the same PC on 9 Dec 2026 and report the median of five launches per editor. The PC had a Ryzen 5 7535HS, 12 logical cores, 15 GiB of RAM (rounded), and Windows 11 build 26200 on the Balanced power plan. This benchmark is maintained by the FluxCode project.
-
-We used the vendor packages for [FluxCode pre.6 ZIP](https://github.com/MuaraAI/FluxCode/releases/download/v0.0.1-pre.6/FluxCode-v0.0.1-pre.6-windows-x64.zip), [Zed 1.31.0 installer](https://github.com/zed-industries/zed/releases/download/v1.31.0/Zed-x86_64.exe), and [VS Code 1.150.0 ZIP](https://update.code.visualstudio.com/1.150.0/win32-x64-archive/stable). We matched the downloads against their published SHA-256 values and verified the Windows signatures on Zed and VS Code. [Zed terms](https://zed.dev/terms/zed) · [VS Code license](https://code.visualstudio.com/license)
+We timed how long it took each editor to **show the contents of the same small text file**. On our Windows 11 PC, the file appeared in **340 ms** in FluxCode, **488 ms** in Zed, and **2,490 ms** in VS Code. Each number is the median, or middle result, of five launches.
 
 | Metric (lower is better) | FluxCode | Zed 1.31.0 | VS Code 1.150.0 |
 | --- | --- | --- | --- |
-| Launch to window | 229 ms | 340 ms | 356 ms |
-| Idle RAM (Task Manager) | 1.5 MiB | 68.5 MiB | 879.0 MiB |
-| Reserved memory | 106.1 MiB | 116.3 MiB | 1,336.9 MiB |
-| Idle CPU (% of 1 core) | 0.05% | 1.87% | 5.11% |
-| Processes | 1 | 1 | 9 |
-| Size on disk | 22.1 MiB | 267.6 MiB | 960.6 MiB |
+| Time to open and display a file | 340 ms | 488 ms | 2,490 ms |
+| RAM with no file open | 3.2 MiB | 170.1 MiB | 1,541.2 MiB |
+| Private memory set aside | 106.1 MiB | 116.3 MiB | 1,336.9 MiB |
+| CPU while idle (% of one core) | 0.05% | 1.87% | 5.11% |
+| Editor processes | 1 | 1 | 9 |
+| Space on disk | 22.1 MiB | 267.6 MiB | 960.6 MiB |
 
-Median total working set, including shared pages, was 3.2 MiB for FluxCode, 170.1 MiB for Zed, and 1,541.2 MiB for VS Code.
+**What the RAM numbers mean.** The RAM row counts everything the idle editor has in RAM, including memory it shares with Windows or other processes. The memory set aside row counts private committed memory, which Windows can keep in RAM or on disk. Disk size counts FluxCode's executable and the installed Zed and VS Code folders.
 
-A separate [FluxCode workspace run](tools/bench/windows-pre.6-workspace.json) used a locally built pre.6 executable and a checkout with 1,911 tracked files. Its medians were 226 ms to first window, 7.5 MiB private working set, 15.5 MiB total working set, and 117.8 MiB private bytes.
+**How we tested.** Both tests ran on 9 Dec 2026 on the same Ryzen 5 7535HS PC with 15 GiB RAM and Windows 11 build 26200. Each launch used an isolated profile without user extensions or active AI agents. The render test pretrusted the generated text file in the test profiles. Windows Graphics Capture sampled only the editor window and checked two patterns from the file, with matches across at least 100 ms to confirm the text stayed visible. The time reported is the first matching frame. The idle test opened no file or folder and sampled RAM about nine seconds after launch.
 
-Each launch used a fresh profile with no folder open, no user extensions, and update checks and telemetry disabled in the editor settings. The app order rotated each round and Windows managed the filesystem cache. The same Windows timer measured each launch through the first visible titled window owned by the process. The metric stops at window appearance. Editor readiness is a separate measurement. Memory was sampled about 9 seconds after launch and CPU over the next 30 seconds as a share of one logical core. Resource measurements cover processes running the editor executable.
-
-Idle RAM is the private working set, the physical memory exclusive to a process. Total working set includes shared pages. Reserved memory is private bytes, the committed private memory that can include pages outside RAM. Disk size covers the FluxCode executable or the Zed and VS Code installation folders.
-
-The [raw comparison](tools/bench/windows-2026-12-09-comparison.json) contains all 15 samples, the launch order, and each executable's SHA-256. Close the editors before running the [PowerShell script](tools/bench/bench.ps1). Set `$fluxExe`, `$zedExe`, and `$codeExe` to the Windows x64 executables from the linked releases. The chart script calculates medians from the raw file.
+**Repeat the test.** Close the three editors. Use an unlocked desktop and keep the test windows unobstructed. Set `$fluxExe`, `$zedExe`, and `$codeExe` to the official Windows x64 executables. [FluxCode pre.6 ZIP](https://github.com/MuaraAI/FluxCode/releases/download/v0.0.1-pre.6/FluxCode-v0.0.1-pre.6-windows-x64.zip) · [Zed 1.31.0 installer](https://github.com/zed-industries/zed/releases/download/v1.31.0/Zed-x86_64.exe) · [VS Code 1.150.0 ZIP](https://update.code.visualstudio.com/1.150.0/win32-x64-archive/stable)
 
 ```powershell
+python -m pip install Pillow windows-capture==2.0.1
+./tools/bench/bench.ps1 -Rendered -FluxExe $fluxExe -ZedExe $zedExe -CodeExe $codeExe `
+  -BuildCommit a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5 -Runs 5 -Out "$env:TEMP/fluxcode-rendered.json"
 ./tools/bench/bench.ps1 -FluxExe $fluxExe -ZedExe $zedExe -CodeExe $codeExe `
-  -BuildCommit a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5 -Runs 5 -Out "$env:TEMP/fluxcode-comparison.json"
-python tools/bench/chart.py "$env:TEMP/fluxcode-comparison.json"
+  -BuildCommit a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5 -Runs 5 -Out "$env:TEMP/fluxcode-idle.json"
+python tools/bench/chart.py "$env:TEMP/fluxcode-idle.json" "$env:TEMP/fluxcode-rendered.json"
 ```
 
-Earlier measurements are retained in the [November archive](tools/bench/results.json) and [local FluxCode no-folder run](tools/bench/windows-pre.6-empty.json). The November VS Code value estimated workbench readiness and the old FluxCode 10 ms graphic value came from a [manual override](tools/bench/manual.json). The table and graphics use the raw first-window timings from the new comparison.
+[Raw file-render runs](tools/bench/windows-2026-12-09-rendered.json) · [Raw idle runs](tools/bench/windows-2026-12-09-comparison.json) · [Screen capture probe](tools/bench/render_probe.py) · [FluxCode with a source folder open](tools/bench/windows-pre.6-workspace.json)
+
+We verified the download checksums and the Windows signatures on Zed and VS Code. The raw files include each executable's SHA-256. [Zed terms](https://zed.dev/terms/zed) · [VS Code license](https://code.visualstudio.com/license)
 
 ## FluxCode vs Zed vs VS Code
 
@@ -79,7 +84,7 @@ See the [benchmark](#benchmark) for the test dates and how launch and idle memor
 | Feature | FluxCode | Zed | VS Code |
 | --- | --- | --- | --- |
 | Engine | Rust + GPUI | Rust + GPUI | TypeScript + Electron |
-| Launch / Idle RAM | 229 ms / 1.5 MiB | 340 ms / 68.5 MiB | 356 ms / 879.0 MiB |
+| Launch / Idle RAM | 340 ms / 3.2 MiB | 488 ms / 170.1 MiB | 2,490 ms / 1,541.2 MiB |
 | Disk / Processes | 22.1 MiB / 1 | 267.6 MiB / 1 | 960.6 MiB / 9 |
 | Telemetry | None | Opt-out | Opt-out |
 | AI Agents | ACP, queue, Force Send, EcoQoS, Token Saver | Built-in + ACP | Copilot + extensions |

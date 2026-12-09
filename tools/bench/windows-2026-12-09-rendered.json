@@ -1,0 +1,135 @@
+{
+  "date": "2026-12-09",
+  "started_at": "2026-12-09T20:25:16.6160826+07:00",
+  "launch_order": [
+    "FluxCode",
+    "Zed",
+    "VS Code",
+    "Zed",
+    "VS Code",
+    "FluxCode",
+    "VS Code",
+    "FluxCode",
+    "Zed",
+    "FluxCode",
+    "Zed",
+    "VS Code",
+    "Zed",
+    "VS Code",
+    "FluxCode"
+  ],
+  "machine": {
+    "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics",
+    "cores": 12,
+    "ram_gb": 15.0,
+    "os": "Microsoft Windows 11 IoT Enterprise LTSC 26200"
+  },
+  "workspace": "plain-text fixture, no folder",
+  "method": "Fresh profiles with no user extensions. The generated plain-text fixture is pretrusted in test profiles. Launch order rotates by round. Windows Graphics Capture reads only the editor window. A monotonic timer measures process launch to the first capture showing two patterns from the file, with consecutive matches spanning at least 100 ms. Windows manages the cache.",
+  "apps": [
+    {
+      "name": "FluxCode",
+      "version": "v0.0.1-pre.6",
+      "build_commit": "a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5",
+      "sha256": "d91c7432ddcdf44018f0c870e219759c902b31f4caee4af4bafa18031a051b87",
+      "disk_mb": 22.1,
+      "runs": [
+        {
+          "window_ms": 235.24,
+          "rendered_ms": 393.4,
+          "confirmed_ms": 508.66
+        },
+        {
+          "window_ms": 202.88,
+          "rendered_ms": 314.74,
+          "confirmed_ms": 428.66
+        },
+        {
+          "window_ms": 208.74,
+          "rendered_ms": 318.61,
+          "confirmed_ms": 433.75
+        },
+        {
+          "window_ms": 227.02,
+          "rendered_ms": 358.89,
+          "confirmed_ms": 472.35
+        },
+        {
+          "window_ms": 218.77,
+          "rendered_ms": 340.48,
+          "confirmed_ms": 454.36
+        }
+      ]
+    },
+    {
+      "name": "Zed",
+      "version": "1.31.0+stable.400.d62d34e7670e83f6972ce583a54530bab66e8d9e",
+      "build_commit": null,
+      "sha256": "736d0554fb8cd465f61284c2470d8cb87824c597d620357f88e650985a21f8f0",
+      "disk_mb": 267.6,
+      "runs": [
+        {
+          "window_ms": 381.63,
+          "rendered_ms": 488.14,
+          "confirmed_ms": 602.01
+        },
+        {
+          "window_ms": 388.0,
+          "rendered_ms": 503.71,
+          "confirmed_ms": 620.4
+        },
+        {
+          "window_ms": 400.25,
+          "rendered_ms": 510.67,
+          "confirmed_ms": 626.98
+        },
+        {
+          "window_ms": 360.06,
+          "rendered_ms": 477.72,
+          "confirmed_ms": 590.17
+        },
+        {
+          "window_ms": 351.75,
+          "rendered_ms": 449.25,
+          "confirmed_ms": 563.28
+        }
+      ]
+    },
+    {
+      "name": "VS Code",
+      "version": "1.150.0",
+      "build_commit": null,
+      "sha256": "5e7b5ef5514e5cbfe6011e374bc897f5f9afa7a6f4f05fadad9fc74036fc07f1",
+      "disk_mb": 960.6,
+      "runs": [
+        {
+          "window_ms": 341.68,
+          "rendered_ms": 2402.57,
+          "confirmed_ms": 2552.22
+        },
+        {
+          "window_ms": 377.36,
+          "rendered_ms": 2709.4,
+          "confirmed_ms": 2825.89
+        },
+        {
+          "window_ms": 331.32,
+          "rendered_ms": 2489.76,
+          "confirmed_ms": 2654.85
+        },
+        {
+          "window_ms": 331.84,
+          "rendered_ms": 2440.51,
+          "confirmed_ms": 2645.07
+        },
+        {
+          "window_ms": 415.69,
+          "rendered_ms": 2624.74,
+          "confirmed_ms": 2725.32
+        }
+      ]
+    }
+  ],
+  "fixture_sha256": "36e9ac23e1db9af2e458e4d6c191c29285c8ed95d178b2393af3d69ebf08c1f0",
+  "probe_sha256": "0e7b5fe7c921d7cbdb315d02a09eaa468d93b9d0fd7baf4f535da747af311485"
+}

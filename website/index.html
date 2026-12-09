@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FluxCode: a 16 MB native code editor with AI agents built in</title>
-<meta name="description" content="FluxCode is a native code editor for Windows, macOS and Linux. One 16 MB program written in Rust and drawn by the GPU, with an ACP agent panel, Source Control, WizTree disk analyzer and no telemetry.">
+<title>FluxCode | Lightweight Code Editor with AI Coding Agents</title>
+<meta name="description" content="FluxCode is a lightweight native code editor for Windows, macOS and Linux. Use AI coding agents with a Windows Memory Optimizer, Token Saver and file-by-file review.">
 <meta name="theme-color" content="#0e0e10">
-<meta property="og:title" content="FluxCode: a 16 MB native code editor with AI agents built in">
-<meta property="og:description" content="Rust, drawn by the GPU, 1.4 MB RAM when idle, no telemetry. Open source, GPL-3.0.">
+<meta property="og:title" content="FluxCode | Lightweight Code Editor with AI Coding Agents">
+<meta property="og:description" content="FluxCode is a lightweight native code editor for Windows, macOS and Linux. Use AI coding agents with a Windows Memory Optimizer, Token Saver and file-by-file review.">
 <meta property="og:image" content="https://fluxcode.muaraai.com/img/agent.webp">
 <meta property="og:image:width" content="1600">
 <meta property="og:image:height" content="938">
@@ -16,8 +16,8 @@
 <meta property="og:site_name" content="FluxCode">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="FluxCode: a 16 MB native code editor with AI agents built in">
-<meta name="twitter:description" content="Rust, drawn by the GPU, 1.4 MB RAM when idle, no telemetry. Open source, GPL-3.0.">
+<meta name="twitter:title" content="FluxCode | Lightweight Code Editor with AI Coding Agents">
+<meta name="twitter:description" content="FluxCode is a lightweight native code editor for Windows, macOS and Linux. Use AI coding agents with a Windows Memory Optimizer, Token Saver and file-by-file review.">
 <meta name="twitter:image" content="https://fluxcode.muaraai.com/img/agent.webp">
 <link rel="canonical" href="https://fluxcode.muaraai.com/">
 <link rel="apple-touch-icon" href="img/icon.png">
@@ -463,6 +463,10 @@ kbd {
 .method summary:hover { color: var(--yellow); }
 .method ul { margin: 4px 0 0; padding-left: 18px; }
 .method li { margin-bottom: 6px; }
+.bench-table { overflow-x: auto; margin-top: 12px; }
+.bench-table table { width: 100%; border-collapse: collapse; }
+.bench-table th, .bench-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.bench-table td { white-space: nowrap; }
 .method code { font-family: var(--mono); font-size: 0.85em; color: var(--ivory); }
 
 /* Features: one flagship, then short rows. */
@@ -803,7 +807,12 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows, macOS, Linux",
   "license": "https://spdx.org/licenses/GPL-3.0-or-later.html",
-  "description": "FluxCode is a native code editor for Windows, macOS and Linux. One 16 MB program written in Rust and drawn by the GPU, with an ACP agent panel, Source Control, WizTree disk analyzer and no telemetry.",
+  "description": "FluxCode is a lightweight native code editor for Windows, macOS and Linux. Use AI coding agents with a Windows Memory Optimizer, Token Saver and file-by-file review.",
+  "featureList": [
+    "AI coding agents with file-by-file review and per-turn undo",
+    "Memory Optimizer for idle agent processes on Windows",
+    "Token Saver with shorter answers, smaller code diffs and optional chat compaction"
+  ],
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
   "author": { "@type": "Organization", "name": "MuaraAI", "url": "https://github.com/MuaraAI" },
   "downloadUrl": "https://github.com/MuaraAI/FluxCode/releases",
@@ -879,7 +888,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         <g id="fh-edge-g"><text id="fh-edge" text-anchor="middle">FluxCode</text></g>
       </svg>
       <div class="fh-intro">
-        <p class="fh-tag" data-i18n="fh.tag">A 16 MB code editor with AI agents built in.</p>
+        <p class="fh-tag" data-i18n="fh.tag">A lightweight code editor with AI coding agents.</p>
         <div class="cta-row">
           <a class="btn btn-primary" data-dl="primary" href="#download">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></svg>
@@ -891,8 +900,8 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       </div>
       <div class="wrap fh-copy">
         <p class="fh-eyebrow"><b data-i18n="fh.eyebrow">Free and open source</b><span>GPL-3.0</span></p>
-        <h1 id="hero-title" data-i18n-html="hero.title">A <span class="accent">16 MB</span> code editor with AI agents built in</h1>
-        <p class="lead" data-i18n-html="hero.lead">Rust, drawn by the GPU. Opens in <strong>10 ms</strong>, idles at <strong>1.4 MB RAM</strong>, sends no telemetry.</p>
+        <h1 id="hero-title" data-i18n-html="hero.title">A lightweight code editor with <span class="accent">AI coding agents</span></h1>
+        <p class="lead" data-i18n-html="hero.lead">Write code, delegate tasks to AI agents, and review their changes. Use Memory Optimizer and Token Saver to manage agent resources.</p>
         <p class="release-line" data-release-info hidden>
           <span class="mono" data-live="tag"></span>
           <span class="sep" aria-hidden="true">/</span>
@@ -904,9 +913,9 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         </p>
       </div>
       <ul class="fh-strip" data-i18n-attr="aria-label:fh.strip" aria-label="At a glance">
-        <li><b data-i18n="fh.s1">Opens in 10 ms</b><span data-i18n="fh.s1b">a window on screen, cold start</span></li>
-        <li><b data-i18n="fh.s2">1.4 MB idle</b><span data-i18n="fh.s2b">in Task Manager, one process</span></li>
-        <li><b data-i18n="fh.s3">16 MB on disk</b><span data-i18n="fh.s3b">Rust, drawn by the GPU</span></li>
+        <li><b data-i18n="fh.s1">Opens a file in 340 ms</b><span data-i18n="fh.s1b">median on our Windows test PC</span></li>
+        <li><b data-i18n="fh.s2">3.2 MiB RAM</b><span data-i18n="fh.s2b">total RAM with no file open</span></li>
+        <li><b data-i18n="fh.s3">22.1 MiB on disk</b><span data-i18n="fh.s3b">Rust, drawn by the GPU</span></li>
         <li><b data-i18n="fh.s4">AI agents built in</b><span>OpenCode · Claude · Copilot</span></li>
       </ul>
       <div class="fh-deck" role="group" data-i18n-attr="aria-label:fh.deck" aria-label="What FluxCode looks like">
@@ -977,24 +986,36 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   <section class="bench" id="benchmark" aria-labelledby="bench-title">
     <div class="wrap">
       <div class="head">
-        <h2 id="bench-title" data-i18n="bench.title">Light from the first frame</h2>
-        <p data-i18n="bench.sub">Measured on one Windows 11 laptop (AMD Ryzen 5 7535HS, 15 GB RAM), empty profiles, median of 5 runs. Shorter bars win.</p>
+        <h2 id="bench-title" data-i18n="bench.title">From launch to a file you can see</h2>
+        <p data-i18n="bench.sub">On our Windows 11 test PC, the sample file appeared in 340 ms in FluxCode, 488 ms in Zed, and 2,490 ms in VS Code. These are medians of five launches per editor.</p>
       </div>
       <div class="stat-grid">
-        <div class="stat"><div class="v">10<small>ms</small></div><div class="l" data-i18n="stat.window">to open the window</div></div>
-        <div class="stat"><div class="v"><span data-i18n="stat.ramv">1.4</span><small>MB</small></div><div class="l" data-i18n="stat.ram">RAM when idle</div></div>
-        <div class="stat"><div class="v">1<small data-i18n="stat.procu">process</small></div><div class="l" data-i18n="stat.proc">VS Code runs 9</div></div>
-        <div class="stat"><div class="v">16<small>MB</small></div><div class="l" data-i18n="stat.disk">on disk, one program file</div></div>
+        <div class="stat"><div class="v"><span data-i18n="stat.renderv">340</span><small>ms</small></div><div class="l" data-i18n="stat.window">until the file is visible</div></div>
+        <div class="stat"><div class="v"><span data-i18n="stat.ramv">3.2</span><small>MiB</small></div><div class="l" data-i18n="stat.ram">total RAM with no file open</div></div>
+        <div class="stat"><div class="v">1<small data-i18n="stat.procu">process</small></div><div class="l" data-i18n="stat.proc">FluxCode editor at rest</div></div>
+        <div class="stat"><div class="v"><span data-i18n="stat.diskv">22.1</span><small>MiB</small></div><div class="l" data-i18n="stat.disk">on disk, one program file</div></div>
       </div>
       <div class="charts" id="charts">
         <details class="method">
           <summary data-i18n="method.title">How we measured</summary>
           <ul data-i18n-html="method.list">
-            <li>Test laptop: Windows 11 Home (AMD Ryzen 5 7535HS, Radeon Graphics, 15 GB RAM), fresh empty profiles, no extensions, no folder open.</li>
-            <li>Window open: launch to first visible window (median of 5 runs, 10 Nov 2026). VS Code takes 3 s until the workbench is usable.</li>
-            <li>Not measured: typing latency, huge files, language servers.</li>
-            <li>Benchmark script and raw runs: <a class="text-link" href="https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/results.json" target="_blank" rel="noopener">results.json</a>.</li>
+            <li>Each editor opened the same small text file on Windows 11 (Ryzen 5 7535HS, 15 GiB RAM). The timer stopped when the sample text was visible on screen and stayed visible across frames.</li>
+            <li>We measured RAM separately with no file or AI agents open. The values include memory the editor shares with other processes.</li>
+            <li><a class="text-link" href="https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/windows-2026-12-09-rendered.json">Raw file-open runs</a> · <a class="text-link" href="https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/windows-2026-12-09-comparison.json">Raw idle runs</a> · <a class="text-link" href="https://github.com/MuaraAI/FluxCode#benchmark">How to repeat the benchmark</a></li>
           </ul>
+          <div class="bench-table">
+            <table id="benchmark-data">
+              <thead><tr><th scope="col" data-i18n="bench.metric">Measurement</th><th scope="col" data-editor="FluxCode">FluxCode v0.0.1-pre.6</th><th scope="col" data-editor="Zed">Zed 1.31.0</th><th scope="col" data-editor="VS Code">VS Code 1.150.0</th></tr></thead>
+              <tbody>
+                <tr data-key="rendered_ms" data-en="Time to show the test file" data-id="Waktu sampai isi file tampil" data-unit="ms" data-dec="0"><th scope="row">Time to show the test file</th><td data-value="340.48">340 ms</td><td data-value="488.14">488 ms</td><td data-value="2489.76">2,490 ms</td></tr>
+                <tr data-key="total_ws_mb" data-en="RAM with no file open" data-id="RAM saat editor diam" data-unit="MiB" data-dec="1"><th scope="row">RAM with no file open</th><td data-value="3.2">3.2 MiB</td><td data-value="170.1">170.1 MiB</td><td data-value="1541.2">1,541.2 MiB</td></tr>
+                <tr data-key="commit_mb" data-en="Private memory committed" data-id="Memori privat yang dicadangkan" data-unit="MiB" data-dec="1"><th scope="row">Private memory committed</th><td data-value="106.1">106.1 MiB</td><td data-value="116.3">116.3 MiB</td><td data-value="1336.9">1,336.9 MiB</td></tr>
+                <tr data-key="cpu_pct" data-en="CPU while idle" data-id="CPU saat idle" data-unit="%" data-dec="2"><th scope="row">CPU while idle</th><td data-value="0.05">0.05%</td><td data-value="1.87">1.87%</td><td data-value="5.11">5.11%</td></tr>
+                <tr data-key="processes" data-en="Editor processes" data-id="Jumlah proses editor" data-unit="" data-dec="0"><th scope="row">Editor processes</th><td data-value="1">1</td><td data-value="1">1</td><td data-value="9">9</td></tr>
+                <tr data-key="disk_mb" data-en="Space on disk" data-id="Ruang di penyimpanan" data-unit="MiB" data-dec="1"><th scope="row">Space on disk</th><td data-value="22.1">22.1 MiB</td><td data-value="267.6">267.6 MiB</td><td data-value="960.6">960.6 MiB</td></tr>
+              </tbody>
+            </table>
+          </div>
         </details>
       </div>
     </div>
@@ -1011,8 +1032,8 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       </div>
       <div>
         <article class="flagship">
-          <h3 data-i18n="flag.title">An agent that asks first</h3>
-          <p data-i18n-html="flag.sub">Any ACP agent, installed in one click. <kbd>Ctrl+L</kbd> opens it.</p>
+          <h3 data-i18n="flag.title">AI coding agents and resource controls</h3>
+          <p data-i18n-html="flag.sub">Press <kbd>Ctrl+L</kbd> to open the agent workspace. Give your agent a task, review the files it changed, and undo a turn when needed.</p>
           <ul class="agents" data-i18n-attr="aria-label:flag.agents" aria-label="Supported agents, for example">
             <li>OpenCode 2</li><li>Claude Agent</li><li>Codex</li><li>Gemini CLI</li><li>GitHub Copilot</li><li>Command Code</li>
           </ul>
@@ -1022,7 +1043,9 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
             <li data-i18n="flag.c3">Pick model, effort and mode</li>
             <li data-i18n="flag.c4">Its own browser, apart from yours</li>
             <li data-i18n="flag.c5">A full-screen workspace</li>
-            <li data-i18n="flag.c6">Token saver and limit resume</li>
+            <li data-i18n="flag.c6">Token Saver requests shorter replies, smaller diffs and less tool output</li>
+            <li data-i18n="flag.c7">Memory Optimizer frees idle agent RAM and enables Windows power saving</li>
+            <li data-i18n="flag.c8">Optional chat compaction helps manage long conversations</li>
           </ul>
         </article>
         <ul class="feature-list">
@@ -1047,7 +1070,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     <div class="wrap">
       <div class="head">
         <h2 id="compare-title" data-i18n="cmp.title">Why FluxCode vs Zed and VS Code</h2>
-        <p data-i18n="cmp.sub">Stacked vertically top to bottom: everyday benefit first, programmer detail next, including what is not built yet.</p>
+        <p data-i18n="cmp.sub">Windows benchmark results and a side-by-side feature comparison.</p>
       </div>
       <div id="compare-stack"></div>
       <noscript><p class="placeholder">Enable JavaScript to view the comparison, or read it in the <a class="text-link" href="https://github.com/MuaraAI/FluxCode#fluxcode-vs-zed-vs-vs-code">README on GitHub</a>.</p></noscript>
@@ -1217,18 +1240,18 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     "nav.menu": "Menu",
     "lang.label": "Bahasa",
     "stars.label": "FluxCode di GitHub, jumlah bintang",
-    "hero.title": "Editor kode <span class=\"accent\">16 MB</span> dengan agen AI di dalamnya",
-    "hero.lead": "Rust, digambar GPU. Terbuka <strong>10 ms</strong>, idle di <strong>1,4 MB RAM</strong>, tanpa telemetri.",
+    "hero.title": "Editor kode ringan dengan <span class=\"accent\">agen AI coding</span>",
+    "hero.lead": "Tulis kode, beri tugas ke agen AI, lalu periksa file yang diubahnya. Penghemat RAM Agen dan Hemat Token membantu mengelola penggunaan resource.",
     "hero.source": "Kode sumber di GitHub",
-    "fh.tag": "Editor kode 16 MB dengan agen AI di dalamnya.",
+    "fh.tag": "Editor kode ringan dengan agen AI coding.",
     "fh.hint": "Gulir",
     "fh.eyebrow": "Gratis dan open source",
     "fh.strip": "Sekilas",
-    "fh.s1": "Terbuka 10 ms",
-    "fh.s1b": "jendela tampil, start dingin",
-    "fh.s2": "1,4 MB saat idle",
-    "fh.s2b": "di Task Manager, satu proses",
-    "fh.s3": "16 MB di disk",
+    "fh.s1": "Buka file dalam 340 ms",
+    "fh.s1b": "median di PC Windows pengujian",
+    "fh.s2": "3,2 MiB RAM",
+    "fh.s2b": "total RAM tanpa file terbuka",
+    "fh.s3": "22,1 MiB di disk",
     "fh.s3b": "Rust, digambar GPU",
     "fh.s4": "Agen AI bawaan",
     "fh.screen": "FluxCode dengan agen memenuhi jendela: daftar chat, percakapan, dan file yang diubahnya.",
@@ -1262,28 +1285,33 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     "shot.python-error.tab": "Error Python",
     "shot.themes.tab": "Tema",
     "shot.update-indonesian.tab": "Bahasa Indonesia",
-    "bench.title": "Ringan sejak jendela pertama",
-    "bench.sub": "Diukur pada satu laptop Windows 11 (AMD Ryzen 5 7535HS, RAM 15 GB), profil kosong, median 5 kali jalan. Batang lebih pendek lebih baik.",
-    "stat.window": "sampai jendela tampil",
-    "stat.ramv": "1,4",
-    "stat.ram": "RAM saat idle",
+    "bench.title": "Dari klik buka sampai isi file terlihat",
+    "bench.sub": "Di PC Windows 11 pengujian, isi file tampil dalam 340 ms di FluxCode, 488 ms di Zed, dan 2.490 ms di VS Code. Angka ini median lima kali uji per editor.",
+    "stat.window": "sampai isi file terlihat",
+    "stat.ramv": "3,2",
+    "stat.ram": "total RAM tanpa file terbuka",
     "stat.procu": "proses",
-    "stat.proc": "VS Code menjalankan 9",
+    "stat.proc": "editor FluxCode saat diam",
     "stat.disk": "di disk, satu berkas program",
+    "bench.metric": "Pengukuran",
+    "stat.renderv": "340",
+    "stat.diskv": "22,1",
     "method.title": "Cara mengukur",
-    "method.list": "<li>Laptop pengujian: Windows 11 Home (AMD Ryzen 5 7535HS, Radeon Graphics, RAM 15 GB), profil baru kosong, tanpa ekstensi, tanpa folder terbuka.</li><li>Jendela tampil: dari dijalankan sampai jendela pertama muncul (median 5 kali jalan, 10 Nov 2026). VS Code butuh 3 detik sampai workbench bisa dipakai.</li><li>Tidak diukur: latensi mengetik, berkas raksasa, language server.</li><li>Skrip benchmark dan data mentah: <a class=\"text-link\" href=\"https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/results.json\" target=\"_blank\" rel=\"noopener\">results.json</a>.</li>",
+    "method.list": "<li>Ketiga editor membuka file teks kecil yang sama di Windows 11 (Ryzen 5 7535HS, RAM 15 GiB). Waktu dicatat saat isi file terlihat dan tetap terlihat di tangkapan berikutnya.</li><li>RAM diukur terpisah saat editor diam, tanpa file atau agen AI aktif. Angkanya mencakup memori yang dipakai bersama proses lain.</li><li><a class=\"text-link\" href=\"https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/windows-2026-12-09-rendered.json\">Data waktu buka file</a> · <a class=\"text-link\" href=\"https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/windows-2026-12-09-comparison.json\">Data saat idle</a> · <a class=\"text-link\" href=\"https://github.com/MuaraAI/FluxCode/blob/main/README.id.md#benchmark\">Cara mengulang benchmark</a></li>",
     "feat.title": "Sudah ada, tanpa cari ekstensi",
     "feat.sub": "Tata letak dan pintasan VS Code. Belum ada: debugger dan language server.",
     "feat.readme": "README lengkap",
-    "flag.title": "Agen yang minta izin dulu",
-    "flag.sub": "Agen ACP apa pun, pasang sekali klik. <kbd>Ctrl+L</kbd> membukanya.",
+    "flag.title": "Agen AI coding dan penghemat resource",
+    "flag.sub": "Tekan <kbd>Ctrl+L</kbd> untuk membuka ruang agen. Beri tugas, periksa file yang diubah, dan batalkan satu giliran bila perlu.",
     "flag.agents": "Contoh agen yang didukung",
     "flag.c1": "Minta izin sebelum perintah dan edit",
     "flag.c2": "Undo per giliran",
     "flag.c3": "Pilih model, effort, dan mode",
     "flag.c4": "Browser sendiri, terpisah dari punyamu",
     "flag.c5": "Workspace layar penuh",
-    "flag.c6": "Hemat token dan lanjut setelah limit",
+    "flag.c6": "Hemat Token meminta jawaban lebih singkat, diff lebih kecil, dan keluaran tool lebih ringkas",
+    "flag.c7": "Penghemat RAM Agen melepas RAM saat agen menunggu dan mengaktifkan mode hemat daya Windows",
+    "flag.c8": "Opsi ringkas otomatis membantu mengelola percakapan panjang",
     "f1": "Analisis ukuran folder instan berbasis Rust dengan konteks agen AI.",
     "f2": "Commit, push, PR, dan Actions bawaan.",
     "f3t": "Berkas non-teks",
@@ -1306,7 +1334,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     "f12t": "Pencarian langsung",
     "f12": "Hasil muncul sambil mengetik, tanpa yang diabaikan git.",
     "cmp.title": "Keunggulan FluxCode vs Zed dan VS Code",
-    "cmp.sub": "Disusun vertikal ke bawah: manfaat mudah dipahami untuk awam, detail teknis untuk programmer, termasuk yang belum ada.",
+    "cmp.sub": "Hasil benchmark Windows dan perbandingan fitur tiap editor.",
     "dl.title": "Unduh FluxCode",
     "dl.latest": "Build terbaru",
     "dl.yours": "Sistemmu",
@@ -1943,26 +1971,38 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   }
 
   /* ---------- Benchmark charts ---------- */
-  var BENCH = [
-    { en: "Window open", id: "Jendela tampil", unit: "ms", dec: 0, rows: [["FluxCode", 10], ["Zed", 818], ["VS Code", 3000]] },
-    { en: "Idle RAM", id: "RAM saat idle", unit: "MB", dec: 1, rows: [["FluxCode", 1.4], ["Zed", 66.2], ["VS Code", 929.2]] },
-    { en: "Reserved memory", id: "Memori dicadangkan", unit: "MB", dec: 0, rows: [["FluxCode", 72], ["Zed", 154], ["VS Code", 1315]] },
-    { en: "Idle CPU", id: "CPU saat idle", unit: "%", dec: 2, rows: [["FluxCode", 0.05], ["Zed", 1.46], ["VS Code", 5.89]] },
-    { en: "Disk size", id: "Ukuran di disk", unit: "MB", dec: 0, rows: [["FluxCode", 16], ["Zed", 261], ["VS Code", 1044]] }
-  ];
+  var editorNames = $all("#benchmark-data th[data-editor]").map(function (th) {
+    return th.dataset.editor;
+  });
+  var BENCH = $all("#benchmark-data tbody tr").map(function (row) {
+    return {
+      key: row.dataset.key, en: row.dataset.en, id: row.dataset.id,
+      unit: row.dataset.unit, dec: Number(row.dataset.dec), row: row,
+      rows: $all("td", row).map(function (cell, i) {
+        return [editorNames[i], Number(cell.dataset.value)];
+      })
+    };
+  });
+  function benchLabel(value, metric) {
+    var locale = LANG === "id" ? "id-ID" : "en-US";
+    var number = value.toLocaleString(locale, { minimumFractionDigits: metric.dec, maximumFractionDigits: metric.dec });
+    return number + (metric.unit === "%" ? "%" : metric.unit ? " " + metric.unit : "");
+  }
   function renderCharts() {
     var root = $("#charts");
     var method = $(".method", root);
     $all(".chart", root).forEach(function (c) { c.remove(); });
-    var loc = LANG === "id" ? "id-ID" : "en-US";
     BENCH.forEach(function (m) {
+      $("th", m.row).textContent = m[LANG];
+      $all("td", m.row).forEach(function (cell, i) {
+        cell.textContent = benchLabel(m.rows[i][1], m);
+      });
       var max = Math.max.apply(null, m.rows.map(function (r) { return r[1]; }));
       var box = el("div", { "class": "chart" });
       box.appendChild(el("h3", null, m[LANG]));
-      box.appendChild(el("p", { "class": "unit" }, m.unit + ", " + t("better")));
+      box.appendChild(el("p", { "class": "unit" }, m.unit ? m.unit + ", " + t("better") : t("better")));
       m.rows.forEach(function (r) {
-        var num = r[1].toLocaleString(loc, { minimumFractionDigits: m.dec, maximumFractionDigits: m.dec });
-        var label = num + (m.unit === "%" ? "%" : " " + m.unit);
+        var label = benchLabel(r[1], m);
         var row = el("div", { "class": "bar-row" + (r[0] === "FluxCode" ? " me" : "") });
         row.appendChild(el("span", { "class": "n" }, r[0]));
         var track = el("div", { "class": "bar-track" });
@@ -1993,64 +2033,15 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       reportLink: "Laporkan bug di Issues"
     }
   };
-  var CMP_NUM = [
-    {
-      en: ["1. Window open after launch", "Opens right away with no splash screen or wait.", "ms, shorter is better"],
-      id: ["1. Kecepatan buka jendela", "Langsung siap dipakai begitu diklik, tanpa tunggu loading.", "ms, makin pendek makin baik"],
-      max: 3000,
-      rows: [
-        ["FluxCode", 10, "10 ms (Rust + GPUI, 81.8x faster than Zed)", "10 ms (Rust + GPUI, 81,8x lebih cepat dari Zed)"],
-        ["Zed", 818, "818 ms (Rust + GPUI)", "818 ms (Rust + GPUI)"],
-        ["VS Code", 3000, "~3,000 ms (Electron workbench usable)", "~3.000 ms (Electron sampai siap pakai)"]
-      ]
-    },
-    {
-      en: ["2. Idle memory (RAM)", "Stays light in the background so your laptop stays cool and fast.", "MB, shorter is better"],
-      id: ["2. Penggunaan RAM saat diam", "Tetap ringan di latar belakang, laptop tidak lemot atau panas.", "MB, makin pendek makin baik"],
-      max: 929.2,
-      rows: [
-        ["FluxCode", 1.4, "1.4 MB (47.3x less than Zed, 663x less than VS Code)", "1,4 MB (47,3x lebih hemat dari Zed, 663x dari VS Code)"],
-        ["Zed", 66.2, "66.2 MB (Task Manager idle)", "66,2 MB (Task Manager saat idle)"],
-        ["VS Code", 929.2, "929.2 MB (all Electron processes summed)", "929,2 MB (total seluruh proses Electron)"]
-      ]
-    },
-    {
-      en: ["3. Reserved memory", "Claims far less virtual memory on low-RAM laptops.", "MB, shorter is better"],
-      id: ["3. Memori yang dicadangkan", "Hemat memori pada laptop spek ringan maupun RAM terbatas.", "MB, makin pendek makin baik"],
-      max: 1315,
-      rows: [
-        ["FluxCode", 72, "72 MB (2.1x less than Zed)", "72 MB (2,1x lebih hemat dari Zed)"],
-        ["Zed", 154, "154 MB", "154 MB"],
-        ["VS Code", 1315, "1,315 MB", "1.315 MB"]
-      ]
-    },
-    {
-      en: ["4. Background processes", "One clean app process instead of spawning a cluster of helpers.", "processes, fewer is better"],
-      id: ["4. Jumlah proses berjalan", "Cukup satu proses bersih, tidak memecah banyak proses di Task Manager.", "proses, makin sedikit makin baik"],
-      max: 9,
-      rows: [
-        ["FluxCode", 1, "1 process (single native process)", "1 proses (satu proses native)"],
-        ["Zed", 2, "2 processes", "2 proses"],
-        ["VS Code", 9, "9 processes (renderer, GPU, extension host, helpers)", "9 proses (renderer, GPU, extension host, helper)"]
-      ]
-    },
-    {
-      en: ["5. Install size on disk", "Downloads in seconds and takes the space of a few photos.", "MB, shorter is better"],
-      id: ["5. Ukuran aplikasi di disk", "Cepat diunduh dan sangat hemat ruang penyimpanan.", "MB, makin pendek makin baik"],
-      max: 1044,
-      rows: [
-        ["FluxCode", 16, "16 MB (one binary, 16.3x smaller than Zed)", "16 MB (satu file program, 16,3x lebih kecil dari Zed)"],
-        ["Zed", 261, "261 MB", "261 MB"],
-        ["VS Code", 1044, "1,044 MB (over 1 GB installed)", "1.044 MB (lebih dari 1 GB terpasang)"]
-      ]
-    }
-  ];
+  var CMP_NUM = ["rendered_ms", "total_ws_mb", "commit_mb", "processes", "disk_mb"].map(function (key) {
+    return BENCH.find(function (metric) { return metric.key === key; });
+  });
   var CMP_FEAT = [
     {
-      en: ["6. Built-in AI agents & RAM optimizer", "Chat with AI right inside the editor without freezing your laptop, and undo any turn."],
-      id: ["6. Agen AI bawaan & hemat RAM otomatis", "Asisten AI langsung siap pakai tanpa bikin RAM penuh, setiap perubahan bisa di-undo."],
+      en: ["6. Built-in AI agents & RAM optimizer", "Delegate coding tasks, review edits and manage idle agent memory."],
+      id: ["6. Agen AI bawaan & hemat RAM otomatis", "Delegasikan tugas coding, cek perubahan, dan kelola RAM agen saat menunggu."],
       rows: [
-        ["FluxCode", "full", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), FIFO queue, Force Send, EcoQoS ~94% trim", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), antrean FIFO, Force Send, EcoQoS ~94%"],
+        ["FluxCode", "full", "ACP agents, edit review, turn undo, Memory Optimizer and Token Saver", "Agen ACP, tinjau edit, undo per giliran, Penghemat RAM Agen dan Hemat Token"],
         ["Zed", "partial", "Built-in agent + ACP (no live EcoQoS RAM trim or Job Object isolation)", "Agen bawaan + ACP (tanpa pemangkasan RAM EcoQoS atau isolasi Job Object)"],
         ["VS Code", "partial", "GitHub Copilot + third-party extensions", "GitHub Copilot + ekstensi pihak ketiga"]
       ]
@@ -2127,22 +2118,21 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     var c = CMP_COPY[LANG];
     root.appendChild(el("p", { "class": "cmp-group-title" }, c.partA));
     var stackA = el("div", { "class": "cmp-stack" });
-    CMP_NUM.forEach(function (item) {
+    CMP_NUM.forEach(function (item, index) {
       var card = el("article", { "class": "cmp-card" });
-      var meta = item[LANG];
       var head = el("div", { "class": "cmp-head" });
-      head.appendChild(el("h3", null, meta[0]));
-      head.appendChild(el("span", { "class": "unit" }, meta[2]));
+      head.appendChild(el("h3", null, (index + 1) + ". " + item[LANG]));
+      head.appendChild(el("span", { "class": "unit" }, t("better")));
       card.appendChild(head);
-      card.appendChild(el("p", { "class": "cmp-plain" }, meta[1]));
+      var max = Math.max.apply(null, item.rows.map(function (r) { return r[1]; }));
       item.rows.forEach(function (r) {
         var row = el("div", { "class": "bar-row" + (r[0] === "FluxCode" ? " me" : "") });
         row.appendChild(el("span", { "class": "n" }, r[0]));
         var track = el("div", { "class": "bar-track" });
         var bar = el("span", { "class": "bar", "aria-hidden": "true" });
-        bar.style.width = "min(220px, calc(42% * " + (r[1] / item.max).toFixed(4) + "))";
+        bar.style.width = "min(220px, calc(42% * " + (r[1] / max).toFixed(4) + "))";
         track.appendChild(bar);
-        track.appendChild(el("span", { "class": "val" }, LANG === "id" ? r[3] : r[2]));
+        track.appendChild(el("span", { "class": "val" }, benchLabel(r[1], item)));
         row.appendChild(track);
         card.appendChild(row);
       });
