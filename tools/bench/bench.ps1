@@ -202,6 +202,9 @@ $doc = [ordered]@{
 $doc | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $Out
 Write-Host "Wrote $Out"
 $resolvedTemp = Get-Item -LiteralPath $tmp
-if ($resolvedTemp.Parent.FullName -eq $tempRoot.FullName -and $resolvedTemp.Name -eq "fluxcode-bench-$runId") {
+$tempParent = $tempRoot.FullName.TrimEnd([char[]]'\/')
+if ($resolvedTemp.Parent.FullName.TrimEnd([char[]]'\/') -eq $tempParent -and
+    $resolvedTemp.Name -eq "fluxcode-bench-$runId" -and
+    -not ($resolvedTemp.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
     Remove-Item -LiteralPath $resolvedTemp.FullName -Recurse -Force
 }
