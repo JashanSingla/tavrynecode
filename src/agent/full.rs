@@ -63,14 +63,50 @@ impl Workbench {
         }
     }
 
+    pub(crate) fn full_area_width(&self, window_w: f32) -> f32 {
+        let mut w = window_w;
+        if self.settings.show_activity_bar && !self.settings.compact_mode {
+            w -= f32::from(theme::u(40.));
+        }
+        if self.sidebar_open {
+            w -= self.sidebar_width + 4.;
+        }
+        w.max(0.)
+    }
+
+    pub(crate) fn full_panels_visible(&self, window_w: f32) -> (bool, bool) {
+        let area = self.full_area_width(window_w);
+        (
+            self.agent.full.left && area >= MEDIUM,
+            self.agent.full.right && area >= WIDE,
+        )
+    }
+
+    pub(crate) fn full_center_width(&self, window_w: f32) -> f32 {
+        let area = self.full_area_width(window_w);
+        let (left, right) = self.full_panels_visible(window_w);
+        let gap = f32::from(theme::u(10.));
+        let mut center = area - 2. * gap;
+        center -= if left { self.full_left_w() + gap } else { gap };
+        center -= if right {
+            self.full_right_w() + gap
+        } else {
+            gap
+        };
+        center.max(0.)
+    }
+
+    pub(crate) fn full_header_slots(center_w: f32) -> (bool, bool) {
+        (center_w >= 540., center_w >= 820.)
+    }
+
     pub(crate) fn render_agent_full(
         &self,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let w = f32::from(window.viewport_size().width);
-        let left = self.agent.full.left && w >= MEDIUM;
-        let right = self.agent.full.right && w >= WIDE;
+        let (left, right) = self.full_panels_visible(w);
         let gap = theme::u(10.);
         let edge = |id: &'static str, which: u8, this: &Self, cx: &mut Context<Self>| {
             let on = this.resizing == which;
@@ -149,6 +185,10 @@ impl Workbench {
     }
 
     fn render_full_top(&self, w: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        let area = self.full_area_width(w);
+        let (left_vis, _) = self.full_panels_visible(w);
+        let center_w = self.full_center_width(w);
+        let (opt_in_header, profile_in_header) = Self::full_header_slots(center_w);
         let toggle = |id: &'static str, icon: IconName, on: bool, can: bool, tip: &'static str| {
             Button::new(id)
                 .icon(Icon::new(icon))
@@ -172,7 +212,7 @@ impl Workbench {
                     "agf-left",
                     IconName::PanelLeft,
                     self.agent.full.left,
-                    w >= MEDIUM,
+                    area >= MEDIUM,
                     tr("Chats"),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -182,18 +222,22 @@ impl Workbench {
             )
             .child(
                 div()
-                    .min_w_0()
-                    .flex_shrink(1.)
-                    .overflow_hidden()
-                    .child(self.render_agent_picker(cx)),
+                    .flex_none()
+                    .child(self.render_agent_picker_for(center_w, cx)),
             )
             .child(div().flex_none().child(self.render_agent_switch(cx)))
-            .when(w >= 560., |h| h.children(self.render_agent_opt_badge(cx)))
-            .when(w >= 720., |h| {
+            .when(opt_in_header, |h| {
+                h.children(self.render_agent_opt_badge(cx))
+            })
+            .when(profile_in_header, |h| {
                 h.children(self.render_agent_profile_pill(false, cx))
             })
             .child(div().flex_1())
-            .child(div().flex_none().child(self.render_agent_tools(cx)))
+            .child(
+                div()
+                    .flex_none()
+                    .child(self.render_agent_tools_for(left_vis, cx)),
+            )
             .child({
                 let focused = !self.agent.full.left && !self.agent.full.right;
                 Button::new("agf-focus")
@@ -217,7 +261,7 @@ impl Workbench {
                     "agf-right",
                     IconName::PanelRight,
                     self.agent.full.right,
-                    w >= WIDE,
+                    area >= WIDE,
                     tr("Changes"),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
@@ -465,49 +509,35 @@ impl Workbench {
                 let mut when = if clock.contains(' ') {
                     clock
                 } else {
-                    format!("{clock} · {}", ago(chat.updated))
+                    ago(chat.updated)
                 };
                 if view != ChatView::Agent {
                     if let Some(agent) = &chat.agent {
-                        when = format!("{when} · {}", crate::acp::display_name(agent));
+                        let name = crate::acp::display_name(agent);
+                        let short = name.strip_prefix("Google ").unwrap_or(&name);
+                        when = format!("{when} · {short}");
                     }
                 }
                 let working = busy_ids.contains(&id);
                 let archived = chat.archived;
                 let pinned = chat.pinned;
                 let mark = recency_color(chats::recency(chat.updated, today_start));
-                rows_box = rows_box.child(
-                    chat_row(
-                        SharedString::from(format!("agf-c-{i}")),
-                        chat.title.clone(),
-                        when.into(),
-                        Flags {
-                            current,
-                            working,
-                            archived,
-                            pinned,
-                            mark,
-                            motion,
-                        },
-                    )
-                    .on_hover(move |entered: &bool, _, cx| {
-                        if *entered && motion {
-                            crate::ui::liquid::keyed_hover_enter(
-                                &liq_h, r_ix, true, row_cross, 145, view_id, cx,
-                            );
-                        }
-                    })
-                    .child(probe)
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |this, e: &MouseDownEvent, w, cx| {
-                            if e.click_count >= 2 {
-                                cx.stop_propagation();
-                                this.agent_rename_start(id, w, cx);
-                            }
-                        }),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| this.agent_open_chat(id, cx)))
+                let actions = h_flex()
+                    .absolute()
+                    .right_1()
+                    .top_0()
+                    .bottom_0()
+                    .my_auto()
+                    .h(theme::u(24.))
+                    .px_0p5()
+                    .gap_px()
+                    .items_center()
+                    .rounded(px(5.))
+                    .bg(c(theme::BG_ELEVATED))
+                    .border_1()
+                    .border_color(c(theme::BORDER))
+                    .invisible()
+                    .group_hover("agf-row", |s| s.visible())
                     .child(
                         row_action(
                             ("agf-pin", i),
@@ -556,7 +586,40 @@ impl Workbench {
                                 },
                             )),
                         )
-                    }),
+                    });
+                rows_box = rows_box.child(
+                    chat_row(
+                        SharedString::from(format!("agf-c-{i}")),
+                        chat.title.clone(),
+                        when.into(),
+                        Flags {
+                            current,
+                            working,
+                            archived,
+                            pinned,
+                            mark,
+                            motion,
+                        },
+                    )
+                    .on_hover(move |entered: &bool, _, cx| {
+                        if *entered && motion {
+                            crate::ui::liquid::keyed_hover_enter(
+                                &liq_h, r_ix, true, row_cross, 145, view_id, cx,
+                            );
+                        }
+                    })
+                    .child(probe)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, e: &MouseDownEvent, w, cx| {
+                            if e.click_count >= 2 {
+                                cx.stop_propagation();
+                                this.agent_rename_start(id, w, cx);
+                            }
+                        }),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.agent_open_chat(id, cx)))
+                    .child(actions),
                 );
             }
         }
@@ -883,6 +946,28 @@ impl Workbench {
                                 .text_color(c(theme::DANGER))
                                 .child(format!("−{del}")),
                         )
+                        .child(
+                            Button::new("agf-undo-all")
+                                .icon(Icon::new(Ico::Undo2))
+                                .xsmall()
+                                .ghost()
+                                .tooltip(tr("Undo all"))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    for i in (0..this.agent.changes.len()).rev() {
+                                        this.agent_undo(i, cx);
+                                    }
+                                })),
+                        )
+                        .child(tool_button(
+                            "agf-keep-all",
+                            IconName::Check,
+                            tr("Keep all"),
+                            cx,
+                            |this, _, cx| {
+                                this.agent.changes.clear();
+                                cx.notify();
+                            },
+                        ))
                     })
                     .child(tool_button(
                         "agf-right-hide",
@@ -891,16 +976,6 @@ impl Workbench {
                         cx,
                         |this, _, cx| {
                             this.agent.full.right = false;
-                            cx.notify();
-                        },
-                    ))
-                    .child(tool_button(
-                        "agf-exit",
-                        IconName::Minimize,
-                        tr("Back beside the editor"),
-                        cx,
-                        |this, _, cx| {
-                            this.agent_full = false;
                             cx.notify();
                         },
                     )),
@@ -958,25 +1033,6 @@ fn chat_row(
         .when(current && !motion, |d| {
             d.bg(c(theme::ACCENT).opacity(0.10))
                 .border_color(c(theme::ACCENT).opacity(0.28))
-        })
-        .when(current, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .left(px(-1.))
-                    .w(px(3.))
-                    .rounded_full()
-                    .bg(c(theme::ACCENT))
-                    .with_animation(
-                        SharedString::from(format!("agf-cur-{title}")),
-                        Animation::new(std::time::Duration::from_millis(220))
-                            .with_easing(gpui_kit::ease_out_quint()),
-                        |d, t| {
-                            d.top(relative(0.5 - 0.3 * t))
-                                .bottom(relative(0.5 - 0.3 * t))
-                        },
-                    ),
-            )
         })
         .when(!current && !motion, |d| {
             d.hover(|s| s.bg(c(theme::BG_HOVER)))
@@ -1054,11 +1110,9 @@ fn row_action(id: impl Into<ElementId>, icon: Ico, tip: &'static str) -> Statefu
         .id(id)
         .flex_none()
         .p_1()
-        .rounded(px(6.))
-        .invisible()
-        .group_hover("agf-row", |s| s.visible())
+        .rounded(px(4.))
         .text_color(c(theme::FG_DIM))
-        .hover(|s| s.bg(c(theme::BG_ELEVATED)).text_color(c(theme::FG_STRONG)))
+        .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
         .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip).build(w, cx))
         .child(Icon::new(icon).size(theme::u(13.)))
 }
@@ -1074,5 +1128,17 @@ fn tr_dyn(s: &str) -> String {
         "No folder" => tr("No folder").into(),
         "Unknown agent" => tr("Unknown agent").into(),
         other => other.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::workbench::Workbench;
+
+    #[test]
+    fn full_header_slots_scale_with_center_width() {
+        assert_eq!(Workbench::full_header_slots(420.), (false, false));
+        assert_eq!(Workbench::full_header_slots(640.), (true, false));
+        assert_eq!(Workbench::full_header_slots(900.), (true, true));
     }
 }

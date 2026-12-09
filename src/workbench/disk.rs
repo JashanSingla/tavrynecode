@@ -1,8 +1,8 @@
 use super::{prepare_file, read_head, remote_read, Doc, PreparedFile, Workbench};
 use crate::remote::WslTarget;
 use gpui_kit::{App, AppContext, Context, Task, Window};
-use std::hash::{DefaultHasher, Hasher};
 use std::borrow::Cow;
+use std::hash::{DefaultHasher, Hasher};
 use std::path::Path;
 use std::time::SystemTime;
 
@@ -27,7 +27,10 @@ pub(crate) struct DiskFile {
 
 impl DiskFile {
     pub(crate) fn new(version: DiskVersion) -> Self {
-        Self { version, check: None }
+        Self {
+            version,
+            check: None,
+        }
     }
 
     pub(super) fn version(&self) -> DiskVersion {
@@ -49,7 +52,13 @@ fn read_version(
         .and_then(|target| remote_read(target, path, crate::core::MAX_FILE_BYTES))
         .map(Ok)
         .unwrap_or_else(|| read_head(path))?;
-    Ok((DiskVersion { stamp, hash: fingerprint(&bytes) }, bytes))
+    Ok((
+        DiskVersion {
+            stamp,
+            hash: fingerprint(&bytes),
+        },
+        bytes,
+    ))
 }
 
 pub(super) fn read_prepared(wsl: Option<&WslTarget>, path: &Path) -> Result<PreparedFile, String> {
@@ -71,8 +80,7 @@ fn read_change(
     if before != stamp(path) {
         return None;
     }
-    let changed = (version.hash != previous.hash)
-        .then(|| prepare_file(path, bytes, version));
+    let changed = (version.hash != previous.hash).then(|| prepare_file(path, bytes, version));
     Some((version, changed))
 }
 
@@ -94,19 +102,34 @@ pub(super) fn write_doc(
     if let Some(base) = expected {
         let (current, _) = read_version(wsl, path, stamp(path))?;
         if current.hash != base.hash {
-            return Err(crate::trf!("Auto save paused for {name}: the file changed on disk. Use Save to keep your edits or Revert File to load the disk copy."; name => path.display()));
+            return Err(
+                crate::trf!("Auto save paused for {name}: the file changed on disk. Use Save to keep your edits or Revert File to load the disk copy."; name => path.display()),
+            );
         }
     }
-    if wsl.and_then(|t| super::remote_write(t, path, &bytes, false)).is_none() {
+    if wsl
+        .and_then(|t| super::remote_write(t, path, &bytes, false))
+        .is_none()
+    {
         crate::core::write_bytes(path, &bytes)?;
     }
-    Ok(DiskVersion { stamp: None, hash: fingerprint(&bytes) })
+    Ok(DiskVersion {
+        stamp: None,
+        hash: fingerprint(&bytes),
+    })
 }
 
 impl Workbench {
-    pub(crate) fn revert_from_disk(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn revert_from_disk(
+        &mut self,
+        ix: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let d = &self.docs[ix];
-        if d.disk.is_none() { return; }
+        if d.disk.is_none() {
+            return;
+        }
         match read_prepared(self.wsl.as_ref(), &d.path) {
             Ok(prep) => {
                 self.docs[ix].dirty = false;
@@ -119,22 +142,31 @@ impl Workbench {
         cx.notify();
     }
 
-    fn agent_is_replaying(&self, path: &Path) -> bool {
-        self.agent.replay.as_ref().is_some_and(|(p, _)| p == path)
-    }
-
-    pub(super) fn check_open_files(&mut self, verify_contents: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn check_open_files(
+        &mut self,
+        verify_contents: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         for ix in 0..self.docs.len() {
             self.check_external_file(ix, verify_contents, window, cx);
         }
     }
 
-    pub(crate) fn check_external_file(&mut self, ix: usize, verify_contents: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn check_external_file(
+        &mut self,
+        ix: usize,
+        verify_contents: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let doc = &self.docs[ix];
-        if doc.dirty || self.agent_is_replaying(&doc.path) {
+        if doc.dirty {
             return;
         }
-        let (Some(editor), Some(disk)) = (&doc.editor, &doc.disk) else { return };
+        let (Some(editor), Some(disk)) = (&doc.editor, &doc.disk) else {
+            return;
+        };
         if disk.check.is_some() && !verify_contents {
             return;
         }
@@ -143,28 +175,41 @@ impl Workbench {
         let wsl = self.wsl.clone();
         let check = cx.spawn_in(window, async move |this, cx| {
             let p = path.clone();
-            let change = cx.background_spawn(async move {
-                read_change(wsl.as_ref(), &p, version, verify_contents)
-            }).await;
+            let change = cx
+                .background_spawn(
+                    async move { read_change(wsl.as_ref(), &p, version, verify_contents) },
+                )
+                .await;
             _ = this.update_in(cx, |this, window, cx| {
                 let Some(ix) = this.docs.iter().position(|d| {
-                    d.path == path && d.editor.as_ref().is_some_and(|ed| ed.entity_id() == editor_id)
-                }) else { return };
-                let replaying = this.agent_is_replaying(&path);
+                    d.path == path
+                        && d.editor
+                            .as_ref()
+                            .is_some_and(|ed| ed.entity_id() == editor_id)
+                }) else {
+                    return;
+                };
                 let d = &mut this.docs[ix];
                 let Some(disk) = d.disk.as_mut() else { return };
                 disk.check = None;
-                if d.dirty || d.gen != gen || replaying {
+                if d.dirty || d.gen != gen {
                     return;
                 }
-                let Some((version, prep)) = change else { return };
+                let Some((version, prep)) = change else {
+                    return;
+                };
                 disk.version = version;
                 let Some(prep) = prep else { return };
                 // Our own save changes the disk hash too. Keep the editor and its undo history.
-                if !d.flux_lazy && !prep.flux_lazy && d.lang == prep.lang
-                    && d.nbt_format == prep.nbt_format && d.read_only == prep.read_only
+                if !d.flux_lazy
+                    && !prep.flux_lazy
+                    && d.lang == prep.lang
+                    && d.nbt_format == prep.nbt_format
+                    && d.read_only == prep.read_only
                     && d.banner.as_deref() == prep.banner.as_deref()
-                    && d.editor.as_ref().is_some_and(|ed| ed.read(cx).value().as_str() == prep.text)
+                    && d.editor
+                        .as_ref()
+                        .is_some_and(|ed| ed.read(cx).value().as_str() == prep.text)
                 {
                     d.crlf = prep.crlf;
                     return;
@@ -183,7 +228,9 @@ impl Doc {
     pub(crate) fn save_before_run(&mut self, cx: &App) {
         if let Some(ed) = &self.editor {
             let text = ed.read(cx).value();
-            if let Ok(version) = write_doc(None, &self.path, &text, self.crlf, self.nbt_format, None) {
+            if let Ok(version) =
+                write_doc(None, &self.path, &text, self.crlf, self.nbt_format, None)
+            {
                 self.disk = Some(DiskFile::new(version));
                 self.dirty = false;
             }

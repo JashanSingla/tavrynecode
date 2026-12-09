@@ -174,11 +174,11 @@ pub fn parse_with_state(text: &str, cx: &mut Context<Workbench>) -> DiffDoc {
         let removed = files.iter().map(DiffFile::deletions).sum();
         let multi_file = files.len() > 1;
         let name = files[0].path().clone();
-        let state = cx.new(|cx| {
-            DiffState::new(files, cx)
-                .with_mode(DiffMode::Split)
-                .with_context_lines(None)
-        });
+        let prepared = DiffState::prepare(files, DiffMode::Split, Some(3));
+        let state = cx.new(|cx| DiffState::from_prepared(prepared, cx));
+        if !multi_file {
+            state.update(cx, jump_to_first_change);
+        }
         return DiffDoc {
             lines: Rc::new(Vec::new()),
             added,
@@ -285,6 +285,14 @@ pub(crate) fn emit_coalesced_marks(
     }
 }
 
+fn jump_to_first_change(state: &mut DiffState, cx: &mut Context<DiffState>) {
+    if state.hunk_position().is_some() {
+        state.jump_to_hunk(0, cx);
+    } else if let Some(first) = state.overview_marks().first() {
+        state.scroll_to_row(first.start_row as usize, cx);
+    }
+}
+
 pub(crate) type DiffRulerDrag = (Entity<DiffState>, Rc<Cell<(f32, f32)>>);
 
 pub struct ScmDiffSpec {
@@ -319,7 +327,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let default_context = (spec.multi_file || spec.scm_stage.is_some()).then_some(3);
+        let default_context = Some(3);
         let (prev_mode, prev_context) = self
             .docs
             .iter()
@@ -378,6 +386,80 @@ impl Workbench {
         .detach();
     }
 
+    pub(crate) fn open_agent_diff_tab(
+        &mut self,
+        path: PathBuf,
+        rel: String,
+        before: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "changes".into());
+        let virtual_key = PathBuf::from(format!("fluxcode-agent-diff://{rel}"));
+        let (prev_mode, prev_context) = self
+            .docs
+            .iter()
+            .find(|d| d.path == virtual_key)
+            .and_then(|doc| doc.diff.as_ref())
+            .and_then(|d| d.state.as_ref())
+            .map(|st| {
+                let state = st.read(cx);
+                (state.mode(), state.context_lines())
+            })
+            .unwrap_or((DiffMode::Split, Some(3)));
+        let workspace_generation = self.scm.workspace_generation;
+        self.scm.diff_request_seq = self.scm.diff_request_seq.wrapping_add(1);
+        let request = self.scm.diff_request_seq;
+        let request_key = virtual_key.clone();
+        self.scm.diff_requests.insert(request_key.clone(), request);
+
+        cx.spawn_in(window, async move |this, cx| {
+            let (spec, prepared) = cx
+                .background_spawn(async move {
+                    let after = crate::core::read_text(&path)
+                        .map(|f| f.text)
+                        .unwrap_or_default();
+                    let patch = crate::diff::unified(&rel, before.as_deref().unwrap_or(""), &after);
+                    let lang_hint = {
+                        let (l, _) = files::language_for(&path, "");
+                        (l != "text").then_some(l)
+                    };
+                    let files = parse_diff_files(&patch, lang_hint);
+                    let added = files.iter().map(DiffFile::additions).sum();
+                    let removed = files.iter().map(DiffFile::deletions).sum();
+                    let prepared = (!files.is_empty())
+                        .then(|| DiffState::prepare(files, prev_mode, prev_context));
+                    let spec = ScmDiffSpec {
+                        virtual_key,
+                        tab_title: format!("{name} (Diff)"),
+                        display_name: rel,
+                        badge: tr("Agent").to_string(),
+                        patch,
+                        conflict_text: None,
+                        target: Some(path),
+                        scm_stage: None,
+                        multi_file: false,
+                    };
+                    (spec, (prepared, added, removed))
+                })
+                .await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if this.scm.diff_requests.get(&request_key) != Some(&request) {
+                    return;
+                }
+                this.scm.diff_requests.remove(&request_key);
+                if this.scm.workspace_generation != workspace_generation {
+                    return;
+                }
+                this.install_scm_diff_tab(spec, prepared.0, prepared.1, prepared.2, window, cx);
+            });
+        })
+        .detach();
+    }
+
     fn install_scm_diff_tab(
         &mut self,
         spec: ScmDiffSpec,
@@ -389,8 +471,8 @@ impl Workbench {
     ) {
         let state = prepared.map(|prepared| {
             let state = cx.new(|cx| DiffState::from_prepared(prepared, cx));
-            if !spec.multi_file && spec.scm_stage.is_none() {
-                state.update(cx, |s, cx| s.next_change(cx));
+            if !spec.multi_file {
+                state.update(cx, jump_to_first_change);
             }
             state
         });
