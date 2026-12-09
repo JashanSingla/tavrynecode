@@ -15,6 +15,9 @@ user extensions. Pass -FluxOnly -Workspace to measure FluxCode with a folder ope
 plus each app's size on disk. Pass -Out to save the raw runs without replacing the
 historical default results file. Use -ZedExe and -CodeExe for nonstandard installs.
 
+Use -Rendered with Python, Pillow and windows-capture to time when the test file is visible.
+Run on an unlocked desktop and leave the editor windows unobstructed.
+
   powershell -ExecutionPolicy Bypass -File tools\bench\bench.ps1 -FluxExe target\release\fluxcode.exe
 #>
 param(
@@ -25,7 +28,8 @@ param(
     [ValidateRange(1, 100)] [int]$Runs = 5,
     [string]$Out = (Join-Path $PSScriptRoot "results.json"),
     [string]$ZedExe = "$env:LOCALAPPDATA\Programs\Zed\zed.exe",
-    [string]$CodeExe = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe"
+    [string]$CodeExe = "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe",
+    [switch]$Rendered
 )
 $ErrorActionPreference = "Stop"
 Add-Type @"
@@ -62,6 +66,7 @@ public class Bench {
 $fluxExe = (Resolve-Path $FluxExe).Path
 if ($Workspace) {
     if (-not $FluxOnly) { throw "-Workspace requires -FluxOnly." }
+    if ($Rendered) { throw "-Rendered opens its own test file." }
     $Workspace = (Resolve-Path -LiteralPath $Workspace).Path
     if (-not (Test-Path -LiteralPath $Workspace -PathType Container)) {
         throw "Workspace must be a directory."
@@ -73,6 +78,12 @@ $tmp = (New-Item -ItemType Directory (Join-Path $tempRoot.FullName "fluxcode-ben
 $fluxProc = "FluxBench-$runId"
 $benchExe = Join-Path $tmp "$fluxProc.exe"
 Copy-Item -LiteralPath $fluxExe -Destination $benchExe
+$probe = Join-Path $PSScriptRoot "render_probe.py"
+if ($Rendered) {
+    $fixture = Join-Path $tmp "render-sample.txt"
+    python $probe $fixture
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the render fixture. Install Pillow and windows-capture for Python." }
+}
 $code = $CodeExe
 $zed = $ZedExe
 
@@ -90,7 +101,11 @@ $apps = @(
     @{ name = "Zed"; exe = $zed; launch = $zed; proc = [IO.Path]::GetFileNameWithoutExtension($zed); dir = (Split-Path $zed); prep = {
         param($d)
         New-Item -ItemType Directory -Force "$d\data\config" | Out-Null
-        Set-Content -Encoding utf8 "$d\data\config\settings.json" '{"telemetry":{"diagnostics":false,"metrics":false},"auto_update":false}'
+        $zedSettings = @{ telemetry = @{ diagnostics = $false; metrics = $false }; auto_update = $false }
+        if ($Rendered) {
+            $zedSettings.session = @{ trust_all_worktrees = $true }
+        }
+        $zedSettings | ConvertTo-Json -Compress | Set-Content -Encoding utf8 "$d\data\config\settings.json"
         $p = New-Object Diagnostics.ProcessStartInfo $zed
         $p.UseShellExecute = $false; $p.EnvironmentVariables["APPDATA"] = $d
         $p.Arguments = "--user-data-dir `"$d\data`""
@@ -141,6 +156,23 @@ for ($i = 0; $i -lt $Runs; $i++) {
         $sw = New-Object Diagnostics.Stopwatch
         $root = $null
         try {
+            if ($Rendered) {
+                $profileEnv = @{}
+                foreach ($key in @("APPDATA", "USERPROFILE")) {
+                    $profileEnv[$key] = $psi.EnvironmentVariables[$key]
+                }
+                $inputJson = @{
+                    exe = $a.launch
+                    arguments = $psi.Arguments + " `"$fixture`""
+                    env = $profileEnv
+                } | ConvertTo-Json -Compress
+                $sample = $inputJson | python $probe
+                if ($LASTEXITCODE -ne 0) { throw "$($a.name) run $run did not complete the render check." }
+                $a.samples += $sample | ConvertFrom-Json
+                $launchOrder += $a.name
+                Write-Host ("{0} run {1}: {2}" -f $a.name, $run, $sample)
+                continue
+            }
             $ms = [Bench]::FirstWindowMs($psi, $sw, [ref]$root)
             if ($null -eq $ms) {
                 throw "$($a.name) run $run did not show a titled window within 20 seconds."
@@ -198,6 +230,12 @@ $doc = [ordered]@{
     workspace = if ($Workspace) { Split-Path -Leaf $Workspace } else { "no folder" }
     method = "Fresh profiles, update checks and telemetry off, no user extensions. Cache managed by Windows; app order rotates each round. window_ms: Windows monotonic timer from process launch to the first visible titled window owned by that process, polled every 2 ms. memory_mb / total_ws_mb / commit_mb: private working set, total working set and private bytes, sampled at about 9 s. cpu_pct: CPU from about 9 s to 39 s, as % of one logical core. Memory and CPU cover processes with the app's executable name and exclude helpers with other names. Disk sizes are in MiB (FluxCode: one program file)."
     apps = $results
+}
+if ($Rendered) {
+    $doc.workspace = "plain-text fixture, no folder"
+    $doc.method = "Fresh profiles with no user extensions. The generated plain-text fixture is pretrusted in test profiles. Launch order rotates by round. Windows Graphics Capture reads only the editor window. A monotonic timer measures process launch to the first capture showing two patterns from the file, with consecutive matches spanning at least 100 ms. Windows manages the cache."
+    $doc.fixture_sha256 = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash.ToLowerInvariant()
+    $doc.probe_sha256 = (Get-FileHash -LiteralPath $probe -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 $doc | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 $Out
 Write-Host "Wrote $Out"

@@ -46,18 +46,18 @@ THEMES = {
 
 NUMERIC = [
     {
-        "key": "window_ms",
+        "key": "rendered_ms",
         "unit": "ms",
         "decimals": 0,
-        "en": ("1. Window open after launch", "Time until the first visible titled window.", "ms, shorter is better"),
-        "id": ("1. Kecepatan buka jendela", "Waktu sampai jendela berjudul pertama terlihat.", "ms, makin pendek makin baik"),
+        "en": ("1. Open and display a file", "Time from launch until the test file is visible in the editor.", "ms, shorter is better"),
+        "id": ("1. Buka sampai isi file tampil", "Waktu dari klik buka sampai isi file uji terlihat di editor.", "ms, makin pendek makin baik"),
     },
     {
-        "key": "memory_mb",
+        "key": "total_ws_mb",
         "unit": "MiB",
         "decimals": 1,
-        "en": ("2. Idle memory (RAM)", "Private working set about 9 seconds after launch.", "MiB, shorter is better"),
-        "id": ("2. Penggunaan RAM saat diam", "Private working set sekitar 9 detik setelah dibuka.", "MiB, makin pendek makin baik"),
+        "en": ("2. RAM with no file open", "Total RAM in use by the editor about 9 seconds after launch.", "MiB, shorter is better"),
+        "id": ("2. RAM saat editor diam", "Total RAM yang dipakai editor sekitar 9 detik setelah dibuka.", "MiB, makin pendek makin baik"),
     },
     {
         "key": "commit_mb",
@@ -85,10 +85,10 @@ NUMERIC = [
 # Part B: built-in capabilities (status level: "full", "partial", "none")
 FEATURES = [
     {
-        "en": ("6. Built-in AI agents & RAM optimizer", "Chat with AI right inside the editor without freezing your laptop, and undo any turn."),
-        "id": ("6. Agen AI bawaan & hemat RAM otomatis", "Asisten AI langsung siap pakai tanpa bikin RAM penuh, setiap perubahan bisa di-undo."),
+        "en": ("6. AI coding agents and memory controls", "Delegate coding tasks, review changes, and manage idle agent RAM."),
+        "id": ("6. Agen AI coding dan penghemat RAM", "Serahkan tugas coding, periksa perubahan, dan kelola RAM agen saat menunggu."),
         "rows": [
-            ("FluxCode", "full", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), FIFO queue, Force Send, EcoQoS on Windows", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), antrean FIFO, Force Send, EcoQoS di Windows"),
+            ("FluxCode", "full", "ACP agents, edit review, turn undo, Memory Optimizer and Token Saver", "Agen ACP, tinjau edit, undo per giliran, Penghemat RAM Agen dan Hemat Token"),
             ("Zed", "partial", "Built-in agent + ACP (no live EcoQoS RAM trim or Job Object isolation)", "Agen bawaan + ACP (tanpa pemangkasan RAM EcoQoS atau isolasi Job Object)"),
             ("VS Code", "partial", "GitHub Copilot + third-party extensions", "GitHub Copilot + ekstensi pihak ketiga"),
         ],
@@ -165,7 +165,7 @@ COPY = {
         "part_a": "PART 1  /  SPEED & FOOTPRINT (SHORTER BAR WINS)",
         "part_b": "PART 2  /  BUILT-IN CAPABILITIES (OUT OF THE BOX)",
         "legend": "Filled accent square = built in  ·  Grey square = partial or via extension  ·  Empty square = not available",
-        "foot": "{date} · FluxCode project benchmark · {runs} runs per editor · no folder",
+        "foot": "File render {render_date} · idle resources {date} · FluxCode project benchmark",
     },
     "id": {
         "title": "Keunggulan FluxCode vs Zed & VS Code",
@@ -173,7 +173,7 @@ COPY = {
         "part_a": "BAGIAN 1  /  KECEPATAN & RINGAN (BATANG MAKIN PENDEK MAKIN BAIK)",
         "part_b": "BAGIAN 2  /  FITUR BAWAAN (LANGSUNG ADA TANPA RIBET)",
         "legend": "Kotak warna = bawaan lengkap  ·  Kotak abu = sebagian / perlu ekstensi  ·  Kotak kosong = belum tersedia",
-        "foot": "{date} · Benchmark proyek FluxCode · {runs} kali uji per editor · tanpa folder",
+        "foot": "File tampil {render_date} · penggunaan saat idle {date} · Benchmark proyek FluxCode",
     },
 }
 
@@ -282,7 +282,7 @@ def render(lang, theme, data):
         y += card_h + 10
 
     y += 10
-    foot = c["foot"].format(date=data["date"], runs=len(data["apps"][0]["runs"]))
+    foot = c["foot"].format(date=data["date"], render_date=data["render_date"])
     out.append(f'<text x="{pad}" y="{y}" font-size="11" fill="{t["faint"]}">{esc(foot)}</text>')
     h = y + 18
 

@@ -1,6 +1,6 @@
 """Draw the README benchmark from the published Windows comparison results.
 
-    python tools/bench/chart.py [path/to/comparison.json]
+    python tools/bench/chart.py [path/to/idle.json] [path/to/rendered.json]
 
 Writes assets/benchmarks/benchmark-light.svg and benchmark-dark.svg (GitHub shows one
 or the other through <picture>), and prints the README's exact-numbers table.
@@ -20,8 +20,8 @@ OUT = os.path.join(ROOT, "assets", "benchmarks")
 
 # (key, title, unit, decimals)
 METRICS = [
-    ("window_ms", "Window on screen after launch", "ms", 0),
-    ("memory_mb", "Memory in Task Manager, idle", "MiB", 1),
+    ("rendered_ms", "Time until the test file is on screen", "ms", 0),
+    ("total_ws_mb", "RAM in use with no file open", "MiB", 1),
     ("commit_mb", "Memory reserved", "MiB", 1),
     ("cpu_pct", "CPU while idle", "% of one core", 2),
     ("processes", "Processes running", "", 0),
@@ -50,12 +50,22 @@ def read_results(name):
     return data
 
 
-def read_comparison():
-    return read_results("windows-2026-12-09-comparison.json")
+def read_comparison(idle="windows-2026-12-09-comparison.json", rendered="windows-2026-12-09-rendered.json"):
+    data = read_results(idle)
+    render_data = read_results(rendered)
+    render_apps = {app["name"]: app for app in render_data["apps"]}
+    for app in data["apps"]:
+        render_app = render_apps[app["name"]]
+        if app["sha256"] != render_app["sha256"]:
+            raise ValueError(f'{app["name"]} must use the same binary in both reports.')
+        app["render_runs"] = render_app["runs"]
+    data["render_date"] = render_data["date"]
+    return data
 
 
 def run_values(app, key):
-    return [run[key] for run in app["runs"] if run.get(key) is not None]
+    runs = app["render_runs"] if key == "rendered_ms" else app["runs"]
+    return [run[key] for run in runs if run.get(key) is not None]
 
 
 def median_of(app, key):
@@ -85,8 +95,8 @@ def panel(x, y, w, metric, apps, t, subject):
     plot_w = w - label_w - 150
     parts = []
     sub = f"{unit}, lower is better" if unit else "lower is better"
-    if key == "window_ms":
-        sub = "ms to first visible titled window"
+    if key == "rendered_ms":
+        sub = "ms until the test file is visible"
     parts.append(f'<text x="{x}" y="{y + 14}" font-size="13.5" font-weight="600" fill="{t["text"]}">{esc(title)}</text>')
     parts.append(f'<text x="{x}" y="{y + 31}" font-size="11.5" fill="{t["muted"]}">{esc(sub)}</text>')
     gy = y + 44
@@ -126,8 +136,8 @@ def svg(data, theme, subject="FluxCode"):
     foot = [
         f'{m["os"]} · {m["cpu"]} · {m["ram_gb"]:g} GiB RAM',
         versions,
-        f'{data["date"]} · median of {len(apps[0]["runs"])} runs per editor · {data["workspace"]}',
-        "FluxCode project measurement. Raw runs and reproduction steps are linked in the README.",
+        f'File render {data["render_date"]} · idle resources {data["date"]} · medians per editor',
+        "File render checks the text on screen. RAM includes shared pages. See the README for raw runs.",
     ]
     for k, line in enumerate(foot):
         out.append(f'<text x="8" y="{y + k * 17}" font-size="11.5" fill="{t["muted"]}">{esc(line)}</text>')
@@ -157,7 +167,7 @@ def table(data):
 
 
 def main():
-    data = read_results(os.path.abspath(sys.argv[1])) if len(sys.argv) > 1 else read_comparison()
+    data = read_comparison(*(os.path.abspath(path) for path in sys.argv[1:]))
     os.makedirs(OUT, exist_ok=True)
     for theme in THEMES:
         with open(os.path.join(OUT, f"benchmark-{theme}.svg"), "w", encoding="utf-8", newline="\n") as f:

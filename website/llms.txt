@@ -1,10 +1,14 @@
 # FluxCode
 
-> FluxCode is a 16 MB native code editor for Windows, macOS and Linux, written in Rust and drawn by the GPU. It has an ACP agent panel (Command Code, Copilot and more), Source Control, WizTree disk analyzer, no telemetry, and is free and open source under GPL-3.0-or-later.
+> FluxCode is a lightweight native code editor for Windows, macOS and Linux with AI coding agents, file-by-file review, and per-turn undo. On Windows, Memory Optimizer reclaims RAM from idle agents and puts them in a lower-power mode. Token Saver asks for shorter replies, smaller diffs, and less tool output. FluxCode is open source under GPL-3.0-or-later.
 
 ## Pages
 
 - [Home](https://fluxcode.muaraai.com/): product overview, screenshots and downloads
+- [AI coding agents](https://fluxcode.muaraai.com/#features): agent workflow, Memory Optimizer, and Token Saver
+- [Windows benchmark](https://fluxcode.muaraai.com/#benchmark): time until a test file is visible, and RAM with no file open
+- [Raw render runs](https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/windows-2026-12-09-rendered.json): sample times, release versions, and executable hashes
+- [Raw idle runs](https://github.com/MuaraAI/FluxCode/blob/main/tools/bench/windows-2026-12-09-comparison.json): idle RAM, CPU, processes, and disk size
 
 ## Code
 
