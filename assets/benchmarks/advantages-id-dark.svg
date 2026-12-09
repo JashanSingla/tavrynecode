@@ -1,88 +1,88 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="780" height="1896" viewBox="0 0 780 1896" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
 <title>Keunggulan FluxCode vs Zed &amp; VS Code</title>
 <text x="16" y="28" font-size="18" font-weight="700" fill="#e6edf3">Keunggulan FluxCode vs Zed &amp; VS Code</text>
-<text x="16" y="48" font-size="12.5" fill="#9198a1">Disusun vertikal ke bawah: manfaat mudah dipahami untuk awam, detail teknis untuk programmer.</text>
+<text x="16" y="48" font-size="12.5" fill="#9198a1">Benchmark Windows dan perbandingan fitur bawaan.</text>
 <text x="16" y="76" font-size="11" font-weight="700" letter-spacing="0.06em" fill="#d0a070">BAGIAN 1  /  KECEPATAN &amp; RINGAN (BATANG MAKIN PENDEK MAKIN BAIK)</text>
 <rect x="16" y="88" width="748" height="126" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(127,127,127,0.24)" stroke-width="1"/>
 <text x="30" y="110" font-size="13.5" font-weight="700" fill="#e6edf3">1. Kecepatan buka jendela</text>
 <text x="750" y="110" text-anchor="end" font-size="11" fill="#7d8590">ms, makin pendek makin baik</text>
-<text x="30" y="128" font-size="12" fill="#9198a1">Langsung siap dipakai begitu diklik, tanpa tunggu loading.</text>
+<text x="30" y="128" font-size="12" fill="#9198a1">Waktu sampai jendela pertama terlihat.</text>
 <line x1="112.0" y1="139" x2="112.0" y2="208" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="217.0" y1="139" x2="217.0" y2="208" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="322.0" y1="139" x2="322.0" y2="208" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <text x="30" y="153" font-size="12" font-weight="700" fill="#e6edf3">FluxCode</text>
-<rect x="112" y="142" width="3.0" height="13" rx="2" fill="#d0a070"/>
-<text x="123.0" y="153" font-size="11.5" font-weight="700" fill="#e6edf3">10 ms  (Rust + GPUI, 81,8x lebih cepat dari Zed)</text>
+<rect x="112" y="142" width="65.3" height="13" rx="2" fill="#d0a070"/>
+<text x="185.3" y="153" font-size="11.5" font-weight="700" fill="#e6edf3">214 ms</text>
 <text x="30" y="177" font-size="12" font-weight="400" fill="#e6edf3">Zed</text>
-<rect x="112" y="166" width="57.3" height="13" rx="2" fill="#6e7681"/>
-<text x="177.3" y="177" font-size="11.5" font-weight="400" fill="#9198a1">818 ms  (Rust + GPUI)</text>
+<rect x="112" y="166" width="210.0" height="13" rx="2" fill="#6e7681"/>
+<text x="330.0" y="177" font-size="11.5" font-weight="400" fill="#9198a1">688 ms</text>
 <text x="30" y="201" font-size="12" font-weight="400" fill="#e6edf3">VS Code</text>
-<rect x="112" y="190" width="210.0" height="13" rx="2" fill="#6e7681"/>
-<text x="330.0" y="201" font-size="11.5" font-weight="400" fill="#9198a1">~3.000 ms  (Electron sampai siap pakai)</text>
+<rect x="112" y="190" width="0.0" height="13" rx="2" fill="#6e7681"/>
+<text x="120.0" y="201" font-size="11.5" font-weight="400" fill="#9198a1">Waktu jendela pertama tidak tersedia</text>
 <rect x="16" y="224" width="748" height="126" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(127,127,127,0.24)" stroke-width="1"/>
 <text x="30" y="246" font-size="13.5" font-weight="700" fill="#e6edf3">2. Penggunaan RAM saat diam</text>
-<text x="750" y="246" text-anchor="end" font-size="11" fill="#7d8590">MB, makin pendek makin baik</text>
-<text x="30" y="264" font-size="12" fill="#9198a1">Tetap ringan di latar belakang, laptop tidak lemot atau panas.</text>
+<text x="750" y="246" text-anchor="end" font-size="11" fill="#7d8590">MiB, makin pendek makin baik</text>
+<text x="30" y="264" font-size="12" fill="#9198a1">Private working set sekitar 9 detik setelah dibuka.</text>
 <line x1="112.0" y1="275" x2="112.0" y2="344" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="217.0" y1="275" x2="217.0" y2="344" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="322.0" y1="275" x2="322.0" y2="344" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <text x="30" y="289" font-size="12" font-weight="700" fill="#e6edf3">FluxCode</text>
 <rect x="112" y="278" width="3.0" height="13" rx="2" fill="#d0a070"/>
-<text x="123.0" y="289" font-size="11.5" font-weight="700" fill="#e6edf3">1,4 MB  (47,3x lebih hemat dari Zed, 663x dari VS Code)</text>
+<text x="123.0" y="289" font-size="11.5" font-weight="700" fill="#e6edf3">1,5 MiB</text>
 <text x="30" y="313" font-size="12" font-weight="400" fill="#e6edf3">Zed</text>
 <rect x="112" y="302" width="15.0" height="13" rx="2" fill="#6e7681"/>
-<text x="135.0" y="313" font-size="11.5" font-weight="400" fill="#9198a1">66,2 MB  (Task Manager saat idle)</text>
+<text x="135.0" y="313" font-size="11.5" font-weight="400" fill="#9198a1">66,2 MiB</text>
 <text x="30" y="337" font-size="12" font-weight="400" fill="#e6edf3">VS Code</text>
 <rect x="112" y="326" width="210.0" height="13" rx="2" fill="#6e7681"/>
-<text x="330.0" y="337" font-size="11.5" font-weight="400" fill="#9198a1">929,2 MB  (total seluruh proses Electron)</text>
+<text x="330.0" y="337" font-size="11.5" font-weight="400" fill="#9198a1">929,2 MiB</text>
 <rect x="16" y="360" width="748" height="126" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(127,127,127,0.24)" stroke-width="1"/>
 <text x="30" y="382" font-size="13.5" font-weight="700" fill="#e6edf3">3. Memori yang dicadangkan</text>
-<text x="750" y="382" text-anchor="end" font-size="11" fill="#7d8590">MB, makin pendek makin baik</text>
-<text x="30" y="400" font-size="12" fill="#9198a1">Hemat memori pada laptop spek ringan maupun RAM terbatas.</text>
+<text x="750" y="382" text-anchor="end" font-size="11" fill="#7d8590">MiB, makin pendek makin baik</text>
+<text x="30" y="400" font-size="12" fill="#9198a1">Private bytes yang dicadangkan oleh editor.</text>
 <line x1="112.0" y1="411" x2="112.0" y2="480" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="217.0" y1="411" x2="217.0" y2="480" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="322.0" y1="411" x2="322.0" y2="480" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <text x="30" y="425" font-size="12" font-weight="700" fill="#e6edf3">FluxCode</text>
-<rect x="112" y="414" width="11.5" height="13" rx="2" fill="#d0a070"/>
-<text x="131.5" y="425" font-size="11.5" font-weight="700" fill="#e6edf3">72 MB  (2,1x lebih hemat dari Zed)</text>
+<rect x="112" y="414" width="16.9" height="13" rx="2" fill="#d0a070"/>
+<text x="136.9" y="425" font-size="11.5" font-weight="700" fill="#e6edf3">106,1 MiB</text>
 <text x="30" y="449" font-size="12" font-weight="400" fill="#e6edf3">Zed</text>
 <rect x="112" y="438" width="24.6" height="13" rx="2" fill="#6e7681"/>
-<text x="144.6" y="449" font-size="11.5" font-weight="400" fill="#9198a1">154 MB</text>
+<text x="144.6" y="449" font-size="11.5" font-weight="400" fill="#9198a1">154,2 MiB</text>
 <text x="30" y="473" font-size="12" font-weight="400" fill="#e6edf3">VS Code</text>
 <rect x="112" y="462" width="210.0" height="13" rx="2" fill="#6e7681"/>
-<text x="330.0" y="473" font-size="11.5" font-weight="400" fill="#9198a1">1.315 MB</text>
+<text x="330.0" y="473" font-size="11.5" font-weight="400" fill="#9198a1">1.315,3 MiB</text>
 <rect x="16" y="496" width="748" height="126" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(127,127,127,0.24)" stroke-width="1"/>
 <text x="30" y="518" font-size="13.5" font-weight="700" fill="#e6edf3">4. Jumlah proses berjalan</text>
 <text x="750" y="518" text-anchor="end" font-size="11" fill="#7d8590">proses, makin sedikit makin baik</text>
-<text x="30" y="536" font-size="12" fill="#9198a1">Cukup satu proses bersih, tidak memecah banyak proses di Task Manager.</text>
+<text x="30" y="536" font-size="12" fill="#9198a1">Jumlah proses editor di akhir pengukuran idle.</text>
 <line x1="112.0" y1="547" x2="112.0" y2="616" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="217.0" y1="547" x2="217.0" y2="616" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="322.0" y1="547" x2="322.0" y2="616" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <text x="30" y="561" font-size="12" font-weight="700" fill="#e6edf3">FluxCode</text>
 <rect x="112" y="550" width="23.3" height="13" rx="2" fill="#d0a070"/>
-<text x="143.3" y="561" font-size="11.5" font-weight="700" fill="#e6edf3">1 proses  (satu proses native)</text>
+<text x="143.3" y="561" font-size="11.5" font-weight="700" fill="#e6edf3">1 proses</text>
 <text x="30" y="585" font-size="12" font-weight="400" fill="#e6edf3">Zed</text>
 <rect x="112" y="574" width="46.7" height="13" rx="2" fill="#6e7681"/>
 <text x="166.7" y="585" font-size="11.5" font-weight="400" fill="#9198a1">2 proses</text>
 <text x="30" y="609" font-size="12" font-weight="400" fill="#e6edf3">VS Code</text>
 <rect x="112" y="598" width="210.0" height="13" rx="2" fill="#6e7681"/>
-<text x="330.0" y="609" font-size="11.5" font-weight="400" fill="#9198a1">9 proses  (renderer, GPU, extension host, helper)</text>
+<text x="330.0" y="609" font-size="11.5" font-weight="400" fill="#9198a1">9 proses</text>
 <rect x="16" y="632" width="748" height="126" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(127,127,127,0.24)" stroke-width="1"/>
 <text x="30" y="654" font-size="13.5" font-weight="700" fill="#e6edf3">5. Ukuran aplikasi di disk</text>
-<text x="750" y="654" text-anchor="end" font-size="11" fill="#7d8590">MB, makin pendek makin baik</text>
-<text x="30" y="672" font-size="12" fill="#9198a1">Cepat diunduh dan sangat hemat ruang penyimpanan.</text>
+<text x="750" y="654" text-anchor="end" font-size="11" fill="#7d8590">MiB, makin pendek makin baik</text>
+<text x="30" y="672" font-size="12" fill="#9198a1">File executable FluxCode atau folder instalasi Zed dan VS Code.</text>
 <line x1="112.0" y1="683" x2="112.0" y2="752" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="217.0" y1="683" x2="217.0" y2="752" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <line x1="322.0" y1="683" x2="322.0" y2="752" stroke="rgba(127,127,127,0.22)" stroke-width="1"/>
 <text x="30" y="697" font-size="12" font-weight="700" fill="#e6edf3">FluxCode</text>
-<rect x="112" y="686" width="3.2" height="13" rx="2" fill="#d0a070"/>
-<text x="123.2" y="697" font-size="11.5" font-weight="700" fill="#e6edf3">16 MB  (satu file program, 16,3x lebih kecil dari Zed)</text>
+<rect x="112" y="686" width="4.6" height="13" rx="2" fill="#d0a070"/>
+<text x="124.6" y="697" font-size="11.5" font-weight="700" fill="#e6edf3">22,9 MiB</text>
 <text x="30" y="721" font-size="12" font-weight="400" fill="#e6edf3">Zed</text>
-<rect x="112" y="710" width="52.5" height="13" rx="2" fill="#6e7681"/>
-<text x="172.5" y="721" font-size="11.5" font-weight="400" fill="#9198a1">261 MB</text>
+<rect x="112" y="710" width="52.4" height="13" rx="2" fill="#6e7681"/>
+<text x="172.4" y="721" font-size="11.5" font-weight="400" fill="#9198a1">260,6 MiB</text>
 <text x="30" y="745" font-size="12" font-weight="400" fill="#e6edf3">VS Code</text>
 <rect x="112" y="734" width="210.0" height="13" rx="2" fill="#6e7681"/>
-<text x="330.0" y="745" font-size="11.5" font-weight="400" fill="#9198a1">1.044 MB  (lebih dari 1 GB terpasang)</text>
+<text x="330.0" y="745" font-size="11.5" font-weight="400" fill="#9198a1">1.043,8 MiB</text>
 <text x="16" y="784" font-size="11" font-weight="700" letter-spacing="0.06em" fill="#d0a070">BAGIAN 2  /  FITUR BAWAAN (LANGSUNG ADA TANPA RIBET)</text>
 <text x="16" y="800" font-size="11" fill="#7d8590">Kotak warna = bawaan lengkap  ·  Kotak abu = sebagian / perlu ekstensi  ·  Kotak kosong = belum tersedia</text>
 <rect x="16" y="812" width="748" height="122" rx="8" fill="rgba(255,255,255,0.025)" stroke="rgba(127,127,127,0.24)" stroke-width="1"/>
@@ -90,7 +90,7 @@
 <text x="30" y="852" font-size="12" fill="#9198a1">Asisten AI langsung siap pakai tanpa bikin RAM penuh, setiap perubahan bisa di-undo.</text>
 <text x="30" y="877" font-size="12" font-weight="700" fill="#e6edf3">FluxCode</text>
 <rect x="112" y="868" width="9" height="9" rx="2" fill="#d0a070"/>
-<text x="130" y="877" font-size="11.5" font-weight="700" fill="#e6edf3">ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), antrean FIFO, Force Send, EcoQoS ~94%</text>
+<text x="130" y="877" font-size="11.5" font-weight="700" fill="#e6edf3">ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), antrean FIFO, Force Send, EcoQoS di Windows</text>
 <text x="30" y="901" font-size="12" font-weight="400" fill="#e6edf3">Zed</text>
 <rect x="112" y="892" width="9" height="9" rx="2" fill="none" stroke="#6e7681" stroke-width="1.5"/>
 <rect x="114" y="896.5" width="5" height="2.5" rx="0.8" fill="#6e7681"/>
@@ -194,5 +194,5 @@
 <text x="30" y="1849" font-size="12" font-weight="400" fill="#e6edf3">VS Code</text>
 <rect x="112" y="1840" width="9" height="9" rx="2" fill="#6e7681"/>
 <text x="130" y="1849" font-size="11.5" font-weight="400" fill="#9198a1">Rilis stabil dengan debugger dan LSP via ekstensi</text>
-<text x="16" y="1878" font-size="11" fill="#7d8590">Windows 11 Home (AMD Ryzen 5 7535HS, RAM 15 GB) · profil kosong · median 5 kali uji · Nov 2026</text>
+<text x="16" y="1878" font-size="11" fill="#7d8590">FluxCode 2026-12-09 · Zed dan VS Code 2026-11-10 (arsip) · lima kali uji per editor, tanpa folder</text>
 </svg>

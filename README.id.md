@@ -31,6 +31,11 @@ Satu file executable dengan agent AI bawaan, penganalisis disk WizTree, dan nol 
 
 ## Benchmark
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks/benchmark-dark.svg">
+  <img src="assets/benchmarks/benchmark-light.svg" width="100%" alt="Grafik benchmark Windows untuk FluxCode, Zed, dan VS Code. Angka dan tanggal uji ada di tabel di bawah.">
+</picture>
+
 Median lima kali uji per skenario pada 9 Des 2026. PC memakai Ryzen 5 7535HS, 12 logical core, RAM 15 GiB setelah dibulatkan, dan Windows 11 build 26200. Pengujian memakai build release x64 GNU [FluxCode v0.0.1-pre.6](https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.6) yang dikompilasi lokal dengan Rust 1.100.0. Skenario workspace membuka checkout FluxCode dengan 1.911 file yang dilacak Git.
 
 Kolom FluxCode berisi hasil uji 9 Des 2026 tanpa membuka folder. Kolom Zed dan VS Code memakai [hasil uji 10 Nov 2026](tools/bench/results.json) di Windows 11 build 26100 dengan profil kosong.
@@ -64,6 +69,11 @@ $commit = git rev-parse HEAD
 Data November mencatat perkiraan sekitar 3 detik sampai workbench VS Code siap dipakai. Data tersebut tidak memuat waktu sampai jendela pertama VS Code terlihat. Median build FluxCode lama di data itu adalah 221 ms sampai jendela tampil. Angka 10 ms yang dulu tampil berasal dari [override manual pada grafik](tools/bench/manual.json).
 
 ## FluxCode vs Zed vs VS Code
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks/advantages-id-dark.svg">
+  <img src="assets/benchmarks/advantages-id-light.svg" width="100%" alt="Kartu perbandingan performa, fitur bawaan, dukungan ekstensi, dan privasi.">
+</picture>
 
 Tanggal pengujian dan cara mengukur waktu buka serta RAM idle ada di bagian [benchmark](#benchmark).
 
