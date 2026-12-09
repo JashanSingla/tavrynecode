@@ -62,6 +62,8 @@ Satu file executable dengan agent AI bawaan, penganalisis disk WizTree, dan nol 
 @en
 ## Benchmark
 
+@image assets/benchmarks/benchmark-light.svg dark=assets/benchmarks/benchmark-dark.svg width=100% alt="Windows benchmark bars for FluxCode, Zed and VS Code. Values and test dates are in the table below."
+
 Median of five runs per workload on 9 Dec 2026. The PC had a Ryzen 5 7535HS, 12 logical cores, 15 GiB of RAM (rounded), and Windows 11 build 26200. We used a locally compiled x64 GNU release build of [FluxCode v0.0.1-pre.6](https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.6), with the Rust 1.100.0 toolchain. The workspace workload opened a checkout of FluxCode with 1,911 tracked files.
 
 The FluxCode column shows the 9 Dec 2026 run with no folder open. The Zed and VS Code columns come from the [10 Nov 2026 run](tools/bench/results.json) on Windows 11 build 26100 with empty profiles.
@@ -96,6 +98,8 @@ The November dataset records an estimate of about 3 seconds until the VS Code wo
 
 @id
 ## Benchmark
+
+@image assets/benchmarks/benchmark-light.svg dark=assets/benchmarks/benchmark-dark.svg width=100% alt="Grafik benchmark Windows untuk FluxCode, Zed, dan VS Code. Angka dan tanggal uji ada di tabel di bawah."
 
 Median lima kali uji per skenario pada 9 Des 2026. PC memakai Ryzen 5 7535HS, 12 logical core, RAM 15 GiB setelah dibulatkan, dan Windows 11 build 26200. Pengujian memakai build release x64 GNU [FluxCode v0.0.1-pre.6](https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.6) yang dikompilasi lokal dengan Rust 1.100.0. Skenario workspace membuka checkout FluxCode dengan 1.911 file yang dilacak Git.
 
@@ -132,6 +136,8 @@ Data November mencatat perkiraan sekitar 3 detik sampai workbench VS Code siap d
 @en
 ## FluxCode vs Zed vs VS Code
 
+@image assets/benchmarks/advantages-light.svg dark=assets/benchmarks/advantages-dark.svg width=100% alt="Comparison cards for performance, built-in tools, extension support and privacy."
+
 See the [benchmark](#benchmark) for the test dates and how launch and idle memory were measured.
 
 | Feature | FluxCode | Zed | VS Code |
@@ -149,6 +155,8 @@ See the [benchmark](#benchmark) for the test dates and how launch and idle memor
 | License | GPL-3.0-or-later | GPL-3.0 | MIT / Microsoft |
 @id
 ## FluxCode vs Zed vs VS Code
+
+@image assets/benchmarks/advantages-id-light.svg dark=assets/benchmarks/advantages-id-dark.svg width=100% alt="Kartu perbandingan performa, fitur bawaan, dukungan ekstensi, dan privasi."
 
 Tanggal pengujian dan cara mengukur waktu buka serta RAM idle ada di bagian [benchmark](#benchmark).
 

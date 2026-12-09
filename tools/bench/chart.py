@@ -1,4 +1,4 @@
-"""Draw the README benchmark charts from results.json (written by bench.ps1).
+"""Draw the README charts from the current FluxCode results and archived comparison.
 
     python tools/bench/chart.py
 
@@ -18,14 +18,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "assets", "benchmarks")
 
-# (key, title, unit, decimals, which runs: "warm" skips run 1)
+# (key, title, unit, decimals)
 METRICS = [
-    ("window_ms", "Window on screen after launch", "ms", 0, "warm"),
-    ("memory_mb", "Memory in Task Manager, idle", "MB", 1, "all"),
-    ("commit_mb", "Memory reserved", "MB", 0, "all"),
-    ("cpu_pct", "CPU while idle", "% of one core", 2, "all"),
-    ("processes", "Processes running", "", 0, "all"),
-    ("disk_mb", "Size on disk", "MB", 0, "all"),
+    ("window_ms", "Window on screen after launch", "ms", 0),
+    ("memory_mb", "Memory in Task Manager, idle", "MiB", 1),
+    ("commit_mb", "Memory reserved", "MiB", 1),
+    ("cpu_pct", "CPU while idle", "% of one core", 2),
+    ("processes", "Processes running", "", 0),
+    ("disk_mb", "Size on disk", "MiB", 1),
 ]
 
 THEMES = {
@@ -42,23 +42,34 @@ def short_version(v):
     return v.split("+")[0].strip()
 
 
-# Hand-timed figures (manual.json) that replace a logged median, kept apart from
-# results.json because bench.ps1 rewrites that file on every run.
-MANUAL = {}
+def read_results(name):
+    with open(os.path.join(HERE, name), encoding="utf-8-sig") as f:
+        return json.load(f)
 
 
-def manual_of(app, key):
-    return MANUAL.get(app["name"], {}).get(key)
+def read_comparison():
+    current = read_results("windows-pre.6-empty.json")
+    archive = read_results("results.json")
+    competitors = [app for app in archive["apps"] if app["name"] != "FluxCode"]
+    # The archived VS Code timing estimates workbench readiness.
+    for app in competitors:
+        if app["name"] == "VS Code":
+            for run in app["runs"]:
+                run["window_ms"] = None
+    current["apps"].extend(competitors)
+    current["archive_date"] = archive["date"]
+    return current
 
 
-def median_of(app, key, which):
-    if manual_of(app, key) is not None:
-        return manual_of(app, key)
+def run_values(app, key):
+    return [run[key] for run in app["runs"] if run.get(key) is not None]
+
+
+def median_of(app, key):
     if key == "disk_mb":
         return app["disk_mb"]
-    runs = app["runs"][1:] if which == "warm" and len(app["runs"]) > 1 else app["runs"]
-    vals = [r[key] for r in runs if r.get(key) is not None]
-    return statistics.median(vals) if vals else None
+    values = run_values(app, key)
+    return statistics.median(values) if values else None
 
 
 def fmt(v, dec):
@@ -73,27 +84,9 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def ratio_note(values, subject, key):
-    """'2.1x less than Zed' against the best other app, when the subject leads."""
-    others = [(n, v) for n, v in values if n != subject and v]
-    mine = dict(values).get(subject)
-    if not others or not mine:
-        return ""
-    # Windows counts CPU time in 15.6 ms ticks: over the 30 s window that is about
-    # 0.05% of a core, so a ratio against a reading that small would be noise.
-    if key == "cpu_pct" and mine < 0.1:
-        return "under the 0.1% Windows can resolve here"
-    name, best = min(others, key=lambda x: x[1])
-    if best <= mine:
-        return ""
-    r = best / mine
-    word = "faster than" if key == "window_ms" else "fewer than" if key == "processes" else "less than"
-    return f"{r:.1f}x {word} {name}" if r < 100 else f"{r:,.0f}x {word} {name}"
-
-
 def panel(x, y, w, metric, apps, t, subject):
-    key, title, unit, dec, which = metric
-    values = [(a["name"], median_of(a, key, which)) for a in apps]
+    key, title, unit, dec = metric
+    values = [(a["name"], median_of(a, key)) for a in apps]
     top = max((v for _, v in values if v), default=1)
     label_w, row_h, bar_h = 92, 26, 14
     plot_w = w - label_w - 150
@@ -114,13 +107,10 @@ def panel(x, y, w, metric, apps, t, subject):
         bw = 0 if not v else max(2.0, plot_w * v / top)
         color = t["accent"] if me else t["other"]
         parts.append(f'<rect x="{x + label_w}" y="{ry}" width="{bw:.1f}" height="{bar_h}" rx="2" fill="{color}"/>')
-        val = fmt(v, dec) + (f" {unit}" if unit and unit != "% of one core" else ("%" if unit == "% of one core" else ""))
+        val = fmt(v, dec)
+        if v is not None and unit:
+            val += "%" if unit == "% of one core" else f" {unit}"
         parts.append(f'<text x="{x + label_w + bw + 6:.1f}" y="{ry + 11}" font-size="12" font-weight="{weight}" fill="{t["text"]}">{esc(val)}</text>')
-        if me:
-            note = ratio_note(values, subject, key)
-            if note:
-                nx = x + label_w + bw + 6 + 7.2 * len(val) + 8
-                parts.append(f'<text x="{nx:.1f}" y="{ry + 11}" font-size="11.5" fill="{t["muted"]}">{esc(note)}</text>')
     return "\n".join(parts), gy + row_h * len(values)
 
 
@@ -139,11 +129,14 @@ def svg(data, theme, subject="FluxCode"):
     m = data["machine"]
     versions = " · ".join(f'{a["name"]} {short_version(a["version"])}' for a in apps)
     foot = [
-        f'{data["date"]} · {m["os"]} · {m["cpu"]} · {m["ram_gb"]} GB RAM',
+        f'{m["os"]} · {m["cpu"]} · {m["ram_gb"]:g} GiB RAM',
         versions,
-        "Median of 5 runs, fresh empty profile each, telemetry and update checks off, no folder open. Window: runs 2 to 5 (warm).",
-        "Memory and CPU summed over all of an app's processes. Reproduce: tools/bench/bench.ps1",
+        f'Medians from {data["date"]}, fresh profiles with no folder open.',
+        "Reproduce with tools/bench/bench.ps1.",
     ]
+    if "archive_date" in data:
+        foot[2] = f'FluxCode {data["date"]} · Zed and VS Code {data["archive_date"]} (archived).'
+        foot[3] = "Five runs per editor, fresh profiles with no folder open. VS Code first-window timing unavailable."
     for k, line in enumerate(foot):
         out.append(f'<text x="8" y="{y + k * 17}" font-size="11.5" fill="{t["muted"]}">{esc(line)}</text>')
     h = y + len(foot) * 17
@@ -156,18 +149,14 @@ def table(data):
     apps = data["apps"]
     head = "| | " + " | ".join(f'{a["name"]} {short_version(a["version"])}' for a in apps) + " |"
     rows = [head, "| --- |" + " --- |" * len(apps)]
-    for key, title, unit, dec, which in METRICS:
+    for key, title, unit, dec in METRICS:
         cells = []
         for a in apps:
-            v = median_of(a, key, which)
-            if manual_of(a, key) is not None:
+            v = median_of(a, key)
+            vals = [] if key == "disk_mb" else run_values(a, key)
+            if not vals:
                 cells.append(fmt(v, dec))
                 continue
-            if key == "disk_mb" or not a["runs"]:
-                cells.append(fmt(v, dec))
-                continue
-            runs = a["runs"][1:] if which == "warm" and len(a["runs"]) > 1 else a["runs"]
-            vals = [r[key] for r in runs if r.get(key) is not None]
             lo, hi = min(vals), max(vals)
             cells.append(f"{fmt(v, dec)} ({fmt(lo, dec)} to {fmt(hi, dec)})" if lo != hi else fmt(v, dec))
         u = f" ({unit})" if unit else ""
@@ -176,11 +165,7 @@ def table(data):
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "results.json")
-    data = json.load(open(path, encoding="utf-8-sig"))
-    manual_path = os.path.join(HERE, "manual.json")
-    if os.path.exists(manual_path):
-        MANUAL.update({k: v for k, v in json.load(open(manual_path, encoding="utf-8")).items() if isinstance(v, dict)})
+    data = read_results(os.path.abspath(sys.argv[1])) if len(sys.argv) > 1 else read_comparison()
     os.makedirs(OUT, exist_ok=True)
     for theme in THEMES:
         with open(os.path.join(OUT, f"benchmark-{theme}.svg"), "w", encoding="utf-8", newline="\n") as f:

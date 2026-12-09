@@ -11,6 +11,8 @@ Writes:
 
 import os
 
+from chart import fmt, median_of, read_comparison
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, "assets", "benchmarks")
@@ -42,57 +44,41 @@ THEMES = {
     },
 }
 
-# Part A: numeric benchmarks (shorter bar = lighter & faster)
 NUMERIC = [
     {
-        "en": ("1. Window open after launch", "Opens right away with no splash screen or wait.", "ms, shorter is better"),
-        "id": ("1. Kecepatan buka jendela", "Langsung siap dipakai begitu diklik, tanpa tunggu loading.", "ms, makin pendek makin baik"),
-        "max": 3000,
-        "rows": [
-            ("FluxCode", 10, "10 ms  (Rust + GPUI, 81.8x faster than Zed)", "10 ms  (Rust + GPUI, 81,8x lebih cepat dari Zed)"),
-            ("Zed", 818, "818 ms  (Rust + GPUI)", "818 ms  (Rust + GPUI)"),
-            ("VS Code", 3000, "~3,000 ms  (Electron workbench usable)", "~3.000 ms  (Electron sampai siap pakai)"),
-        ],
+        "key": "window_ms",
+        "unit": "ms",
+        "decimals": 0,
+        "en": ("1. Window open after launch", "Time until the first visible window.", "ms, shorter is better"),
+        "id": ("1. Kecepatan buka jendela", "Waktu sampai jendela pertama terlihat.", "ms, makin pendek makin baik"),
     },
     {
-        "en": ("2. Idle memory (RAM)", "Stays light in the background so your laptop stays cool and fast.", "MB, shorter is better"),
-        "id": ("2. Penggunaan RAM saat diam", "Tetap ringan di latar belakang, laptop tidak lemot atau panas.", "MB, makin pendek makin baik"),
-        "max": 929.2,
-        "rows": [
-            ("FluxCode", 1.4, "1.4 MB  (47.3x less than Zed, 663x less than VS Code)", "1,4 MB  (47,3x lebih hemat dari Zed, 663x dari VS Code)"),
-            ("Zed", 66.2, "66.2 MB  (Task Manager idle)", "66,2 MB  (Task Manager saat idle)"),
-            ("VS Code", 929.2, "929.2 MB  (all Electron processes summed)", "929,2 MB  (total seluruh proses Electron)"),
-        ],
+        "key": "memory_mb",
+        "unit": "MiB",
+        "decimals": 1,
+        "en": ("2. Idle memory (RAM)", "Private working set about 9 seconds after launch.", "MiB, shorter is better"),
+        "id": ("2. Penggunaan RAM saat diam", "Private working set sekitar 9 detik setelah dibuka.", "MiB, makin pendek makin baik"),
     },
     {
-        "en": ("3. Reserved memory", "Claims far less virtual memory on low-RAM laptops.", "MB, shorter is better"),
-        "id": ("3. Memori yang dicadangkan", "Hemat memori pada laptop spek ringan maupun RAM terbatas.", "MB, makin pendek makin baik"),
-        "max": 1315,
-        "rows": [
-            ("FluxCode", 72, "72 MB  (2.1x less than Zed)", "72 MB  (2,1x lebih hemat dari Zed)"),
-            ("Zed", 154, "154 MB", "154 MB"),
-            ("VS Code", 1315, "1,315 MB", "1.315 MB"),
-        ],
+        "key": "commit_mb",
+        "unit": "MiB",
+        "decimals": 1,
+        "en": ("3. Reserved memory", "Private bytes committed by the editor.", "MiB, shorter is better"),
+        "id": ("3. Memori yang dicadangkan", "Private bytes yang dicadangkan oleh editor.", "MiB, makin pendek makin baik"),
     },
     {
-        "en": ("4. Background processes", "One clean app process instead of spawning a cluster of helpers.", "processes, fewer is better"),
-        "id": ("4. Jumlah proses berjalan", "Cukup satu proses bersih, tidak memecah banyak proses di Task Manager.", "proses, makin sedikit makin baik"),
-        "max": 9,
-        "rows": [
-            ("FluxCode", 1, "1 process  (single native process)", "1 proses  (satu proses native)"),
-            ("Zed", 2, "2 processes", "2 proses"),
-            ("VS Code", 9, "9 processes  (renderer, GPU, extension host, helpers)", "9 proses  (renderer, GPU, extension host, helper)"),
-        ],
+        "key": "processes",
+        "unit": "",
+        "decimals": 0,
+        "en": ("4. Background processes", "Editor processes counted at the end of the idle sample.", "processes, fewer is better"),
+        "id": ("4. Jumlah proses berjalan", "Jumlah proses editor di akhir pengukuran idle.", "proses, makin sedikit makin baik"),
     },
     {
-        "en": ("5. Install size on disk", "Downloads in seconds and takes the space of a few photos.", "MB, shorter is better"),
-        "id": ("5. Ukuran aplikasi di disk", "Cepat diunduh dan sangat hemat ruang penyimpanan.", "MB, makin pendek makin baik"),
-        "max": 1044,
-        "rows": [
-            ("FluxCode", 16, "16 MB  (one binary, 16.3x smaller than Zed)", "16 MB  (satu file program, 16,3x lebih kecil dari Zed)"),
-            ("Zed", 261, "261 MB", "261 MB"),
-            ("VS Code", 1044, "1,044 MB  (over 1 GB installed)", "1.044 MB  (lebih dari 1 GB terpasang)"),
-        ],
+        "key": "disk_mb",
+        "unit": "MiB",
+        "decimals": 1,
+        "en": ("5. Install size on disk", "FluxCode executable or the Zed and VS Code installation folders.", "MiB, shorter is better"),
+        "id": ("5. Ukuran aplikasi di disk", "File executable FluxCode atau folder instalasi Zed dan VS Code.", "MiB, makin pendek makin baik"),
     },
 ]
 
@@ -102,7 +88,7 @@ FEATURES = [
         "en": ("6. Built-in AI agents & RAM optimizer", "Chat with AI right inside the editor without freezing your laptop, and undo any turn."),
         "id": ("6. Agen AI bawaan & hemat RAM otomatis", "Asisten AI langsung siap pakai tanpa bikin RAM penuh, setiap perubahan bisa di-undo."),
         "rows": [
-            ("FluxCode", "full", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), FIFO queue, Force Send, EcoQoS ~94% trim", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), antrean FIFO, Force Send, EcoQoS ~94%"),
+            ("FluxCode", "full", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), FIFO queue, Force Send, EcoQoS on Windows", "ACP (OpenCode 2, Claude, Codex, Gemini, Copilot), antrean FIFO, Force Send, EcoQoS di Windows"),
             ("Zed", "partial", "Built-in agent + ACP (no live EcoQoS RAM trim or Job Object isolation)", "Agen bawaan + ACP (tanpa pemangkasan RAM EcoQoS atau isolasi Job Object)"),
             ("VS Code", "partial", "GitHub Copilot + third-party extensions", "GitHub Copilot + ekstensi pihak ketiga"),
         ],
@@ -175,19 +161,19 @@ FEATURES = [
 COPY = {
     "en": {
         "title": "Why FluxCode vs Zed & VS Code",
-        "sub": "Stacked vertically top to bottom: everyday benefit first, programmer detail next.",
+        "sub": "Windows benchmarks and built-in features.",
         "part_a": "PART 1  /  SPEED & FOOTPRINT (SHORTER BAR WINS)",
         "part_b": "PART 2  /  BUILT-IN CAPABILITIES (OUT OF THE BOX)",
         "legend": "Filled accent square = built in  ·  Grey square = partial or via extension  ·  Empty square = not available",
-        "foot": "Windows 11 Home (AMD Ryzen 5 7535HS, 15 GB RAM) · empty profiles · median of 5 runs · Nov 2026",
+        "foot": "FluxCode {current} · Zed and VS Code {archive} (archived) · five runs per editor, no folder",
     },
     "id": {
         "title": "Keunggulan FluxCode vs Zed & VS Code",
-        "sub": "Disusun vertikal ke bawah: manfaat mudah dipahami untuk awam, detail teknis untuk programmer.",
+        "sub": "Benchmark Windows dan perbandingan fitur bawaan.",
         "part_a": "BAGIAN 1  /  KECEPATAN & RINGAN (BATANG MAKIN PENDEK MAKIN BAIK)",
         "part_b": "BAGIAN 2  /  FITUR BAWAAN (LANGSUNG ADA TANPA RIBET)",
         "legend": "Kotak warna = bawaan lengkap  ·  Kotak abu = sebagian / perlu ekstensi  ·  Kotak kosong = belum tersedia",
-        "foot": "Windows 11 Home (AMD Ryzen 5 7535HS, RAM 15 GB) · profil kosong · median 5 kali uji · Nov 2026",
+        "foot": "FluxCode {current} · Zed dan VS Code {archive} (arsip) · lima kali uji per editor, tanpa folder",
     },
 }
 
@@ -196,7 +182,7 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def render(lang, theme):
+def render(lang, theme, data):
     t = THEMES[theme]
     c = COPY[lang]
     w = 780
@@ -233,13 +219,26 @@ def render(lang, theme):
             gx = bar_x + plot_w * frac
             out.append(f'<line x1="{gx:.1f}" y1="{gy - 3}" x2="{gx:.1f}" y2="{gy + row_h * 3 - 6}" stroke="{t["grid"]}" stroke-width="1"/>')
 
-        for i, (name, val, text_en, text_id) in enumerate(item["rows"]):
+        values = [(app["name"], median_of(app, item["key"])) for app in data["apps"]]
+        top = max((value for _, value in values if value), default=1)
+        for i, (name, val) in enumerate(values):
             ry = gy + i * row_h
             me = name == "FluxCode"
             weight = "700" if me else "400"
-            bw = max(3.0, plot_w * val / item["max"])
+            bw = max(3.0, plot_w * val / top) if val else 0
             color = t["accent"] if me else t["other"]
-            txt = text_en if lang == "en" else text_id
+            if val is None:
+                txt = "First-window timing unavailable" if lang == "en" else "Waktu jendela pertama tidak tersedia"
+            else:
+                txt = fmt(val, item["decimals"])
+                if lang == "id":
+                    txt = txt.translate(str.maketrans(".,", ",."))
+                if item["unit"]:
+                    txt = f'{txt} {item["unit"]}'
+                elif lang == "id":
+                    txt = f"{txt} proses"
+                else:
+                    txt = f"{txt} process" if val == 1 else f"{txt} processes"
             out.append(f'<text x="{label_x}" y="{ry + 11}" font-size="12" font-weight="{weight}" fill="{t["text"]}">{esc(name)}</text>')
             out.append(f'<rect x="{bar_x}" y="{ry}" width="{bw:.1f}" height="{bar_h}" rx="2" fill="{color}"/>')
             out.append(f'<text x="{bar_x + bw + 8:.1f}" y="{ry + 11}" font-size="11.5" font-weight="{weight}" fill="{t["text"] if me else t["muted"]}">{esc(txt)}</text>')
@@ -283,7 +282,8 @@ def render(lang, theme):
         y += card_h + 10
 
     y += 10
-    out.append(f'<text x="{pad}" y="{y}" font-size="11" fill="{t["faint"]}">{esc(c["foot"])}</text>')
+    foot = c["foot"].format(current=data["date"], archive=data["archive_date"])
+    out.append(f'<text x="{pad}" y="{y}" font-size="11" fill="{t["faint"]}">{esc(foot)}</text>')
     h = y + 18
 
     return (
@@ -295,12 +295,13 @@ def render(lang, theme):
 
 
 def main():
+    data = read_comparison()
     os.makedirs(OUT, exist_ok=True)
     for lang, prefix in (("en", "advantages"), ("id", "advantages-id")):
         for theme in THEMES:
             path = os.path.join(OUT, f"{prefix}-{theme}.svg")
             with open(path, "w", encoding="utf-8", newline="\n") as f:
-                f.write(render(lang, theme))
+                f.write(render(lang, theme, data))
             print("wrote", os.path.relpath(path, ROOT))
 
 

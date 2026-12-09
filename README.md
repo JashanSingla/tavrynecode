@@ -31,6 +31,11 @@ Single executable with built-in AI agents, WizTree disk analysis, and zero telem
 
 ## Benchmark
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks/benchmark-dark.svg">
+  <img src="assets/benchmarks/benchmark-light.svg" width="100%" alt="Windows benchmark bars for FluxCode, Zed and VS Code. Values and test dates are in the table below.">
+</picture>
+
 Median of five runs per workload on 9 Dec 2026. The PC had a Ryzen 5 7535HS, 12 logical cores, 15 GiB of RAM (rounded), and Windows 11 build 26200. We used a locally compiled x64 GNU release build of [FluxCode v0.0.1-pre.6](https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.6), with the Rust 1.100.0 toolchain. The workspace workload opened a checkout of FluxCode with 1,911 tracked files.
 
 The FluxCode column shows the 9 Dec 2026 run with no folder open. The Zed and VS Code columns come from the [10 Nov 2026 run](tools/bench/results.json) on Windows 11 build 26100 with empty profiles.
@@ -64,6 +69,11 @@ $commit = git rev-parse HEAD
 The November dataset records an estimate of about 3 seconds until the VS Code workbench was usable. It has no first-visible-window result for VS Code. The older FluxCode build in that dataset showed its window in a median of 221 ms. The former 10 ms chart label came from a [manual override](tools/bench/manual.json).
 
 ## FluxCode vs Zed vs VS Code
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/benchmarks/advantages-dark.svg">
+  <img src="assets/benchmarks/advantages-light.svg" width="100%" alt="Comparison cards for performance, built-in tools, extension support and privacy.">
+</picture>
 
 See the [benchmark](#benchmark) for the test dates and how launch and idle memory were measured.
 
