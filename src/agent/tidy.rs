@@ -78,15 +78,34 @@ pub fn answer(text: &str) -> Cow<'_, str> {
         return Cow::Borrowed(text);
     }
     let mut out = String::with_capacity(text.len() + 32);
-    let mut fence = false;
+    let mut fence: Option<(char, usize)> = None;
     let mut changed = false;
     for line in text.split_inclusive('\n') {
         let bare = line.trim_end_matches(['\n', '\r']);
-        if bare.trim_start().starts_with("```") {
-            fence = !fence;
+        let trimmed = bare.trim_start();
+        let indented = bare.starts_with("    ") || bare.starts_with('\t');
+        if !indented {
+            if let Some(mark @ ('`' | '~')) = trimmed.chars().next() {
+                let length = trimmed.bytes().take_while(|&ch| ch == mark as u8).count();
+                match fence {
+                    Some((open, width))
+                        if mark == open
+                            && length >= width
+                            && trimmed[length..].trim().is_empty() =>
+                    {
+                        fence = None
+                    }
+                    None if length >= 3 => fence = Some((mark, length)),
+                    _ => {}
+                }
+                if length >= 3 {
+                    out.push_str(line);
+                    continue;
+                }
+            }
         }
-        let listy = bare.trim_start().starts_with(['-', '*', '>', '|', '#']);
-        if !fence && !listy && split_choices(bare, &mut out) {
+        let listy = trimmed.starts_with(['-', '*', '>', '|', '#']);
+        if fence.is_none() && !indented && !listy && split_choices(bare, &mut out) {
             changed = true;
             continue;
         }
@@ -152,5 +171,11 @@ mod tests {
             thought(&long)
         );
         assert_eq!(thought("Short. Then more."), "Short. Then more.");
+    }
+
+    #[test]
+    fn keeps_choice_like_text_inside_long_and_tilde_fences() {
+        let source = "~~~~mermaid\nflowchart TD\nA[\" (a) yes (b) no \"]\n~~~\n(a) (b)\n~~~~\n    (a) x (b) y";
+        assert_eq!(answer(source), source);
     }
 }

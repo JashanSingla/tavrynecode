@@ -2,6 +2,7 @@
 pub mod flow;
 pub mod gfm;
 pub mod md;
+pub mod mermaid;
 pub mod view;
 
 pub type Span = (u32, u32);
