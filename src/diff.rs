@@ -503,74 +503,85 @@ fn push_bounded(out: &mut String, text: &str, max_bytes: usize) -> bool {
     true
 }
 
-pub fn typing_frames(old: &str, new: &str, max: usize) -> Vec<(String, u32)> {
-    let (a, b): (Vec<&str>, Vec<&str>) = (old.lines().collect(), new.lines().collect());
-    let Some(o) = ops(&a, &b) else {
-        return Vec::new();
-    };
-    let mut cuts: Vec<usize> = Vec::new();
-    for (k, x) in o.iter().enumerate() {
-        let next_del = o.get(k + 1).is_some_and(|y| y.0 == Op::Del);
-        if x.0 == Op::Add || (x.0 == Op::Del && !next_del) {
-            cuts.push(k + 1);
+pub fn first_changed_line(old: &str, new: &str) -> Option<u32> {
+    if old == new {
+        return None;
+    }
+    let mut old_lines = old.lines();
+    let mut new_lines = new.lines();
+    let mut line = 0u32;
+    loop {
+        match (old_lines.next(), new_lines.next()) {
+            (Some(a), Some(b)) if a == b => line += 1,
+            (Some(_), Some(_)) | (None, Some(_)) => return Some(line),
+            (Some(_), None) | (None, None) => return Some(line.saturating_sub(1)),
         }
     }
-    if cuts.is_empty() {
-        return Vec::new();
-    }
-    let picked: Vec<usize> = if cuts.len() <= max.max(1) {
-        cuts
-    } else {
-        let n = max.max(1);
-        (1..=n)
-            .map(|s| cuts[(s * cuts.len()).div_ceil(n) - 1])
-            .collect()
-    };
-    let last = picked.len() - 1;
-    picked
-        .into_iter()
-        .enumerate()
-        .map(|(s, k)| {
-            let done: Vec<&str> = o[..k]
-                .iter()
-                .filter(|x| x.0 != Op::Del)
-                .map(|x| b[x.2])
-                .collect();
-            let line = done.len().saturating_sub(1) as u32;
-            if s == last {
-                return (new.to_string(), line);
-            }
-            let rest = o[k..].iter().filter(|x| x.0 != Op::Add).map(|x| a[x.1]);
-            (
-                done.iter()
-                    .copied()
-                    .chain(rest)
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-                line,
-            )
-        })
-        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{counts, gutter_view, typing_frames, unified, EditKind, PreviewKind};
+    use super::{counts, first_changed_line, gutter_view, unified, EditKind, PreviewKind};
 
     fn gutter(old: &str, new: &str) -> super::GutterView {
         gutter_view("f", old, new, usize::MAX, 8 * 1024 * 1024).unwrap()
     }
 
     #[test]
-    fn typing_goes_line_by_line() {
-        let f = typing_frames("a\nb\nc\n", "a\nB\nx\nc\n", 10);
-        let texts: Vec<&str> = f.iter().map(|x| x.0.as_str()).collect();
-        assert_eq!(texts, vec!["a\nc", "a\nB\nc", "a\nB\nx\nc\n"]);
-        assert_eq!(f[2].1, 2);
-        assert_eq!(typing_frames("a\n", "a\n", 10).len(), 0);
-        let many = typing_frames("", &"l\n".repeat(100), 8);
-        assert_eq!(many.len(), 8);
-        assert_eq!(many[7].0, "l\n".repeat(100));
+    fn first_changed_line_finds_exact_target() {
+        assert_eq!(
+            first_changed_line(
+                "a
+b
+c
+", "a
+b
+c
+"
+            ),
+            None
+        );
+        assert_eq!(
+            first_changed_line(
+                "a
+b
+c
+", "a
+B
+c
+"
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            first_changed_line(
+                "a
+b
+", "a
+b
+c
+"
+            ),
+            Some(2)
+        );
+        assert_eq!(
+            first_changed_line(
+                "a
+b
+c
+", "a
+b
+"
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            first_changed_line(
+                "a
+", ""
+            ),
+            Some(0)
+        );
     }
 
     #[test]

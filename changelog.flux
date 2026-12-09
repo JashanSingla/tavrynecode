@@ -14,6 +14,8 @@
 @title en: Compact assistant UI, Free Plan label, working Google Flow, Screentone wallpaper, and menubar hover fix
 @title id: UI assistant lebih ringkas, label Free Plan, Google Flow siap pakai, wallpaper Screentone, dan perbaikan hover menubar
 @en
+**Full agent polish & instant diff jump**: removed the 40-frame line-by-line edit replay loop so edits apply once and jump straight to the first changed line, moved agent diff preparation off the UI thread with automatic jump to the first hunk, unified full-agent header width checks to stop duplicate account pills and truncated agent names (`Go...`), removed the left vertical bar on active chat cards, and moved chat row hover buttons into a hover-only overlay so chat metadata gets full width.
+
 **Menubar hover fix**: fixed the top menubar liquid hover pill getting stuck or flickering when moving the cursor off `File`/`Edit`/`Selection` triggers by moving occlusion to the strip container, pinning the strip height, and clearing hover cleanly on pointer leave.
 
 **Pre-release distribution & legacy upgrade bridge**: legacy `BuildDev-*` installs now receive an automatic upgrade notification directly to the newest `v0.0.1-pre.x` pre-release via a dedicated migration bridge release, and the website automatically resolves and downloads the highest SemVer pre-release for your platform.
@@ -22,6 +24,8 @@
 
 **Working Google Flow & Screentone wallpaper**: replaced the non-working default-browser Flow slot with real `gflow auth login` (`auto`/`chrome`/`internal`) and `gflow auth status` against `flow.google.com`, fixed `gflow_run` flags and MCP server naming (`fluxcode-gflow`), and switched the wallpaper gallery to light/dark Screentone presets.
 @id
+**Perbaikan UI Full Agent & lompat diff instan**: menghapus animasi replay edit 40 frame per baris agar perubahan diterapkan sekali dan langsung melompat ke baris yang berubah, memindahkan persiapan diff agent ke luar UI thread dengan lompat otomatis ke hunk pertama, menyatukan perhitungan lebar header Full Agent agar pill akun tidak muncul ganda atau memotong nama agent (`Go...`), menghapus garis vertikal di sisi kiri kartu chat aktif, dan memindahkan tombol hover chat ke overlay agar teks tidak terpotong.
+
 **Perbaikan hover menubar atas**: memperbaiki pill hover menubar yang nyangkut atau berkedip saat kursor keluar dari tombol menu (`File`/`Edit`/`Selection`) dengan memindahkan `occlude` ke container strip, mengunci tinggi strip, dan membersihkan state hover saat pointer keluar.
 
 **Distribusi pre-release & jembatan upgrade build lama**: instalasi `BuildDev-*` lama sekarang langsung mendapat notifikasi update ke pre-release `v0.0.1-pre.x` terbaru lewat rilis jembatan migrasi, dan website otomatis memilih serta mengunduh installer pre-release SemVer terbaru untuk sistem kamu.

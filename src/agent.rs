@@ -370,8 +370,6 @@ pub struct AgentState {
     pub reloads: Vec<PathBuf>,
     pub follow_q: Vec<PathBuf>,
     pub(crate) user_nav: Option<std::time::Instant>,
-    pub replay: Option<(PathBuf, String)>,
-    pub replay_gen: u64,
     pub account_wait: Option<worktree::Account>,
     pub auth_key_input: Entity<InputState>,
     pub gflow_busy: bool,
@@ -800,8 +798,6 @@ impl AgentState {
             reloads: Vec::new(),
             follow_q: Vec::new(),
             user_nav: None,
-            replay: None,
-            replay_gen: 0,
             saver: Default::default(),
             lightbox: None,
             full: Default::default(),
@@ -4085,12 +4081,19 @@ impl Workbench {
     }
 
     pub(crate) fn render_agent_picker(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        self.render_agent_picker_for(self.agent_panel_width(), cx)
+    }
+
+    pub(crate) fn render_agent_picker_for(
+        &self,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let current = agent_id();
         let open = self.agent.menu.open == Some(Menu::Agent);
         let full_name = agent_name();
-        let width = self.agent_panel_width();
-        let compact_hdr = !self.agent_full && width < 380.;
-        let icon_only = compact_hdr && width < f32::from(theme::u(265.));
+        let compact_hdr = width < 500.;
+        let icon_only = !self.agent_full && width < f32::from(theme::u(265.));
         let display_name = if compact_hdr {
             full_name.strip_prefix("Google ").unwrap_or(full_name)
         } else {
@@ -4386,7 +4389,7 @@ impl Workbench {
                 .min_w_0()
                 .overflow_hidden()
                 .when(in_strip, |h| h.max_w_full())
-                .when(!in_strip, |h| h.max_w(theme::u(230.)))
+                .when(!in_strip, |h| h.max_w(theme::u(260.)))
                 .h(theme::u(20.))
                 .px_1p5()
                 .gap_1()
@@ -4454,17 +4457,23 @@ impl Workbench {
         )
     }
 
-    fn render_agent_opt_strip(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let panel_w = self.agent_panel_width();
-        let wide_header = if self.agent_full {
-            panel_w >= 720.
+    fn render_agent_opt_strip(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let panel_w = if self.agent_full {
+            self.full_center_width(f32::from(window.viewport_size().width))
         } else {
-            self.settings.agent_right && self.agent_width >= 640.
+            self.agent_panel_width()
         };
-        let opt_in_header = if self.agent_full {
-            panel_w >= 560.
+        let (opt_in_header, wide_header) = if self.agent_full {
+            Self::full_header_slots(panel_w)
         } else {
-            self.settings.agent_right && self.agent_width >= 520.
+            (
+                self.settings.agent_right && self.agent_width >= 520.,
+                self.settings.agent_right && self.agent_width >= 640.,
+            )
         };
         let id = agent_id();
         let has_opt = crate::acp::locate(&id).is_some() && opt::is_optimized(&id);
@@ -4569,22 +4578,33 @@ impl Workbench {
     }
 
     pub(crate) fn render_agent_tools(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        self.render_agent_tools_for(false, cx)
+    }
+
+    pub(crate) fn render_agent_tools_for(
+        &self,
+        hide_chat_nav: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let right = self.settings.agent_right;
+        let full = self.agent_full;
         h_flex()
             .gap_px()
-            .child(
-                Button::new("ag-toolbar-new-chat")
-                    .icon(IconName::Plus)
-                    .xsmall()
-                    .ghost()
-                    .cursor_pointer()
-                    .accessibility_label(tr("New chat"))
-                    .tooltip(tr("New chat"))
-                    .on_click(cx.listener(|this, _, w, cx| {
-                        this.agent_new_chat(cx);
-                        this.agent_input_focus(cx).focus(w, cx);
-                    })),
-            )
+            .when(!hide_chat_nav, |h| {
+                h.child(
+                    Button::new("ag-toolbar-new-chat")
+                        .icon(IconName::Plus)
+                        .xsmall()
+                        .ghost()
+                        .cursor_pointer()
+                        .accessibility_label(tr("New chat"))
+                        .tooltip(tr("New chat"))
+                        .on_click(cx.listener(|this, _, w, cx| {
+                            this.agent_new_chat(cx);
+                            this.agent_input_focus(cx).focus(w, cx);
+                        })),
+                )
+            })
             .when(self.agent_has_usage(), |h| {
                 h.child(
                     Button::new("ag-usage-btn")
@@ -4600,31 +4620,33 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, _, cx| this.agent_usage_toggle(cx))),
                 )
             })
-            .child(
-                Button::new("ag-history-btn")
-                    .icon(if self.agent.show_history {
-                        gpui_kit::component::Icon::new(
-                            gpui_kit::assets::IconName::MessageSquareCode,
-                        )
-                    } else {
-                        gpui_kit::component::Icon::new(gpui_kit::assets::IconName::Clock)
-                    })
-                    .xsmall()
-                    .ghost()
-                    .tooltip(if self.agent.show_history {
-                        crate::i18n::tr("Back to the chat")
-                    } else {
-                        crate::i18n::tr("Saved chats")
-                    })
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.agent.show_history = !this.agent.show_history;
-                        if this.agent.show_history {
-                            this.agent_load_remote_list(cx);
-                        }
-                        cx.notify();
-                    })),
-            )
-            .when(!right, |h| {
+            .when(!hide_chat_nav, |h| {
+                h.child(
+                    Button::new("ag-history-btn")
+                        .icon(if self.agent.show_history {
+                            gpui_kit::component::Icon::new(
+                                gpui_kit::assets::IconName::MessageSquareCode,
+                            )
+                        } else {
+                            gpui_kit::component::Icon::new(gpui_kit::assets::IconName::Clock)
+                        })
+                        .xsmall()
+                        .ghost()
+                        .tooltip(if self.agent.show_history {
+                            crate::i18n::tr("Back to the chat")
+                        } else {
+                            crate::i18n::tr("Saved chats")
+                        })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.agent.show_history = !this.agent.show_history;
+                            if this.agent.show_history {
+                                this.agent_load_remote_list(cx);
+                            }
+                            cx.notify();
+                        })),
+                )
+            })
+            .when(!right && !full, |h| {
                 h.child(
                     Button::new("ag-move-right")
                         .icon(IconName::PanelRight)
@@ -4642,8 +4664,7 @@ impl Workbench {
                         .on_click(cx.listener(|this, _, w, cx| this.agent_fill_window(w, cx))),
                 )
             })
-            .when(right, |h| {
-                let full = self.agent_full;
+            .when(right || full, |h| {
                 h.child(
                     Button::new("ag-full")
                         .icon(if full {
@@ -5017,33 +5038,16 @@ impl Workbench {
         let Some(ch) = self.agent.changes.get(ix) else {
             return;
         };
-        let target = ch.path.clone();
-        let after = std::fs::read_to_string(&ch.path).unwrap_or_default();
+        let path = ch.path.clone();
+        let before = ch.before.clone();
         let rel = self
             .rel_display(&ch.path.to_string_lossy())
             .replace('\\', "/");
-        let text = crate::diff::unified(&rel, ch.before.as_deref().unwrap_or(""), &after);
-        let name = ch
-            .path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "changes".into());
-        let dir = std::env::temp_dir().join("fluxcode-diff");
-        let file = dir.join(format!("{name}.diff"));
-        if std::fs::create_dir_all(&dir).is_ok() && std::fs::write(&file, text).is_ok() {
-            if let Some(i) = self.docs.iter().position(|d| d.path == file) {
-                self.close(i, window, cx);
-            }
-            self.open_file_now(file.clone(), window, cx);
-            if let Some(d) = self
-                .docs
-                .iter_mut()
-                .find(|d| d.path == file)
-                .and_then(|d| d.diff.as_mut())
-            {
-                d.target = Some(target);
-            }
+        if self.agent_full {
+            self.agent_full = false;
         }
+        self.open_agent_diff_tab(path, rel, before, window, cx);
+        cx.notify();
     }
 
     fn agent_path_allowed(&self, path: &Path) -> bool {
@@ -6637,7 +6641,7 @@ impl Workbench {
         let on = matches!(a.status, Status::Starting | Status::Ready | Status::Busy);
         let _ = (dot, label);
         let header = self
-            .render_agent_opt_strip(cx)
+            .render_agent_opt_strip(window, cx)
             .unwrap_or_else(|| div().into_any_element());
         if a.show_history {
             return v_flex()
@@ -6751,7 +6755,12 @@ impl Workbench {
         let permission = a.permission.as_ref().map(|p| self.render_permission(p, cx));
 
         let folded = a.changes_folded;
-        let changes = (!a.changes.is_empty()).then(|| {
+        let show_inline_changes = !a.changes.is_empty()
+            && !(self.agent_full
+                && self
+                    .full_panels_visible(f32::from(window.viewport_size().width))
+                    .1);
+        let changes = show_inline_changes.then(|| {
             let (add, del) = a
                 .changes
                 .iter()
