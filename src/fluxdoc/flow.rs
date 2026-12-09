@@ -29,13 +29,30 @@ pub struct Edge {
     pub label: String,
     pub dashed: bool,
     pub back: bool,
+    pub heads: ArrowHeads,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrowHeads {
+    None,
+    End,
+    Both,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    pub title: String,
+    pub parent: Option<usize>,
+    pub rect: (f32, f32, f32, f32),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Flow {
     pub right: bool,
+    pub reverse: bool,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
+    pub groups: Vec<Group>,
     pub size: (f32, f32),
 }
 
@@ -134,8 +151,17 @@ pub fn parse(src: &str, args: Span, body: Span) -> Flow {
         }
         let Some((mut prev, mut rest)) = node_ref(l, &mut f) else { continue };
         while let Some((label, dashed, r)) = arrow(rest) {
-            let Some((next, r2)) = node_ref(r, &mut f) else { break };
-            f.edges.push(Edge { from: prev, to: next, label, dashed, back: false });
+            let Some((next, r2)) = node_ref(r, &mut f) else {
+                break;
+            };
+            f.edges.push(Edge {
+                from: prev,
+                to: next,
+                label,
+                dashed,
+                back: false,
+                heads: ArrowHeads::End,
+            });
             prev = next;
             rest = r2;
         }
@@ -148,7 +174,7 @@ pub const NODE_H: f32 = 38.;
 const GAP: f32 = 28.;
 const LAYER_GAP: f32 = 64.;
 
-fn layout(f: &mut Flow) {
+pub(super) fn layout(f: &mut Flow) {
     let n = f.nodes.len();
     if n == 0 {
         return;
@@ -210,10 +236,12 @@ fn layout(f: &mut Flow) {
         }
     }
     for node in &mut f.nodes {
+        let width = node.label.lines().map(label_w).fold(0., f32::max);
+        let height = NODE_H + node.label.lines().count().saturating_sub(1) as f32 * 16.;
         let (w, h) = if node.shape == Shape::Diamond {
-            ((label_w(&node.label) * 1.4 + 60.).max(104.), NODE_H + 24.)
+            ((width * 1.4 + 60.).max(104.), height + 24.)
         } else {
-            ((label_w(&node.label) + 28.).max(72.), NODE_H)
+            ((width + 28.).max(72.), height)
         };
         node.rect = (0., 0., w, h);
     }

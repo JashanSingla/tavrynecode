@@ -12,6 +12,258 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+pub(crate) fn flow_stage(f: &flow::Flow, acc: Hsla, zoom: f32) -> Div {
+    let p = move |v: f32| px(v * zoom);
+    let (w, h) = (f.size.0 + 8., f.size.1 + 8.);
+    let nodes = f.nodes.clone();
+    let edges = f.edges.clone();
+    let right = f.right;
+    let reverse = f.reverse;
+    let line_col = c(theme::FG_DIM);
+    let back_col = c(theme::FG_DIM).opacity(0.7);
+    let max_x = f.size.0;
+    let diamonds: Vec<((f32, f32, f32, f32), Hsla, Hsla)> = f
+        .nodes
+        .iter()
+        .filter(|n| n.shape == flow::Shape::Diamond)
+        .map(|n| {
+            (
+                n.rect,
+                n.fill
+                    .map(|h| rgb(h).into())
+                    .unwrap_or(c(theme::BG_ELEVATED)),
+                n.border.map(|h| rgb(h).into()).unwrap_or(acc),
+            )
+        })
+        .collect();
+    let canvas_el = canvas(
+        |_, _, _| {},
+        move |b, _, window, _| {
+            let o = b.origin + point(p(4.), p(4.));
+            let at = |x: f32, y: f32| o + point(p(x), p(y));
+            for ((x, y, w, h), fill, border) in &diamonds {
+                let pts = [
+                    (x + w / 2., *y),
+                    (x + w, y + h / 2.),
+                    (x + w / 2., y + h),
+                    (*x, y + h / 2.),
+                ];
+                let mut pb = PathBuilder::fill();
+                pb.move_to(at(pts[0].0, pts[0].1));
+                for p in &pts[1..] {
+                    pb.line_to(at(p.0, p.1));
+                }
+                pb.close();
+                if let Ok(p) = pb.build() {
+                    window.paint_path(p, *fill);
+                }
+                let mut st = PathBuilder::stroke(p(1.5));
+                st.move_to(at(pts[0].0, pts[0].1));
+                for p in pts[1..].iter().chain(std::iter::once(&pts[0])) {
+                    st.line_to(at(p.0, p.1));
+                }
+                if let Ok(p) = st.build() {
+                    window.paint_path(p, *border);
+                }
+            }
+            for e in &edges {
+                let (a, z) = (nodes[e.from].rect, nodes[e.to].rect);
+                let mut pts: Vec<(f32, f32)> = Vec::new();
+                if e.back {
+                    let (ax, ay) = (a.0 + a.2, a.1 + a.3 / 2.);
+                    let (zx, zy) = (z.0 + z.2, z.1 + z.3 / 2.);
+                    let side = max_x + 24.;
+                    pts.extend([(ax, ay), (side, ay), (side, zy), (zx, zy)]);
+                } else if right {
+                    let ax = if reverse { a.0 } else { a.0 + a.2 };
+                    let zx = if reverse { z.0 + z.2 } else { z.0 };
+                    let (ay, zy) = (a.1 + a.3 / 2., z.1 + z.3 / 2.);
+                    let mx = (ax + zx) / 2.;
+                    pts.extend([(ax, ay), (mx, ay), (mx, zy), (zx, zy)]);
+                } else {
+                    let (ax, zx) = (a.0 + a.2 / 2., z.0 + z.2 / 2.);
+                    let ay = if reverse { a.1 } else { a.1 + a.3 };
+                    let zy = if reverse { z.1 + z.3 } else { z.1 };
+                    let my = (ay + zy) / 2.;
+                    pts.extend([(ax, ay), (ax, my), (zx, my), (zx, zy)]);
+                }
+                let col = if e.back { back_col } else { line_col };
+                let mut pb = PathBuilder::stroke(p(1.5));
+                if e.dashed {
+                    for w in pts.windows(2) {
+                        let (a, z) = (w[0], w[1]);
+                        let len = ((z.0 - a.0).powi(2) + (z.1 - a.1).powi(2)).sqrt();
+                        let mut d = 0.;
+                        while d < len {
+                            let e2 = (d + 6.).min(len);
+                            let p = |t: f32| {
+                                (
+                                    a.0 + (z.0 - a.0) * t / len.max(0.001),
+                                    a.1 + (z.1 - a.1) * t / len.max(0.001),
+                                )
+                            };
+                            let (p1, p2) = (p(d), p(e2));
+                            pb.move_to(at(p1.0, p1.1));
+                            pb.line_to(at(p2.0, p2.1));
+                            d += 10.;
+                        }
+                    }
+                } else {
+                    pb.move_to(at(pts[0].0, pts[0].1));
+                    for p in &pts[1..] {
+                        pb.line_to(at(p.0, p.1));
+                    }
+                }
+                if let Ok(p) = pb.build() {
+                    window.paint_path(p, col);
+                }
+                let arrow_head = |from: (f32, f32), to: (f32, f32), window: &mut Window| {
+                    let (dx, dy) = (to.0 - from.0, to.1 - from.1);
+                    let len = (dx * dx + dy * dy).sqrt().max(0.001);
+                    let (ux, uy) = (dx / len, dy / len);
+                    let size = 7.;
+                    let mut tri = PathBuilder::fill();
+                    tri.move_to(at(to.0, to.1));
+                    tri.line_to(at(
+                        to.0 - ux * size - uy * size * 0.6,
+                        to.1 - uy * size + ux * size * 0.6,
+                    ));
+                    tri.line_to(at(
+                        to.0 - ux * size + uy * size * 0.6,
+                        to.1 - uy * size - ux * size * 0.6,
+                    ));
+                    tri.close();
+                    if let Ok(path) = tri.build() {
+                        window.paint_path(path, col);
+                    }
+                };
+                if e.heads != flow::ArrowHeads::None {
+                    arrow_head(pts[pts.len() - 2], pts[pts.len() - 1], window);
+                }
+                if e.heads == flow::ArrowHeads::Both {
+                    arrow_head(pts[1], pts[0], window);
+                }
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full();
+    let mut stage = div()
+        .relative()
+        .w(p(w + 30.))
+        .h(p(h))
+        .flex_none()
+        .children(f.groups.iter().filter(|g| g.rect.2 > 0.).map(|group| {
+            let (x, y, w, h) = group.rect;
+            div()
+                .absolute()
+                .left(p(x + 4.))
+                .top(p(y + 4.))
+                .w(p(w))
+                .h(p(h))
+                .rounded(p(7.))
+                .border_1()
+                .border_color(c(theme::BORDER_STRONG))
+                .bg(c(theme::BG_HOVER).opacity(0.30))
+                .px(p(8.))
+                .pt(p(3.))
+                .text_size(p(11.5))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(theme::FG_STRONG))
+                .child(
+                    div()
+                        .truncate()
+                        .child(group.title.lines().next().unwrap_or("").to_owned()),
+                )
+        }))
+        .child(canvas_el);
+    for n in &f.nodes {
+        let (x, y, nw, nh) = n.rect;
+        let fill: Hsla = n
+            .fill
+            .map(|h| rgb(h).into())
+            .unwrap_or(c(theme::BG_ELEVATED));
+        let border: Hsla =
+            n.border
+                .map(|h| rgb(h).into())
+                .unwrap_or(if n.shape == flow::Shape::Diamond {
+                    acc
+                } else {
+                    c(theme::BORDER_STRONG)
+                });
+        let textc: Hsla = n.text.map(|h| rgb(h).into()).unwrap_or(c(theme::FG_STRONG));
+        let radius = match n.shape {
+            flow::Shape::Box => 6.,
+            flow::Shape::Round => 12.,
+            flow::Shape::Pill | flow::Shape::Circle => nh / 2.,
+            flow::Shape::Diamond => 4.,
+        };
+        stage = stage.child(
+            div()
+                .absolute()
+                .left(p(x + 4.))
+                .top(p(y + 4.))
+                .w(p(nw))
+                .h(p(nh))
+                .when(n.shape != flow::Shape::Diamond, |d| {
+                    d.rounded(p(radius))
+                        .border_1()
+                        .border_color(border)
+                        .bg(fill)
+                })
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .px(p(8.))
+                .text_size(p(13.))
+                .text_color(textc)
+                .line_height(p(16.))
+                .children(
+                    n.label
+                        .lines()
+                        .map(|line| div().whitespace_nowrap().child(line.to_owned())),
+                ),
+        );
+    }
+    for e in &f.edges {
+        if e.label.is_empty() {
+            continue;
+        }
+        let (a, z) = (f.nodes[e.from].rect, f.nodes[e.to].rect);
+        let (x, y) = if e.back {
+            (f.size.0 + 10., (a.1 + z.1) / 2. + a.3 / 2. - 8.)
+        } else if f.right {
+            (
+                (a.0 + a.2 + z.0) / 2. - 12.,
+                (a.1 + z.1) / 2. + a.3 / 2. - 18.,
+            )
+        } else {
+            (
+                (a.0 + a.2 / 2. + z.0 + z.2 / 2.) / 2. + 6.,
+                (a.1 + a.3 + z.1) / 2. - 9.,
+            )
+        };
+        stage = stage.child(
+            div()
+                .absolute()
+                .left(p(x + 4.))
+                .top(p(y + 4.))
+                .px_1()
+                .rounded(p(3.))
+                .bg(c(theme::BG_EDITOR))
+                .text_size(p(11.5))
+                .text_color(c(theme::FG_MUTED))
+                .max_w(p(190.))
+                .truncate()
+                .child(e.label.replace('\n', " ")),
+        );
+    }
+    stage
+}
+
 const WIDTH: f32 = 860.;
 const TOC_MAX: usize = 300;
 const GROUP: u32 = 24;
@@ -1102,214 +1354,6 @@ impl Ctx<'_> {
     }
 
     fn flow(&self, f: &flow::Flow, bi: usize) -> AnyElement {
-        let acc = accent(self.sh);
-        let (w, h) = (f.size.0 + 8., f.size.1 + 8.);
-        let nodes = f.nodes.clone();
-        let edges = f.edges.clone();
-        let right = f.right;
-        let line_col = c(theme::FG_DIM);
-        let back_col = c(theme::FG_DIM).opacity(0.7);
-        let max_x = f.size.0;
-        let diamonds: Vec<((f32, f32, f32, f32), Hsla, Hsla)> = f
-            .nodes
-            .iter()
-            .filter(|n| n.shape == flow::Shape::Diamond)
-            .map(|n| {
-                (
-                    n.rect,
-                    n.fill
-                        .map(|h| rgb(h).into())
-                        .unwrap_or(c(theme::BG_ELEVATED)),
-                    n.border.map(|h| rgb(h).into()).unwrap_or(acc),
-                )
-            })
-            .collect();
-        let canvas_el = canvas(
-            |_, _, _| {},
-            move |b, _, window, _| {
-                let o = b.origin + point(px(4.), px(4.));
-                let at = |x: f32, y: f32| o + point(px(x), px(y));
-                for ((x, y, w, h), fill, border) in &diamonds {
-                    let pts = [
-                        (x + w / 2., *y),
-                        (x + w, y + h / 2.),
-                        (x + w / 2., y + h),
-                        (*x, y + h / 2.),
-                    ];
-                    let mut pb = PathBuilder::fill();
-                    pb.move_to(at(pts[0].0, pts[0].1));
-                    for p in &pts[1..] {
-                        pb.line_to(at(p.0, p.1));
-                    }
-                    pb.close();
-                    if let Ok(p) = pb.build() {
-                        window.paint_path(p, *fill);
-                    }
-                    let mut st = PathBuilder::stroke(px(1.5));
-                    st.move_to(at(pts[0].0, pts[0].1));
-                    for p in pts[1..].iter().chain(std::iter::once(&pts[0])) {
-                        st.line_to(at(p.0, p.1));
-                    }
-                    if let Ok(p) = st.build() {
-                        window.paint_path(p, *border);
-                    }
-                }
-                for e in &edges {
-                    let (a, z) = (nodes[e.from].rect, nodes[e.to].rect);
-                    let mut pts: Vec<(f32, f32)> = Vec::new();
-                    if e.back {
-                        let (ax, ay) = (a.0 + a.2, a.1 + a.3 / 2.);
-                        let (zx, zy) = (z.0 + z.2, z.1 + z.3 / 2.);
-                        let side = max_x + 24.;
-                        pts.extend([(ax, ay), (side, ay), (side, zy), (zx, zy)]);
-                    } else if right {
-                        let (ax, ay) = (a.0 + a.2, a.1 + a.3 / 2.);
-                        let (zx, zy) = (z.0, z.1 + z.3 / 2.);
-                        let mx = (ax + zx) / 2.;
-                        pts.extend([(ax, ay), (mx, ay), (mx, zy), (zx, zy)]);
-                    } else {
-                        let (ax, ay) = (a.0 + a.2 / 2., a.1 + a.3);
-                        let (zx, zy) = (z.0 + z.2 / 2., z.1);
-                        let my = (ay + zy) / 2.;
-                        pts.extend([(ax, ay), (ax, my), (zx, my), (zx, zy)]);
-                    }
-                    let col = if e.back { back_col } else { line_col };
-                    let mut pb = PathBuilder::stroke(px(1.5));
-                    if e.dashed {
-                        for w in pts.windows(2) {
-                            let (a, z) = (w[0], w[1]);
-                            let len = ((z.0 - a.0).powi(2) + (z.1 - a.1).powi(2)).sqrt();
-                            let mut d = 0.;
-                            while d < len {
-                                let e2 = (d + 6.).min(len);
-                                let p = |t: f32| {
-                                    (
-                                        a.0 + (z.0 - a.0) * t / len.max(0.001),
-                                        a.1 + (z.1 - a.1) * t / len.max(0.001),
-                                    )
-                                };
-                                let (p1, p2) = (p(d), p(e2));
-                                pb.move_to(at(p1.0, p1.1));
-                                pb.line_to(at(p2.0, p2.1));
-                                d += 10.;
-                            }
-                        }
-                    } else {
-                        pb.move_to(at(pts[0].0, pts[0].1));
-                        for p in &pts[1..] {
-                            pb.line_to(at(p.0, p.1));
-                        }
-                    }
-                    if let Ok(p) = pb.build() {
-                        window.paint_path(p, col);
-                    }
-                    let (p1, p2) = (pts[pts.len() - 2], pts[pts.len() - 1]);
-                    let (dx, dy) = (p2.0 - p1.0, p2.1 - p1.1);
-                    let len = (dx * dx + dy * dy).sqrt().max(0.001);
-                    let (ux, uy) = (dx / len, dy / len);
-                    let s = 7.;
-                    let mut tri = PathBuilder::fill();
-                    tri.move_to(at(p2.0, p2.1));
-                    tri.line_to(at(
-                        p2.0 - ux * s - uy * s * 0.6,
-                        p2.1 - uy * s + ux * s * 0.6,
-                    ));
-                    tri.line_to(at(
-                        p2.0 - ux * s + uy * s * 0.6,
-                        p2.1 - uy * s - ux * s * 0.6,
-                    ));
-                    tri.close();
-                    if let Ok(p) = tri.build() {
-                        window.paint_path(p, col);
-                    }
-                }
-            },
-        )
-        .absolute()
-        .top_0()
-        .left_0()
-        .size_full();
-        let mut stage = div()
-            .relative()
-            .w(px(w + 30.))
-            .h(px(h))
-            .flex_none()
-            .child(canvas_el);
-        for (k, n) in f.nodes.iter().enumerate() {
-            let (x, y, nw, nh) = n.rect;
-            let fill: Hsla = n
-                .fill
-                .map(|h| rgb(h).into())
-                .unwrap_or(c(theme::BG_ELEVATED));
-            let border: Hsla =
-                n.border
-                    .map(|h| rgb(h).into())
-                    .unwrap_or(if n.shape == flow::Shape::Diamond {
-                        acc
-                    } else {
-                        c(theme::BORDER_STRONG)
-                    });
-            let textc: Hsla = n.text.map(|h| rgb(h).into()).unwrap_or(c(theme::FG_STRONG));
-            let radius = match n.shape {
-                flow::Shape::Box => 6.,
-                flow::Shape::Round => 12.,
-                flow::Shape::Pill | flow::Shape::Circle => nh / 2.,
-                flow::Shape::Diamond => 4.,
-            };
-            stage = stage.child(
-                div()
-                    .id(("fx-node", bi * 1000 + k))
-                    .absolute()
-                    .left(px(x + 4.))
-                    .top(px(y + 4.))
-                    .w(px(nw))
-                    .h(px(nh))
-                    .when(n.shape != flow::Shape::Diamond, |d| {
-                        d.rounded(px(radius))
-                            .border_1()
-                            .border_color(border)
-                            .bg(fill)
-                    })
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .px_2()
-                    .text_size(px(13.))
-                    .text_color(textc)
-                    .child(n.label.clone()),
-            );
-        }
-        for e in &f.edges {
-            if e.label.is_empty() {
-                continue;
-            }
-            let (a, z) = (f.nodes[e.from].rect, f.nodes[e.to].rect);
-            let (x, y) = if e.back {
-                (f.size.0 + 10., (a.1 + z.1) / 2. + a.3 / 2. - 8.)
-            } else if f.right {
-                (
-                    (a.0 + a.2 + z.0) / 2. - 12.,
-                    (a.1 + z.1) / 2. + a.3 / 2. - 18.,
-                )
-            } else {
-                (
-                    (a.0 + a.2 / 2. + z.0 + z.2 / 2.) / 2. + 6.,
-                    (a.1 + a.3 + z.1) / 2. - 9.,
-                )
-            };
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .left(px(x + 4.))
-                    .top(px(y + 4.))
-                    .px_1()
-                    .rounded(px(3.))
-                    .bg(c(theme::BG_EDITOR))
-                    .text_size(px(11.5))
-                    .text_color(c(theme::FG_MUTED))
-                    .child(e.label.clone()),
-            );
-        }
         div()
             .id(("fx-flow", bi))
             .mb_4()
@@ -1317,8 +1361,13 @@ impl Ctx<'_> {
             .rounded(px(8.))
             .border_1()
             .border_color(c(theme::BORDER))
-            .overflow_hidden()
-            .child(h_flex().justify_center().min_w_full().child(stage))
+            .overflow_x_scroll()
+            .child(
+                h_flex()
+                    .justify_center()
+                    .min_w_full()
+                    .child(flow_stage(f, accent(self.sh), 1.)),
+            )
             .into_any_element()
     }
 

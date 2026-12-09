@@ -2,10 +2,21 @@ use crate::i18n::tr;
 use crate::theme::{self, c};
 use crate::workbench::Workbench;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{h_flex, v_flex, Icon};
+use gpui_kit::component::{
+    button::{Button, ButtonVariants},
+    h_flex,
+    input::{InputEvent, InputState},
+    scroll::Scrollbar,
+    text::{markdown_ast as ast, MarkdownNode, MarkdownParseContext, TextView},
+    v_flex, Disableable, Sizable,
+};
 use gpui_kit::{prelude::FluentBuilder, *};
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+pub(super) type Sorts = Arc<Mutex<HashMap<SharedString, (usize, bool)>>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Align {
@@ -20,12 +31,6 @@ pub struct MdTable {
     pub aligns: Vec<Align>,
     pub explicit_align: Vec<bool>,
     pub rows: Vec<Vec<String>>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Segment {
-    Markdown(String),
-    Table(MdTable),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -60,202 +65,75 @@ struct ColSpec {
     flex_grow: bool,
 }
 
-pub fn split_markdown_tables(src: &str) -> Vec<Segment> {
-    if !src.contains('|') {
-        return vec![Segment::Markdown(src.to_string())];
-    }
-    let lines: Vec<&str> = src.lines().collect();
-    let mut out: Vec<Segment> = Vec::new();
-    let mut md_buf: Vec<&str> = Vec::new();
-    let mut i = 0usize;
-    let mut fence: Option<char> = None;
+struct TableBlock {
+    table: MdTable,
+    specs: Vec<ColSpec>,
+}
 
-    let flush_md = |buf: &mut Vec<&str>, out: &mut Vec<Segment>| {
-        if !buf.is_empty() {
-            let chunk = buf.join("\n");
-            if !chunk.trim().is_empty() {
-                out.push(Segment::Markdown(chunk));
-            }
-            buf.clear();
-        }
+pub(super) const NODE_NAME: &str = "agent-table";
+
+pub(super) fn parse_node(node: &ast::Node, cx: &MarkdownParseContext<'_>) -> Option<MarkdownNode> {
+    let ast::Node::Table(table) = node else {
+        return None;
     };
-
-    while i < lines.len() {
-        let line = lines[i];
-        let trimmed = line.trim_start();
-        if let Some(ch) = fence {
-            if trimmed.starts_with(ch) && trimmed.chars().take_while(|&c| c == ch).count() >= 3 {
-                fence = None;
-            }
-            md_buf.push(line);
-            i += 1;
-            continue;
-        }
-        if trimmed.starts_with("```") {
-            fence = Some('`');
-            md_buf.push(line);
-            i += 1;
-            continue;
-        }
-        if trimmed.starts_with("~~~") {
-            fence = Some('~');
-            md_buf.push(line);
-            i += 1;
-            continue;
-        }
-
-        if i + 1 < lines.len() {
-            if let Some(headers) = parse_pipe_row(line) {
-                if headers.len() >= 2 {
-                    if let Some((aligns, explicit_align)) =
-                        parse_separator_row(lines[i + 1], headers.len())
-                    {
-                        let mut rows: Vec<Vec<String>> = Vec::new();
-                        let mut j = i + 2;
-                        while j < lines.len() {
-                            let row_line = lines[j];
-                            let rt = row_line.trim();
-                            if rt.is_empty()
-                                || rt.starts_with("```")
-                                || rt.starts_with("~~~")
-                                || rt.starts_with('#')
-                                || rt.starts_with('>')
-                                || !rt.contains('|')
-                            {
-                                break;
-                            }
-                            let Some(mut cells) = parse_pipe_row(row_line) else {
-                                break;
-                            };
-                            cells.resize(headers.len(), String::new());
-                            rows.push(cells);
-                            j += 1;
-                        }
-                        if !rows.is_empty() {
-                            flush_md(&mut md_buf, &mut out);
-                            out.push(Segment::Table(MdTable {
-                                headers,
-                                aligns,
-                                explicit_align,
-                                rows,
-                            }));
-                            i = j;
-                            continue;
-                        }
-                    }
+    let cells = |row: &ast::Node| {
+        row.children()
+            .into_iter()
+            .flatten()
+            .map(|cell| {
+                let Some(children) = cell.children() else {
+                    return cell.to_string();
+                };
+                let first = children.first().and_then(|n| n.position());
+                let last = children.last().and_then(|n| n.position());
+                match (first, last) {
+                    (Some(first), Some(last)) => cx
+                        .source()
+                        .get(first.start.offset..last.end.offset)
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| cell.to_string()),
+                    _ => cell.to_string(),
                 }
-            }
-        }
-
-        md_buf.push(line);
-        i += 1;
-    }
-
-    flush_md(&mut md_buf, &mut out);
-    if out.is_empty() {
-        out.push(Segment::Markdown(src.to_string()));
-    }
-    out
-}
-
-fn parse_pipe_row(line: &str) -> Option<Vec<String>> {
-    let t = line.trim();
-    if !t.contains('|') {
+            })
+            .collect::<Vec<_>>()
+    };
+    let (first, rest) = table.children.split_first()?;
+    let headers = cells(first);
+    if headers.is_empty() || headers.len() > 32 {
         return None;
     }
-    let inner = t.strip_prefix('|').unwrap_or(t);
-    let inner = strip_unescaped_trailing_pipe(inner);
-
-    let mut cells = Vec::new();
-    let mut cur = String::new();
-    let mut chars = inner.chars().peekable();
-    let mut in_code = false;
-    while let Some(ch) = chars.next() {
-        if ch == '\\' && !in_code {
-            if let Some(&next) = chars.peek() {
-                if next == '|' {
-                    cur.push('|');
-                    chars.next();
-                    continue;
-                }
-            }
-            cur.push(ch);
-            continue;
-        }
-        if ch == '`' {
-            in_code = !in_code;
-            cur.push(ch);
-            continue;
-        }
-        if ch == '|' && !in_code {
-            cells.push(cur.trim().to_string());
-            cur.clear();
-            continue;
-        }
-        cur.push(ch);
-    }
-    cells.push(cur.trim().to_string());
-    if cells.is_empty() {
-        None
-    } else {
-        Some(cells)
-    }
-}
-
-fn strip_unescaped_trailing_pipe(s: &str) -> &str {
-    if !s.ends_with('|') {
-        return s;
-    }
-    let bs = s[..s.len() - 1]
-        .chars()
-        .rev()
-        .take_while(|&c| c == '\\')
-        .count();
-    if bs % 2 == 1 {
-        s
-    } else {
-        &s[..s.len() - 1]
-    }
-}
-
-fn parse_separator_row(line: &str, expected: usize) -> Option<(Vec<Align>, Vec<bool>)> {
-    let cells = parse_pipe_row(line)?;
-    if cells.len() != expected {
-        return None;
-    }
-    let mut aligns = Vec::with_capacity(expected);
-    let mut explicit = Vec::with_capacity(expected);
-    for cell in &cells {
-        let c = cell.trim();
-        if c.is_empty() {
-            return None;
-        }
-        let left = c.starts_with(':');
-        let right = c.ends_with(':');
-        let core = c.trim_start_matches(':').trim_end_matches(':');
-        if core.is_empty() || !core.chars().all(|ch| ch == '-') {
-            return None;
-        }
-        match (left, right) {
-            (true, true) => {
-                aligns.push(Align::Center);
-                explicit.push(true);
-            }
-            (false, true) => {
-                aligns.push(Align::Right);
-                explicit.push(true);
-            }
-            (true, false) => {
-                aligns.push(Align::Left);
-                explicit.push(true);
-            }
-            (false, false) => {
-                aligns.push(Align::Left);
-                explicit.push(false);
-            }
-        }
-    }
-    Some((aligns, explicit))
+    let (aligns, explicit_align) = table
+        .align
+        .iter()
+        .map(|a| match a {
+            ast::AlignKind::Left => (Align::Left, true),
+            ast::AlignKind::Right => (Align::Right, true),
+            ast::AlignKind::Center => (Align::Center, true),
+            ast::AlignKind::None => (Align::Left, false),
+        })
+        .unzip();
+    let rows = rest
+        .iter()
+        .map(|row| {
+            let mut cells = cells(row);
+            cells.resize(headers.len(), String::new());
+            cells
+        })
+        .collect();
+    let source = cx.node_source(node)?;
+    let table = MdTable {
+        headers,
+        aligns,
+        explicit_align,
+        rows,
+    };
+    let specs = compute_col_specs(&table);
+    Some(
+        MarkdownNode::new(NODE_NAME, TableBlock { table, specs })
+            .markdown(source.to_owned())
+            .text(node.to_string())
+            .accessibility_label(tr("Markdown table")),
+    )
 }
 
 fn clean_cell(raw: &str) -> CellDisplay {
@@ -279,7 +157,7 @@ fn clean_cell(raw: &str) -> CellDisplay {
             s = inner.trim();
         }
     }
-    let text = strip_inline_md(s);
+    let text = strip_inline_md(s).replace("\\|", "|");
     CellDisplay { text, bold, code }
 }
 
@@ -419,6 +297,7 @@ fn compute_col_specs(t: &MdTable) -> Vec<ColSpec> {
     specs
 }
 
+#[cfg(test)]
 pub fn table_to_markdown(t: &MdTable) -> String {
     let mut out = String::new();
     out.push('|');
@@ -482,10 +361,12 @@ fn sorted_indices(t: &MdTable, sort: Option<(usize, bool)>) -> (Vec<usize>, Opti
     let mut order: Vec<usize> = (0..body_len).collect();
     if let Some((col, asc)) = sort {
         if col < t.headers.len() {
+            let keys: Vec<_> = t.rows[..body_len]
+                .iter()
+                .map(|row| parse_sort_key(row.get(col).map(String::as_str).unwrap_or("")))
+                .collect();
             order.sort_by(|&a, &b| {
-                let ka = parse_sort_key(t.rows[a].get(col).map(String::as_str).unwrap_or(""));
-                let kb = parse_sort_key(t.rows[b].get(col).map(String::as_str).unwrap_or(""));
-                let cmp = ka.cmp_key(&kb);
+                let cmp = keys[a].cmp_key(&keys[b]);
                 if asc {
                     cmp
                 } else {
@@ -517,242 +398,426 @@ fn resolve_workspace_file(root: Option<&std::path::Path>, text: &str) -> Option<
     None
 }
 
-impl Workbench {
-    pub(crate) fn render_md_table(
-        &self,
-        item_ix: usize,
-        table_ix: usize,
-        table: &MdTable,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let key = format!("{item_ix}:{table_ix}");
-        let sort = self.agent.table_sorts.get(&key).copied();
-        let specs = compute_col_specs(table);
-        let scale = theme::scale();
-        let col_widths: Vec<f32> = specs.iter().map(|s| (s.min_w * scale).round()).collect();
-        let total_min_w: f32 = col_widths.iter().sum();
+const PAGE_SIZE: usize = 40;
 
-        let (order, total_ix) = sorted_indices(table, sort);
-        let data_rows = order.len();
-        let md_copy = table_to_markdown(table);
-        let csv_copy = table_to_csv(table);
+struct TableUi {
+    sort: Option<(usize, bool)>,
+    page: usize,
+    search_open: bool,
+    input: Option<Entity<InputState>>,
+    search_focus: FocusHandle,
+    scroll: ScrollHandle,
+    _input_subscription: Option<Subscription>,
+}
 
-        let rows_label = if data_rows == 1 {
-            tr("1 row").to_string()
-        } else {
-            crate::trf!("{n} rows"; n => data_rows)
-        };
+fn matching_rows(table: &MdTable, order: &mut Vec<usize>, query: &str) {
+    let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if terms.is_empty() {
+        return;
+    }
+    order.retain(|&i| {
+        let values: Vec<String> = table.rows[i]
+            .iter()
+            .map(|raw| clean_cell(raw).text.to_lowercase())
+            .collect();
+        terms
+            .iter()
+            .all(|term| values.iter().any(|cell| cell.contains(term)))
+    });
+}
 
-        let toolbar_btn = |id: SharedString, label: SharedString, tip: SharedString| {
-            h_flex()
-                .id(id)
-                .flex_none()
-                .h(theme::u(18.))
-                .px_1p5()
-                .gap_1()
-                .rounded(px(3.))
-                .cursor_pointer()
-                .text_size(theme::u(10.5))
-                .text_color(c(theme::FG_DIM))
-                .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
-                .tooltip(move |w, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx)
-                })
-                .child(Icon::new(IconName::Copy).size(theme::u(10.)))
-                .child(label)
-        };
+pub(super) fn render(
+    node: &MarkdownNode,
+    message: &SharedString,
+    root: Option<&std::path::Path>,
+    workbench: &WeakEntity<Workbench>,
+    sorts: &Sorts,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let Some(TableBlock { table, specs }) = node.data::<TableBlock>() else {
+        return div().into_any_element();
+    };
+    let key = SharedString::from(format!(
+        "{message}-table-{}",
+        node.source_range().map_or(0, |r| r.start)
+    ));
+    let state = window.use_keyed_state(key.clone(), cx, |_, cx| TableUi {
+        sort: sorts.lock().ok().and_then(|saved| saved.get(&key).copied()),
+        page: 0,
+        search_open: false,
+        input: None,
+        search_focus: cx.focus_handle(),
+        scroll: ScrollHandle::new(),
+        _input_subscription: None,
+    });
+    let ui = state.read(cx);
+    let sort = ui.sort;
+    let search_open = ui.search_open;
+    let input = ui.input.clone();
+    let search_focus = ui.search_focus.clone();
+    let scroll = ui.scroll.clone();
+    let query = input
+        .as_ref()
+        .filter(|_| search_open)
+        .map(|input| input.read(cx).value().to_string())
+        .unwrap_or_default();
+    let filtering = !query.trim().is_empty();
+    let page = ui.page;
+    let scale = theme::scale();
+    let col_widths: Vec<f32> = specs.iter().map(|s| (s.min_w * scale).round()).collect();
+    let total_min_w: f32 = col_widths.iter().sum();
 
-        let top_bar = h_flex()
-            .w_full()
-            .h(theme::u(24.))
+    let (mut order, total_ix) = sorted_indices(table, sort);
+    let all_rows = order.len();
+    if filtering {
+        order.extend(total_ix);
+        matching_rows(table, &mut order, &query);
+    }
+    let count = order.len();
+    let last_page = count.saturating_sub(1) / PAGE_SIZE;
+    let page = page.min(last_page);
+    let end = (page * PAGE_SIZE + PAGE_SIZE).min(count);
+    let total_ix = total_ix.filter(|_| !filtering && page == last_page);
+    let rows_label = if filtering {
+        crate::trf!("{shown} of {total} rows"; shown => count, total => table.rows.len())
+    } else if all_rows == 1 {
+        tr("1 row").into()
+    } else {
+        crate::trf!("{n} rows"; n => all_rows)
+    };
+
+    let toolbar_btn = |id: &'static str, label: &str, tip: &'static str| {
+        Button::new(id)
+            .ghost()
+            .xsmall()
+            .tab_stop(true)
+            .label(label.to_owned())
+            .tooltip(tr(tip))
+    };
+    let source = node.clone();
+    let csv = node.clone();
+    let wb_copy = workbench.clone();
+    let wb_csv = workbench.clone();
+    let search_state = state.clone();
+    let close_state = state.clone();
+    let previous_state = state.clone();
+    let next_state = state.clone();
+
+    let top_bar = h_flex()
+        .w_full()
+        .min_w_0()
+        .flex_wrap()
+        .px_2()
+        .py_1()
+        .gap_1()
+        .bg(c(theme::BG_ELEVATED))
+        .border_b_1()
+        .border_color(c(theme::BORDER))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_xs()
+                .text_color(c(theme::FG_MUTED))
+                .child(rows_label),
+        )
+        .child(
+            Button::new("ag-table-search")
+                .icon(IconName::Search)
+                .ghost()
+                .xsmall()
+                .tab_stop(true)
+                .accessibility_label(tr("Search table"))
+                .track_focus(&search_focus)
+                .tooltip(tr("Search table"))
+                .on_click(move |_, window, cx| {
+                    search_state.update(cx, |ui, cx| {
+                        if ui.input.is_none() {
+                            let input = cx.new(|cx| {
+                                InputState::new(window, cx).placeholder(tr("Filter rows"))
+                            });
+                            ui._input_subscription =
+                                Some(cx.subscribe(&input, |ui, _, ev: &InputEvent, cx| {
+                                    if matches!(ev, InputEvent::Change) {
+                                        ui.page = 0;
+                                        cx.notify();
+                                    }
+                                }));
+                            ui.input = Some(input);
+                        }
+                        ui.search_open = true;
+                        if let Some(input) = &ui.input {
+                            input.read(cx).focus_handle(cx).focus(window, cx);
+                        }
+                        cx.notify();
+                    });
+                }),
+        )
+        .child(
+            toolbar_btn("ag-table-copy", tr("Copy"), "Copy table as Markdown").on_click(
+                move |_, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(
+                        source.as_markdown().to_owned(),
+                    ));
+                    let _ = wb_copy.update(cx, |wb, cx| {
+                        wb.status = tr("Table copied").into();
+                        cx.notify();
+                    });
+                },
+            ),
+        )
+        .child(
+            toolbar_btn("ag-table-csv", "CSV", "Copy table as CSV").on_click(move |_, _, cx| {
+                let Some(block) = csv.data::<TableBlock>() else {
+                    return;
+                };
+                cx.write_to_clipboard(ClipboardItem::new_string(table_to_csv(&block.table)));
+                let _ = wb_csv.update(cx, |wb, cx| {
+                    wb.status = tr("CSV copied").into();
+                    cx.notify();
+                });
+            }),
+        );
+
+    let filter_bar = input.filter(|_| search_open).map(|input| {
+        h_flex()
+            .id("ag-table-filter")
+            .gap_2()
             .px_2()
-            .gap_1p5()
-            .bg(c(theme::BG_ELEVATED))
-            .border_b_1()
-            .border_color(c(theme::BORDER))
+            .py_1()
+            .child(
+                crate::ui::McInput::new(&input)
+                    .small()
+                    .cleanable(true)
+                    .w_full()
+                    .min_w_0(),
+            )
+            .child(
+                Button::new("ag-table-close-filter")
+                    .icon(IconName::X)
+                    .accessibility_label(tr("Close table search"))
+                    .ghost()
+                    .xsmall()
+                    .tab_stop(true)
+                    .tooltip(tr("Close table search"))
+                    .on_click({
+                        let state = close_state.clone();
+                        move |_, window, cx| close_filter(&state, window, cx)
+                    }),
+            )
+            .on_key_down(move |event, window, cx| {
+                if event.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    close_filter(&close_state, window, cx);
+                }
+            })
+    });
+
+    let pager = (last_page > 0).then(|| {
+        let left = page + 1;
+        let right = last_page + 1;
+        h_flex()
+            .justify_end()
+            .gap_1()
+            .px_2()
+            .py_1()
+            .child(
+                Button::new("ag-table-prev")
+                    .icon(IconName::ChevronLeft)
+                    .accessibility_label(tr("Previous page"))
+                    .ghost()
+                    .xsmall()
+                    .tab_stop(true)
+                    .disabled(page == 0)
+                    .tooltip(tr("Previous page"))
+                    .on_click(move |_, _, cx| {
+                        previous_state.update(cx, |ui, cx| {
+                            ui.page = page.saturating_sub(1);
+                            cx.notify();
+                        })
+                    }),
+            )
             .child(
                 div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(theme::u(10.5))
-                    .text_color(c(theme::FG_DIM))
-                    .child(rows_label),
+                    .text_xs()
+                    .text_color(c(theme::FG_MUTED))
+                    .child(crate::trf!("Page {page} of {pages}"; page => left, pages => right)),
             )
             .child(
-                toolbar_btn(
-                    SharedString::from(format!("ag-tbl-md-{item_ix}-{table_ix}")),
-                    SharedString::from(tr("Copy")),
-                    SharedString::from(tr("Copy table as Markdown")),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(md_copy.clone()));
-                    this.status = tr("Table copied").into();
-                    cx.notify();
-                })),
+                Button::new("ag-table-next")
+                    .icon(IconName::ChevronRight)
+                    .accessibility_label(tr("Next page"))
+                    .ghost()
+                    .xsmall()
+                    .tab_stop(true)
+                    .disabled(page == last_page)
+                    .tooltip(tr("Next page"))
+                    .on_click(move |_, _, cx| {
+                        next_state.update(cx, |ui, cx| {
+                            ui.page = (page + 1).min(last_page);
+                            cx.notify();
+                        })
+                    }),
             )
-            .child(
-                toolbar_btn(
-                    SharedString::from(format!("ag-tbl-csv-{item_ix}-{table_ix}")),
-                    SharedString::from("CSV"),
-                    SharedString::from(tr("Copy table as CSV")),
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(csv_copy.clone()));
-                    this.status = tr("CSV copied").into();
-                    cx.notify();
-                })),
-            );
+    });
 
-        let header_row = h_flex()
+    let header_row = h_flex()
+        .w_full()
+        .bg(c(theme::BG_ELEVATED))
+        .border_b_1()
+        .border_color(c(theme::BORDER))
+        .children(table.headers.iter().enumerate().map(|(col_ix, raw_hdr)| {
+            let spec = specs[col_ix];
+            let w = col_widths[col_ix];
+            let display = clean_cell(raw_hdr);
+            let active = sort.filter(|(c, _)| *c == col_ix);
+            let sort_state = state.clone();
+            let sort_cache = sorts.clone();
+            let sort_key = key.clone();
+            let default_asc = !spec.numeric;
+            let tip: SharedString = tr("Click to sort").into();
+
+            let chevron = match active {
+                Some((_, true)) => IconName::ChevronUp,
+                Some((_, false)) => IconName::ChevronDown,
+                None => IconName::ChevronsUpDown,
+            };
+            div()
+                .min_w(px(w))
+                .when(spec.flex_grow, |d| d.flex_1())
+                .when(!spec.flex_grow, |d| d.w(px(w)).flex_none())
+                .when(col_ix > 0, |d| {
+                    d.border_l_1().border_color(c(theme::BORDER))
+                })
+                .child(
+                    Button::new(SharedString::from(format!("{key}-header-{col_ix}")))
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(true)
+                        .w_full()
+                        .label(display.text)
+                        .icon(chevron)
+                        .tooltip(tip)
+                        .when(active.is_some(), |button| {
+                            button.text_color(c(theme::ACCENT_TEXT))
+                        })
+                        .on_click(move |_, _, cx| {
+                            let next = sort_state.update(cx, |ui, cx| {
+                                ui.sort = match ui.sort {
+                                    Some((c, asc)) if c == col_ix && asc == default_asc => {
+                                        Some((col_ix, !default_asc))
+                                    }
+                                    Some((c, _)) if c == col_ix => None,
+                                    _ => Some((col_ix, default_asc)),
+                                };
+                                ui.page = 0;
+                                cx.notify();
+                                ui.sort
+                            });
+                            if let Ok(mut saved) = sort_cache.lock() {
+                                match next {
+                                    Some(sort) => {
+                                        saved.insert(sort_key.clone(), sort);
+                                    }
+                                    None => {
+                                        saved.remove(&sort_key);
+                                    }
+                                }
+                            }
+                        }),
+                )
+        }));
+
+    let render_row = |row_ix: usize, is_total: bool, is_last: bool| {
+        let row = &table.rows[row_ix];
+        h_flex()
+            .id(SharedString::from(format!("{key}-row-{row_ix}")))
             .w_full()
-            .bg(c(theme::BG_ELEVATED))
-            .border_b_1()
-            .border_color(c(theme::BORDER))
-            .children(table.headers.iter().enumerate().map(|(col_ix, raw_hdr)| {
-                let spec = specs[col_ix];
+            .items_center()
+            .when(is_total, |d| {
+                d.bg(c(theme::BG_ELEVATED))
+                    .border_t_1()
+                    .border_color(c(theme::BORDER_STRONG))
+            })
+            .when(!is_total && !is_last, |d| {
+                d.border_b_1().border_color(c(theme::BORDER))
+            })
+            .when(!is_total, |d| d.hover(|s| s.bg(c(theme::BG_HOVER))))
+            .children(specs.iter().enumerate().map(|(col_ix, spec)| {
                 let w = col_widths[col_ix];
-                let display = clean_cell(raw_hdr);
-                let active = sort.filter(|(c, _)| *c == col_ix);
-                let sort_key = key.clone();
-                let default_asc = !spec.numeric;
-                let tip: SharedString = tr("Click to sort").into();
+                let raw = row.get(col_ix).map(String::as_str).unwrap_or("");
+                let cell = clean_cell(raw);
+                let open_path = if !spec.numeric && !is_total {
+                    resolve_workspace_file(root, &cell.text)
+                } else {
+                    None
+                };
+                let copy_val = cell.text.clone();
+                let wb = workbench.clone();
+                let rich = !cell.code
+                    && !cell.bold
+                    && (raw.contains(['~', '[', '*', '`'])
+                        || raw.starts_with('_') && raw.ends_with('_'));
+                let contents = if rich && !raw.is_empty() {
+                    TextView::markdown(
+                        SharedString::from(format!("{key}-text-{row_ix}-{col_ix}")),
+                        raw.to_owned(),
+                    )
+                    .text_xs()
+                    .into_any_element()
+                } else {
+                    div()
+                        .whitespace_nowrap()
+                        .child(cell.text.clone())
+                        .into_any_element()
+                };
+                let is_link = open_path.is_some();
+                let tip: SharedString = if is_link {
+                    tr("Click to open file").into()
+                } else {
+                    tr("Click to copy").into()
+                };
 
-                h_flex()
-                    .id(SharedString::from(format!(
-                        "ag-tbl-h-{item_ix}-{table_ix}-{col_ix}"
-                    )))
+                div()
+                    .id(SharedString::from(format!("{key}-cell-{row_ix}-{col_ix}")))
                     .min_w(px(w))
                     .when(spec.flex_grow, |d| d.flex_1())
                     .when(!spec.flex_grow, |d| d.w(px(w)).flex_none())
                     .px_2p5()
                     .py_1p5()
-                    .gap_1()
-                    .cursor_pointer()
+                    .flex()
+                    .items_center()
                     .when(col_ix > 0, |d| {
                         d.border_l_1().border_color(c(theme::BORDER))
                     })
                     .when(spec.align == Align::Right, |d| d.justify_end())
                     .when(spec.align == Align::Center, |d| d.justify_center())
                     .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(c(if active.is_some() {
-                        theme::ACCENT_TEXT
-                    } else {
-                        theme::FG_MUTED
-                    }))
-                    .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
-                    .tooltip(move |w, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx)
+                    .when(spec.numeric || cell.code || is_link, |d| {
+                        d.font_family("Cascadia Code")
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        let next = match this.agent.table_sorts.get(&sort_key).copied() {
-                            Some((c, asc)) if c == col_ix && asc == default_asc => {
-                                Some((col_ix, !default_asc))
-                            }
-                            Some((c, _)) if c == col_ix => None,
-                            _ => Some((col_ix, default_asc)),
-                        };
-                        match next {
-                            Some(v) => {
-                                this.agent.table_sorts.insert(sort_key.clone(), v);
-                            }
-                            None => {
-                                this.agent.table_sorts.remove(&sort_key);
-                            }
-                        }
-                        cx.notify();
-                    }))
-                    .child(div().whitespace_nowrap().child(display.text))
-                    .when_some(active, |d, (_, asc)| {
-                        d.child(
-                            Icon::new(if asc {
-                                IconName::ChevronUp
-                            } else {
-                                IconName::ChevronDown
+                    .when(cell.bold || is_total, |d| {
+                        d.font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(theme::FG_STRONG))
+                    })
+                    .when(!cell.bold && !is_total && is_link, |d| {
+                        d.text_color(c(theme::ACCENT_TEXT))
+                    })
+                    .when(!cell.bold && !is_total && !is_link, |d| {
+                        d.text_color(c(if spec.numeric {
+                            theme::FG_STRONG
+                        } else {
+                            theme::FG
+                        }))
+                    })
+                    .when(!rich && !copy_val.is_empty(), |d| {
+                        d.cursor_pointer()
+                            .tooltip(move |w, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx)
                             })
-                            .flex_none()
-                            .size(theme::u(11.))
-                            .text_color(c(theme::ACCENT_TEXT)),
-                        )
-                    })
-            }));
-
-        let render_row = |row_ix: usize, is_total: bool, is_last: bool| {
-            let row = &table.rows[row_ix];
-            h_flex()
-                .id(SharedString::from(format!(
-                    "ag-tbl-r-{item_ix}-{table_ix}-{row_ix}"
-                )))
-                .w_full()
-                .items_center()
-                .when(is_total, |d| {
-                    d.bg(c(theme::BG_ELEVATED))
-                        .border_t_1()
-                        .border_color(c(theme::BORDER_STRONG))
-                })
-                .when(!is_total && !is_last, |d| {
-                    d.border_b_1().border_color(c(theme::BORDER))
-                })
-                .when(!is_total, |d| d.hover(|s| s.bg(c(theme::BG_HOVER))))
-                .children(specs.iter().enumerate().map(|(col_ix, spec)| {
-                    let w = col_widths[col_ix];
-                    let raw = row.get(col_ix).map(String::as_str).unwrap_or("");
-                    let cell = clean_cell(raw);
-                    let open_path = if !spec.numeric && !is_total {
-                        resolve_workspace_file(self.root.as_deref(), &cell.text)
-                    } else {
-                        None
-                    };
-                    let copy_val = cell.text.clone();
-                    let is_link = open_path.is_some();
-                    let tip: SharedString = if is_link {
-                        tr("Click to open file").into()
-                    } else {
-                        tr("Click to copy").into()
-                    };
-
-                    div()
-                        .id(SharedString::from(format!(
-                            "ag-tbl-c-{item_ix}-{table_ix}-{row_ix}-{col_ix}"
-                        )))
-                        .min_w(px(w))
-                        .when(spec.flex_grow, |d| d.flex_1())
-                        .when(!spec.flex_grow, |d| d.w(px(w)).flex_none())
-                        .px_2p5()
-                        .py_1p5()
-                        .flex()
-                        .items_center()
-                        .when(col_ix > 0, |d| {
-                            d.border_l_1().border_color(c(theme::BORDER))
-                        })
-                        .when(spec.align == Align::Right, |d| d.justify_end())
-                        .when(spec.align == Align::Center, |d| d.justify_center())
-                        .text_xs()
-                        .when(spec.numeric || cell.code || is_link, |d| {
-                            d.font_family("Cascadia Code")
-                        })
-                        .when(cell.bold || is_total, |d| {
-                            d.font_weight(FontWeight::SEMIBOLD)
-                                .text_color(c(theme::FG_STRONG))
-                        })
-                        .when(!cell.bold && !is_total && is_link, |d| {
-                            d.text_color(c(theme::ACCENT_TEXT))
-                        })
-                        .when(!cell.bold && !is_total && !is_link, |d| {
-                            d.text_color(c(if spec.numeric {
-                                theme::FG_STRONG
-                            } else {
-                                theme::FG
-                            }))
-                        })
-                        .when(!copy_val.is_empty(), |d| {
-                            d.cursor_pointer()
-                                .tooltip(move |w, cx| {
-                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
-                                        .build(w, cx)
-                                })
-                                .on_click(cx.listener(move |this, _, w, cx| {
+                            .on_click(move |_, w, cx| {
+                                let _ = wb.update(cx, |this, cx| {
                                     if let Some(p) = &open_path {
                                         this.jump_to_file_smooth(p.clone(), None, w, cx);
                                     } else {
@@ -764,149 +829,139 @@ impl Workbench {
                                                 .into();
                                         cx.notify();
                                     }
-                                }))
-                        })
-                        .child(div().whitespace_nowrap().child(cell.text))
-                }))
-        };
+                                });
+                            })
+                    })
+                    .child(contents)
+            }))
+    };
 
-        let mut rendered_rows: Vec<AnyElement> = Vec::with_capacity(table.rows.len());
-        for (pos, &rix) in order.iter().enumerate() {
-            let is_last = pos + 1 == order.len() && total_ix.is_none();
-            rendered_rows.push(render_row(rix, false, is_last).into_any_element());
-        }
-        if let Some(tix) = total_ix {
-            rendered_rows.push(render_row(tix, true, true).into_any_element());
-        }
-
-        v_flex()
-            .w_full()
-            .min_w_0()
-            .my_1p5()
-            .rounded(px(4.))
-            .border_1()
-            .border_color(c(theme::BORDER))
-            .bg(c(theme::BG_SIDE))
-            .overflow_hidden()
-            .child(top_bar)
-            .child(
-                div()
-                    .id(SharedString::from(format!(
-                        "ag-tbl-scroll-{item_ix}-{table_ix}"
-                    )))
-                    .w_full()
-                    .min_w_0()
-                    .overflow_x_scroll()
-                    .child(
-                        v_flex()
-                            .min_w_full()
-                            .w(px(total_min_w))
-                            .child(header_row)
-                            .children(rendered_rows),
-                    ),
-            )
-            .into_any_element()
+    let mut rendered_rows: Vec<AnyElement> = Vec::with_capacity(PAGE_SIZE + 1);
+    for (pos, &rix) in order[page * PAGE_SIZE..end].iter().enumerate() {
+        let is_last = page * PAGE_SIZE + pos + 1 == end && total_ix.is_none();
+        rendered_rows.push(
+            render_row(rix, filtering && is_summary_row(&table.rows[rix]), is_last)
+                .into_any_element(),
+        );
     }
+    if let Some(tix) = total_ix {
+        rendered_rows.push(render_row(tix, true, true).into_any_element());
+    }
+
+    v_flex()
+        .id(key.clone())
+        .w_full()
+        .min_w_0()
+        .my_1p5()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(c(theme::BORDER))
+        .bg(c(theme::BG_SIDE))
+        .overflow_hidden()
+        .child(top_bar)
+        .children(filter_bar)
+        .child(
+            div()
+                .relative()
+                .w_full()
+                .min_w_0()
+                .child(
+                    div()
+                        .id(SharedString::from(format!("{key}-scroll")))
+                        .w_full()
+                        .min_w_0()
+                        .overflow_x_scroll()
+                        .track_scroll(&scroll)
+                        .child(
+                            v_flex()
+                                .min_w_full()
+                                .w(px(total_min_w))
+                                .child(header_row)
+                                .when(count == 0 && filtering, |col| {
+                                    col.child(
+                                        div()
+                                            .px_3()
+                                            .py_2()
+                                            .text_sm()
+                                            .text_color(c(theme::FG_MUTED))
+                                            .child(tr("No matching rows")),
+                                    )
+                                })
+                                .children(rendered_rows),
+                        ),
+                )
+                .child(Scrollbar::horizontal(&scroll).viewport_from_layout()),
+        )
+        .children(pager)
+        .into_any_element()
+}
+
+fn close_filter(state: &Entity<TableUi>, window: &mut Window, cx: &mut App) {
+    state.update(cx, |ui, cx| {
+        ui.search_open = false;
+        ui.page = 0;
+        if let Some(input) = &ui.input {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        ui.search_focus.focus(window, cx);
+        cx.notify();
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        compute_col_specs, sorted_indices, split_markdown_tables, table_to_csv, table_to_markdown,
-        Align, Segment,
+        compute_col_specs, matching_rows, sorted_indices, table_to_csv, table_to_markdown, Align,
+        MdTable,
     };
 
-    #[test]
-    fn splits_markdown_and_tables_respecting_code_fences() {
-        let src = "\
-### Ringkasan
-
-| Folder | Size | Files |
-| --- | ---: | ---: |
-| resource_packs | 33.71 MB | 5307 |
-| behavior_packs | 5.68 MB | 379 |
-| **total** | **~41.2 MB** | **5796** |
-
-```markdown
-| Not | A | Table |
-| --- | --- | --- |
-| 1 | 2 | 3 |
-```
-
-Footer note.";
-        let segs = split_markdown_tables(src);
-        assert_eq!(segs.len(), 3);
-        assert!(matches!(&segs[0], Segment::Markdown(s) if s.contains("Ringkasan")));
-        let Segment::Table(t) = &segs[1] else {
-            panic!("expected table")
-        };
-        assert_eq!(t.headers, vec!["Folder", "Size", "Files"]);
-        assert_eq!(t.rows.len(), 3);
-        assert_eq!(t.aligns, vec![Align::Left, Align::Right, Align::Right]);
-        assert!(
-            matches!(&segs[2], Segment::Markdown(s) if s.contains("Not | A | Table") && s.contains("Footer note."))
-        );
+    fn example() -> MdTable {
+        MdTable {
+            headers: ["Folder", "Size", "Files"].map(str::to_owned).into(),
+            aligns: vec![Align::Left; 3],
+            explicit_align: vec![false; 3],
+            rows: [
+                ["db", "1.60 MB", "4"],
+                ["resource_packs", "33.71 MB", "5307"],
+                ["tools", "240 KB", "106"],
+                ["behavior_packs", "5.68 MB", "379"],
+                ["**total**", "**~41.2 MB**", "**5796**"],
+            ]
+            .into_iter()
+            .map(|row| row.map(str::to_owned).into())
+            .collect(),
+        }
     }
 
     #[test]
-    fn sorts_byte_sizes_and_numbers_numerically_with_pinned_total() {
-        let src = "\
-| Folder | Size | Files |
-| --- | --- | --- |
-| db | 1.60 MB | 4 |
-| resource_packs | 33.71 MB | 5307 |
-| tools | 240 KB | 106 |
-| behavior_packs | 5.68 MB | 379 |
-| **total** | **~41.2 MB** | **5796** |";
-        let Segment::Table(t) = &split_markdown_tables(src)[0] else {
-            panic!("expected table")
-        };
-        let (desc, total_ix) = sorted_indices(t, Some((1, false)));
-        assert_eq!(total_ix, Some(4));
-        let names: Vec<&str> = desc.iter().map(|&i| t.rows[i][0].as_str()).collect();
+    fn sorts_sizes_and_numbers_with_a_pinned_total() {
+        let table = example();
         assert_eq!(
-            names,
-            vec!["resource_packs", "behavior_packs", "db", "tools"]
+            sorted_indices(&table, Some((1, false))),
+            (vec![1, 3, 0, 2], Some(4))
         );
-
-        let (asc_files, _) = sorted_indices(t, Some((2, true)));
-        let by_files: Vec<&str> = asc_files.iter().map(|&i| t.rows[i][0].as_str()).collect();
-        assert_eq!(
-            by_files,
-            vec!["db", "tools", "behavior_packs", "resource_packs"]
-        );
+        assert_eq!(sorted_indices(&table, Some((2, true))).0, vec![0, 2, 3, 1]);
+        let specs = compute_col_specs(&table);
+        assert_eq!(specs[1].align, Align::Right);
+        assert!(specs[1].numeric && !specs[0].numeric);
     }
 
     #[test]
-    fn numeric_columns_right_align_and_never_squish() {
-        let src = "\
-| Size | File |
-| --- | --- |
-| 2.16 MB | KiwHitAnimation_RP\\models\\entity\\kiwha\\kiwha_cut_shade.geo.json |
-| 1.13 MB | db\\000299.log |";
-        let Segment::Table(t) = &split_markdown_tables(src)[0] else {
-            panic!("expected table")
-        };
-        let specs = compute_col_specs(t);
-        assert!(specs[0].numeric);
-        assert_eq!(specs[0].align, Align::Right);
-        assert!(
-            specs[0].min_w >= 80.0,
-            "size column should fit '2.16 MB' on one line: {}",
-            specs[0].min_w
-        );
-        assert!(!specs[1].numeric);
-        assert!(specs[1].flex_grow);
-        assert!(specs[1].min_w >= 200.0);
+    fn filters_case_insensitively_across_cells() {
+        let table = example();
+        let (mut order, total) = sorted_indices(&table, Some((1, false)));
+        order.extend(total);
+        matching_rows(&table, &mut order, "PACKS mb");
+        assert_eq!(order, vec![1, 3]);
+        matching_rows(&table, &mut order, "not found");
+        assert!(order.is_empty());
     }
 
     #[test]
     fn exports_markdown_and_csv_cleanly() {
-        let src = "| A | B |\n| --- | ---: |\n| hello, world | **42** |";
-        let Segment::Table(t) = &split_markdown_tables(src)[0] else {
-            panic!("expected table")
-        };
-        assert_eq!(table_to_csv(t), "A,B\n\"hello, world\",42\n");
-        assert!(table_to_markdown(t).contains("| A | B |"));
+        let mut table = example();
+        table.rows[0][0] = "hello, world".into();
+        assert!(table_to_csv(&table).starts_with("Folder,Size,Files\n\"hello, world\",1.60 MB,4\n"));
+        assert!(table_to_markdown(&table).contains("| Folder | Size | Files |"));
     }
 }

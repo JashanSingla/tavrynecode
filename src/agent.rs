@@ -7,7 +7,6 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
     input::{InputEvent, InputState, Textarea, TextareaState},
-    text::TextView,
     v_flex, Icon, IconName, Selectable, Sizable,
 };
 use gpui_kit::{prelude::FluentBuilder, *};
@@ -47,9 +46,11 @@ pub(crate) enum Req {
 mod activity;
 mod catalog;
 pub(crate) mod chats;
+mod find;
 mod follow;
 mod full;
 mod limit;
+mod markdown;
 pub(crate) mod mcp_heal;
 mod menu;
 pub(crate) mod opt;
@@ -377,6 +378,7 @@ pub struct AgentState {
     pub(crate) input: Entity<TextareaState>,
     pub history: Vec<Chat>,
     pub show_history: bool,
+    find: Option<find::Find>,
     pub mention: Option<(usize, Vec<usize>, usize)>,
     pub off_ctx: HashSet<String>,
     pub remote: Vec<RemoteSession>,
@@ -474,7 +476,7 @@ pub struct Run {
     pub(crate) times: activity::Times,
     pub(crate) limit: limit::LimitState,
     pub(crate) open_thought: Option<String>,
-    pub(crate) table_sorts: HashMap<String, (usize, bool)>,
+    table_sorts: table::Sorts,
     pub(crate) thermal: opt::ThermalController,
     pub(crate) ctx_cache: opt::ContextCache,
     pub(crate) coalescer: opt::StreamCoalescer,
@@ -563,7 +565,7 @@ impl Run {
             web_open: HashSet::new(),
             times: Default::default(),
             open_thought: None,
-            table_sorts: HashMap::new(),
+            table_sorts: Default::default(),
             thermal,
             ctx_cache: Default::default(),
             coalescer: Default::default(),
@@ -812,6 +814,7 @@ impl AgentState {
                 h
             },
             show_history: false,
+            find: None,
             mention: None,
             off_ctx: HashSet::new(),
             remote: Vec::new(),
@@ -1065,6 +1068,7 @@ impl Workbench {
         }
         self.agent.editing = None;
         self.agent.show_history = false;
+        self.agent.find = None;
         self.agent.mention = None;
         self.agent.slash = None;
         let mut old = std::mem::replace(&mut self.agent.run, next);
@@ -1719,9 +1723,12 @@ impl Workbench {
     fn agent_send_edit(&mut self, ix: usize, text: String, cx: &mut Context<Self>) {
         let files = std::mem::take(&mut self.agent.attachments);
         self.agent.items.truncate(ix);
+        self.agent.find = None;
+        if let Ok(mut sorts) = self.agent.table_sorts.lock() {
+            sorts.clear();
+        }
         self.agent.open_thoughts.retain(|k| *k < ix);
         self.agent.open_groups.retain(|k| *k < ix);
-        self.agent.table_sorts.clear();
         self.agent.items.push(Item::Note(
             crate::i18n::tr("Edited: the answer starts over from this message.").into(),
             false,
@@ -4645,6 +4652,10 @@ impl Workbench {
         let full = self.agent_full;
         h_flex()
             .gap_px()
+            .when(
+                !self.agent.show_history && !self.agent.items.is_empty(),
+                |h| h.child(self.render_chat_find_button(cx)),
+            )
             .when(!hide_chat_nav, |h| {
                 h.child(
                     Button::new("ag-toolbar-new-chat")
@@ -7054,6 +7065,7 @@ impl Workbench {
                     .when(centered_empty, |d| d.absolute().top_0().left_0().right_0())
                     .child(header),
             )
+            .children(self.render_chat_find(cx))
             .child(
                 div()
                     .when(!centered_empty, |v| v.flex_1())
@@ -7481,6 +7493,10 @@ impl Workbench {
             .min_w_0()
             .px_3()
             .pt_2()
+            .when(
+                a.find.as_ref().and_then(find::Find::selected) == Some(i),
+                |v| v.bg(c(theme::ACCENT).opacity(0.12)),
+            )
             .when(last_item, |v| v.pb_3());
         let top = a.view_start.get();
         let mut is_group_head = false;
@@ -7529,7 +7545,7 @@ impl Workbench {
         }
         let pull_up = joined_up(i) && !is_group_head;
         let render_md = |id: SharedString, body: String| {
-            TextView::markdown(id, body)
+            markdown::view(id, body, self.root.clone(), cx.entity().downgrade(), a.table_sorts.clone())
                 .text_sm()
                 .style(chat_text_style())
                 .code_block_actions(|block, _, _| {
@@ -7575,7 +7591,24 @@ impl Workbench {
                 } else {
                     Vec::new()
                 };
-                let body: AnyElement = if has_links {
+                let has_markdown = t.contains(['`', '*', '|'])
+                    || t.lines().any(|line| {
+                        ["# ", "## ", "~~~", "- ", "> "]
+                            .iter()
+                            .any(|&prefix| line.starts_with(prefix))
+                    });
+                let body: AnyElement = if has_markdown {
+                    markdown::view(
+                        SharedString::from(format!("ag-user-md-{}-{i}", a.key)),
+                        t.clone(),
+                        self.root.clone(),
+                        cx.entity().downgrade(),
+                        a.table_sorts.clone(),
+                    )
+                    .text_sm()
+                    .style(chat_text_style())
+                    .into_any_element()
+                } else if has_links {
                     crate::smart_link::render_rich_text_with_links(
                         &format!("ag-ul-{i}"),
                         t,
@@ -7669,43 +7702,10 @@ impl Workbench {
             }
             Item::Text(t) => {
                 let cleaned = tidy::answer(t);
-                let md_el = if !cleaned.contains('|') {
-                    render_md(
-                        SharedString::from(format!("ag-md-{i}")),
-                        cleaned.to_string(),
-                    )
-                } else {
-                    let segs = table::split_markdown_tables(&cleaned);
-                    if segs.len() == 1 && matches!(&segs[0], table::Segment::Markdown(_)) {
-                        render_md(
-                            SharedString::from(format!("ag-md-{i}")),
-                            cleaned.to_string(),
-                        )
-                    } else {
-                        let mut table_ix = 0usize;
-                        let mut children: Vec<AnyElement> = Vec::with_capacity(segs.len());
-                        for (seg_ix, seg) in segs.into_iter().enumerate() {
-                            match seg {
-                                table::Segment::Markdown(md) => {
-                                    children.push(render_md(
-                                        SharedString::from(format!("ag-md-{i}-{seg_ix}")),
-                                        md,
-                                    ));
-                                }
-                                table::Segment::Table(tbl) => {
-                                    children.push(self.render_md_table(i, table_ix, &tbl, cx));
-                                    table_ix += 1;
-                                }
-                            }
-                        }
-                        v_flex()
-                            .w_full()
-                            .min_w_0()
-                            .gap_1()
-                            .children(children)
-                            .into_any_element()
-                    }
-                };
+                let md_el = render_md(
+                    SharedString::from(format!("ag-md-{}-{i}", a.key)),
+                    cleaned.to_string(),
+                );
                 let cards: Vec<AnyElement> = if !(busy && last_item) {
                     crate::smart_link::extract_unique_urls(&cleaned, true)
                         .into_iter()
