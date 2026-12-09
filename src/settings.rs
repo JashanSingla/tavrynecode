@@ -2256,12 +2256,13 @@ impl Workbench {
     }
 
     fn render_language_dropdown(&self, compact: bool, cx: &mut Context<Self>) -> AnyElement {
-        let langs: [(&'static str, SharedString); 5] = [
+        let langs: [(&'static str, SharedString); 6] = [
             ("auto", tr("Automatic").into()),
             ("en", "English".into()),
             ("id", "Bahasa Indonesia".into()),
             ("fr", "Français".into()),
             ("ms", "Bahasa Melayu".into()),
+            ("vi", "Tiếng Việt".into()),
         ];
         let active = self.settings.language.clone();
         let display = langs
@@ -2621,7 +2622,7 @@ impl Workbench {
                 "Display & language",
                 "Language",
                 tr("Menus, panels and messages. Automatic follows Windows.").into(),
-                "language locale indonesia english french malay",
+                "language locale indonesia english french malay vietnamese tieng viet",
                 lang_controls,
             ),
             SettingEntry::inline("Display & language", "Interface size", tr("Menus, tabs, the explorer, panels and icons. The editor font has its own size below.").into(), "ui scale zoom size compact comfortable", size_controls),
