@@ -1,12 +1,12 @@
 use super::table;
-use crate::fluxdoc::{flow::Flow, mermaid, view::flow_stage};
+use crate::fluxdoc::{flow::Flow, mermaid, view::{flow_stage, nudge_scroll_x}};
 use crate::i18n::tr;
 use crate::theme::{self, c};
 use crate::workbench::Workbench;
 use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
-    scroll::Scrollbar,
+    scroll::{ScrollableMask, Scrollbar},
     text::{
         markdown_ast as ast, FrontmatterPlugin, MarkdownExtensions, MarkdownNode,
         MarkdownParseContext, TextView,
@@ -124,6 +124,8 @@ fn render_diagram(
     let zoom_out = state.clone();
     let zoom_in = state.clone();
     let reset = state.clone();
+    let pan_left = scroll.clone();
+    let pan_right = scroll.clone();
     let source = node.as_markdown().to_owned();
     let toolbar = h_flex()
         .w_full()
@@ -145,6 +147,26 @@ fn render_diagram(
         )
         .when(!show_source, |toolbar| {
             toolbar
+                .child(
+                    Button::new("flow-pan-left")
+                        .icon(IconName::ChevronLeft)
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(true)
+                        .accessibility_label(tr("Scroll left"))
+                        .tooltip(tr("Scroll left"))
+                        .on_click(move |_, _, _| nudge_scroll_x(&pan_left, 220.)),
+                )
+                .child(
+                    Button::new("flow-pan-right")
+                        .icon(IconName::ChevronRight)
+                        .ghost()
+                        .xsmall()
+                        .tab_stop(true)
+                        .accessibility_label(tr("Scroll right"))
+                        .tooltip(tr("Scroll right"))
+                        .on_click(move |_, _, _| nudge_scroll_x(&pan_right, -220.)),
+                )
                 .child(
                     Button::new("flow-out")
                         .icon(IconName::Minus)
@@ -252,6 +274,10 @@ fn render_diagram(
                             .justify_center()
                             .child(flow_stage(flow, c(theme::ACCENT), scale)),
                     ),
+            )
+            .child(
+                ScrollableMask::new(Axis::Horizontal, &scroll)
+                    .id(SharedString::from(format!("{key}-hmask"))),
             )
             .child(Scrollbar::horizontal(&scroll).viewport_from_layout())
             .child(Scrollbar::vertical(&scroll).viewport_from_layout())

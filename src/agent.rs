@@ -376,6 +376,7 @@ pub struct AgentState {
     pub gflow_busy: bool,
     pub gflow_note: Option<(String, bool)>,
     pub(crate) input: Entity<TextareaState>,
+    pub(crate) draft_text: String,
     pub history: Vec<Chat>,
     pub show_history: bool,
     find: Option<find::Find>,
@@ -775,7 +776,10 @@ impl AgentState {
                     this.agent_mention_accept(window, cx)
                 }
                 InputEvent::PressEnter { shift: false, .. } => this.agent_send(window, cx),
-                InputEvent::Change => this.agent_update_mention(cx),
+                InputEvent::Change => {
+                    this.agent.draft_text = this.agent.input.read(cx).value().to_string();
+                    this.agent_update_mention(cx);
+                }
                 _ => {}
             },
         );
@@ -806,6 +810,7 @@ impl AgentState {
             gflow_busy: false,
             gflow_note: None,
             input,
+            draft_text: String::new(),
             history: {
                 let mut h: Vec<Chat> = crate::settings::load_json(HISTORY_FILE);
                 if chats::auto_archive(&mut h, now_ms(), None) {
@@ -978,6 +983,22 @@ impl Workbench {
             .or_else(|| self.root.clone())
             .map(|r| r.display().to_string());
         self.agent.save_chat(folder);
+    }
+
+    pub(crate) fn agent_save_all_runs(&mut self) {
+        self.agent_save();
+        let n = self.agent.runs.len();
+        for ix in 0..n {
+            std::mem::swap(&mut self.agent.run, &mut self.agent.runs[ix]);
+            let folder = self
+                .agent
+                .folder
+                .clone()
+                .or_else(|| self.root.clone())
+                .map(|r| r.display().to_string());
+            self.agent.save_chat(folder);
+            std::mem::swap(&mut self.agent.run, &mut self.agent.runs[ix]);
+        }
     }
 
     pub(crate) fn agent_with_run(
@@ -1410,6 +1431,7 @@ impl Workbench {
         }
         self.settings.agent_access = level.into();
         self.settings.save();
+        self.sync_local_server_policy();
         if level == "full" {
             while let Some(p) = &self.agent.permission {
                 let Some(oid) = p
@@ -1820,6 +1842,11 @@ impl Workbench {
             s.agent_gflow_mcp,
             has_native_gflow,
         ));
+        if s.access() != "read" {
+            if let Some(entry) = self.local_servers.mcp_server_entry() {
+                list.push(entry);
+            }
+        }
         list.retain(|entry| {
             let name = entry
                 .get("name")
@@ -1853,7 +1880,7 @@ impl Workbench {
         cx.notify();
     }
 
-    fn agent_start(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn agent_start(&mut self, cx: &mut Context<Self>) {
         if matches!(
             self.agent.status,
             Status::Starting | Status::Ready | Status::Busy
@@ -2356,6 +2383,7 @@ impl Workbench {
         self.agent
             .input
             .update(cx, |s, cx| s.set_value("", window, cx));
+        self.agent.draft_text.clear();
         self.agent.mention = None;
         self.agent.slash = None;
         match text.as_str() {
@@ -2437,6 +2465,7 @@ impl Workbench {
         self.agent
             .input
             .update(cx, |s, cx| s.set_value("", window, cx));
+        self.agent.draft_text.clear();
         self.agent.mention = None;
         self.agent.slash = None;
         if let Some(ix) = self.agent.editing.take() {
@@ -3865,7 +3894,7 @@ impl Workbench {
         self.agent_switch_to(next, true, cx);
     }
 
-    fn agent_open_chat(&mut self, id: u64, cx: &mut Context<Self>) {
+    pub(crate) fn agent_open_chat(&mut self, id: u64, cx: &mut Context<Self>) {
         if self.agent.chat_id == Some(id) {
             self.agent.show_history = false;
             return cx.notify();
@@ -5157,7 +5186,7 @@ impl Workbench {
         skip_code: bool,
         cx: &mut Context<Self>,
     ) {
-        if !text.contains("http://") && !text.contains("https://") {
+        if !crate::smart_link::has_detectable_link(text) {
             return;
         }
         for link in crate::smart_link::extract_unique_urls(text, skip_code)
@@ -5907,7 +5936,13 @@ impl Workbench {
                 "en" => "FluxCode's interface is in English. ".to_string(),
                 _ => format!("FluxCode's interface is in {0}: when the user's language is unclear, answer in {0}. ", crate::i18n::name()),
             };
-            let text = "FluxCode note: answer in the language the user writes in.";
+            let text = concat!(
+                "FluxCode note: answer in the language the user writes in. ",
+                "When starting a local backend or dev server (php artisan serve, npm run dev, ",
+                "vite, uvicorn, etc.), use the `start_local_server` tool from ",
+                "`fluxcode-local` (or `IsDaemon: true` if unavailable) so it keeps running ",
+                "persistently across turns instead of blocking or stopping.",
+            );
             blocks.push(json!({ "type": "text", "text": format!("{lang}{text}") }));
         }
         blocks
@@ -7545,9 +7580,23 @@ impl Workbench {
         }
         let pull_up = joined_up(i) && !is_group_head;
         let render_md = |id: SharedString, body: String| {
-            markdown::view(id, body, self.root.clone(), cx.entity().downgrade(), a.table_sorts.clone())
+            let linked = crate::smart_link::autolink_markdown(&body);
+            markdown::view(id, linked, self.root.clone(), cx.entity().downgrade(), a.table_sorts.clone())
                 .text_sm()
                 .style(chat_text_style())
+                .on_link_click(move |url, _, _window, cx| {
+                    let u = url.as_ref();
+                    if !crate::smart_link::open_in_browser(u, cx) {
+                        if let Some(p) = u
+                            .strip_prefix("file:///")
+                            .or_else(|| u.strip_prefix("file://"))
+                        {
+                            cx.open_with_system(std::path::Path::new(p));
+                        } else {
+                            cx.open_url(u);
+                        }
+                    }
+                })
                 .code_block_actions(|block, _, _| {
                     let (copy, insert) = (block.code().to_string(), block.code().to_string());
                     h_flex()
@@ -7585,7 +7634,7 @@ impl Workbench {
             Item::User(t) => {
                 let group = SharedString::from(format!("ag-user-{i}"));
                 let editing = a.editing == Some(i);
-                let has_links = t.contains("://") || t.contains("mailto:");
+                let has_links = crate::smart_link::has_detectable_link(t);
                 let user_links = if has_links {
                     crate::smart_link::extract_unique_urls(t, false)
                 } else {
@@ -7598,15 +7647,22 @@ impl Workbench {
                             .any(|&prefix| line.starts_with(prefix))
                     });
                 let body: AnyElement = if has_markdown {
+                    let linked = crate::smart_link::autolink_markdown(t);
                     markdown::view(
                         SharedString::from(format!("ag-user-md-{}-{i}", a.key)),
-                        t.clone(),
+                        linked,
                         self.root.clone(),
                         cx.entity().downgrade(),
                         a.table_sorts.clone(),
                     )
                     .text_sm()
                     .style(chat_text_style())
+                    .on_link_click(move |url, _, _window, cx| {
+                        let u = url.as_ref();
+                        if !crate::smart_link::open_in_browser(u, cx) {
+                            cx.open_url(u);
+                        }
+                    })
                     .into_any_element()
                 } else if has_links {
                     crate::smart_link::render_rich_text_with_links(
@@ -7617,9 +7673,20 @@ impl Workbench {
                 } else {
                     div().child(t.clone()).into_any_element()
                 };
+                let strip = crate::smart_link::render_link_strip(
+                    &format!("ag-u-pill-{i}"),
+                    &user_links,
+                    &a.link_previews,
+                );
                 let cards: Vec<AnyElement> = user_links
                     .into_iter()
-                    .filter(|l| !a.link_previews.dismissed.contains(&l.url))
+                    .filter(|l| {
+                        !a.link_previews.dismissed.contains(&l.url)
+                            && crate::smart_link::has_rich_preview(
+                                l,
+                                a.link_previews.get(&l.url),
+                            )
+                    })
                     .take(2)
                     .enumerate()
                     .map(|(k, link)| {
@@ -7689,6 +7756,9 @@ impl Workbench {
                                     .child(body),
                             ),
                     )
+                    .when_some(strip, |v, s| {
+                        v.child(div().w_full().max_w(relative(0.88)).child(s))
+                    })
                     .when(!cards.is_empty(), |v| {
                         v.child(
                             v_flex()
@@ -7706,33 +7776,46 @@ impl Workbench {
                     SharedString::from(format!("ag-md-{}-{i}", a.key)),
                     cleaned.to_string(),
                 );
-                let cards: Vec<AnyElement> = if !(busy && last_item) {
+                let extracted_links = if !(busy && last_item) {
                     crate::smart_link::extract_unique_urls(&cleaned, true)
-                        .into_iter()
-                        .filter(|l| !a.link_previews.dismissed.contains(&l.url))
-                        .take(2)
-                        .enumerate()
-                        .map(|(k, link)| {
-                            let st = a.link_previews.get(&link.url);
-                            crate::smart_link::render_preview_card(
-                                SharedString::from(format!("ag-a-card-{i}-{k}")),
-                                &link,
-                                st,
-                                None,
-                            )
-                        })
-                        .collect()
                 } else {
                     Vec::new()
                 };
-                if cards.is_empty() {
+                let strip = crate::smart_link::render_link_strip(
+                    &format!("ag-a-pill-{i}"),
+                    &extracted_links,
+                    &a.link_previews,
+                );
+                let cards: Vec<AnyElement> = extracted_links
+                    .into_iter()
+                    .filter(|l| {
+                        !a.link_previews.dismissed.contains(&l.url)
+                            && crate::smart_link::has_rich_preview(
+                                l,
+                                a.link_previews.get(&l.url),
+                            )
+                    })
+                    .take(2)
+                    .enumerate()
+                    .map(|(k, link)| {
+                        let st = a.link_previews.get(&link.url);
+                        crate::smart_link::render_preview_card(
+                            SharedString::from(format!("ag-a-card-{i}-{k}")),
+                            &link,
+                            st,
+                            None,
+                        )
+                    })
+                    .collect();
+                if strip.is_none() && cards.is_empty() {
                     md_el
                 } else {
                     v_flex()
                         .w_full()
                         .min_w_0()
-                        .gap_1p5()
+                        .gap_1()
                         .child(md_el)
+                        .children(strip)
                         .children(cards)
                         .into_any_element()
                 }
@@ -8336,24 +8419,6 @@ impl Workbench {
                 }),
             ));
         }
-        let composer_cards: Vec<AnyElement> = composer_links
-            .iter()
-            .take(2)
-            .enumerate()
-            .map(|(li, link)| {
-                let dismiss_url = link.url.clone();
-                let st = a.link_previews.get(&link.url);
-                crate::smart_link::render_preview_card(
-                    SharedString::from(format!("ag-compose-card-{li}")),
-                    link,
-                    st,
-                    Some(Box::new(cx.listener(move |this, _, _, cx| {
-                        this.agent.link_previews.dismiss(&dismiss_url);
-                        cx.notify();
-                    }))),
-                )
-            })
-            .collect();
         let menu = self.render_agent_menu(false, window, cx);
         let geom = self.agent.geom.clone();
         let width = self.agent.compose_w.clone();
@@ -8433,15 +8498,6 @@ impl Workbench {
                             cx.stop_propagation();
                         })
                         .children(chips),
-                )
-            })
-            .when(!composer_cards.is_empty(), |v| {
-                v.child(
-                    v_flex()
-                        .mx_2()
-                        .mt_1p5()
-                        .gap_1()
-                        .children(composer_cards),
                 )
             })
             .child(

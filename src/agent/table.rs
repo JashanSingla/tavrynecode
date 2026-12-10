@@ -6,7 +6,7 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
     input::{InputEvent, InputState},
-    scroll::Scrollbar,
+    scroll::{ScrollableMask, Scrollbar},
     text::{markdown_ast as ast, MarkdownNode, MarkdownParseContext, TextView},
     v_flex, Disableable, Sizable,
 };
@@ -503,6 +503,8 @@ pub(super) fn render(
     let close_state = state.clone();
     let previous_state = state.clone();
     let next_state = state.clone();
+    let pan_left = scroll.clone();
+    let pan_right = scroll.clone();
 
     let top_bar = h_flex()
         .w_full()
@@ -521,6 +523,26 @@ pub(super) fn render(
                 .text_xs()
                 .text_color(c(theme::FG_MUTED))
                 .child(rows_label),
+        )
+        .child(
+            Button::new("ag-table-pan-l")
+                .icon(IconName::ChevronLeft)
+                .ghost()
+                .xsmall()
+                .tab_stop(true)
+                .accessibility_label(tr("Scroll left"))
+                .tooltip(tr("Scroll left"))
+                .on_click(move |_, _, _| crate::fluxdoc::view::nudge_scroll_x(&pan_left, 220.)),
+        )
+        .child(
+            Button::new("ag-table-pan-r")
+                .icon(IconName::ChevronRight)
+                .ghost()
+                .xsmall()
+                .tab_stop(true)
+                .accessibility_label(tr("Scroll right"))
+                .tooltip(tr("Scroll right"))
+                .on_click(move |_, _, _| crate::fluxdoc::view::nudge_scroll_x(&pan_right, -220.)),
         )
         .child(
             Button::new("ag-table-search")
@@ -872,6 +894,7 @@ pub(super) fn render(
                         .min_w_0()
                         .overflow_x_scroll()
                         .track_scroll(&scroll)
+                        .pb(px(10.))
                         .child(
                             v_flex()
                                 .min_w_full()
@@ -889,6 +912,10 @@ pub(super) fn render(
                                 })
                                 .children(rendered_rows),
                         ),
+                )
+                .child(
+                    ScrollableMask::new(Axis::Horizontal, &scroll)
+                        .id(SharedString::from(format!("{key}-mask"))),
                 )
                 .child(Scrollbar::horizontal(&scroll).viewport_from_layout()),
         )

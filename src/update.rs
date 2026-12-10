@@ -780,10 +780,13 @@ impl Workbench {
             let done = cx.background_spawn(async move { install(&path, &tag) }).await;
             _ = this.update(cx, |this, cx| match done {
                 Ok(exe) => {
-                    this.save_session(cx);
-                    match std::process::Command::new(&exe).spawn() {
+                    this.prepare_update_restart(cx);
+                    match std::process::Command::new(&exe).arg("--resume-update").spawn() {
                         Ok(_) => cx.quit(),
                         Err(e) => {
+                            this.restarting_for_update = false;
+                            this.force_quit = false;
+                            crate::settings::UpdateResume::clear();
                             this.update.phase = Phase::Failed(None, crate::trf!("Installed, but FluxCode could not restart ({0}). Open it again."; 0 => e));
                             cx.notify();
                         }

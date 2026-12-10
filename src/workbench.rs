@@ -28,7 +28,9 @@ const READ_OFF_THREAD_BYTES: u64 = 64 * 1024;
 const SAVE_OFF_THREAD_BYTES: u64 = 64 * 1024;
 const MAX_AUTO_WRAP_BYTES: usize = 512 * 1024;
 const MAX_COMPLEX_LINE_BYTES: usize = 8 * 1024;
-const MAX_WARM_EDITORS: usize = 5;
+const MAX_WARM_EDITORS: usize = 12;
+const FAST_SWITCH_WINDOW_MS: u64 = 220;
+const FAST_SETTLE_DELAY_MS: u64 = 85;
 const PANE_ANIM_MS: u64 = 185;
 
 actions!(
@@ -794,10 +796,12 @@ pub struct Workbench {
     pub(crate) expanded: std::collections::HashSet<String>,
     pub(crate) dirs: Rc<std::collections::HashSet<String>>,
     pub(crate) docs: Vec<Doc>,
+    pub(crate) pending_dirty_docs: Vec<crate::settings::DirtyDocDraft>,
     pub(crate) active: Option<usize>,
     doc_use_clock: u64,
     last_switch: Option<std::time::Instant>,
     switch_fast: bool,
+    tab_settle_seq: u64,
     session_save_pending: bool,
     pub(crate) view: SideView,
     pub(crate) sidebar_open: bool,
@@ -840,6 +844,7 @@ pub struct Workbench {
     pub(crate) search_unfolded: std::collections::HashSet<usize>,
     pub(crate) search_closed: std::collections::HashSet<usize>,
     pub(crate) procs: Procs,
+    pub(crate) local_servers: Arc<crate::local_server::LocalServerManager>,
     pub(crate) panel_open: bool,
     pub(crate) panel_maximized: bool,
     pub(crate) panel_tab: PanelTab,
@@ -918,6 +923,7 @@ pub struct Workbench {
     pub(crate) copilot_installing: bool,
     pub(crate) hidden_to_tray: bool,
     pub(crate) force_quit: bool,
+    pub(crate) restarting_for_update: bool,
     #[cfg(feature = "embedded-preview")]
     pub(crate) preview: Option<(Entity<gpui_webview::WebView>, String)>,
     #[cfg(not(feature = "embedded-preview"))]
@@ -1082,6 +1088,9 @@ impl Workbench {
             this.native_webviews.shutdown();
             this.agent_stop_all();
             this.ext_host.host.shutdown();
+            if !this.restarting_for_update {
+                this.local_servers.stop_all();
+            }
             this.procs.kill_all();
             this.copilot.stop_and_wait();
             async {}
@@ -1095,6 +1104,17 @@ impl Workbench {
                 .unwrap_or(true)
         });
 
+        let local_servers = crate::local_server::LocalServerManager::new();
+        let (ls_tx, mut ls_rx) = futures::channel::mpsc::unbounded();
+        local_servers.set_on_change(ls_tx);
+        cx.spawn_in(window, async move |this, cx| {
+            while let Some(()) = ls_rx.next().await {
+                if this.update(cx, |_, cx| cx.notify()).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         let mut settings = crate::settings::Settings::load();
         crate::agent::worktree::prune_accounts(&mut settings);
         crate::i18n::set(&settings.language);
@@ -1200,6 +1220,7 @@ impl Workbench {
             explorer,
             dirs: Rc::default(),
             docs: Vec::new(),
+            pending_dirty_docs: Vec::new(),
             active: None,
             doc_use_clock: 0,
             view: SideView::Explorer,
@@ -1233,6 +1254,7 @@ impl Workbench {
             nav_suppress_path: None,
             last_switch: None,
             switch_fast: false,
+            tab_settle_seq: 0,
             session_save_pending: false,
             wiztree: crate::wiztree::WizTreeState::new(window, cx),
             ctx_target: Rc::new(RefCell::new(None)),
@@ -1249,6 +1271,7 @@ impl Workbench {
             search_unfolded: Default::default(),
             search_closed: Default::default(),
             procs,
+            local_servers,
             panel_open: false,
             panel_maximized: false,
             panel_tab: PanelTab::Terminal,
@@ -1332,6 +1355,7 @@ impl Workbench {
             copilot_installing: false,
             hidden_to_tray: false,
             force_quit: false,
+            restarting_for_update: false,
             preview: None,
             #[cfg(feature = "embedded-preview")]
             preview_ask: false,
@@ -1346,16 +1370,20 @@ impl Workbench {
             _subs: subs,
         };
         crate::boot::mark("  struct");
+        this.sync_local_server_policy();
         this.reconcile_ext_views();
+        let update_resume = crate::settings::UpdateResume::take();
         if this.settings.last_build != crate::update::BUILD {
             let before = std::mem::replace(
                 &mut this.settings.last_build,
                 crate::update::BUILD.to_string(),
             );
-            if crate::update::is_release_tag(&before) {
-                this.whats_new = Some(crate::whatsnew::Page::after_update(&before));
-            } else if before.is_empty() && crate::settings::existed_before_start() {
-                this.whats_new = Some(crate::whatsnew::Page::after_update(""));
+            if update_resume.is_none() {
+                if crate::update::is_release_tag(&before) {
+                    this.whats_new = Some(crate::whatsnew::Page::after_update(&before));
+                } else if before.is_empty() && crate::settings::existed_before_start() {
+                    this.whats_new = Some(crate::whatsnew::Page::after_update(""));
+                }
             }
             this.settings.save();
         }
@@ -1364,7 +1392,14 @@ impl Workbench {
             for path in open {
                 this.open_file(path, window, cx);
             }
+            if let Some(resume) = update_resume {
+                this.apply_update_resume(resume, window, cx);
+                this.apply_pending_dirty_docs(window, cx);
+            }
         } else {
+            if let Some(resume) = update_resume {
+                this.apply_update_resume(resume, window, cx);
+            }
             this.restore_session(open, window, cx);
         }
         this.take_forwarded_files(window, cx);
@@ -1526,6 +1561,7 @@ impl Workbench {
         self.explorer.bump_workspace_anim(Vec::new());
         self.reveal_view(SideView::Explorer, cx);
         self.refresh_tree(cx);
+        self.sync_local_server_policy();
         self.save_session(cx);
         self.detect_python(cx);
         self.probe_runtimes(cx);
@@ -1993,11 +2029,7 @@ impl Workbench {
         if doc.loading && !sync {
             return;
         }
-        if !sync
-            && (self.wsl.is_some()
-                || crate::remote::WslTarget::from_path(&path).is_some()
-                || read_off_thread(&path))
-        {
+        if !sync {
             self.docs[ix].loading = true;
             cx.notify();
             let wsl = self.wsl.clone();
@@ -2033,7 +2065,7 @@ impl Workbench {
             Ok(p) => p,
             Err(e) => return self.report_open_error(&path, e, cx),
         };
-        if self.docs[ix].editor.is_some() {
+        if self.docs[ix].editor.is_some() || (self.switch_fast && self.active != Some(ix)) {
             return;
         }
         self.install_doc_editor(ix, prep, window, cx);
@@ -2502,6 +2534,7 @@ impl Workbench {
             let reduce = cx.reduce_motion();
             let mut next_step: Option<(f32, std::time::Instant)> = None;
             _ = weak.update(cx, |this, cx| {
+                let instant = reduce || this.switch_fast;
                 let cur = (-f32::from(this.tabs_scroll.offset().x)).max(0.);
                 let Some(target) = this.tab_scroll_target_for(ix, cur) else {
                     return;
@@ -2514,7 +2547,7 @@ impl Workbench {
                     liq.hover_ix = None;
                     liq.leave = None;
                 }
-                if reduce {
+                if instant {
                     this.tabs_scroll.set_offset(point(px(-target), px(0.)));
                     this.tabs_scroll_x.set(target);
                     cx.notify();
@@ -2552,21 +2585,14 @@ impl Workbench {
         }
         self.doc_use_clock = self.doc_use_clock.wrapping_add(1);
         self.docs[ix].last_used = self.doc_use_clock;
-        self.scroll_tab_into_view(ix, window, cx);
         let now = std::time::Instant::now();
-        self.switch_fast = self
-            .last_switch
-            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(90));
+        self.switch_fast = is_fast_switch(self.last_switch, now);
         self.last_switch = Some(now);
         if self.active != Some(ix) {
             self.tab_switch_seq = self.tab_switch_seq.wrapping_add(1);
-            self.check_external_file(ix, false, window, cx);
         }
         self.active = Some(ix);
-        if self.docs[ix].editor.is_none() && self.docs[ix].image.is_none() {
-            self.hydrate_doc(ix, false, window, cx);
-        }
-        self.schedule_scm_editor_diff(ix, cx);
+        self.scroll_tab_into_view(ix, window, cx);
         let d = &self.docs[ix];
         let handle = if let Some(st) = d
             .diff
@@ -2587,9 +2613,51 @@ impl Workbench {
                 .unwrap_or_else(|| self.focus.clone())
         };
         handle.focus(window, cx);
-        self.reveal_active_in_explorer(cx);
-        self.evict_cold_tabs(cx);
+        let path = self.docs[ix].path.clone();
+        self.schedule_tab_settle(ix, path, window, cx);
         cx.notify();
+    }
+
+    /// Defers non-essential post-switch work so rapid Ctrl+W / tab bursts stay at 60+ fps.
+    fn schedule_tab_settle(
+        &mut self,
+        ix: usize,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.switch_fast && self.docs[ix].editor.is_none() && self.docs[ix].image.is_none() {
+            self.hydrate_doc(ix, false, window, cx);
+        }
+        self.tab_settle_seq = self.tab_settle_seq.wrapping_add(1);
+        let seq = self.tab_settle_seq;
+        let delay = if self.switch_fast {
+            FAST_SETTLE_DELAY_MS
+        } else {
+            35
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(delay))
+                .await;
+            _ = this.update_in(cx, |this, window, cx| {
+                if this.tab_settle_seq != seq || this.active != Some(ix) {
+                    return;
+                }
+                if this.docs.get(ix).is_none_or(|d| d.path != path) {
+                    return;
+                }
+                this.switch_fast = false;
+                this.check_external_file(ix, false, window, cx);
+                if this.docs[ix].editor.is_none() && this.docs[ix].image.is_none() {
+                    this.hydrate_doc(ix, false, window, cx);
+                }
+                this.schedule_scm_editor_diff(ix, cx);
+                this.reveal_active_in_explorer(cx);
+                this.evict_cold_tabs(cx);
+            });
+        })
+        .detach();
     }
 
     /// Jumps from an agent chip or reference to a file with a brief arrival highlight.
@@ -2728,6 +2796,7 @@ impl Workbench {
         if ix >= self.docs.len() {
             return;
         }
+        let prev_active = self.active;
         let closed = self.docs.remove(ix);
         self.scm.diff_requests.remove(&closed.path);
         if !closed.read_only {
@@ -2739,20 +2808,28 @@ impl Workbench {
                 self.closed_tabs.remove(0);
             }
         }
-        self.active = match self.active {
-            _ if self.docs.is_empty() => None,
-            Some(a) if a > ix => Some(a - 1),
-            Some(a) => Some(a.min(self.docs.len() - 1)),
-            None => None,
-        };
-        match self.active {
-            Some(a) => self.activate(a, window, cx),
-            None => {
-                self.cancel_scm_editor_diff();
-                self.sync_scm_editor_watches(cx);
-                self.focus.focus(window, cx);
-                cx.notify();
+        let (next_active, active_changed) =
+            next_active_after_close(prev_active, ix, self.docs.len());
+        if active_changed {
+            // Clear before activate() so closed tab is not pushed into nav_history
+            // and tab_switch_seq advances even when indices shifted onto ix.
+            self.active = None;
+            match next_active {
+                Some(a) => self.activate(a, window, cx),
+                None => {
+                    self.tab_settle_seq = self.tab_settle_seq.wrapping_add(1);
+                    self.switch_fast = false;
+                    self.cancel_scm_editor_diff();
+                    self.sync_scm_editor_watches(cx);
+                    self.focus.focus(window, cx);
+                    cx.notify();
+                }
             }
+        } else {
+            self.active = next_active;
+            TAB_SCROLL_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            self.tab_liq.borrow_mut().hover_ix = None;
+            cx.notify();
         }
         self.save_session(cx);
     }
@@ -2867,8 +2944,179 @@ impl Workbench {
             extra: self.workspace.extra.clone(),
             files: self.docs.iter().map(|d| d.path.clone()).collect(),
             active: self.active,
+            agent_open: self.agent_open,
+            agent_full: self.agent_full,
+            active_chat_id: self.agent.chat_id,
+            agent_draft: self.agent.draft_text.clone(),
         }
         .save();
+    }
+
+    pub(crate) fn prepare_update_restart(&mut self, cx: &mut Context<Self>) {
+        self.agent.draft_text = self.agent.input.read(cx).value().to_string();
+        self.agent_save_all_runs();
+        self.save_session_now();
+
+        let mut dirty_docs = Vec::new();
+        for d in &self.docs {
+            if !d.dirty || d.editor.is_none() || d.read_only {
+                continue;
+            }
+            let text = d.text(cx);
+            if text.len() > 4 * 1024 * 1024 {
+                continue;
+            }
+            let pos = d.cursor_position(cx);
+            dirty_docs.push(crate::settings::DirtyDocDraft {
+                path: d.path.clone(),
+                text,
+                line: pos.line,
+                col: pos.character,
+            });
+        }
+
+        let resume_prompt = if self.agent.working()
+            || (self.agent.active_user_prompt.is_some()
+                && self.agent.status == crate::agent::Status::Busy)
+        {
+            Some(match &self.agent.active_user_prompt {
+                Some(p) if !p.trim().is_empty() => format!(
+                    "FluxCode just restarted after an update while working on this task. Continue seamlessly from where you left off without repeating completed work:\n\n{p}"
+                ),
+                _ => "FluxCode just restarted after an update while working. Continue seamlessly from where you left off.".into(),
+            })
+        } else {
+            None
+        };
+
+        let created_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let resume = crate::settings::UpdateResume {
+            created_ms,
+            agent_open: self.agent_open,
+            agent_full: self.agent_full,
+            sidebar_open: self.sidebar_open,
+            panel_open: self.panel_open,
+            active_chat_id: self.agent.chat_id,
+            agent_draft: self.agent.draft_text.clone(),
+            agent_attachments: self.agent.attachments.clone(),
+            agent_queue: self
+                .agent
+                .queue
+                .iter()
+                .map(|q| (q.text.clone(), q.files.clone()))
+                .collect(),
+            resume_prompt,
+            dirty_docs,
+            local_servers: self.local_servers.snapshot_for_restart(),
+        };
+        resume.save();
+        self.restarting_for_update = true;
+        self.force_quit = true;
+    }
+
+    fn apply_pending_dirty_docs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let drafts = std::mem::take(&mut self.pending_dirty_docs);
+        for draft in drafts {
+            let ix = match self.docs.iter().position(|d| d.path == draft.path) {
+                Some(ix) => ix,
+                None if draft.path.is_file() => {
+                    self.docs.push(Doc::dormant(draft.path.clone()));
+                    self.docs.len() - 1
+                }
+                None => continue,
+            };
+            let Some(ed) = self.ensure_doc_editor(ix, window, cx) else {
+                continue;
+            };
+            let pos = Position::new(draft.line, draft.col);
+            ed.update(cx, |e, cx| {
+                e.set_value(draft.text.clone(), window, cx);
+                let off = e.text().position_to_offset(&pos);
+                e.set_selected_range_with_direction(off..off, false, cx);
+            });
+            self.docs[ix].dirty = true;
+            self.docs[ix].saved_cursor = pos;
+        }
+    }
+
+    fn apply_update_resume(
+        &mut self,
+        resume: crate::settings::UpdateResume,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.local_servers.reattach(resume.local_servers);
+        self.sidebar_open = resume.sidebar_open;
+        self.panel_open = resume.panel_open;
+        self.agent_open = resume.agent_open;
+        self.agent_full = resume.agent_full;
+        self.pending_dirty_docs = resume.dirty_docs;
+        if let Some(cid) = resume.active_chat_id {
+            self.agent_open_chat(cid, cx);
+        }
+        if !resume.agent_draft.is_empty() {
+            self.agent.draft_text = resume.agent_draft.clone();
+            self.agent
+                .input
+                .update(cx, |s, cx| s.set_value(resume.agent_draft, window, cx));
+        }
+        self.agent.attachments = resume
+            .agent_attachments
+            .into_iter()
+            .filter(|p| p.exists())
+            .collect();
+        for (text, files) in resume.agent_queue {
+            self.agent.queue.push(crate::agent::Queued { text, files });
+        }
+        if let Some(prompt) = resume.resume_prompt {
+            self.agent.queue.insert(
+                0,
+                crate::agent::Queued {
+                    text: prompt,
+                    files: Vec::new(),
+                },
+            );
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(250))
+                    .await;
+                _ = this.update(cx, |this, cx| this.agent_start(cx));
+            })
+            .detach();
+        }
+        self.status = tr("Updated and resumed your session").into();
+        cx.notify();
+    }
+
+    fn restore_agent_session_state(
+        &mut self,
+        s: &crate::settings::Session,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.agent.chat_id.is_some()
+            || !self.agent.draft_text.is_empty()
+            || self.agent_open
+            || self.agent_full
+        {
+            return;
+        }
+        self.agent_open = s.agent_open;
+        self.agent_full = s.agent_full;
+        if let Some(cid) = s.active_chat_id {
+            if self.agent.history.iter().any(|c| c.id == cid) {
+                self.agent_open_chat(cid, cx);
+            }
+        }
+        if !s.agent_draft.is_empty() {
+            self.agent.draft_text = s.agent_draft.clone();
+            self.agent
+                .input
+                .update(cx, |ed, cx| ed.set_value(s.agent_draft.clone(), window, cx));
+        }
     }
 
     fn take_forwarded_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2900,6 +3148,7 @@ impl Workbench {
 
     fn restore_session(&mut self, then: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
         let s = crate::settings::Session::load();
+        self.restore_agent_session_state(&s, window, cx);
         let has_wsl_root = s
             .root
             .as_ref()
@@ -2954,6 +3203,7 @@ impl Workbench {
             for p in then {
                 self.open_file(p, window, cx);
             }
+            self.apply_pending_dirty_docs(window, cx);
             return;
         }
         // Only check existence off-thread; background tabs stay dormant until clicked.
@@ -2995,6 +3245,7 @@ impl Workbench {
         for p in then {
             self.open_file(p, window, cx);
         }
+        self.apply_pending_dirty_docs(window, cx);
         cx.notify();
     }
 
@@ -3155,11 +3406,19 @@ impl Workbench {
         }
     }
 
+    pub(crate) fn sync_local_server_policy(&self) {
+        let ro = self.settings.access() == "read";
+        self.local_servers.sync_policy(ro, self.roots());
+    }
+
     pub(crate) fn quit_full(&mut self, cx: &mut Context<Self>) {
         self.force_quit = true;
         self.hidden_to_tray = false;
         self.save_session_now();
         self.agent_stop_all();
+        if !self.restarting_for_update {
+            self.local_servers.stop_all();
+        }
         self.procs.kill_all();
         self.copilot.stop_and_wait();
         crate::wintitle::tray_hide();
@@ -3343,7 +3602,7 @@ impl Workbench {
         self.settings_open = opening;
         if self.settings_open {
             self.settings_scroll.set_offset(point(px(0.), px(0.)));
-            self.settings_focus.focus(window, cx);
+            self.settings_search.focus_handle(cx).focus(window, cx);
         } else {
             self.focus.focus(window, cx);
         }
@@ -4724,7 +4983,7 @@ impl Workbench {
                 })
             };
             let act_rect = self.active.and_then(rect_for);
-            if scrolled {
+            if scrolled || self.switch_fast {
                 if let Some(r) = act_rect {
                     liq.active_ix = self.active;
                     liq.active.snap(r, false);
@@ -5809,6 +6068,99 @@ impl Workbench {
                             this.on_toggle_terminal(&ToggleTerminal, w, cx)
                         })),
                 )
+            })
+            .children({
+                let live_servers = self.local_servers.snapshot_running();
+                (!live_servers.is_empty()).then(|| {
+                    let count = live_servers.len();
+                    let first = &live_servers[0];
+                    let primary_url = first.urls.first().cloned();
+                    let short_host = primary_url
+                        .as_deref()
+                        .map(|u| u.trim_start_matches("http://").trim_start_matches("https://").to_string())
+                        .unwrap_or_else(|| first.name.clone());
+                    let label = if count > 1 {
+                        format!("{short_host} (+{})", count - 1)
+                    } else {
+                        short_host
+                    };
+                    let tip: SharedString = live_servers
+                        .iter()
+                        .map(|s| {
+                            if let Some(u) = s.urls.first() {
+                                format!("{} ({u})", s.name)
+                            } else {
+                                format!("{} (PID {})", s.name, s.pid)
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                        .into();
+                    let open_url = primary_url.clone();
+                    h_flex()
+                        .id("sb-local-servers")
+                        .flex_none()
+                        .h_full()
+                        .items_center()
+                        .gap_0p5()
+                        .pl_2()
+                        .pr_1()
+                        .text_color(c(theme::GREEN))
+                        .child(
+                            h_flex()
+                                .id("sb-local-open")
+                                .h_full()
+                                .items_center()
+                                .gap_1()
+                                .px_1()
+                                .rounded(px(3.))
+                                .when(open_url.is_some(), |d| {
+                                    d.cursor_pointer()
+                                        .hover(|s| s.bg(c(theme::BG_HOVER)))
+                                })
+                                .tooltip(move |w, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                                        .build(w, cx)
+                                })
+                                .when_some(open_url, |d, u| {
+                                    d.on_click(move |_, _, cx| {
+                                        crate::smart_link::open_in_browser(&u, cx);
+                                    })
+                                })
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .size(px(6.))
+                                        .rounded_full()
+                                        .bg(c(theme::GREEN)),
+                                )
+                                .child(div().whitespace_nowrap().child(label)),
+                        )
+                        .child(
+                            div()
+                                .id("sb-local-stop")
+                                .flex_none()
+                                .size(theme::u(18.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded(px(3.))
+                                .cursor_pointer()
+                                .text_color(c(theme::FG_MUTED))
+                                .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::DANGER)))
+                                .tooltip(|w, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new(tr(
+                                        "Stop local servers",
+                                    ))
+                                    .build(w, cx)
+                                })
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.local_servers.stop_all();
+                                    cx.notify();
+                                }))
+                                .child(Icon::new(IconName::Square).size(theme::u(10.))),
+                        )
+                })
             })
             .when(total_errs > 0 || code_warns > 0, |h| {
                 h.child(
@@ -7802,6 +8154,53 @@ mod fit_tests {
             .iter()
             .all(|m| !m.name.is_empty() && !m.items.is_empty()));
     }
+
+    #[test]
+    fn next_active_after_close_handles_active_background_and_last_tab() {
+        assert_eq!(super::next_active_after_close(Some(0), 0, 0), (None, true));
+        assert_eq!(super::next_active_after_close(Some(2), 2, 3), (Some(2), true));
+        assert_eq!(super::next_active_after_close(Some(2), 2, 2), (Some(1), true));
+        assert_eq!(super::next_active_after_close(Some(3), 1, 4), (Some(2), false));
+        assert_eq!(super::next_active_after_close(Some(1), 3, 4), (Some(1), false));
+        assert_eq!(super::next_active_after_close(None, 0, 2), (None, false));
+    }
+
+    #[test]
+    fn fast_switch_window_catches_rapid_ctrl_w_taps() {
+        let t0 = std::time::Instant::now();
+        assert!(!super::is_fast_switch(None, t0));
+        assert!(super::is_fast_switch(
+            Some(t0),
+            t0 + std::time::Duration::from_millis(150)
+        ));
+        assert!(!super::is_fast_switch(
+            Some(t0),
+            t0 + std::time::Duration::from_millis(260)
+        ));
+    }
+}
+
+pub(crate) fn next_active_after_close(
+    active: Option<usize>,
+    closed_ix: usize,
+    remaining_len: usize,
+) -> (Option<usize>, bool) {
+    if remaining_len == 0 {
+        return (None, active.is_some());
+    }
+    match active {
+        Some(a) if a == closed_ix => (Some(closed_ix.min(remaining_len - 1)), true),
+        Some(a) if a > closed_ix => (Some(a - 1), false),
+        Some(a) => (Some(a.min(remaining_len - 1)), false),
+        None => (None, false),
+    }
+}
+
+pub(crate) fn is_fast_switch(
+    last_switch: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> bool {
+    last_switch.is_some_and(|t| now.duration_since(t) < Duration::from_millis(FAST_SWITCH_WINDOW_MS))
 }
 
 fn apply_glass(window: &mut Window) {

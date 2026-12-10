@@ -63,6 +63,7 @@ impl ProcessJob {
             fn CloseHandle(handle: isize) -> i32;
         }
         const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION: u32 = 9;
+        const JOB_OBJECT_LIMIT_BREAKAWAY_OK: u32 = 0x0800;
         const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x2000;
         unsafe {
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
@@ -70,7 +71,7 @@ impl ProcessJob {
                 return None;
             }
             let mut info: ExtendedLimit = std::mem::zeroed();
-            info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            info.basic.limit_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK;
             let ok_info = SetInformationJobObject(
                 job,
                 JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -278,7 +279,10 @@ struct ProcEntry {
 }
 
 #[cfg(windows)]
-fn pid_is_alive(pid: u32) -> bool {
+pub(crate) fn pid_is_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
     #[link(name = "kernel32")]
     extern "system" {
         fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
@@ -297,6 +301,17 @@ fn pid_is_alive(pid: u32) -> bool {
         CloseHandle(h);
         ok && code == STILL_ACTIVE
     }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn pid_is_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    extern "C" {
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
+    unsafe { kill(pid as i32, 0) == 0 }
 }
 
 pub enum ProcEvent {
@@ -364,7 +379,10 @@ fn resume_process_threads(pid: u32) -> bool {
 }
 
 #[cfg(windows)]
-fn terminate_process_tree(root_pid: u32) {
+pub(crate) fn terminate_process_tree(root_pid: u32) {
+    if root_pid == 0 {
+        return;
+    }
     #[repr(C)]
     struct ProcessEntry32W {
         dw_size: u32,
@@ -437,6 +455,27 @@ fn terminate_process_tree(root_pid: u32) {
                 TerminateProcess(h, 1);
                 CloseHandle(h);
             }
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn terminate_process_tree(root_pid: u32) {
+    if root_pid == 0 {
+        return;
+    }
+    extern "C" {
+        fn kill(pid: i32, sig: i32) -> i32;
+    }
+    unsafe {
+        let pg = -(root_pid as i32);
+        let _ = kill(pg, 15);
+    }
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    if pid_is_alive(root_pid) {
+        unsafe {
+            let pg = -(root_pid as i32);
+            let _ = kill(pg, 9);
         }
     }
 }

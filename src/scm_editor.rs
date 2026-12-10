@@ -767,7 +767,6 @@ impl crate::workbench::Workbench {
         if !self.scm_editor.running {
             self.run_scm_editor_worker(cx);
         }
-        self.sync_scm_editor_watches(cx);
     }
 
     fn run_scm_editor_worker(&mut self, cx: &mut gpui_kit::Context<Self>) {
@@ -777,10 +776,13 @@ impl crate::workbench::Workbench {
                 .timer(Duration::from_millis(150))
                 .await;
             let request = this
-                .update(cx, |this, _| {
+                .update(cx, |this, cx| {
                     let request = this.scm_editor.pending.take();
                     this.scm_editor.active_cancel =
                         request.as_ref().map(|request| Arc::clone(&request.cancel));
+                    if request.is_some() {
+                        this.sync_scm_editor_watches(cx);
+                    }
                     request
                 })
                 .ok()

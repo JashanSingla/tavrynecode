@@ -1561,6 +1561,17 @@ fn has_package_identity() -> bool {
 }
 
 fn open_target(target: impl AsRef<OsStr>) -> Result<()> {
+    struct ComInit(bool);
+    impl Drop for ComInit {
+        fn drop(&mut self) {
+            if self.0 {
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+    let com_hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+    let _com = ComInit(com_hr.is_ok());
+
     let target = target.as_ref();
     let ret = unsafe {
         ShellExecuteW(

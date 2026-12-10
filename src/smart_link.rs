@@ -40,6 +40,7 @@ pub enum LinkKind {
     Design,
     Document,
     Email,
+    Local,
     Web,
 }
 
@@ -76,7 +77,7 @@ impl SmartLink {
             LinkKind::Discussion => IconName::MessagesSquare,
             LinkKind::Document => IconName::FileText,
             LinkKind::Email => IconName::AtSign,
-            LinkKind::Web => IconName::Globe,
+            LinkKind::Local | LinkKind::Web => IconName::Globe,
         }
     }
 
@@ -87,7 +88,7 @@ impl SmartLink {
             | LinkKind::YouTubePlaylist
             | LinkKind::YouTubeChannel
             | LinkKind::MediaVideo => theme::DANGER,
-            LinkKind::GitPullRequest | LinkKind::GitIssue => theme::GREEN,
+            LinkKind::GitPullRequest | LinkKind::GitIssue | LinkKind::Local => theme::GREEN,
             LinkKind::GitCommit | LinkKind::Package => theme::WARN,
             LinkKind::GitRepo => theme::FG_MUTED,
             LinkKind::MediaImage
@@ -199,8 +200,243 @@ pub enum TextPart {
     },
 }
 
+fn split_authority_host_port(authority: &str) -> (String, Option<u16>) {
+    let host_port = authority.rsplit('@').next().unwrap_or(authority);
+    if let Some(inner) = host_port.strip_prefix('[') {
+        if let Some((h, rest)) = inner.split_once(']') {
+            let p = rest.strip_prefix(':').and_then(|s| s.parse::<u16>().ok());
+            return (format!("[{}]", h.to_ascii_lowercase()), p);
+        }
+    }
+    if let Some((h, p_str)) = host_port.rsplit_once(':') {
+        if let Ok(p) = p_str.parse::<u16>() {
+            return (h.to_ascii_lowercase(), Some(p));
+        }
+    }
+    (host_port.to_ascii_lowercase(), None)
+}
+
+fn is_local_host(host: &str) -> bool {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    if matches!(bare, "localhost" | "127.0.0.1" | "0.0.0.0" | "::1" | "::")
+        || bare.ends_with(".local")
+        || bare.ends_with(".localhost")
+        || bare.ends_with(".test")
+    {
+        return true;
+    }
+    if let Some([a, b, ..]) = parse_ipv4(bare) {
+        return a == 127 || a == 10 || a == 0 || (a == 192 && b == 168) || (a == 172 && (16..=31).contains(&b));
+    }
+    false
+}
+
+pub fn browser_target_url(raw: &str) -> Option<String> {
+    let trimmed = raw
+        .trim()
+        .trim_end_matches(['.', ',', ';', '!', '?']);
+    if trimmed.is_empty() {
+        return None;
+    }
+    if trimmed.starts_with("mailto:") {
+        let addr = trimmed.strip_prefix("mailto:")?.trim();
+        return (!addr.is_empty()).then(|| format!("mailto:{addr}"));
+    }
+    let with_scheme = if let Some((scheme, rest)) = trimmed.split_once("://") {
+        let low = scheme.to_ascii_lowercase();
+        if low != "http" && low != "https" {
+            return None;
+        }
+        format!("{low}://{rest}")
+    } else if starts_with_bare_local(trimmed) {
+        format!("http://{trimmed}")
+    } else if starts_with_ascii_ci(trimmed, "www.") && trimmed.len() > 4 {
+        format!("https://{trimmed}")
+    } else {
+        return None;
+    };
+
+    let (scheme, after) = with_scheme.split_once("://")?;
+    let (authority, tail) = match after.find(['/', '?', '#']) {
+        Some(ix) => (&after[..ix], &after[ix..]),
+        None => (after, ""),
+    };
+    if authority.is_empty() {
+        return None;
+    }
+    let (host, port) = split_authority_host_port(authority);
+    let norm_host = match host.as_str() {
+        "0.0.0.0" | "[::]" => "127.0.0.1".to_string(),
+        _ => host,
+    };
+    let mut out = format!("{scheme}://{norm_host}");
+    if let Some(p) = port {
+        out.push(':');
+        out.push_str(&p.to_string());
+    }
+    out.push_str(tail);
+    Some(out)
+}
+
+pub fn open_in_browser(raw: &str, cx: &mut App) -> bool {
+    let Some(target) = browser_target_url(raw) else {
+        return false;
+    };
+    cx.open_url(&target);
+    true
+}
+
+pub fn has_detectable_link(text: &str) -> bool {
+    let low = text.to_ascii_lowercase();
+    low.contains("://")
+        || low.contains("mailto:")
+        || low.contains("localhost:")
+        || low.contains("127.0.0.1:")
+        || low.contains("0.0.0.0:")
+        || low.contains("[::1]:")
+        || low.contains("www.")
+}
+
+fn starts_with_bare_local(rest: &str) -> bool {
+    for prefix in ["localhost:", "127.0.0.1:", "0.0.0.0:", "[::1]:", "[::]:"] {
+        if starts_with_ascii_ci(rest, prefix) {
+            return rest
+                .as_bytes()
+                .get(prefix.len())
+                .is_some_and(|b| b.is_ascii_digit());
+        }
+    }
+    false
+}
+
+fn bare_link_match(rest: &str) -> Option<(&str, String)> {
+    if starts_with_bare_local(rest) {
+        let tok = scan_url_token(rest);
+        let norm = browser_target_url(tok)?;
+        return Some((tok, norm));
+    }
+    if starts_with_ascii_ci(rest, "www.") {
+        let tok = scan_url_token(rest);
+        if tok.len() > 6 && tok[4..].contains('.') {
+            let norm = browser_target_url(tok)?;
+            return Some((tok, norm));
+        }
+    }
+    None
+}
+
+pub fn autolink_markdown(md: &str) -> String {
+    if !has_detectable_link(md) {
+        return md.to_string();
+    }
+    let mut out = String::with_capacity(md.len() + 32);
+    let bytes = md.as_bytes();
+    let mut i = 0usize;
+    let mut in_fence: Option<u8> = None;
+    let mut in_inline_code = false;
+    let mut line_start = true;
+
+    while i < bytes.len() {
+        let rest = &md[i..];
+        if line_start {
+            let trimmed = rest.trim_start_matches(' ');
+            if let Some(ch) = ['`', '~']
+                .into_iter()
+                .find(|&c| trimmed.bytes().take(3).filter(|&b| b == c as u8).count() == 3)
+            {
+                let bch = ch as u8;
+                in_fence = match in_fence {
+                    Some(prev) if prev == bch => None,
+                    Some(prev) => Some(prev),
+                    None => Some(bch),
+                };
+                let eol = rest.find('\n').map_or(rest.len(), |n| n + 1);
+                out.push_str(&rest[..eol]);
+                i += eol;
+                line_start = true;
+                continue;
+            }
+        }
+        if bytes[i] == b'\n' {
+            in_inline_code = false;
+            line_start = true;
+            out.push('\n');
+            i += 1;
+            continue;
+        }
+        line_start = false;
+        if in_fence.is_some() {
+            let ch = rest.chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+            continue;
+        }
+        if bytes[i] == b'`' {
+            in_inline_code = !in_inline_code;
+            out.push('`');
+            i += 1;
+            continue;
+        }
+        if in_inline_code {
+            let ch = rest.chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+            continue;
+        }
+        if bytes[i] == b'[' {
+            if let Some((_, _, end_ix)) = parse_markdown_link(rest) {
+                out.push_str(&rest[..end_ix]);
+                i += end_ix;
+                continue;
+            }
+        }
+        if bytes[i] == b'<' {
+            if let Some(gt) = rest.find('>') {
+                let inner = &rest[1..gt];
+                if !inner.contains('\n')
+                    && (inner.contains("://")
+                        || inner.starts_with("mailto:")
+                        || starts_with_bare_local(inner))
+                {
+                    if inner.contains("://") || inner.starts_with("mailto:") {
+                        out.push_str(&rest[..gt + 1]);
+                    } else if let Some(norm) = browser_target_url(inner) {
+                        out.push_str(&format!("[{inner}]({norm})"));
+                    } else {
+                        out.push_str(&rest[..gt + 1]);
+                    }
+                    i += gt + 1;
+                    continue;
+                }
+            }
+        }
+        let boundary = i == 0 || !is_word_byte(bytes[i - 1]);
+        if boundary {
+            if (rest.starts_with("http://") || rest.starts_with("https://"))
+                && has_valid_authority(scan_url_token(rest))
+            {
+                let tok = scan_url_token(rest);
+                out.push_str(tok);
+                i += tok.len().max(1);
+                continue;
+            }
+            if let Some((tok, norm)) = bare_link_match(rest) {
+                out.push_str(&format!("[{tok}]({norm})"));
+                i += tok.len().max(1);
+                continue;
+            }
+        }
+        let ch = rest.chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+    out
+}
+
 pub fn parse_link(raw_url: &str) -> SmartLink {
-    let raw = raw_url.trim();
+    let raw_trimmed = raw_url.trim();
+    let normalized = browser_target_url(raw_trimmed).unwrap_or_else(|| raw_trimmed.to_string());
+    let raw = normalized.as_str();
     if let Some(addr) = raw.strip_prefix("mailto:") {
         let addr = addr.split('?').next().unwrap_or(addr).trim();
         return SmartLink {
@@ -233,14 +469,7 @@ pub fn parse_link(raw_url: &str) -> SmartLink {
         Some((a, p)) => (a, p),
         None => (authority_path, ""),
     };
-    let host_only = authority
-        .rsplit('@')
-        .next()
-        .unwrap_or(authority)
-        .split(':')
-        .next()
-        .unwrap_or(authority)
-        .to_ascii_lowercase();
+    let (host_only, port) = split_authority_host_port(authority);
     let host = strip_common_subdomain(&host_only).to_string();
     let segs: Vec<String> = path_raw
         .split('/')
@@ -249,6 +478,38 @@ pub fn parse_link(raw_url: &str) -> SmartLink {
         .collect();
     let params = parse_query(query);
     let clean_url = build_clean_url(&scheme, authority, path_raw, query, fragment);
+
+    if is_local_host(&host) {
+        let mut host_port = host.clone();
+        if let Some(p) = port {
+            host_port.push(':');
+            host_port.push_str(&p.to_string());
+        }
+        let route = if segs.is_empty() {
+            String::new()
+        } else {
+            format!("/{}", segs.join("/"))
+        };
+        let label = if route.is_empty() {
+            host_port.clone()
+        } else {
+            truncate_chars(&format!("{host_port}{route}"), 40)
+        };
+        let _ = query;
+        let subtitle = clean_url.clone();
+        return SmartLink {
+            url: normalized.clone(),
+            clean_url,
+            host: host_port,
+            kind: LinkKind::Local,
+            provider: "Local".into(),
+            label,
+            subtitle,
+            video_id: None,
+            timestamp: None,
+            github_api: None,
+        };
+    }
 
     if is_youtube_host(&host) {
         return parse_youtube(raw, &clean_url, &host, &segs, &params);
@@ -294,7 +555,7 @@ pub fn inline_display_label(raw_url: &str) -> String {
 }
 
 pub fn split_text_links(text: &str) -> Vec<TextPart> {
-    if !text.contains("://") && !text.contains("mailto:") {
+    if !has_detectable_link(text) {
         return vec![TextPart::Text(text.to_string())];
     }
     let mut parts = Vec::new();
@@ -319,10 +580,11 @@ pub fn split_text_links(text: &str) -> Vec<TextPart> {
         }
 
         let rest = &text[i..];
+        let boundary = i == 0 || !is_word_byte(bytes[i - 1]);
         let is_url = (rest.starts_with("https://")
             || rest.starts_with("http://")
             || rest.starts_with("mailto:"))
-            && (i == 0 || !is_word_byte(bytes[i - 1]));
+            && boundary;
 
         if is_url {
             let url = scan_url_token(rest);
@@ -335,6 +597,19 @@ pub fn split_text_links(text: &str) -> Vec<TextPart> {
                     custom_label: None,
                 });
                 i += url.len();
+                text_start = i;
+                continue;
+            }
+        } else if boundary {
+            if let Some((tok, norm)) = bare_link_match(rest) {
+                if i > text_start {
+                    parts.push(TextPart::Text(text[text_start..i].to_string()));
+                }
+                parts.push(TextPart::Link {
+                    link: Box::new(parse_link(&norm)),
+                    custom_label: None,
+                });
+                i += tok.len();
                 text_start = i;
                 continue;
             }
@@ -353,7 +628,7 @@ pub fn split_text_links(text: &str) -> Vec<TextPart> {
 }
 
 pub fn extract_unique_urls(text: &str, skip_code_blocks: bool) -> Vec<SmartLink> {
-    if !text.contains("://") {
+    if !has_detectable_link(text) {
         return Vec::new();
     }
     let mut seen = HashSet::new();
@@ -398,15 +673,27 @@ pub fn extract_unique_urls(text: &str, skip_code_blocks: bool) -> Vec<SmartLink>
             }
         }
 
-        if (rest.starts_with("https://") || rest.starts_with("http://"))
-            && (i == 0 || !is_word_byte(bytes[i - 1]))
-        {
+        let boundary = i == 0 || !is_word_byte(bytes[i - 1]);
+        if (rest.starts_with("https://") || rest.starts_with("http://")) && boundary {
             let url = scan_url_token(rest);
-            if !url.is_empty() && has_valid_authority(url) && seen.insert(url.to_string()) {
-                out.push(parse_link(url));
+            if !url.is_empty() && has_valid_authority(url) {
+                let parsed = parse_link(url);
+                if seen.insert(parsed.clean_url.clone()) {
+                    out.push(parsed);
+                }
             }
             i += url.len().max(1);
             continue;
+        }
+        if boundary {
+            if let Some((tok, norm)) = bare_link_match(rest) {
+                let parsed = parse_link(&norm);
+                if seen.insert(parsed.clean_url.clone()) {
+                    out.push(parsed);
+                }
+                i += tok.len().max(1);
+                continue;
+            }
         }
         i += rest.chars().next().map_or(1, char::len_utf8);
     }
@@ -617,7 +904,7 @@ pub fn render_inline_chip(
         })
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
-            cx.open_url(&url);
+            open_in_browser(&url, cx);
         })
         .into_any_element()
 }
@@ -673,7 +960,7 @@ pub fn render_composer_chip(
                 })
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
-                    cx.open_url(&url);
+                    open_in_browser(&url, cx);
                 })
                 .child(
                     Icon::new(link.icon())
@@ -711,6 +998,140 @@ pub fn render_composer_chip(
 }
 
 pub type DismissCallback = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+pub fn has_rich_preview(link: &SmartLink, state: Option<&PreviewState>) -> bool {
+    if link.kind == LinkKind::Local {
+        return false;
+    }
+    let Some(PreviewState::Ready(meta)) = state else {
+        return false;
+    };
+    if meta.thumb_path.as_ref().is_some_and(|p| p.is_file()) {
+        return true;
+    }
+    if meta.badge.is_some() && meta.title.as_ref().is_some_and(|t| !t.trim().is_empty()) {
+        return true;
+    }
+    let Some(title) = meta.title.as_deref().map(str::trim).filter(|t| !t.is_empty()) else {
+        return false;
+    };
+    !title.eq_ignore_ascii_case(&link.host) && meta.description.as_ref().is_some_and(|d| !d.trim().is_empty())
+}
+
+pub fn render_link_strip(
+    id_prefix: &str,
+    links: &[SmartLink],
+    store: &LinkPreviewStore,
+) -> Option<AnyElement> {
+    let items: Vec<&SmartLink> = links
+        .iter()
+        .filter(|l| !store.dismissed.contains(&l.url))
+        .take(6)
+        .collect();
+    if items.is_empty() {
+        return None;
+    }
+    Some(
+        h_flex()
+            .w_full()
+            .min_w_0()
+            .flex_wrap()
+            .gap_1p5()
+            .pt_1()
+            .children(items.into_iter().enumerate().map(|(ix, link)| {
+                let st = store.get(&link.url);
+                render_link_pill(SharedString::from(format!("{id_prefix}-{ix}")), link, st)
+            }))
+            .into_any_element(),
+    )
+}
+
+pub fn render_link_pill(
+    id: SharedString,
+    link: &SmartLink,
+    state: Option<&PreviewState>,
+) -> AnyElement {
+    let url_open = link.url.clone();
+    let url_copy = link.url.clone();
+    let display = resolved_inline_label(link, None, state);
+    let tip_link = link.clone();
+    let tip_state = state.cloned();
+
+    h_flex()
+        .id(id.clone())
+        .flex_none()
+        .h(theme::u(26.))
+        .max_w(theme::u(260.))
+        .pl_2()
+        .pr_1()
+        .gap_1p5()
+        .items_center()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(c(theme::BORDER))
+        .bg(c(theme::BG_ELEVATED))
+        .cursor_pointer()
+        .hover(|s| {
+            s.bg(c(theme::BG_HOVER))
+                .border_color(c(theme::BORDER_STRONG))
+        })
+        .active(|s| s.opacity(0.88))
+        .tooltip(move |w, cx| {
+            let l = tip_link.clone();
+            let st = tip_state.clone();
+            gpui_kit::component::tooltip::Tooltip::element(move |_, _| {
+                render_tooltip_body(&l, st.as_ref())
+            })
+            .build(w, cx)
+        })
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            open_in_browser(&url_open, cx);
+        })
+        .child(
+            Icon::new(link.icon())
+                .flex_none()
+                .size(theme::u(12.))
+                .text_color(c(link.icon_color())),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_xs()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(theme::FG_STRONG))
+                .child(display),
+        )
+        .child(
+            Icon::new(IconName::ExternalLink)
+                .flex_none()
+                .size(theme::u(10.))
+                .text_color(c(theme::FG_DIM)),
+        )
+        .child(
+            div()
+                .id(SharedString::from(format!("{id}-copy")))
+                .flex_none()
+                .size(theme::u(18.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .text_color(c(theme::FG_DIM))
+                .hover(|s| s.bg(c(theme::BG_SIDE)).text_color(c(theme::FG_STRONG)))
+                .tooltip(|w, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(tr("Copy link")).build(w, cx)
+                })
+                .on_click(move |_, _, cx| {
+                    cx.stop_propagation();
+                    cx.write_to_clipboard(ClipboardItem::new_string(url_copy.clone()));
+                })
+                .child(Icon::new(IconName::Copy).size(theme::u(10.))),
+        )
+        .into_any_element()
+}
 
 pub fn render_preview_card(
     id: SharedString,
@@ -819,12 +1240,6 @@ pub fn render_preview_card(
         .text_xs()
         .text_color(c(theme::FG_MUTED))
         .child(
-            Icon::new(link.icon())
-                .flex_none()
-                .size(theme::u(11.))
-                .text_color(c(link.icon_color())),
-        )
-        .child(
             div()
                 .flex_none()
                 .font_weight(FontWeight::MEDIUM)
@@ -877,6 +1292,7 @@ pub fn render_preview_card(
     h_flex()
         .id(id.clone())
         .w_full()
+        .max_w(theme::u(420.))
         .min_w_0()
         .p_2()
         .gap_2p5()
@@ -893,7 +1309,7 @@ pub fn render_preview_card(
         .active(|s| s.opacity(0.9))
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
-            cx.open_url(&url_open);
+            open_in_browser(&url_open, cx);
         })
         .child(lead)
         .child(
@@ -927,6 +1343,13 @@ pub fn render_preview_card(
                 .flex_none()
                 .gap_0p5()
                 .items_center()
+                .child(
+                    Icon::new(IconName::ExternalLink)
+                        .flex_none()
+                        .size(theme::u(11.))
+                        .text_color(c(theme::FG_DIM))
+                        .mr_0p5(),
+                )
                 .child(
                     div()
                         .id(SharedString::from(format!("{id}-copy")))
@@ -1651,6 +2074,12 @@ fn build_generic_labels(
 }
 
 fn pretty_provider(host: &str) -> String {
+    if is_local_host(host) {
+        return "Local".into();
+    }
+    if parse_ipv4(host).is_some() || host.starts_with('[') {
+        return host.to_string();
+    }
     let base = host.split('.').next().unwrap_or(host);
     if base.len() <= 2 {
         return host.to_string();
@@ -1803,8 +2232,9 @@ fn has_valid_authority(url: &str) -> bool {
     let Some((_, rest)) = url.split_once("://") else {
         return false;
     };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-    !host.is_empty() && (host.contains('.') || host.starts_with("localhost"))
+    let auth = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let (host, _) = split_authority_host_port(auth);
+    !host.is_empty() && (host.contains('.') || is_local_host(&host))
 }
 
 fn is_word_byte(b: u8) -> bool {
@@ -2298,6 +2728,51 @@ mod tests {
         assert!(is_safe_public_url(
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         ));
+    }
+
+    #[test]
+    fn parses_local_urls_preserving_port_and_path() {
+        let srv = parse_link("http://127.0.0.1:8000");
+        assert_eq!(srv.kind, LinkKind::Local);
+        assert_eq!(srv.provider, "Local");
+        assert_eq!(srv.label, "127.0.0.1:8000");
+        assert_ne!(srv.provider, "127");
+
+        let route = parse_link("http://127.0.0.1:8000/seller");
+        assert_eq!(route.kind, LinkKind::Local);
+        assert_eq!(route.label, "127.0.0.1:8000/seller");
+
+        let bare = parse_link("localhost:5173/admin/payouts");
+        assert_eq!(bare.kind, LinkKind::Local);
+        assert_eq!(bare.url, "http://localhost:5173/admin/payouts");
+        assert_eq!(bare.label, "localhost:5173/admin/payouts");
+
+        let wild = parse_link("http://0.0.0.0:8000");
+        assert_eq!(wild.url, "http://127.0.0.1:8000");
+    }
+
+    #[test]
+    fn browser_target_and_markdown_autolink_and_local_preview_skip() {
+        assert_eq!(
+            super::browser_target_url("0.0.0.0:8000/test,").as_deref(),
+            Some("http://127.0.0.1:8000/test")
+        );
+        assert_eq!(
+            super::browser_target_url("www.example.com/docs").as_deref(),
+            Some("https://www.example.com/docs")
+        );
+        assert_eq!(super::browser_target_url("javascript:alert(1)"), None);
+        assert_eq!(super::browser_target_url("file:///C:/Windows"), None);
+
+        let src = "Open localhost:8000/seller and skip `localhost:9000` and [existing](http://127.0.0.1:5173)";
+        let linked = super::autolink_markdown(src);
+        assert!(linked.contains("[localhost:8000/seller](http://localhost:8000/seller)"));
+        assert!(linked.contains("`localhost:9000`"));
+        assert!(linked.contains("[existing](http://127.0.0.1:5173)"));
+
+        let bare_list = extract_unique_urls("Laravel: 127.0.0.1:8000\nVite: localhost:5173", true);
+        assert_eq!(bare_list.len(), 2);
+        assert!(!super::has_rich_preview(&bare_list[0], None));
     }
 
     #[test]
