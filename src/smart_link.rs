@@ -1012,41 +1012,68 @@ pub fn has_rich_preview(link: &SmartLink, state: Option<&PreviewState>) -> bool 
     if meta.badge.is_some() && meta.title.as_ref().is_some_and(|t| !t.trim().is_empty()) {
         return true;
     }
-    let Some(title) = meta.title.as_deref().map(str::trim).filter(|t| !t.is_empty()) else {
+    let Some(title) = meta
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+    else {
         return false;
     };
-    !title.eq_ignore_ascii_case(&link.host) && meta.description.as_ref().is_some_and(|d| !d.trim().is_empty())
+    !title.eq_ignore_ascii_case(&link.host)
+        && meta
+            .description
+            .as_ref()
+            .is_some_and(|d| !d.trim().is_empty())
 }
 
-pub fn render_link_strip(
+pub fn render_chat_links(
     id_prefix: &str,
     links: &[SmartLink],
     store: &LinkPreviewStore,
 ) -> Option<AnyElement> {
-    let items: Vec<&SmartLink> = links
-        .iter()
-        .filter(|l| !store.dismissed.contains(&l.url))
+    let active = links.iter().filter(|l| !store.dismissed.contains(&l.url));
+    let rich: Vec<_> = active
+        .clone()
+        .filter(|link| has_rich_preview(link, store.get(&link.url)))
+        .take(2)
+        .collect();
+    let compact: Vec<_> = active
+        .filter(|link| !rich.iter().any(|card| card.url == link.url))
         .take(6)
         .collect();
-    if items.is_empty() {
+    if rich.is_empty() && compact.is_empty() {
         return None;
     }
     Some(
-        h_flex()
+        v_flex()
             .w_full()
             .min_w_0()
-            .flex_wrap()
-            .gap_1p5()
-            .pt_1()
-            .children(items.into_iter().enumerate().map(|(ix, link)| {
-                let st = store.get(&link.url);
-                render_link_pill(SharedString::from(format!("{id_prefix}-{ix}")), link, st)
+            .gap_1()
+            .children(rich.into_iter().enumerate().map(|(ix, link)| {
+                render_preview_card(
+                    SharedString::from(format!("{id_prefix}-card-{ix}")),
+                    link,
+                    store.get(&link.url),
+                    None,
+                )
             }))
+            .when(!compact.is_empty(), |col| {
+                col.child(h_flex().w_full().min_w_0().flex_wrap().gap_1p5().children(
+                    compact.into_iter().enumerate().map(|(ix, link)| {
+                        div().max_w_full().child(render_link_pill(
+                            SharedString::from(format!("{id_prefix}-pill-{ix}")),
+                            link,
+                            store.get(&link.url),
+                        ))
+                    }),
+                ))
+            })
             .into_any_element(),
     )
 }
 
-pub fn render_link_pill(
+fn render_link_pill(
     id: SharedString,
     link: &SmartLink,
     state: Option<&PreviewState>,

@@ -249,17 +249,6 @@ pub struct Queued {
     pub files: Vec<PathBuf>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct InterruptedTask {
-    pub user_prompt: String,
-    pub progress: String,
-}
-
-pub(crate) struct PendingSteer {
-    pub item: Queued,
-    pub interrupted: Option<InterruptedTask>,
-}
-
 pub struct Permission {
     rpc_id: Value,
     title: String,
@@ -436,9 +425,9 @@ pub struct Run {
     pub(crate) session: Option<String>,
     pub(crate) queue: Vec<Queued>,
     pub(crate) queue_paused: bool,
-    pub(crate) pending_steer: Option<PendingSteer>,
     pub(crate) turn_start_ix: usize,
     pub(crate) active_user_prompt: Option<String>,
+    cancelling: bool,
     pub(crate) open_thoughts: HashSet<usize>,
     pub(crate) can_image: bool,
     pub(crate) items: Vec<Item>,
@@ -452,7 +441,6 @@ pub struct Run {
     pub(crate) worktree_busy: bool,
     pub(crate) list: ListState,
     pub(crate) list_seen: std::cell::RefCell<ListSeen>,
-    pub(crate) view_start: std::cell::Cell<usize>,
     pub(crate) remeasure: std::cell::RefCell<Vec<std::ops::Range<usize>>>,
     pub(crate) follow: bool,
     pub(crate) chat_id: Option<u64>,
@@ -522,9 +510,9 @@ impl Run {
             session: None,
             queue: Vec::new(),
             queue_paused: false,
-            pending_steer: None,
             turn_start_ix: 0,
             active_user_prompt: None,
+            cancelling: false,
             open_thoughts: HashSet::new(),
             can_image: false,
             items: Vec::new(),
@@ -538,12 +526,11 @@ impl Run {
             worktree: None,
             worktree_busy: false,
             list: {
-                let l = ListState::new(0, ListAlignment::Top, px(600.));
+                let l = ListState::new(0, ListAlignment::Top, px(180.));
                 l.set_follow_mode(FollowMode::Tail);
                 l
             },
             list_seen: Default::default(),
-            view_start: Default::default(),
             remeasure: Default::default(),
             follow: true,
             chat_id: None,
@@ -606,10 +593,8 @@ impl Run {
 
     pub(crate) fn has_active_work(&self) -> bool {
         self.working()
-            || (self.status == Status::Starting
-                && (!self.queue.is_empty() || self.pending_steer.is_some()))
-            || (self.live()
-                && ((!self.queue.is_empty() && !self.queue_paused) || self.pending_steer.is_some()))
+            || (self.status == Status::Starting && !self.queue.is_empty())
+            || (self.live() && !self.queue.is_empty() && !self.queue_paused)
     }
 }
 
@@ -1745,6 +1730,7 @@ impl Workbench {
     fn agent_send_edit(&mut self, ix: usize, text: String, cx: &mut Context<Self>) {
         let files = std::mem::take(&mut self.agent.attachments);
         self.agent.items.truncate(ix);
+        self.agent.list_seen.borrow_mut().dirty_items = Some(ix);
         self.agent.find = None;
         if let Ok(mut sorts) = self.agent.table_sorts.lock() {
             sorts.clear();
@@ -1763,8 +1749,8 @@ impl Workbench {
             .then(|| transcript(&self.agent.items));
         self.agent.queue = vec![Queued { text, files }];
         self.agent.queue_paused = false;
-        self.agent.pending_steer = None;
         self.agent.active_user_prompt = None;
+        self.agent.cancelling = false;
         self.agent.changes.clear();
         self.agent.permission = None;
         self.agent.perm_queue.clear();
@@ -2055,16 +2041,13 @@ impl Workbench {
                             return;
                         }
                     }
-                    let has_work = !this.agent.queue.is_empty()
-                        || this.agent.mcp_retry_prompt.is_some()
-                        || this.agent.pending_steer.is_some();
+                    let has_work =
+                        !this.agent.queue.is_empty() || this.agent.mcp_retry_prompt.is_some();
                     if has_work && this.agent.prompt_retries == 0 {
                         this.agent.prompt_retries += 1;
                         let retry = this.agent.mcp_retry_prompt.take();
-                        let steer = this.agent.pending_steer.take();
                         this.agent_stop(cx);
                         this.agent.mcp_retry_prompt = retry;
-                        this.agent.pending_steer = steer;
                         this.agent_start(cx);
                         return;
                     }
@@ -2109,6 +2092,7 @@ impl Workbench {
                     .map_or(true, |u| pos > u);
                 if after_user {
                     self.agent.items.remove(pos);
+                    self.agent.list_seen.borrow_mut().dirty_items = Some(pos);
                 }
             }
         }
@@ -2203,7 +2187,7 @@ impl Workbench {
         self.agent.permission = None;
         self.agent.perm_queue.clear();
         self.agent.ask = None;
-        self.agent.pending_steer = None;
+        self.agent.cancelling = false;
         self.agent.active_user_prompt = None;
         self.agent.queue_paused = false;
         self.agent.hinted = false;
@@ -2242,7 +2226,7 @@ impl Workbench {
         self.agent.run.permission = None;
         self.agent.run.perm_queue.clear();
         self.agent.run.ask = None;
-        self.agent.run.pending_steer = None;
+        self.agent.run.cancelling = false;
         self.agent.run.active_user_prompt = None;
         self.agent.run.queue.clear();
         self.agent.run.queue_paused = false;
@@ -2256,7 +2240,7 @@ impl Workbench {
             r.permission = None;
             r.perm_queue.clear();
             r.ask = None;
-            r.pending_steer = None;
+            r.cancelling = false;
             r.active_user_prompt = None;
             r.queue.clear();
             r.queue_paused = false;
@@ -2268,7 +2252,6 @@ impl Workbench {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SendRoute {
     DispatchNow,
-    SteerBusy,
     WaitInQueue,
     NewSessionOnLiveProc,
     RecoverAndStart,
@@ -2308,18 +2291,10 @@ fn route_send(
     has_session: bool,
     proc_id_present: bool,
     proc_alive: bool,
-    force_steer: bool,
 ) -> SendRoute {
     match (status, has_session, proc_alive) {
-        (Status::Busy, true, true) => {
-            if force_steer {
-                SendRoute::SteerBusy
-            } else {
-                SendRoute::WaitInQueue
-            }
-        }
         (Status::Busy, _, false) => SendRoute::RecoverAndStart,
-        (Status::Busy, false, true) => SendRoute::WaitInQueue,
+        (Status::Busy, _, true) => SendRoute::WaitInQueue,
         (Status::Ready, true, true) => SendRoute::DispatchNow,
         (Status::Ready, true, false) => SendRoute::RecoverAndStart,
         (Status::Ready, false, true) => SendRoute::NewSessionOnLiveProc,
@@ -2406,25 +2381,35 @@ impl Workbench {
             self.agent.mcp_retry_prompt = None;
             self.agent.prompt_retries = 0;
         }
-        let was_empty = self.agent.queue.is_empty();
-        self.agent.queue.push(Queued { text, files });
-        if was_empty {
+        self.agent_enqueue(Queued { text, files }, false, cx);
+    }
+
+    fn agent_enqueue(&mut self, item: Queued, priority: bool, cx: &mut Context<Self>) {
+        if !self.agent.cancelling && (self.agent.queue.is_empty() || priority) {
             self.agent.queue_paused = false;
+        }
+        if priority {
+            self.agent.queue.insert(0, item);
+        } else {
+            self.agent.queue.push(item);
         }
         self.agent.follow = true;
         self.agent_to_end();
+        self.agent_drive_queue(cx);
+    }
+
+    fn agent_drive_queue(&mut self, cx: &mut Context<Self>) {
         match route_send(
             &self.agent.status,
             self.agent.session.is_some(),
             self.agent.proc_id.is_some(),
             self.agent_proc_alive(),
-            false,
         ) {
             SendRoute::DispatchNow => {
                 self.agent.queue_paused = false;
                 self.agent_flush_queue(cx);
             }
-            SendRoute::WaitInQueue | SendRoute::SteerBusy => {}
+            SendRoute::WaitInQueue => {}
             SendRoute::NewSessionOnLiveProc => {
                 self.agent.queue_paused = false;
                 self.agent_open_session_on_live_proc(cx);
@@ -2477,7 +2462,7 @@ impl Workbench {
             self.agent.mcp_retry_prompt = None;
             self.agent.prompt_retries = 0;
         }
-        self.agent_force_send_item(Queued { text, files }, cx);
+        self.agent_enqueue(Queued { text, files }, true, cx);
     }
 
     fn agent_force_send_queued(&mut self, ix: usize, cx: &mut Context<Self>) {
@@ -2485,84 +2470,13 @@ impl Workbench {
             return;
         }
         let item = self.agent.queue.remove(ix);
-        self.agent_force_send_item(item, cx);
+        self.agent_enqueue(item, true, cx);
     }
 
-    fn agent_force_send_item(&mut self, item: Queued, cx: &mut Context<Self>) {
-        self.agent.queue_paused = false;
-        self.agent.follow = true;
-        self.agent_to_end();
-        match route_send(
-            &self.agent.status,
-            self.agent.session.is_some(),
-            self.agent.proc_id.is_some(),
-            self.agent_proc_alive(),
-            true,
-        ) {
-            SendRoute::SteerBusy => {
-                // Capture only when a turn is genuinely mid-flight; finished turns need no continuation.
-                let interrupted = self.capture_interrupted_task();
-                self.agent.pending_steer = Some(PendingSteer { item, interrupted });
-                self.agent.quiet_stop = true;
-                self.agent_cancel_internal(false, cx);
-            }
-            SendRoute::DispatchNow => {
-                self.agent_dispatch_item(item, None, cx);
-            }
-            SendRoute::WaitInQueue => {
-                self.agent.queue.insert(0, item);
-            }
-            SendRoute::NewSessionOnLiveProc => {
-                self.agent.queue.insert(0, item);
-                self.agent_open_session_on_live_proc(cx);
-            }
-            SendRoute::RecoverAndStart => {
-                self.agent.queue.insert(0, item);
-                self.agent_recover_for_queued(cx);
-            }
-            SendRoute::StartFresh => {
-                self.agent.queue.insert(0, item);
-                if let Some(id) = self.agent.resume_id.take() {
-                    self.agent.pending_load = Some(id);
-                    self.agent.silent_load = true;
-                }
-                self.agent_start(cx);
-            }
-        }
-        cx.notify();
-    }
-
-    fn capture_interrupted_task(&self) -> Option<InterruptedTask> {
-        if self.agent.status != Status::Busy {
-            return None;
-        }
-        let user_prompt = self.agent.active_user_prompt.as_deref()?.trim();
-        if user_prompt.is_empty() {
-            return None;
-        }
-        let start = self.agent.turn_start_ix.min(self.agent.items.len());
-        let progress = summarize_turn_progress(&self.agent.items[start..], &self.agent.changes);
-        Some(InterruptedTask {
-            user_prompt: truncate_chars(user_prompt, 800),
-            progress,
-        })
-    }
-
-    fn agent_dispatch_item(
-        &mut self,
-        item: Queued,
-        interrupted: Option<InterruptedTask>,
-        cx: &mut Context<Self>,
-    ) {
+    fn agent_dispatch_item(&mut self, item: Queued, cx: &mut Context<Self>) {
         let shown = item.text.clone();
         if !shown.trim().is_empty() {
             self.agent_queue_link_previews(&shown, false, cx);
-        }
-        if interrupted.is_some() {
-            self.agent.items.push(Item::Note(
-                crate::i18n::tr("Priority send: handling this first, then continuing the paused task if unfinished.").into(),
-                false,
-            ));
         }
         self.agent.mcp_heal_retries = 0;
         self.agent.prompt_retries = 0;
@@ -2584,23 +2498,18 @@ impl Workbench {
                 false,
             ));
         }
-        let prompt_text = build_steer_prompt(&item.text, interrupted.as_ref());
-        self.agent_prompt(prompt_text, item.text, item.files, cx);
+        self.agent_prompt(item.text.clone(), item.text, item.files, cx);
     }
 
     fn agent_flush_queue(&mut self, cx: &mut Context<Self>) {
         if self.agent.session.is_none() || self.agent.status != Status::Ready {
             return;
         }
-        if let Some(steer) = self.agent.pending_steer.take() {
-            self.agent_dispatch_item(steer.item, steer.interrupted, cx);
-            return;
-        }
         if self.agent.queue_paused || self.agent.queue.is_empty() {
             return;
         }
         let next = self.agent.queue.remove(0);
-        self.agent_dispatch_item(next, None, cx);
+        self.agent_dispatch_item(next, cx);
     }
 
     fn agent_queue_move(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
@@ -2660,9 +2569,10 @@ impl Workbench {
     fn agent_queue_toggle_pause(&mut self, cx: &mut Context<Self>) {
         self.agent.queue_paused = !self.agent.queue_paused;
         if !self.agent.queue_paused {
-            self.agent_flush_queue(cx);
+            self.agent_drive_queue(cx);
+        } else {
+            cx.notify();
         }
-        cx.notify();
     }
 
     fn agent_recover_prompt(
@@ -2842,16 +2752,7 @@ impl Workbench {
         }
     }
 
-    fn agent_cancel(&mut self, cx: &mut Context<Self>) {
-        self.agent.pending_steer = None;
-        if !self.agent.queue.is_empty() {
-            self.agent.queue_paused = true;
-        }
-        self.agent_cancel_internal(true, cx);
-    }
-
     fn agent_force_finish_hung_cancel(&mut self, cx: &mut Context<Self>) {
-        let steer = self.agent.pending_steer.take().map(|s| s.item);
         let has_history = self
             .agent
             .items
@@ -2860,20 +2761,22 @@ impl Workbench {
         let carry = has_history.then(|| transcript(&self.agent.items));
         self.agent_stop(cx);
         self.agent.carry = carry;
-        if let Some(item) = steer {
-            self.agent.queue.insert(0, item);
-            self.agent_start(cx);
-        } else {
-            self.agent.items.push(Item::Note(
-                crate::trf!("{name} stopped after not responding to cancel."; name => agent_name()),
-                false,
-            ));
-            cx.notify();
-        }
+        self.agent.queue_paused = !self.agent.queue.is_empty();
+        self.agent.items.push(Item::Note(
+            crate::trf!("{name} stopped after not responding to cancel."; name => agent_name()),
+            false,
+        ));
+        cx.notify();
     }
 
-    fn agent_cancel_internal(&mut self, _user_stop: bool, cx: &mut Context<Self>) {
+    fn agent_cancel(&mut self, cx: &mut Context<Self>) {
+        if self.agent.cancelling {
+            return;
+        }
         if let (Status::Busy, Some(s)) = (&self.agent.status, self.agent.session.clone()) {
+            self.agent.cancelling = true;
+            self.agent.queue_paused = !self.agent.queue.is_empty();
+            self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
             let pgen = self.agent.prompt_gen;
             let wrote = self.agent_write(json!({ "jsonrpc": "2.0", "method": "session/cancel", "params": { "sessionId": s } }));
             let waiting: Vec<Permission> = self
@@ -2909,6 +2812,14 @@ impl Workbench {
             .detach();
         }
         cx.notify();
+    }
+
+    fn agent_take_cancel(&mut self) -> bool {
+        let cancelled = std::mem::take(&mut self.agent.cancelling);
+        if cancelled {
+            self.agent.queue_paused = !self.agent.queue.is_empty();
+        }
+        cancelled
     }
 
     pub(crate) fn agent_on_output(
@@ -2972,7 +2883,7 @@ impl Workbench {
         self.agent.permission = None;
         self.agent.perm_queue.clear();
         self.agent.ask = None;
-        self.agent.pending_steer = None;
+        self.agent_take_cancel();
         self.agent.active_user_prompt = None;
         self.agent.loading_id = None;
         self.agent.pending_load = None;
@@ -3030,12 +2941,14 @@ impl Workbench {
                     self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
                     self.agent.prompt_activity = false;
                     let low = m.to_lowercase();
-                    let quiet = std::mem::take(&mut self.agent.quiet_stop);
-                    let was_steer_cancel = self.agent.pending_steer.is_some()
-                        && (quiet || low.contains("cancel") || low.contains("abort"));
+                    self.agent.quiet_stop = false;
                     self.agent.status = Status::Ready;
-                    if was_steer_cancel {
-                        self.agent_flush_queue(cx);
+                    if self.agent_take_cancel() {
+                        self.agent.items.push(Item::Note(m, false));
+                        self.agent_save();
+                        self.sync_tray_agent_state();
+                        self.agent_schedule_idle(false, cx);
+                        cx.notify();
                         return;
                     }
                     if self.agent_try_heal_mcp_error(&m, true, false, cx) {
@@ -3092,8 +3005,10 @@ impl Workbench {
                         self.agent_compact_done(false);
                     }
                     self.agent_probe_done(Some(m), cx);
-                    self.agent_flush_queue(cx);
-                    self.agent_probe_next(cx);
+                    if !self.agent_take_cancel() {
+                        self.agent_flush_queue(cx);
+                        self.agent_probe_next(cx);
+                    }
                 }
                 Req::LoadSession if self.agent.silent_load => {
                     self.agent.silent_load = false;
@@ -3383,13 +3298,16 @@ impl Workbench {
                     self.agent_compact_done(true);
                 }
                 self.agent_probe_done(None, cx);
-                self.agent_flush_queue(cx);
-                self.agent_probe_next(cx);
+                if !self.agent_take_cancel() {
+                    self.agent_flush_queue(cx);
+                    self.agent_probe_next(cx);
+                }
             }
             Req::Prompt => {
                 self.agent_close_thought();
                 self.agent_recount();
                 self.agent.active_user_prompt = None;
+                let cancelled = self.agent_take_cancel();
                 self.agent.prompt_gen = self.agent.prompt_gen.wrapping_add(1);
                 self.agent.prompt_activity = false;
                 self.agent.prompt_retries = 0;
@@ -3406,6 +3324,12 @@ impl Workbench {
                 self.agent.permission = None;
                 self.agent.perm_queue.clear();
                 self.agent.status = Status::Ready;
+                if cancelled {
+                    self.agent_save();
+                    self.sync_tray_agent_state();
+                    self.agent_schedule_idle(false, cx);
+                    return cx.notify();
+                }
                 let last = self
                     .agent
                     .items
@@ -3430,17 +3354,14 @@ impl Workbench {
                     self.agent.mcp_heal_retries = 0;
                 }
                 self.agent_save();
-                if self.agent.bg
-                    && self.agent.queue.is_empty()
-                    && self.agent.pending_steer.is_none()
-                {
+                if self.agent.bg && self.agent.queue.is_empty() {
                     self.status = crate::trf!("{name} finished in “{chat}”."; name => agent_name(), chat => self.agent_chat_title()).into();
                 }
                 self.refresh_tree(cx);
                 if std::mem::take(&mut self.agent.relaunch) {
                     return self.agent_relaunch(cx);
                 }
-                if self.agent.pending_steer.is_none() && self.agent_auto_compact(cx) {
+                if self.agent_auto_compact(cx) {
                     return cx.notify();
                 }
                 self.agent_flush_queue(cx);
@@ -6835,13 +6756,11 @@ impl Workbench {
                 .child(
                     list(
                         a.list.clone(),
-                        cx.processor(|this, ix: usize, window, cx| {
-                            let start = this.agent.view_start.get();
-                            match (start > 0, ix) {
-                                (true, 0) => this.render_agent_pager(start, cx),
-                                (pager, _) => {
-                                    this.render_agent_item(start + ix - pager as usize, window, cx)
-                                }
+                        cx.processor(|this, row: usize, window, cx| {
+                            let item = this.agent.list_seen.borrow().rows.get(row).copied();
+                            match item {
+                                Some(item) => this.render_agent_item(item, window, cx),
+                                None => div().into_any_element(),
                             }
                         }),
                     )
@@ -7533,13 +7452,11 @@ impl Workbench {
                 |v| v.bg(c(theme::ACCENT).opacity(0.12)),
             )
             .when(last_item, |v| v.pb_3());
-        let top = a.view_start.get();
         let mut is_group_head = false;
         if let Some((first, last)) = run_of(i) {
-            let head = first.max(top);
             let open = a.open_groups.contains(&first);
             let live_tail = busy && last + 1 == a.items.len();
-            if i == head {
+            if i == first {
                 is_group_head = true;
                 let members = &a.items[first..=last];
                 let thoughts = members
@@ -7559,7 +7476,6 @@ impl Workbench {
                 col = col.child(self.render_step_group(
                     activity::Group {
                         first,
-                        last,
                         thoughts,
                         tools,
                         running: live_tail,
@@ -7571,11 +7487,7 @@ impl Workbench {
                 ));
             }
             if !open && !(live_tail && i == last) {
-                return if i == head {
-                    col.into_any_element()
-                } else {
-                    div().into_any_element()
-                };
+                return col.into_any_element();
             }
         }
         let pull_up = joined_up(i) && !is_group_head;
@@ -7635,11 +7547,6 @@ impl Workbench {
                 let group = SharedString::from(format!("ag-user-{i}"));
                 let editing = a.editing == Some(i);
                 let has_links = crate::smart_link::has_detectable_link(t);
-                let user_links = if has_links {
-                    crate::smart_link::extract_unique_urls(t, false)
-                } else {
-                    Vec::new()
-                };
                 let has_markdown = t.contains(['`', '*', '|'])
                     || t.lines().any(|line| {
                         ["# ", "## ", "~~~", "- ", "> "]
@@ -7673,32 +7580,15 @@ impl Workbench {
                 } else {
                     div().child(t.clone()).into_any_element()
                 };
-                let strip = crate::smart_link::render_link_strip(
-                    &format!("ag-u-pill-{i}"),
-                    &user_links,
-                    &a.link_previews,
-                );
-                let cards: Vec<AnyElement> = user_links
-                    .into_iter()
-                    .filter(|l| {
-                        !a.link_previews.dismissed.contains(&l.url)
-                            && crate::smart_link::has_rich_preview(
-                                l,
-                                a.link_previews.get(&l.url),
-                            )
-                    })
-                    .take(2)
-                    .enumerate()
-                    .map(|(k, link)| {
-                        let st = a.link_previews.get(&link.url);
-                        crate::smart_link::render_preview_card(
-                            SharedString::from(format!("ag-u-card-{i}-{k}")),
-                            &link,
-                            st,
-                            None,
+                let previews = has_links
+                    .then(|| {
+                        crate::smart_link::render_chat_links(
+                            &format!("ag-u-links-{i}"),
+                            &crate::smart_link::extract_unique_urls(t, has_markdown),
+                            &a.link_previews,
                         )
                     })
-                    .collect();
+                    .flatten();
                 v_flex()
                     .items_end()
                     .gap_1()
@@ -7743,8 +7633,10 @@ impl Workbench {
                                     ),
                             )
                             .child(
-                                div()
+                                v_flex()
+                                    .min_w_0()
                                     .max_w(relative(0.88))
+                                    .gap_1()
                                     .px_2p5()
                                     .py_1p5()
                                     .rounded(px(4.))
@@ -7753,21 +7645,10 @@ impl Workbench {
                                     .border_color(c(theme::BORDER_STRONG))
                                     .text_sm()
                                     .text_color(c(theme::FG_STRONG))
-                                    .child(body),
+                                    .child(body)
+                                    .children(previews),
                             ),
                     )
-                    .when_some(strip, |v, s| {
-                        v.child(div().w_full().max_w(relative(0.88)).child(s))
-                    })
-                    .when(!cards.is_empty(), |v| {
-                        v.child(
-                            v_flex()
-                                .w_full()
-                                .max_w(relative(0.88))
-                                .gap_1()
-                                .children(cards),
-                        )
-                    })
                     .into_any_element()
             }
             Item::Text(t) => {
@@ -7781,43 +7662,21 @@ impl Workbench {
                 } else {
                     Vec::new()
                 };
-                let strip = crate::smart_link::render_link_strip(
-                    &format!("ag-a-pill-{i}"),
+                let previews = crate::smart_link::render_chat_links(
+                    &format!("ag-a-links-{i}"),
                     &extracted_links,
                     &a.link_previews,
                 );
-                let cards: Vec<AnyElement> = extracted_links
-                    .into_iter()
-                    .filter(|l| {
-                        !a.link_previews.dismissed.contains(&l.url)
-                            && crate::smart_link::has_rich_preview(
-                                l,
-                                a.link_previews.get(&l.url),
-                            )
-                    })
-                    .take(2)
-                    .enumerate()
-                    .map(|(k, link)| {
-                        let st = a.link_previews.get(&link.url);
-                        crate::smart_link::render_preview_card(
-                            SharedString::from(format!("ag-a-card-{i}-{k}")),
-                            &link,
-                            st,
-                            None,
-                        )
-                    })
-                    .collect();
-                if strip.is_none() && cards.is_empty() {
-                    md_el
-                } else {
+                if let Some(previews) = previews {
                     v_flex()
                         .w_full()
                         .min_w_0()
                         .gap_1()
                         .child(md_el)
-                        .children(strip)
-                        .children(cards)
+                        .child(previews)
                         .into_any_element()
+                } else {
+                    md_el
                 }
             }
             Item::Thought(t) => {
@@ -8016,19 +7875,14 @@ impl Workbench {
 
     fn render_queue(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = &self.agent;
-        if a.queue.is_empty() && a.pending_steer.is_none() {
+        if a.queue.is_empty() {
             return None;
         }
         let name = agent_name();
         let busy = a.status == Status::Busy;
         let paused = a.queue_paused;
         let total = a.queue.len();
-        let (dot_col, state_label): (theme::Tok, String) = if a.pending_steer.is_some() {
-            (
-                theme::ACCENT,
-                tr("Interrupting for priority task…").to_string(),
-            )
-        } else if paused {
+        let (dot_col, state_label): (theme::Tok, String) = if paused {
             (theme::WARN, tr("Paused").to_string())
         } else {
             match &a.status {
@@ -8107,11 +7961,7 @@ impl Workbench {
                             .flex_none()
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_color(c(theme::FG_STRONG))
-                            .child(if total > 0 {
-                                crate::trf!("Queue ({n})"; n => total)
-                            } else {
-                                tr("Priority").to_string()
-                            }),
+                            .child(crate::trf!("Queue ({n})"; n => total)),
                     )
                     .child(
                         div()
@@ -8121,7 +7971,7 @@ impl Workbench {
                             .text_color(c(theme::FG_DIM))
                             .child(state_label),
                     )
-                    .when(total > 0 && (busy || paused), |h| {
+                    .when(!a.cancelling && (busy || paused), |h| {
                         h.child(
                             h_flex()
                                 .id("ag-q-pause")
@@ -8181,40 +8031,6 @@ impl Workbench {
             .id("ag-queue-rows")
             .max_h(theme::u(152.))
             .overflow_y_scroll();
-        if let Some(steer) = &a.pending_steer {
-            let preview = steer
-                .item
-                .text
-                .lines()
-                .next()
-                .unwrap_or("(attachments)")
-                .to_string();
-            rows = rows.child(
-                h_flex()
-                    .id("ag-q-steering")
-                    .px_2()
-                    .h(theme::u(26.))
-                    .gap_2()
-                    .items_center()
-                    .bg(c(theme::ACCENT).opacity(0.08))
-                    .text_xs()
-                    .child(
-                        div()
-                            .flex_none()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(theme::ACCENT_TEXT))
-                            .child(tr("NOW")),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_color(c(theme::FG_STRONG))
-                            .child(preview),
-                    ),
-            );
-        }
         for (i, q) in a.queue.iter().enumerate() {
             let preview = if q.text.trim().is_empty() {
                 "(attachments)".to_string()
@@ -8228,7 +8044,6 @@ impl Workbench {
             };
             let is_first = i == 0;
             let is_last = i + 1 == total;
-            let show_divider = i > 0 || a.pending_steer.is_some();
             rows = rows.child(
                 h_flex()
                     .id(("ag-queued", i))
@@ -8236,7 +8051,7 @@ impl Workbench {
                     .h(theme::u(28.))
                     .gap_1p5()
                     .items_center()
-                    .when(show_divider, |h| h.border_t_1().border_color(c(theme::BORDER)))
+                    .when(!is_first, |h| h.border_t_1().border_color(c(theme::BORDER)))
                     .hover(|s| s.bg(c(theme::BG_HOVER).opacity(0.55)))
                     .text_xs()
                     .child(
@@ -8271,42 +8086,75 @@ impl Workbench {
                             .items_center()
                             .rounded(px(3.))
                             .border_1()
-                            .border_color(c(theme::ACCENT).opacity(if is_first { 0.45 } else { 0.25 }))
+                            .border_color(c(theme::ACCENT).opacity(if is_first {
+                                0.45
+                            } else {
+                                0.25
+                            }))
                             .bg(c(theme::ACCENT).opacity(if is_first { 0.12 } else { 0.05 }))
                             .cursor_pointer()
                             .text_color(c(theme::ACCENT_TEXT))
-                            .hover(|s| s.bg(c(theme::ACCENT).opacity(0.22)).border_color(c(theme::ACCENT)))
+                            .hover(|s| {
+                                s.bg(c(theme::ACCENT).opacity(0.22))
+                                    .border_color(c(theme::ACCENT))
+                            })
                             .tooltip(move |w, cx| {
                                 gpui_kit::component::tooltip::Tooltip::new(if busy {
-                                    tr("Force send now: pause current task, handle this first, then continue if unfinished")
+                                    tr("Run next after the current turn")
                                 } else {
                                     tr("Send this message now")
                                 })
                                 .build(w, cx)
                             })
-                            .on_click(cx.listener(move |this, _, _, cx| this.agent_force_send_queued(i, cx)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.agent_force_send_queued(i, cx)
+                            }))
                             .child(Icon::new(IconName::Play).size(theme::u(10.)))
-                            .when(is_first, |h| h.child(tr("Now"))),
+                            .when(is_first, |h| h.child(tr(if busy { "Next" } else { "Now" }))),
                     )
                     .when(!is_first, |h| {
                         h.child(
-                            q_btn(("ag-q-up", i).into(), Icon::new(IconName::ChevronUp), tr("Move up"))
-                                .on_click(cx.listener(move |this, _, _, cx| this.agent_queue_move(i, i - 1, cx))),
+                            q_btn(
+                                ("ag-q-up", i).into(),
+                                Icon::new(IconName::ChevronUp),
+                                tr("Move up"),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| this.agent_queue_move(i, i - 1, cx),
+                            )),
                         )
                     })
                     .when(!is_last, |h| {
                         h.child(
-                            q_btn(("ag-q-dn", i).into(), Icon::new(IconName::ChevronDown), tr("Move down"))
-                                .on_click(cx.listener(move |this, _, _, cx| this.agent_queue_move(i, i + 1, cx))),
+                            q_btn(
+                                ("ag-q-dn", i).into(),
+                                Icon::new(IconName::ChevronDown),
+                                tr("Move down"),
+                            )
+                            .on_click(cx.listener(
+                                move |this, _, _, cx| this.agent_queue_move(i, i + 1, cx),
+                            )),
                         )
                     })
                     .child(
-                        q_btn(("ag-q-edit", i).into(), Icon::new(gpui_kit::assets::IconName::Pencil), tr("Edit in input"))
-                            .on_click(cx.listener(move |this, _, w, cx| this.agent_queue_edit(i, w, cx))),
+                        q_btn(
+                            ("ag-q-edit", i).into(),
+                            Icon::new(gpui_kit::assets::IconName::Pencil),
+                            tr("Edit in input"),
+                        )
+                        .on_click(
+                            cx.listener(move |this, _, w, cx| this.agent_queue_edit(i, w, cx)),
+                        ),
                     )
                     .child(
-                        q_btn(("ag-unqueue", i).into(), Icon::new(IconName::Close), tr("Remove from the queue"))
-                            .on_click(cx.listener(move |this, _, _, cx| this.agent_queue_remove(i, cx))),
+                        q_btn(
+                            ("ag-unqueue", i).into(),
+                            Icon::new(IconName::Close),
+                            tr("Remove from the queue"),
+                        )
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.agent_queue_remove(i, cx)),
+                        ),
                     ),
             );
         }
@@ -8628,7 +8476,7 @@ impl Workbench {
                                 .hover(|s| s.bg(c(theme::ACCENT).opacity(0.22)).border_color(c(theme::ACCENT)))
                                 .tooltip(|w, cx| {
                                     gpui_kit::component::tooltip::Tooltip::new(tr(
-                                        "Force send now (Ctrl+Enter): pause current task, handle this first, then continue if unfinished",
+                                        "Queue first (Ctrl+Enter): runs after the current turn",
                                     ))
                                     .build(w, cx)
                                 })
@@ -8637,25 +8485,28 @@ impl Workbench {
                                     this.agent_force_send_input(w, cx);
                                 }))
                                 .child(Icon::new(IconName::Play).size(theme::u(11.)))
-                                .when(!tight, |d| d.child(tr("Now"))),
+                                .when(!tight, |d| d.child(tr("Next"))),
                         )
                     })
-                    .child(if busy && !has_text {
-                        send_btn("ag-stop", true, tr("Stop the answer"))
-                            .child(div().size(theme::u(8.)).rounded(px(1.5)).bg(c(theme::ON_ACCENT)))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.agent_cancel(cx)
-                            }))
-                            .into_any_element()
-                    } else {
-                        send_btn("ag-send", has_text, if busy { crate::i18n::tr("Queue (Enter): runs next in order · Ctrl+Enter force send now") } else { crate::i18n::tr("Send (Enter) · Shift+Enter new line") })
+                    .when(busy, |h| {
+                        h.child(send_btn("ag-stop", !a.cancelling, tr("Stop the answer"))
+                            .child(div().size(theme::u(8.)).rounded(px(1.5)).bg(c(if a.cancelling { theme::FG_MUTED } else { theme::ON_ACCENT })))
+                            .when(!a.cancelling, |button| {
+                                button.on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    this.agent_cancel(cx)
+                                }))
+                            })
+                        )
+                    })
+                    .when(!busy || has_text, |h| {
+                        h.child(send_btn("ag-send", has_text, if busy { tr("Queue (Enter) · Queue first (Ctrl+Enter)") } else { tr("Send (Enter) · Shift+Enter new line") })
                             .child(Icon::new(IconName::ArrowUp).size(theme::u(14.)).text_color(c(if has_text { theme::ON_ACCENT } else { theme::FG_DIM })))
                             .on_click(cx.listener(|this, _, w, cx| {
                                 cx.stop_propagation();
                                 this.agent_send(w, cx)
                             }))
-                            .into_any_element()
+                        )
                     }),
             );
         div()
@@ -9494,161 +9345,17 @@ impl Workbench {
 
     fn agent_sync_list(&self) {
         let a = &self.agent;
-        let items = &a.items;
-        let n = items.len();
-        let busy = a.status == Status::Busy;
         let mut seen = a.list_seen.borrow_mut();
-        let ptr = items.as_ptr() as usize;
-        const TAIL: usize = 16;
-        let tail: Vec<u64> = items[n.saturating_sub(TAIL)..]
-            .iter()
-            .map(item_size_sig)
-            .collect();
-        let replaced = n < seen.len
-            || (ptr != seen.ptr
-                && seen.len > 0
-                && n > 0
-                && items.first().map(item_size_sig) != Some(seen.first));
-        let mut start = a.view_start.get().min(n);
-        if replaced || seen.len == 0 {
-            start = n.saturating_sub(WINDOW);
-        } else if a.list.is_following_tail() && n - start > WINDOW + PAGE {
-            start = n - WINDOW;
+        seen.sync(&a.items, a.status == Status::Busy, &a.open_groups, &a.list);
+        for range in a.remeasure.borrow_mut().drain(..) {
+            seen.remeasure(&a.list, range);
         }
-        a.view_start.set(start);
-        let pager = (start > 0) as usize;
-        let row = |abs: usize| abs.saturating_sub(start) + pager;
-        let rows = n - start + pager;
-        let mut from = usize::MAX;
-        if replaced || start != seen.start || seen.len == 0 {
-            a.list.reset(rows);
-            if replaced {
-                seen.run_start.clear();
-                seen.run_end.clear();
-                from = 0;
-            } else {
-                from = seen.len.saturating_sub(2);
-            }
-            if start < seen.start && !replaced {
-                a.list.scroll_to(ListOffset {
-                    item_ix: row(seen.start),
-                    offset_in_item: px(0.),
-                });
-            } else if a.list.is_following_tail() || replaced {
-                a.list.scroll_to_end();
-            }
-        } else {
-            if n > seen.len {
-                let old_rows = row(seen.len);
-                a.list.splice(old_rows..old_rows, n - seen.len);
-                from = seen.len.saturating_sub(2);
-            }
-            let base = n.saturating_sub(TAIL);
-            for (k, sig) in tail.iter().enumerate() {
-                let ix = base + k;
-                let old = ix
-                    .checked_sub(seen.len.saturating_sub(seen.tail.len()))
-                    .and_then(|o| seen.tail.get(o));
-                if ix < seen.len && old != Some(sig) {
-                    from = from.min(ix);
-                    break;
-                }
-            }
-            if busy != seen.busy {
-                from = from.min(n.saturating_sub(TAIL));
-            }
-            let upto = seen.len.min(n);
-            if from < upto {
-                a.list.remeasure_items(row(from.max(start))..row(upto));
-            }
-            for r in a.remeasure.borrow_mut().drain(..) {
-                let (lo, hi) = (r.start.max(start).min(n), r.end.min(n));
-                if lo < hi {
-                    a.list.remeasure_items(row(lo)..row(hi));
-                }
-            }
-        }
-        a.remeasure.borrow_mut().clear();
-        let from = from.min(seen.run_start.len()).min(n);
-        seen.run_start.truncate(from);
-        seen.run_end.retain(|&f, _| f < from);
-        if let Some(&f) = from
-            .checked_sub(1)
-            .and_then(|k| seen.run_start.get(k))
-            .filter(|f| **f != usize::MAX)
-        {
-            seen.run_end.insert(f, from - 1);
-        }
-        for i in from..n {
-            let first = if !is_step(items.get(i)) {
-                usize::MAX
-            } else if i > 0 && is_step(items.get(i - 1)) {
-                seen.run_start[i - 1]
-            } else {
-                i
-            };
-            seen.run_start.push(first);
-            if first != usize::MAX {
-                seen.run_end.insert(first, i);
-            }
-        }
-        seen.len = n;
-        seen.start = start;
-        seen.ptr = ptr;
-        seen.first = items.first().map(item_size_sig).unwrap_or(0);
-        seen.tail = tail;
-        seen.busy = busy;
-    }
-
-    fn render_agent_pager(&mut self, start: usize, cx: &mut Context<Self>) -> AnyElement {
-        let more = start.min(PAGE);
-        h_flex()
-            .w_full()
-            .px_3()
-            .pt_2()
-            .justify_center()
-            .child(
-                h_flex()
-                    .id("ag-pager")
-                    .px_2p5()
-                    .h(theme::u(24.))
-                    .gap_1p5()
-                    .rounded(px(4.))
-                    .border_1()
-                    .border_color(c(theme::BORDER))
-                    .bg(c(theme::BG_ELEVATED))
-                    .text_xs()
-                    .text_color(c(theme::FG_MUTED))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
-                    .child(Icon::new(IconName::ChevronUp).size(theme::u(12.)))
-                    .child(crate::trf!("Show {n} earlier"; n => more))
-                    .child(
-                        div()
-                            .text_color(c(theme::FG_DIM))
-                            .child(crate::trf!("· {n} hidden"; n => start)),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.agent.list.pause_following_tail();
-                        this.agent
-                            .view_start
-                            .set(this.agent.view_start.get().saturating_sub(PAGE));
-                        cx.notify();
-                    })),
-            )
-            .into_any_element()
     }
 
     fn agent_run_of(&self, i: usize) -> Option<(usize, usize)> {
-        let seen = self.agent.list_seen.borrow();
-        let f = *seen.run_start.get(i)?;
-        let l = *seen.run_end.get(&f)?;
-        (f != usize::MAX && l > f).then_some((f, l))
+        self.agent.list_seen.borrow().run_of(i)
     }
 }
-
-const WINDOW: usize = 40;
-const PAGE: usize = 20;
 
 fn before_edit(disk: Option<String>, old: Option<&str>, new: &str) -> Option<String> {
     let d = disk?;
@@ -9664,13 +9371,158 @@ fn before_edit(disk: Option<String>, old: Option<&str>, new: &str) -> Option<Str
 #[derive(Default)]
 pub(crate) struct ListSeen {
     len: usize,
-    start: usize,
-    ptr: usize,
-    first: u64,
     busy: bool,
-    tail: Vec<u64>,
+    tail: [u64; CHAT_TAIL],
     run_start: Vec<usize>,
     run_end: HashMap<usize, usize>,
+    rows: Vec<usize>,
+    dirty_items: Option<usize>,
+    dirty_group: Option<usize>,
+}
+
+const CHAT_TAIL: usize = 16;
+
+impl ListSeen {
+    fn run_of(&self, item: usize) -> Option<(usize, usize)> {
+        let start = *self.run_start.get(item)?;
+        let end = *self.run_end.get(&start)?;
+        (start < end).then_some((start, end))
+    }
+
+    fn row_at(&self, item: usize) -> usize {
+        self.rows.partition_point(|&index| index < item)
+    }
+
+    fn remeasure(&self, list: &ListState, items: std::ops::Range<usize>) {
+        let range = self.row_at(items.start)..self.row_at(items.end);
+        if !range.is_empty() {
+            list.remeasure_items(range);
+        }
+    }
+
+    fn sync(&mut self, items: &[Item], busy: bool, open: &HashSet<usize>, list: &ListState) {
+        let n = items.len();
+        let changed = self.dirty_items.take();
+        let prev_len = self.len;
+        let structure = changed
+            .into_iter()
+            .chain((prev_len != n).then_some(prev_len.min(n)))
+            .min();
+        let group = self.dirty_group.take();
+        let busy_changed = busy != self.busy;
+
+        if let Some(from) = structure {
+            let from = from.saturating_sub(1);
+            for ix in from..self.run_start.len() {
+                if self.run_start[ix] == ix {
+                    self.run_end.remove(&ix);
+                }
+            }
+            self.run_start.truncate(from);
+            if let Some(&start) = self.run_start.last().filter(|&&s| s != usize::MAX) {
+                self.run_end.insert(start, from - 1);
+            }
+            for i in from..n {
+                let start = if !is_step(items.get(i)) {
+                    usize::MAX
+                } else if i > 0 && is_step(items.get(i - 1)) {
+                    self.run_start[i - 1]
+                } else {
+                    i
+                };
+                self.run_start.push(start);
+                if start != usize::MAX {
+                    self.run_end.insert(start, i);
+                }
+            }
+        }
+
+        let projection = structure
+            .map(|i| i.saturating_sub(1))
+            .into_iter()
+            .chain(group)
+            .chain(busy_changed.then_some(n.saturating_sub(1)))
+            .min();
+        if let Some(from) = projection {
+            self.sync_rows(from, n, busy, open, list);
+        }
+
+        let base = n.saturating_sub(CHAT_TAIL);
+        let old_base = prev_len.saturating_sub(CHAT_TAIL);
+        let mut tail = [0; CHAT_TAIL];
+        let mut remeasure_from = changed.unwrap_or(n);
+        if prev_len != n || busy_changed {
+            remeasure_from = remeasure_from.min(prev_len.min(n).saturating_sub(1));
+        }
+        for (offset, item) in items[base..].iter().enumerate() {
+            let i = base + offset;
+            tail[offset] = item_size_sig(item);
+            if (old_base..prev_len).contains(&i) && self.tail[i - old_base] != tail[offset] {
+                remeasure_from = remeasure_from.min(i);
+            }
+        }
+        let previous_rows = prev_len.min(n);
+        if remeasure_from < previous_rows {
+            if let Some((first, _)) = self
+                .run_of(remeasure_from)
+                .filter(|(f, _)| *f < remeasure_from)
+            {
+                self.remeasure(list, first..first + 1);
+            }
+            self.remeasure(list, remeasure_from..previous_rows);
+        }
+        if let Some(first) = group {
+            self.remeasure(list, first..first + 1);
+        }
+        self.len = n;
+        self.busy = busy;
+        self.tail = tail;
+    }
+
+    fn sync_rows(
+        &mut self,
+        from: usize,
+        len: usize,
+        busy: bool,
+        open: &HashSet<usize>,
+        list: &ListState,
+    ) {
+        let row = self.row_at(from);
+        let mut projected = Vec::new();
+        let mut i = from;
+        while i < len {
+            if let Some((first, last)) = self.run_of(i).filter(|(first, _)| !open.contains(first)) {
+                if i == first {
+                    projected.push(i);
+                }
+                if busy && last + 1 == len {
+                    projected.push(last);
+                }
+                i = last + 1;
+            } else {
+                projected.push(i);
+                i += 1;
+            }
+        }
+        let old = &self.rows[row..];
+        let prefix = old
+            .iter()
+            .zip(&projected)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let suffix = old[prefix..]
+            .iter()
+            .rev()
+            .zip(projected[prefix..].iter().rev())
+            .take_while(|(a, b)| a == b)
+            .count();
+        let end = projected.len() - suffix;
+        let range = row + prefix..self.rows.len() - suffix;
+        if !range.is_empty() || prefix != end {
+            list.splice(range.clone(), end - prefix);
+            self.rows.splice(range, projected.drain(prefix..end));
+        }
+    }
 }
 
 fn item_size_sig(item: &Item) -> u64 {
@@ -9728,94 +9580,6 @@ fn truncate_chars(s: &str, max: usize) -> String {
     out
 }
 
-fn summarize_turn_progress(items: &[Item], changes: &[Change]) -> String {
-    let mut lines = Vec::new();
-    for item in items.iter().rev() {
-        if let Item::Plan(entries) = item {
-            if !entries.is_empty() {
-                lines.push("Plan state:".to_string());
-                for (step, st) in entries.iter().take(12) {
-                    let mark = match st.as_str() {
-                        "completed" => "done",
-                        "in_progress" => "in_progress",
-                        _ => "pending",
-                    };
-                    lines.push(format!("  - [{mark}] {}", truncate_chars(step.trim(), 140)));
-                }
-            }
-            break;
-        }
-    }
-    let tools: Vec<String> = items
-        .iter()
-        .filter_map(|i| match i {
-            Item::Tool { title, status, .. } => Some(format!(
-                "  - [{status}] {}",
-                truncate_chars(title.trim(), 120)
-            )),
-            _ => None,
-        })
-        .collect();
-    if !tools.is_empty() {
-        lines.push("Tool actions so far:".to_string());
-        for t in tools.iter().rev().take(10).rev() {
-            lines.push(t.clone());
-        }
-    }
-    if !changes.is_empty() {
-        let names: Vec<String> = changes
-            .iter()
-            .take(12)
-            .map(|ch| {
-                let n = ch
-                    .path
-                    .file_name()
-                    .map(|x| x.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                format!("{n} (+{}/-{})", ch.added, ch.removed)
-            })
-            .collect();
-        lines.push(format!("Modified files: {}", names.join(", ")));
-    }
-    if let Some(partial) = items.iter().rev().find_map(|i| match i {
-        Item::Text(t) if !t.trim().is_empty() => Some(t.trim()),
-        _ => None,
-    }) {
-        lines.push(format!(
-            "Last assistant output before pause: {}",
-            truncate_chars(partial, 500)
-        ));
-    }
-    if lines.is_empty() {
-        "Started analyzing the request; no tool calls or edits completed yet.".to_string()
-    } else {
-        lines.join("\n")
-    }
-}
-
-fn build_steer_prompt(new_text: &str, interrupted: Option<&InterruptedTask>) -> String {
-    let Some(prev) = interrupted else {
-        return new_text.to_string();
-    };
-    format!(
-        "[Priority interruption]\n\
-         The user force-sent a new message while you were still working on an earlier task.\n\
-         1. First, answer or complete the user's NEW request below.\n\
-         2. Next, check the paused task context below:\n\
-            - If that earlier task is still unfinished and not replaced by the new request, resume it from the completed progress below and finish it completely.\n\
-            - If that earlier task was already finished or is no longer needed, do not redo or continue it.\n\n\
-         <paused_task>\n\
-         Original request: {}\n\
-         Progress before pause:\n\
-         {}\n\
-         </paused_task>\n\n\
-         <new_request>\n\
-         {}\n\
-         </new_request>",
-        prev.user_prompt, prev.progress, new_text
-    )
-}
-
 fn path_within_roots(path: &Path, roots: &[PathBuf]) -> bool {
     // Resolve via the nearest existing ancestor so new files inside the workspace pass while `..` escapes fail.
     let mut cur = path;
@@ -9849,7 +9613,63 @@ fn path_within_roots(path: &Path, roots: &[PathBuf]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_steer_prompt, model_groups, summarize_turn_progress, InterruptedTask, Item};
+    use super::model_groups;
+
+    #[test]
+    fn long_chat_can_jump_to_old_rows_and_keep_its_scroll_anchor() {
+        use super::{Item, ListSeen};
+        use gpui_kit::{px, ListAlignment, ListOffset, ListState};
+        use std::collections::HashSet;
+
+        let list = ListState::new(0, ListAlignment::Top, px(180.));
+        let mut seen = ListSeen::default();
+        let mut items: Vec<_> = (0..10_000).map(|i| Item::User(i.to_string())).collect();
+        let open = HashSet::new();
+        seen.sync(&items, true, &open, &list);
+        assert_eq!(list.item_count(), 10_000);
+        assert_eq!(seen.rows[0], 0);
+
+        let anchor = ListOffset {
+            item_ix: seen.row_at(20),
+            offset_in_item: px(4.),
+        };
+        list.scroll_to(anchor);
+        items.push(Item::Text("new answer".into()));
+        seen.sync(&items, false, &open, &list);
+        assert_eq!(list.item_count(), 10_001);
+        assert_eq!(list.logical_scroll_top(), anchor);
+    }
+
+    #[test]
+    fn collapsed_steps_use_one_row_plus_the_running_step() {
+        use super::{Item, ListSeen};
+        use gpui_kit::{px, ListAlignment, ListState};
+        use std::collections::HashSet;
+
+        let list = ListState::new(0, ListAlignment::Top, px(180.));
+        let mut seen = ListSeen::default();
+        let mut items = vec![Item::User("question".into())];
+        items.extend((0..10_000).map(|i| Item::Thought(i.to_string())));
+        let mut open = HashSet::new();
+        seen.sync(&items, true, &open, &list);
+        assert_eq!(seen.rows, [0, 1, 10_000]);
+
+        items.push(Item::Text("answer".into()));
+        seen.sync(&items, false, &open, &list);
+        assert_eq!(seen.rows, [0, 1, 10_001]);
+
+        open.insert(1);
+        seen.dirty_group = Some(1);
+        seen.sync(&items, false, &open, &list);
+        assert_eq!(list.item_count(), items.len());
+        assert_eq!(seen.row_at(10_001), 10_001);
+        assert_eq!(seen.rows[2], 2);
+
+        open.clear();
+        seen.dirty_group = Some(1);
+        seen.sync(&items, false, &open, &list);
+        assert_eq!(seen.rows, [0, 1, 10_001]);
+    }
 
     #[test]
     fn opens_the_highest_priority_opencode_project_config() {
@@ -9911,33 +9731,6 @@ mod tests {
         assert_eq!(external.id, "reasoningEffort");
         assert_eq!(external.current_name(), "high");
         assert_eq!(external.choices[1].2, "Think longer");
-    }
-
-    #[test]
-    fn steer_prompt_wraps_only_unfinished_interrupted_task() {
-        assert_eq!(build_steer_prompt("cek browser", None), "cek browser");
-        let prev = InterruptedTask {
-            user_prompt: "obfuscate script.js".into(),
-            progress: summarize_turn_progress(
-                &[
-                    Item::User("obfuscate script.js".into()),
-                    Item::Tool {
-                        id: "1".into(),
-                        title: "Read script.js".into(),
-                        status: "completed".into(),
-                        kind: "read".into(),
-                    },
-                    Item::Text("Checking JS parser availability.".into()),
-                ],
-                &[],
-            ),
-        };
-        let out = build_steer_prompt("buat kontrol browser ga?", Some(&prev));
-        assert!(out.contains("<paused_task>"));
-        assert!(out.contains("obfuscate script.js"));
-        assert!(out.contains("[completed] Read script.js"));
-        assert!(out.contains("buat kontrol browser ga?"));
-        assert!(out.contains("do not redo or continue it"));
     }
 
     #[test]
@@ -10027,48 +9820,48 @@ mod tests {
     fn send_routing_handles_cold_start_missing_session_and_dead_idle_process() {
         use super::{route_send, startup_opts_advance, SendRoute, Status};
         assert_eq!(
-            route_send(&Status::Off, false, false, false, false),
+            route_send(&Status::Off, false, false, false),
             SendRoute::StartFresh
         );
         assert_eq!(
-            route_send(&Status::Error("boom".into()), false, false, false, false),
+            route_send(&Status::Error("boom".into()), false, false, false),
             SendRoute::StartFresh
         );
         assert_eq!(
-            route_send(&Status::Ready, true, true, true, false),
+            route_send(&Status::Ready, true, true, true),
             SendRoute::DispatchNow
         );
         assert_eq!(
-            route_send(&Status::Ready, true, true, false, false),
+            route_send(&Status::Ready, true, true, false),
             SendRoute::RecoverAndStart
         );
         assert_eq!(
-            route_send(&Status::Ready, false, true, true, false),
+            route_send(&Status::Ready, false, true, true),
             SendRoute::NewSessionOnLiveProc
         );
         assert_eq!(
-            route_send(&Status::Ready, false, true, false, false),
+            route_send(&Status::Ready, false, true, false),
             SendRoute::RecoverAndStart
         );
         // Preflight phase has no proc_id yet and must keep waiting instead of double-starting.
         assert_eq!(
-            route_send(&Status::Starting, false, false, false, false),
+            route_send(&Status::Starting, false, false, false),
             SendRoute::WaitInQueue
         );
         assert_eq!(
-            route_send(&Status::Starting, false, true, false, false),
+            route_send(&Status::Starting, false, true, false),
             SendRoute::RecoverAndStart
         );
         assert_eq!(
-            route_send(&Status::Busy, true, true, true, false),
+            route_send(&Status::Busy, true, true, true),
             SendRoute::WaitInQueue
         );
         assert_eq!(
-            route_send(&Status::Busy, true, true, true, true),
-            SendRoute::SteerBusy
+            route_send(&Status::Busy, false, true, true),
+            SendRoute::WaitInQueue
         );
         assert_eq!(
-            route_send(&Status::Busy, true, true, false, false),
+            route_send(&Status::Busy, true, true, false),
             SendRoute::RecoverAndStart
         );
 

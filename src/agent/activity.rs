@@ -80,7 +80,6 @@ pub fn took(d: Duration) -> String {
 
 pub struct Group {
     pub first: usize,
-    pub last: usize,
     pub thoughts: usize,
     pub tools: usize,
     pub running: bool,
@@ -353,7 +352,7 @@ impl Workbench {
 
 impl Workbench {
     pub(crate) fn render_step_group(&self, g: Group, cx: &mut Context<Self>) -> AnyElement {
-        let (first, last) = (g.first, g.last);
+        let first = g.first;
         let mut parts: Vec<String> = Vec::new();
         if g.thoughts > 0 {
             parts.push(if g.thoughts == 1 {
@@ -437,7 +436,8 @@ impl Workbench {
                 if !this.agent.open_groups.remove(&first) {
                     this.agent.open_groups.insert(first);
                 }
-                this.agent.remeasure.borrow_mut().push(first..last + 1);
+                this.agent.list_seen.borrow_mut().dirty_group = Some(first);
+                this.agent_sync_list();
                 cx.notify();
             }))
             .into_any_element()

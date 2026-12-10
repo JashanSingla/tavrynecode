@@ -6,7 +6,7 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
     input::{InputEvent, InputState},
-    scroll::{ScrollableMask, Scrollbar},
+    scroll::Scrollbar,
     text::{markdown_ast as ast, MarkdownNode, MarkdownParseContext, TextView},
     v_flex, Disableable, Sizable,
 };
@@ -892,7 +892,7 @@ pub(super) fn render(
                         .id(SharedString::from(format!("{key}-scroll")))
                         .w_full()
                         .min_w_0()
-                        .overflow_x_scroll()
+                        .overflow_hidden()
                         .track_scroll(&scroll)
                         .pb(px(10.))
                         .child(
@@ -913,10 +913,7 @@ pub(super) fn render(
                                 .children(rendered_rows),
                         ),
                 )
-                .child(
-                    ScrollableMask::new(Axis::Horizontal, &scroll)
-                        .id(SharedString::from(format!("{key}-mask"))),
-                )
+                .child(crate::ui::shift_scroll_x(scroll.clone()))
                 .child(Scrollbar::horizontal(&scroll).viewport_from_layout()),
         )
         .children(pager)
