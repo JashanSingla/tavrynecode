@@ -5,10 +5,10 @@ use super::{
 use crate::theme::{self, c};
 use crate::ui;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::{h_flex, scroll::Scrollbar, v_flex, Icon};
+use gpui_kit::component::{h_flex, scroll::ScrollableMask, scroll::Scrollbar, v_flex, Icon};
 use gpui_kit::{prelude::FluentBuilder, *};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -543,6 +543,7 @@ struct Shared {
     base: PathBuf,
     open: Rc<RefCell<HashSet<u32>>>,
     zoom: Rc<Cell<f32>>,
+    hscrolls: Rc<RefCell<HashMap<usize, ScrollHandle>>>,
 }
 
 impl Shared {
@@ -552,6 +553,14 @@ impl Shared {
 
     fn u(&self, v: f32) -> Pixels {
         theme::u(v * self.zoom.get())
+    }
+
+    fn hscroll(&self, key: usize) -> ScrollHandle {
+        self.hscrolls
+            .borrow_mut()
+            .entry(key)
+            .or_default()
+            .clone()
     }
 }
 
@@ -620,6 +629,7 @@ impl FluxView {
                 base,
                 open,
                 zoom,
+                hscrolls: Rc::default(),
             }),
             list,
             parsed_ms,
@@ -1043,6 +1053,44 @@ impl Ctx<'_> {
             Block::Code(k) => {
                 let (lang, body) = self.sh.doc.codes[k as usize];
                 let lang = self.t(lang).trim().to_string();
+                let code_text = self.t(body);
+                let diagram = is_wide_diagram_text(&code_text);
+                let body_el: AnyElement = if diagram {
+                    let handle = self.sh.hscroll(bi + 100_000);
+                    div()
+                        .w_full()
+                        .min_w_0()
+                        .relative()
+                        .child(
+                            div()
+                                .id(("fx-code-scroll", bi))
+                                .w_full()
+                                .min_w_0()
+                                .overflow_x_scroll()
+                                .track_scroll(&handle)
+                                .px_3()
+                                .py_2p5()
+                                .pb(px(14.))
+                                .font_family("Cascadia Code")
+                                .text_size(self.sh.u(13.))
+                                .line_height(relative(1.45))
+                                .text_color(c(theme::FG))
+                                .child(div().w_auto().whitespace_nowrap().child(code_text)),
+                        )
+                        .child(ScrollableMask::new(Axis::Horizontal, &handle).id(("fx-code-mask", bi)))
+                        .child(div().absolute().inset_0().child(Scrollbar::horizontal(&handle)))
+                        .into_any_element()
+                } else {
+                    div()
+                        .px_3()
+                        .py_2p5()
+                        .font_family("Cascadia Code")
+                        .text_size(self.sh.u(13.))
+                        .line_height(relative(1.5))
+                        .text_color(c(theme::FG))
+                        .child(code_text)
+                        .into_any_element()
+                };
                 v_flex()
                     .mb_4()
                     .rounded(px(8.))
@@ -1060,16 +1108,7 @@ impl Ctx<'_> {
                                 .child(lang),
                         )
                     })
-                    .child(
-                        div()
-                            .px_3()
-                            .py_2p5()
-                            .font_family("Cascadia Code")
-                            .text_size(self.sh.u(13.))
-                            .line_height(relative(1.5))
-                            .text_color(c(theme::FG))
-                            .child(self.t(body)),
-                    )
+                    .child(body_el)
                     .into_any_element()
             }
             Block::Rule => div()
@@ -1354,19 +1393,90 @@ impl Ctx<'_> {
     }
 
     fn flow(&self, f: &flow::Flow, bi: usize) -> AnyElement {
-        div()
-            .id(("fx-flow", bi))
+        let handle = self.sh.hscroll(bi);
+        let h_left = handle.clone();
+        let h_right = handle.clone();
+        v_flex()
             .mb_4()
-            .p_4()
             .rounded(px(8.))
             .border_1()
             .border_color(c(theme::BORDER))
-            .overflow_x_scroll()
+            .overflow_hidden()
             .child(
                 h_flex()
-                    .justify_center()
-                    .min_w_full()
-                    .child(flow_stage(f, accent(self.sh), 1.)),
+                    .px_3()
+                    .py_1()
+                    .justify_between()
+                    .items_center()
+                    .bg(c(theme::BG_ELEVATED).opacity(0.65))
+                    .border_b_1()
+                    .border_color(c(theme::BORDER))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(c(theme::FG_DIM))
+                            .child(crate::i18n::tr("Flowchart")),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .id(("fx-flow-l", bi))
+                                    .size(theme::u(20.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(4.))
+                                    .cursor_pointer()
+                                    .text_color(c(theme::FG_DIM))
+                                    .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                                    .child(Icon::new(IconName::ChevronLeft).size(theme::u(12.)))
+                                    .on_click(move |_, _, cx| {
+                                        nudge_scroll_x(&h_left, 220.);
+                                        cx.refresh_windows();
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .id(("fx-flow-r", bi))
+                                    .size(theme::u(20.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(4.))
+                                    .cursor_pointer()
+                                    .text_color(c(theme::FG_DIM))
+                                    .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                                    .child(Icon::new(IconName::ChevronRight).size(theme::u(12.)))
+                                    .on_click(move |_, _, cx| {
+                                        nudge_scroll_x(&h_right, -220.);
+                                        cx.refresh_windows();
+                                    }),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .child(
+                        div()
+                            .id(("fx-flow-scroll", bi))
+                            .w_full()
+                            .p_4()
+                            .pb(px(12.))
+                            .overflow_x_scroll()
+                            .track_scroll(&handle)
+                            .child(
+                                h_flex()
+                                    .justify_center()
+                                    .min_w_full()
+                                    .child(flow_stage(f, accent(self.sh), 1.)),
+                            ),
+                    )
+                    .child(ScrollableMask::new(Axis::Horizontal, &handle).id(("fx-flow-mask", bi)))
+                    .child(Scrollbar::horizontal(&handle).viewport_from_layout()),
             )
             .into_any_element()
     }
@@ -2942,4 +3052,33 @@ pub fn prepare_size(src: String) -> usize {
         Ok(s) => s.len(),
         Err((frames, _)) => frames.iter().map(|f| f.len()).sum(),
     }
+}
+
+pub(crate) fn nudge_scroll_x(handle: &ScrollHandle, delta_x: f32) {
+    let max_x = handle.max_offset().x.max(px(0.));
+    let cur = handle.offset();
+    let next_x = (cur.x + px(delta_x)).clamp(-max_x, px(0.));
+    handle.set_offset(point(next_x, cur.y));
+}
+
+pub(crate) fn is_wide_diagram_text(s: &str) -> bool {
+    let box_chars = s
+        .chars()
+        .filter(|c| {
+            matches!(
+                c,
+                '┌' | '┐' | '└' | '┘' | '─' | '│' | '├' | '┤' | '┬' | '┴' | '┼' | '╭' | '╮' | '╰'
+                    | '╯' | '╔' | '╗' | '╚' | '╝' | '═' | '║'
+            )
+        })
+        .take(3)
+        .count();
+    if box_chars >= 2 {
+        return true;
+    }
+    if s.contains("+---") && (s.contains('|') || s.contains("->")) {
+        return true;
+    }
+    let has_arrow = s.contains("-->") || s.contains("==>");
+    has_arrow && s.lines().any(|l| l.chars().count() > 56)
 }

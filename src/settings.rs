@@ -408,6 +408,10 @@ pub struct Session {
     pub extra: Vec<PathBuf>,
     pub files: Vec<PathBuf>,
     pub active: Option<usize>,
+    pub agent_open: bool,
+    pub agent_full: bool,
+    pub active_chat_id: Option<u64>,
+    pub agent_draft: String,
 }
 
 impl Session {
@@ -416,6 +420,67 @@ impl Session {
     }
     pub fn save(&self) {
         save_json("session.json", self);
+    }
+}
+
+const UPDATE_RESUME_FILE: &str = "update-resume.json";
+const UPDATE_RESUME_MAX_AGE_MS: u64 = 10 * 60 * 1000;
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct DirtyDocDraft {
+    pub path: PathBuf,
+    pub text: String,
+    pub line: u32,
+    pub col: u32,
+}
+
+#[derive(Serialize, Deserialize, Default, Clone, Debug)]
+#[serde(default)]
+pub struct UpdateResume {
+    pub created_ms: u64,
+    pub agent_open: bool,
+    pub agent_full: bool,
+    pub sidebar_open: bool,
+    pub panel_open: bool,
+    pub active_chat_id: Option<u64>,
+    pub agent_draft: String,
+    pub agent_attachments: Vec<PathBuf>,
+    pub agent_queue: Vec<(String, Vec<PathBuf>)>,
+    pub resume_prompt: Option<String>,
+    pub dirty_docs: Vec<DirtyDocDraft>,
+    pub local_servers: Vec<crate::local_server::SavedServer>,
+}
+
+fn unix_now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+impl UpdateResume {
+    pub fn save(&self) {
+        save_json(UPDATE_RESUME_FILE, self);
+    }
+
+    pub fn clear() {
+        let _ = std::fs::remove_file(config_dir().join(UPDATE_RESUME_FILE));
+    }
+
+    pub fn take() -> Option<Self> {
+        Self::take_in(&config_dir(), unix_now_ms())
+    }
+
+    fn take_in(dir: &Path, now_ms: u64) -> Option<Self> {
+        let path = dir.join(UPDATE_RESUME_FILE);
+        let raw = std::fs::read_to_string(&path).ok()?;
+        let _ = std::fs::remove_file(&path);
+        let parsed: Self = serde_json::from_str(raw.trim_start_matches('\u{feff}')).ok()?;
+        if parsed.created_ms == 0 || now_ms.saturating_sub(parsed.created_ms) > UPDATE_RESUME_MAX_AGE_MS {
+            return None;
+        }
+        Some(parsed)
     }
 }
 
@@ -3664,5 +3729,53 @@ mod tests {
         s.reset_editor();
         assert_eq!(s.font_size, Settings::default().font_size);
         assert!(s.copilot);
+    }
+
+    #[test]
+    fn update_resume_round_trips_and_consumes_once() {
+        use std::path::PathBuf;
+        let dir = std::env::temp_dir().join(format!("fx-upd-resume-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let now = super::unix_now_ms();
+        let snap = super::UpdateResume {
+            created_ms: now,
+            agent_open: true,
+            agent_full: true,
+            sidebar_open: false,
+            panel_open: true,
+            active_chat_id: Some(42),
+            agent_draft: "tolong cek endpoint".into(),
+            agent_attachments: vec![PathBuf::from("routes/web.php")],
+            agent_queue: vec![("lanjutin test".into(), vec![])],
+            resume_prompt: Some("Continue".into()),
+            dirty_docs: vec![super::DirtyDocDraft {
+                path: PathBuf::from("app.php"),
+                text: "<?php echo 1;".into(),
+                line: 1,
+                col: 5,
+            }],
+            local_servers: vec![crate::local_server::SavedServer {
+                id: "srv-1".into(),
+                name: "laravel".into(),
+                command: "php artisan serve".into(),
+                cwd: PathBuf::from("."),
+                pid: 12345,
+                urls: vec!["http://127.0.0.1:8000".into()],
+                started_ms: now,
+            }],
+        };
+        let path = dir.join(super::UPDATE_RESUME_FILE);
+        std::fs::write(&path, serde_json::to_string_pretty(&snap).unwrap()).unwrap();
+        let loaded = super::UpdateResume::take_in(&dir, now + 5_000).expect("resume present");
+        assert_eq!(loaded.active_chat_id, Some(42));
+        assert_eq!(loaded.agent_draft, "tolong cek endpoint");
+        assert_eq!(loaded.dirty_docs.len(), 1);
+        assert_eq!(loaded.local_servers.len(), 1);
+        assert!(super::UpdateResume::take_in(&dir, now + 5_000).is_none());
+
+        // Stale snapshot (>10 min) is rejected.
+        std::fs::write(&path, serde_json::to_string_pretty(&snap).unwrap()).unwrap();
+        assert!(super::UpdateResume::take_in(&dir, now + super::UPDATE_RESUME_MAX_AGE_MS + 1).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -123,6 +123,7 @@ impl Workbench {
             )
             .into();
             self.refresh_tree(cx);
+            self.sync_local_server_policy();
             self.save_session(cx);
         }
         cx.notify();
@@ -152,6 +153,7 @@ impl Workbench {
             self.explorer.bump_workspace_anim(Vec::new());
             self.status = crate::trf!("Removed {name} from the workspace"; name => name_of(path)).into();
             self.refresh_tree(cx);
+            self.sync_local_server_policy();
             self.save_session(cx);
             cx.notify();
         }

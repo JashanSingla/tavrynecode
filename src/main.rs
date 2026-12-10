@@ -27,6 +27,7 @@ mod gflow;
 mod github;
 mod i18n_id;
 mod instance;
+mod local_server;
 mod memtrim;
 mod menubar;
 mod nbt;
@@ -84,6 +85,7 @@ fn main() {
         Some("--unregister-shell") => std::process::exit(shell::cli(false)),
         Some("--wiztree") => std::process::exit(wiztree::cli(&argv[2..])),
         Some("--gflow-mcp") => std::process::exit(gflow::mcp_cli()),
+        Some("--local-server-mcp") => std::process::exit(local_server::mcp_cli()),
         _ => {}
     }
     boot::start();
@@ -103,7 +105,11 @@ fn main() {
         .collect();
     let files: Vec<PathBuf> = paths.iter().filter(|p| p.is_file()).cloned().collect();
     let root = paths.iter().find(|p| p.is_dir()).cloned();
-    if !argv.iter().any(|a| a == "--new-window") && root.is_none() {
+    if !argv
+        .iter()
+        .any(|a| a == "--new-window" || a == "--resume-update")
+        && root.is_none()
+    {
         if !files.is_empty() && instance::forward(&files) {
             return;
         }

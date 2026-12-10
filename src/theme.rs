@@ -841,6 +841,9 @@ pub fn apply(cx: &mut App) {
         k.warning = c(WARN);
         k.red = c(DANGER);
         k.yellow = c(WARN);
+        k.link = c(BLUE);
+        k.link_hover = c(BLUE).opacity(0.84);
+        k.link_active = c(BLUE).opacity(0.70);
         k.caret = c(ACCENT_TEXT);
         k.selection = c(Tok::Selection);
         k.sidebar = c(BG_SIDE);
