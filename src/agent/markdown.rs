@@ -6,7 +6,7 @@ use crate::workbench::Workbench;
 use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
-    scroll::{ScrollableMask, Scrollbar},
+    scroll::Scrollbar,
     text::{
         markdown_ast as ast, FrontmatterPlugin, MarkdownExtensions, MarkdownNode,
         MarkdownParseContext, TextView,
@@ -265,7 +265,7 @@ fn render_diagram(
                 div()
                     .id("flow-scroll")
                     .size_full()
-                    .overflow_scroll()
+                    .overflow_hidden()
                     .track_scroll(&scroll)
                     .child(
                         h_flex()
@@ -275,10 +275,7 @@ fn render_diagram(
                             .child(flow_stage(flow, c(theme::ACCENT), scale)),
                     ),
             )
-            .child(
-                ScrollableMask::new(Axis::Horizontal, &scroll)
-                    .id(SharedString::from(format!("{key}-hmask"))),
-            )
+            .child(crate::ui::shift_scroll_x(scroll.clone()))
             .child(Scrollbar::horizontal(&scroll).viewport_from_layout())
             .child(Scrollbar::vertical(&scroll).viewport_from_layout())
             .into_any_element()

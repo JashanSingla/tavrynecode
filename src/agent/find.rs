@@ -99,19 +99,12 @@ impl Workbench {
             find.cursor = cursor;
         }
         if let Some(index) = target {
-            self.agent.list.pause_following_tail();
-            let start = self.agent.view_start.get();
-            if index < start {
-                self.agent.view_start.set(index.saturating_sub(8));
-            }
             self.agent_sync_list();
-            let start = self.agent.view_start.get();
-            if let Some(row) = index.checked_sub(start) {
-                self.agent.list.scroll_to(ListOffset {
-                    item_ix: row + usize::from(start > 0),
-                    offset_in_item: px(0.),
-                });
-            }
+            self.agent.list.pause_following_tail();
+            self.agent.list.scroll_to(ListOffset {
+                item_ix: self.agent.list_seen.borrow().row_at(index),
+                offset_in_item: px(0.),
+            });
         }
         cx.notify();
     }

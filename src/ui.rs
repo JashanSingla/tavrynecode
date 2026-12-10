@@ -85,6 +85,67 @@ pub fn tool_button(
         .child(icon.into().size(theme::u(14.)))
 }
 
+pub(crate) fn shift_scroll_x(scroll: ScrollHandle) -> impl IntoElement {
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, hitbox, window, _| {
+            let view = window.current_view();
+            let line_height = window.line_height();
+            window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
+                if phase != DispatchPhase::Capture || !hitbox.should_handle_scroll(window) {
+                    return;
+                }
+                let delta = wheel_delta_x(event, line_height);
+                if delta == px(0.) {
+                    return;
+                }
+                let offset = scroll.offset();
+                let max_x = scroll.max_offset().x.max(px(0.));
+                if max_x > px(0.) {
+                    scroll.set_offset(point((offset.x + delta).clamp(-max_x, px(0.)), offset.y));
+                    cx.notify(view);
+                    cx.stop_propagation();
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
+fn wheel_delta_x(event: &ScrollEvent, line_height: Pixels) -> Pixels {
+    if !event.modifiers.shift {
+        return px(0.);
+    }
+    let delta = event.delta.pixel_delta(line_height);
+    if delta.x != px(0.) {
+        delta.x
+    } else {
+        delta.y
+    }
+}
+
+#[cfg(test)]
+mod wheel_tests {
+    use super::wheel_delta_x;
+    use gpui_kit::{point, px, ScrollDelta, ScrollEvent};
+
+    #[test]
+    fn sideways_wheel_requires_shift_and_accepts_either_axis() {
+        let mut wheel = ScrollEvent {
+            delta: ScrollDelta::Lines(point(0., -3.)),
+            ..Default::default()
+        };
+        assert_eq!(wheel_delta_x(&wheel, px(16.)), px(0.));
+        wheel.modifiers.shift = true;
+        assert_eq!(wheel_delta_x(&wheel, px(16.)), px(-48.));
+        wheel.delta = ScrollDelta::Lines(point(-3., 0.));
+        assert_eq!(wheel_delta_x(&wheel, px(16.)), px(-48.));
+        wheel.modifiers.shift = false;
+        assert_eq!(wheel_delta_x(&wheel, px(16.)), px(0.));
+    }
+}
+
 pub fn meander(size: f32, a: Hsla, b: Hsla) -> Div {
     const HALF_A: [(f32, f32); 6] = [(2., 8.), (8., 8.), (8., 2.), (2., 2.), (2., 4.), (4., 4.)];
     const HALF_B: [(f32, f32); 6] = [(4., 4.), (6., 4.), (6., 6.), (0., 6.), (0., 0.), (6., 0.)];
