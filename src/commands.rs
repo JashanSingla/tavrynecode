@@ -322,9 +322,13 @@ impl Workbench {
         self.root = None;
         self.workspace.extra.clear();
         self.wsl = None;
+        self.explorer.invalidate();
         self.tree_nodes.clear();
         self.expanded.clear();
         self.explorer.rows.clear();
+        self.dirs = Default::default();
+        self.selected = None;
+        self.pending = None;
         self.all_files = std::sync::Arc::default();
         self.all_lower = std::sync::Arc::default();
         self.status = crate::i18n::tr("Folder closed").into();
