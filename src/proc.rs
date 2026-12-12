@@ -9,6 +9,9 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
+#[cfg(target_os = "linux")]
+mod linux_pty;
+
 #[cfg(windows)]
 use std::os::windows::io::AsRawHandle;
 #[cfg(windows)]
@@ -273,6 +276,8 @@ impl Drop for ProcessJob {
 struct ProcEntry {
     pid: u32,
     stdin: Option<ChildStdin>,
+    #[cfg(target_os = "linux")]
+    pty: Option<std::fs::File>,
     exited: Arc<AtomicBool>,
     #[cfg(windows)]
     job: Option<Arc<Mutex<Option<ProcessJob>>>>,
@@ -854,7 +859,7 @@ impl Procs {
         cwd: Option<&Path>,
         isolated: bool,
         agent_tag: Option<&str>,
-        terminal_color: bool,
+        terminal: bool,
     ) -> Result<u32, String> {
         if let Some(dir) = cwd {
             cmd.current_dir(dir);
@@ -871,7 +876,7 @@ impl Procs {
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONUTF8", "1");
-        if terminal_color {
+        if terminal {
             cmd.env("TERM", "xterm-256color")
                 .env("CLICOLOR", "1")
                 .env("CARGO_TERM_COLOR", "always")
@@ -887,7 +892,16 @@ impl Procs {
                 cmd.env("FLUXCODE_AGENT_ID", tag);
             }
         }
+        let exited = Arc::new(AtomicBool::new(false));
+        // Only user terminals get a dedicated controlling tty. Agents and
+        // output tasks continue to use separate pipes.
+        #[cfg(target_os = "linux")]
+        let pty = terminal
+            .then(|| linux_pty::attach(&mut cmd, exited.clone()))
+            .transpose()
+            .map_err(|e| format!("Could not open a terminal: {e}"))?;
         let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+        drop(cmd); // Don't keep the slave descriptors alive in the parent.
         #[cfg(windows)]
         let job = if isolated {
             let job = ProcessJob::for_child(&child);
@@ -903,20 +917,18 @@ impl Procs {
         self.next += 1;
         let id = self.next;
         let pid = child.id();
-        let exited = Arc::new(AtomicBool::new(false));
-        let readers: Vec<_> = [
-            child
-                .stdout
-                .take()
-                .map(|p| pump(self.tx.clone(), id, false, p)),
-            child
-                .stderr
-                .take()
-                .map(|p| pump(self.tx.clone(), id, true, p)),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        let mut readers = Vec::with_capacity(2);
+        if let Some(stdout) = child.stdout.take() {
+            readers.push(pump(self.tx.clone(), id, false, stdout));
+        }
+        if let Some(stderr) = child.stderr.take() {
+            readers.push(pump(self.tx.clone(), id, true, stderr));
+        }
+        #[cfg(target_os = "linux")]
+        let pty = pty.map(|(master, reader)| {
+            readers.push(pump(self.tx.clone(), id, false, reader));
+            master
+        });
         #[cfg(windows)]
         let exit_job = job.clone();
         self.running.insert(
@@ -924,6 +936,8 @@ impl Procs {
             ProcEntry {
                 pid,
                 stdin: child.stdin.take(),
+                #[cfg(target_os = "linux")]
+                pty,
                 exited: exited.clone(),
                 #[cfg(windows)]
                 job,
@@ -985,6 +999,11 @@ impl Procs {
         if entry.exited.load(Ordering::Acquire) {
             entry.stdin = None;
             return false;
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(master) = entry.pty.as_mut() {
+            // Nonblocking: a busy child must not stall the editor on paste.
+            return master.write_all(text.as_bytes()).is_ok();
         }
         let Some(stdin) = entry.stdin.as_mut() else {
             return false;
@@ -1048,6 +1067,15 @@ impl Procs {
         let Some(mut entry) = self.running.remove(&id) else {
             return;
         };
+        #[cfg(target_os = "linux")]
+        if entry.pty.is_some() {
+            // setsid made this child a group leader; closing the tab must also
+            // stop a foreground pipeline, not just the shell waiting for it.
+            if !entry.exited.swap(true, Ordering::AcqRel) {
+                unsafe { libc::killpg(entry.pid as libc::pid_t, libc::SIGKILL) };
+            }
+            return;
+        }
         entry.exited.store(true, Ordering::Release);
         drop(entry.stdin.take());
         #[cfg(windows)]
