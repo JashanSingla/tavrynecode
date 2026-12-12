@@ -316,6 +316,10 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-c", TermInterrupt, Some("Terminal > Input")),
         KeyBinding::new("escape", TermEscape, Some("Terminal > Input")),
         KeyBinding::new("ctrl-l", TermClear, Some("Terminal > Input")),
+        #[cfg(target_os = "linux")]
+        KeyBinding::new("ctrl-c", TermInterrupt, Some("TerminalPty")),
+        #[cfg(target_os = "linux")]
+        KeyBinding::new("ctrl-l", TermClear, Some("TerminalPty")),
         KeyBinding::new(mod_key!("shift-p"), CommandPalette, None),
         KeyBinding::new("f1", CommandPalette, None),
         KeyBinding::new(mod_key!("g"), GoToLine, None),

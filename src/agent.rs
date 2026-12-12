@@ -58,6 +58,8 @@ mod provider_form;
 mod saver;
 mod settings_modal;
 pub(crate) mod shots;
+#[cfg(target_os = "linux")]
+mod sudo_hint;
 mod table;
 mod tidy;
 pub(crate) mod updates;
@@ -3546,6 +3548,13 @@ impl Workbench {
                             }
                             break;
                         }
+                    }
+                }
+                #[cfg(target_os = "linux")]
+                if kind == "execute" && sudo_hint::needs_interactive_terminal(u) {
+                    let hint = tr("If you trust this command, run it manually in the integrated Terminal and enter your password there, never in Agent chat.");
+                    if !matches!(self.agent.items.last(), Some(Item::Note(text, _)) if text == hint) {
+                        self.agent.items.push(Item::Note(hint.into(), false));
                     }
                 }
             }

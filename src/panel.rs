@@ -684,12 +684,19 @@ impl Workbench {
     }
 
     pub(crate) fn terminal_enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // On Linux a running command takes keys directly, never a draft from
+        // the command editor (including a delayed event after switching tabs).
+        #[cfg(target_os = "linux")]
+        if self.term_running() {
+            return;
+        }
         let line = self.term_input.read(cx).value().to_string();
         self.term_input
             .update(cx, |s, cx| s.set_value("", window, cx));
         self.terms[self.term_ix].typed = false;
         self.terms[self.term_ix].hist_ix = None;
         self.terms[self.term_ix].tab_cycle = None;
+        #[cfg(not(target_os = "linux"))]
         if let Some(id) = self.terms[self.term_ix]
             .proc
             .filter(|id| self.procs.is_running(*id))
@@ -1063,6 +1070,15 @@ impl Workbench {
         if self.panel_sel.is_some_and(|s| s.terminal && !s.is_empty()) {
             self.panel_copy(cx);
             self.panel_sel = None;
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(id) = self.terms[self.term_ix].proc {
+            // Let the tty signal the foreground job, so sudo and friends can
+            // restore their terminal state. Stop/Kill is still a hard stop.
+            if !self.procs.write_stdin(id, "\x03") {
+                self.procs.kill(id);
+            }
             return;
         }
         if !self.term_input.read(cx).selected_range().is_empty() {
@@ -3314,22 +3330,80 @@ impl Workbench {
             .child(wrap_tab(content))
     }
 
+    #[cfg(target_os = "linux")]
+    fn on_pty_key(
+        &mut self,
+        id: u32,
+        ev: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.terms[self.term_ix].proc != Some(id) {
+            return;
+        }
+        let key = &ev.keystroke;
+        let mods = key.modifiers;
+        let paste = !mods.alt
+            && !mods.platform
+            && ((mods.control && key.key == "v") || (mods.shift && key.key == "insert"));
+        let clipboard;
+        let text = if paste {
+            clipboard = cx.read_from_clipboard().and_then(|item| item.text());
+            // Like a single-line input, paste never submits an answer by
+            // itself or spills later lines into a subsequent prompt.
+            clipboard
+                .as_deref()
+                .and_then(|s| s.split(['\r', '\n']).next())
+        } else {
+            pty_key(key)
+        };
+        if let Some(text) = text {
+            window.prevent_default();
+            cx.stop_propagation();
+            if !self.procs.write_stdin(id, text) {
+                self.status = tr("Could not send input to the terminal").into();
+                cx.notify();
+            }
+        }
+    }
+
     fn render_prompt(
         &self,
         mono_font: SharedString,
         font_size: Pixels,
         m: Metrics,
         window: &Window,
-        cx: &App,
-    ) -> impl IntoElement {
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let busy = self.term_running();
         let tab = &self.terms[self.term_ix];
+        let focus = self.term_input.focus_handle(cx);
+        let focused = focus.is_focused(window);
+        let row_h = m.row.max(theme::u(22.));
+        #[cfg(target_os = "linux")]
+        if let Some(id) = tab.proc.filter(|_| busy) {
+            // Reuse the focus handle, not the editor: the tty is the sole
+            // source of echo. With ECHO off there is nothing to render, undo,
+            // save as a draft, copy to history or share as terminal output.
+            return h_flex()
+                .h(row_h)
+                .w_full()
+                .flex_none()
+                .px_3()
+                .key_context("TerminalPty")
+                .track_focus(&focus)
+                .on_key_down(cx.listener(move |this, ev, window, cx| {
+                    this.on_pty_key(id, ev, window, cx);
+                }))
+                .when(focused, |h| {
+                    h.child(div().w(px(2.)).h(font_size).bg(c(theme::ACCENT)))
+                })
+                .into_any_element();
+        }
         let full_str = self.term_full();
         let budget = prompt_path_budget(self.panel_size.get().0, m.em);
         let prompt: SharedString = term::format_shell_prompt(tab.profile, &full_str, budget).into();
         let full: SharedString = full_str.into();
-        let focused = self.term_input.focus_handle(cx).is_focused(window);
-        let row_h = m.row.max(theme::u(22.));
         h_flex()
             .h(row_h)
             .w_full()
@@ -3382,7 +3456,36 @@ impl Workbench {
                         ),
                     ),
             )
+            .into_any_element()
     }
+}
+
+#[cfg(target_os = "linux")]
+fn pty_key(key: &Keystroke) -> Option<&str> {
+    if key.modifiers.platform {
+        return None;
+    }
+    if key.modifiers.control && !key.modifiers.alt {
+        return match key.key.as_str() {
+            "d" => Some("\x04"), // EOF
+            "u" => Some("\x15"), // erase line
+            _ => None,
+        };
+    }
+    Some(match key.key.as_str() {
+        "enter" => "\r",
+        "backspace" => "\x7f",
+        "tab" => "\t",
+        "escape" => "\x1b",
+        "up" => "\x1b[A",
+        "down" => "\x1b[B",
+        "right" => "\x1b[C",
+        "left" => "\x1b[D",
+        "home" => "\x1b[H",
+        "end" => "\x1b[F",
+        "delete" => "\x1b[3~",
+        _ => key.key_char.as_deref()?,
+    })
 }
 
 struct ProblemRow {
@@ -4243,6 +4346,27 @@ mod tests {
         RT_BASH, RT_CARGO, RT_CMD, RT_GO, RT_JAVA, RT_NODE, RT_NPX, RT_POWERSHELL, RT_PYTHON,
     };
     use std::path::Path;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn pty_keys_forward_layout_text_and_tty_controls_not_shortcut_names() {
+        let mut key = super::Keystroke {
+            key: "e".into(),
+            key_char: Some("é".into()),
+            ..Default::default()
+        };
+        assert_eq!(super::pty_key(&key), Some("é"));
+        key.key_char = None;
+        key.key = "enter".into();
+        assert_eq!(super::pty_key(&key), Some("\r"));
+        key.key = "backspace".into();
+        assert_eq!(super::pty_key(&key), Some("\x7f"));
+        key.modifiers.control = true;
+        key.key = "d".into();
+        assert_eq!(super::pty_key(&key), Some("\x04"));
+        key.key = "s".into();
+        assert_eq!(super::pty_key(&key), None);
+    }
 
     #[test]
     fn close_index_lands_on_a_tab_that_still_exists() {

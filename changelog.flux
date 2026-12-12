@@ -14,6 +14,8 @@
 @title en: Vietnamese UI localization, full agent polish, and instant diff jump
 @title id: Lokalisasi UI bahasa Vietnam, perbaikan UI Full Agent, dan lompat diff instan
 @en
+**Linux terminal**: interactive terminal commands can now show password prompts and accept input without echo when the program requests it. ([#185](https://github.com/MuaraAI/FluxCode/pull/185))
+
 Line numbers stay readable when you scroll sideways with a wallpaper or a transparent theme. The gutter uses the editor's background color and fades into the code at its right edge.
 
 Fullscreen agent chat hides the file explorer and puts chat history on the left. The message box uses a solid background, and the Antigravity header shows the Google logo and account count. Account details are in Agent settings. If a provider goes silent after idle, FluxCode retries once and shows a reconnect error if the new session stays silent. ([#173](https://github.com/MuaraAI/FluxCode/pull/173))
@@ -22,6 +24,8 @@ Fullscreen agent chat hides the file explorer and puts chat history on the left.
 
 **Full agent polish & instant diff jump**: removed the 40-frame line-by-line edit replay loop so edits apply once and jump straight to the first changed line, moved agent diff preparation off the UI thread with automatic jump to the first hunk, unified full-agent header width checks to stop duplicate account pills and truncated agent names (`Go...`), removed the left vertical bar on active chat cards, and moved chat row hover buttons into a hover-only overlay so chat metadata gets full width ([#171](https://github.com/MuaraAI/FluxCode/pull/171)).
 @id
+**Terminal Linux**: perintah interaktif kini bisa menampilkan prompt kata sandi dan menerima input tanpa menampilkannya saat program meminta. ([#185](https://github.com/MuaraAI/FluxCode/pull/185))
+
 Nomor baris tetap terbaca saat editor digeser ke samping dengan wallpaper atau tema transparan. Latar nomor baris mengikuti warna editor dan memudar ke arah kode di sisi kanan.
 
 Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwayat chat di kiri. Kolom pesan memakai latar solid, dan header Antigravity menampilkan logo Google serta jumlah akun. Detail akun tersedia di pengaturan Agen. Jika provider diam setelah idle, FluxCode mencoba lagi sekali dan menampilkan pesan untuk menyambung ulang jika sesi baru juga diam. ([#173](https://github.com/MuaraAI/FluxCode/pull/173))

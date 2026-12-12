@@ -1856,6 +1856,7 @@ dependencies = [
  "hex",
  "image",
  "lb-wry",
+ "libc",
  "lsp-types",
  "lzma-rs",
  "miniz_oxide 0.8.9",
