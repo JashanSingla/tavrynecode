@@ -224,7 +224,9 @@ pub fn merge_nodes(old: Vec<Node>, new: Vec<Node>) -> Vec<Node> {
     new.into_iter()
         .map(|mut n| {
             if let Some(o) = old_map.remove(&n.id) {
-                if n.children.is_some() {
+                // A file can be replaced by a directory with exactly the same
+                // path. Its loaded flag is not a cache of directory entries.
+                if n.children.is_some() && o.children.is_some() {
                     if !n.loaded && o.loaded {
                         n.children = o.children;
                         n.loaded = true;
@@ -238,6 +240,38 @@ pub fn merge_nodes(old: Vec<Node>, new: Vec<Node>) -> Vec<Node> {
             n
         })
         .collect()
+}
+
+/// Apply a fresh, shallow listing without throwing away already-loaded subtrees.
+/// In a single-root workspace the root itself does not have a row.
+pub(crate) fn update_listing(
+    nodes: &mut Vec<Node>,
+    single_root: Option<&Path>,
+    dir: &Path,
+    fresh: Vec<Node>,
+) -> bool {
+    let (children, was_loaded) = if single_root == Some(dir) {
+        (nodes, true)
+    } else {
+        let Some(node) = find_node(nodes, &dir.to_string_lossy()) else {
+            return false;
+        };
+        let Some(children) = &mut node.children else {
+            return false;
+        };
+        (children, std::mem::replace(&mut node.loaded, true))
+    };
+    if was_loaded
+        && children.len() == fresh.len()
+        && children
+            .iter()
+            .zip(&fresh)
+            .all(|(old, new)| old.id == new.id && old.children.is_some() == new.children.is_some())
+    {
+        return false;
+    }
+    *children = merge_nodes(std::mem::take(children), fresh);
+    true
 }
 
 pub fn hydrate_expanded(

@@ -1553,10 +1553,8 @@ impl Workbench {
                 self.term_default_profile = prof;
             }
         }
-        self.explorer.gen = self.explorer.gen.wrapping_add(1);
         self.tree_nodes.clear();
         self.expanded.clear();
-        self.explorer.loading.clear();
         self.explorer.rows.clear();
         self.explorer.revealed_tab = None;
         *self.explorer.liq.borrow_mut() = crate::ui::liquid::LiquidTrackState::default();
@@ -1597,7 +1595,7 @@ impl Workbench {
         let roots = self.roots();
         let multi = roots.len() > 1;
         let wsl = self.wsl.clone();
-        self.explorer.gen = self.explorer.gen.wrapping_add(1);
+        self.explorer.invalidate();
         let gen = self.explorer.gen;
         let expanded_snap: std::collections::HashSet<String> = self
             .expanded
@@ -1640,6 +1638,7 @@ impl Workbench {
                 let old = std::mem::take(&mut this.tree_nodes);
                 this.tree_nodes = files::merge_nodes(old, listing);
                 this.explorer.loading.clear();
+                this.start_explorer_watch(cx);
                 this.rebuild_explorer_rows(cx);
             });
         })

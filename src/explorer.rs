@@ -3,6 +3,9 @@ use crate::files::{self, Node};
 use crate::i18n::tr;
 use crate::theme::{self, c};
 use crate::workbench::*;
+#[path = "explorer_watch.rs"]
+mod watch;
+use futures::{channel::mpsc, StreamExt as _};
 use gpui_kit::component::{
     button::{Button, ButtonVariants},
     h_flex,
@@ -39,6 +42,7 @@ pub(crate) struct ExplorerState {
     pub focus: FocusHandle,
     pub gen: u64,
     pub loading: HashSet<String>,
+    live: Option<LiveTree>,
     pub revealed_tab: Option<PathBuf>,
     pub folder_anim: Option<(String, bool, u64)>,
     pub folder_anim_seq: u64,
@@ -53,6 +57,13 @@ pub(crate) struct ExplorerState {
     pub last_mouse_y: std::rc::Rc<std::cell::Cell<Option<f32>>>,
 }
 
+struct LiveTree {
+    dirs: HashSet<PathBuf>,
+    wake: mpsc::Sender<()>,
+    // Cancelling the task also releases the native watches.
+    _task: Task<()>,
+}
+
 impl ExplorerState {
     pub fn new(cx: &mut App) -> Self {
         Self {
@@ -61,6 +72,7 @@ impl ExplorerState {
             focus: cx.focus_handle(),
             gen: 0,
             loading: HashSet::new(),
+            live: None,
             revealed_tab: None,
             folder_anim: None,
             folder_anim_seq: 0,
@@ -74,6 +86,12 @@ impl ExplorerState {
             last_scroll_y: std::rc::Rc::new(std::cell::Cell::new(0.)),
             last_mouse_y: std::rc::Rc::new(std::cell::Cell::new(None)),
         }
+    }
+
+    pub(crate) fn invalidate(&mut self) {
+        self.gen = self.gen.wrapping_add(1);
+        self.live = None;
+        self.loading.clear();
     }
 
     pub fn index_of(&self, id: &str) -> Option<usize> {
@@ -395,6 +413,92 @@ impl Workbench {
         }
     }
 
+    /// Full refreshes still rebuild the workspace search/extension index.
+    /// External filesystem events only need the changed directory listings.
+    pub(crate) fn start_explorer_watch(&mut self, cx: &mut Context<Self>) {
+        let gen = self.explorer.gen;
+        let single_root = self
+            .root
+            .clone()
+            .filter(|_| self.workspace.extra.is_empty());
+        let wsl = self.wsl.clone();
+        let poll_only = wsl.is_some();
+        let (wake, mut rx) = mpsc::channel(1);
+        let events = wake.clone();
+        let task = cx.spawn(async move |this, cx| {
+            let mut watcher = cx
+                .background_spawn(async move { watch::Watch::new(events, poll_only) })
+                .await;
+            loop {
+                if watcher.needs_poll {
+                    let retry = cx.background_executor().timer(Duration::from_secs(2));
+                    let _ = futures::future::select(rx.next(), retry).await;
+                } else if rx.next().await.is_none() {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+                while rx.try_recv().is_ok() {}
+                let Ok(Some(dirs)) = this.update(cx, |this, _| {
+                    this.explorer.live.as_ref().map(|live| live.dirs.clone())
+                }) else {
+                    break;
+                };
+                let remote = wsl.clone();
+                let (next, listings) = cx
+                    .background_spawn(async move {
+                        let listings = watcher
+                            .changed_dirs(&dirs)
+                            .into_iter()
+                            .map(|dir| {
+                                let nodes = remote
+                                    .as_ref()
+                                    .and_then(|t| remote_dir_pub(t, &dir))
+                                    .unwrap_or_else(|| files::scan_dir(&dir));
+                                (dir, nodes)
+                            })
+                            .collect::<Vec<_>>();
+                        (watcher, listings)
+                    })
+                    .await;
+                watcher = next;
+                if this
+                    .update(cx, |this, cx| {
+                        if this.explorer.gen != gen {
+                            return;
+                        }
+                        let Some(live) = &this.explorer.live else {
+                            return;
+                        };
+                        let mut changed = false;
+                        for (dir, fresh) in listings {
+                            if live.dirs.contains(&dir) {
+                                changed |= files::update_listing(
+                                    &mut this.tree_nodes,
+                                    single_root.as_deref(),
+                                    &dir,
+                                    fresh,
+                                );
+                            }
+                        }
+                        if changed {
+                            this.rebuild_explorer_rows(cx);
+                        }
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        self.explorer.live = Some(LiveTree {
+            dirs: HashSet::new(),
+            wake,
+            _task: task,
+        });
+    }
+
     pub(crate) fn rebuild_explorer_rows(&mut self, cx: &mut Context<Self>) {
         let mut dirs = HashSet::new();
         self.explorer.rows = flatten_nodes(
@@ -409,6 +513,14 @@ impl Workbench {
             let mut liq = self.explorer.liq.borrow_mut();
             if liq.hover_ix.is_some_and(|h| h >= self.explorer.rows.len()) {
                 liq.hover_ix = None;
+            }
+        }
+        let roots = self.roots();
+        if let Some(live) = &mut self.explorer.live {
+            let targets = watch::targets(roots, &dirs, &self.expanded, &self.explorer.loading);
+            if live.dirs != targets {
+                live.dirs = targets;
+                let _ = live.wake.try_send(());
             }
         }
         self.dirs = std::rc::Rc::new(dirs);
@@ -456,11 +568,15 @@ impl Workbench {
                 })
                 .await;
             _ = this.update(cx, |this, cx| {
-                this.explorer.loading.remove(&id);
                 if this.explorer.gen != gen {
                     return;
                 }
-                if let Some(node) = files::find_node(&mut this.tree_nodes, &id) {
+                this.explorer.loading.remove(&id);
+                // A parent notification may have replaced this directory
+                // with a file while the lazy read was in flight.
+                if let Some(node) = files::find_node(&mut this.tree_nodes, &id)
+                    .filter(|node| node.children.is_some() && !node.loaded)
+                {
                     node.children = Some(children);
                     node.loaded = true;
                 }
