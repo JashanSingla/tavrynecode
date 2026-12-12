@@ -1111,13 +1111,20 @@ mod tests {
         let mut got_status_bar = false;
         let mut got_ctx = false;
         let mut got_msg = false;
+        let mut host_log = Vec::new();
 
-        let deadline = Instant::now() + Duration::from_secs(5);
+        // A cold Node start on a busy CI runner has taken over 5 s; the loop
+        // still exits as soon as every event has arrived.
+        let deadline = Instant::now() + Duration::from_secs(30);
         while Instant::now() < deadline
             && !(got_active && got_webview && got_tree && got_status_bar && got_ctx && got_msg)
         {
             while let Ok(ev) = rx.try_recv() {
                 match ev {
+                    HostEvent::OutputLine { channel, line, .. } => {
+                        host_log.push(format!("{channel}: {line}"))
+                    }
+                    HostEvent::HostExited(why) => host_log.push(why),
                     HostEvent::StatusChanged {
                         status: ExtStatus::Active,
                         ..
@@ -1150,7 +1157,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(
             got_active && got_webview && got_tree && got_status_bar && got_ctx && got_msg,
-            "active={got_active} webview={got_webview} tree={got_tree} sb={got_status_bar} ctx={got_ctx} msg={got_msg}"
+            "active={got_active} webview={got_webview} tree={got_tree} sb={got_status_bar} ctx={got_ctx} msg={got_msg}\nhost output:\n{}",
+            host_log.join("\n")
         );
     }
 
@@ -1255,10 +1263,16 @@ mod tests {
 
         let mut got_active = false;
         let mut got_ok = false;
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut host_log = Vec::new();
+        // Same cold-start allowance as the smoke test above.
+        let deadline = Instant::now() + Duration::from_secs(30);
         while Instant::now() < deadline && !(got_active && got_ok) {
             while let Ok(ev) = rx.try_recv() {
                 match ev {
+                    HostEvent::OutputLine { channel, line, .. } => {
+                        host_log.push(format!("{channel}: {line}"))
+                    }
+                    HostEvent::HostExited(why) => host_log.push(why),
                     HostEvent::StatusChanged {
                         status: ExtStatus::Active,
                         ..
@@ -1272,6 +1286,10 @@ mod tests {
         host.shutdown();
         vsc_registry::load(&[]);
         let _ = std::fs::remove_dir_all(&dir);
-        assert!(got_active && got_ok, "active={got_active} ok={got_ok}");
+        assert!(
+            got_active && got_ok,
+            "active={got_active} ok={got_ok}\nhost output:\n{}",
+            host_log.join("\n")
+        );
     }
 }
