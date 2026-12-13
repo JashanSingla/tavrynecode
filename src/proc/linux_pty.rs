@@ -31,7 +31,7 @@ pub(super) fn attach(cmd: &mut Command, exited: Arc<AtomicBool>) -> io::Result<(
     };
     let size = libc::winsize {
         ws_row: 24,
-        ws_col: 80,
+        ws_col: crate::term::TTY_COLS,
         ws_xpixel: 0,
         ws_ypixel: 0,
     };

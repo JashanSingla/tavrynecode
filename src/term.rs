@@ -1791,64 +1791,122 @@ fn apply_sgr(params: &str, state: &mut AnsiState) {
     }
 }
 
-/// Strips ANSI escapes identically to `proc::strip_ansi` while emitting semantic SGR color spans.
-pub fn parse_ansi_chunk(raw: &str, state: &mut AnsiState) -> (String, Vec<AnsiSpan>) {
-    let mut out = String::with_capacity(raw.len());
-    let mut spans: Vec<AnsiSpan> = Vec::new();
-    let mut it = raw.chars().peekable();
-    while let Some(ch) = it.next() {
-        if ch == '\u{1b}' {
-            match it.peek() {
-                Some('[') => {
-                    it.next();
-                    let mut seq = String::new();
-                    let mut final_ch = '\0';
-                    while let Some(&n) = it.peek() {
-                        it.next();
-                        if ('@'..='~').contains(&n) {
-                            final_ch = n;
-                            break;
-                        }
-                        seq.push(n);
+/// Width the PTY reports to programs (see `proc/linux_pty.rs`). Cursor moves
+/// past it are clamped like a real terminal, so `ESC[999C` can't pad a line.
+pub const TTY_COLS: u16 = 80;
+
+/// One terminal action decoded from program output.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TtyOp {
+    Char(char),
+    Newline,
+    Return,
+    Tab,
+    Left(usize),
+    Right(usize),
+    Column(usize),
+    /// `ESC[K`: 0 clears right of the cursor, 1 left of it, 2 the whole line.
+    Erase(u8),
+    Delete(usize),
+    Insert(usize),
+    ClearScreen,
+}
+
+/// Decodes terminal output into `TtyOp`s and tracks SGR colors in `state`.
+/// Returns the bytes used: an escape cut off at the end of a read is left for
+/// the caller to retry together with the next chunk.
+pub fn parse_tty(
+    raw: &str,
+    state: &mut AnsiState,
+    mut emit: impl FnMut(TtyOp, AnsiState),
+) -> usize {
+    let b = raw.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == 0x1b {
+            match esc_len(&b[i..]) {
+                Some(n) => {
+                    if b[i + 1] == b'[' {
+                        csi(&raw[i + 2..i + n - 1], b[i + n - 1], state, &mut emit);
                     }
-                    if final_ch == 'm' {
-                        apply_sgr(&seq, state);
-                    }
+                    i += n;
                 }
-                Some(']') => {
-                    for n in it.by_ref() {
-                        if n == '\u{7}' || n == '\u{1b}' {
-                            break;
-                        }
-                    }
-                }
-                _ => {
-                    it.next();
-                }
+                None if b.len() - i < 4096 => return i,
+                None => return b.len(),
             }
-        } else if ch != '\r' {
-            let start = out.len();
-            out.push(ch);
-            let end = out.len();
-            if ch != '\n' && !state.is_plain() {
-                let color = state.effective_color();
-                let bold = state.bold;
-                if let Some(last) = spans.last_mut() {
-                    if last.end == start && last.color == color && last.bold == bold {
-                        last.end = end;
-                        continue;
-                    }
+            continue;
+        }
+        let Some(ch) = raw[i..].chars().next() else {
+            break;
+        };
+        i += ch.len_utf8();
+        let op = match ch {
+            '\n' => TtyOp::Newline,
+            '\r' => TtyOp::Return,
+            '\t' => TtyOp::Tab,
+            '\u{8}' => TtyOp::Left(1),
+            // BEL, readline's \x01/\x02 prompt markers, DEL and C1 codes print nothing.
+            c if c.is_control() => continue,
+            c => TtyOp::Char(c),
+        };
+        emit(op, *state);
+    }
+    b.len()
+}
+
+/// Length of the escape sequence at the start of `s`, or None if it is unfinished.
+fn esc_len(s: &[u8]) -> Option<usize> {
+    match *s.get(1)? {
+        b'[' => s
+            .iter()
+            .skip(2)
+            .position(|c| (0x40..=0x7e).contains(c))
+            .map(|p| p + 3),
+        // OSC/DCS/APC strings end at BEL or ST (ESC \). Bash's title update ends
+        // with ST, and stopping at its ESC used to leave a stray `\` before the prompt.
+        b']' | b'P' | b'X' | b'^' | b'_' => {
+            let mut j = 2;
+            loop {
+                match *s.get(j)? {
+                    0x07 => return Some(j + 1),
+                    0x1b if *s.get(j + 1)? == b'\\' => return Some(j + 2),
+                    0x1b => return Some(j),
+                    _ => j += 1,
                 }
-                spans.push(AnsiSpan {
-                    start,
-                    end,
-                    color,
-                    bold,
-                });
             }
         }
+        // Charset picks such as `ESC ( B` from `tput sgr0` are three bytes.
+        b' '..=b'/' => s.get(2).map(|_| 3),
+        _ => Some(2),
     }
-    (out, spans)
+}
+
+fn csi(params: &str, fin: u8, state: &mut AnsiState, emit: &mut impl FnMut(TtyOp, AnsiState)) {
+    // Private modes (`?2004h`, `>4;2m`) toggle terminal features, they aren't colors or moves.
+    if params.starts_with(['?', '>', '<', '=']) {
+        return;
+    }
+    let n = params
+        .split(';')
+        .next()
+        .and_then(|p| p.parse::<usize>().ok())
+        .unwrap_or(0);
+    let cols = TTY_COLS as usize;
+    let op = match fin {
+        b'm' => {
+            apply_sgr(params, state);
+            return;
+        }
+        b'C' => TtyOp::Right(n.clamp(1, cols)),
+        b'D' => TtyOp::Left(n.clamp(1, cols)),
+        b'G' => TtyOp::Column(n.clamp(1, cols) - 1),
+        b'K' => TtyOp::Erase(n.min(2) as u8),
+        b'P' => TtyOp::Delete(n.clamp(1, cols)),
+        b'@' => TtyOp::Insert(n.clamp(1, cols)),
+        b'J' if n >= 2 => TtyOp::ClearScreen,
+        _ => return,
+    };
+    emit(op, *state);
 }
 
 /// True when `line` contains unquoted shell chaining, piping, or redirection operators.
@@ -2330,33 +2388,67 @@ mod tests {
     }
 
     #[test]
-    fn ansi_sgr_parser_extracts_colors_and_resets_cleanly() {
+    fn tty_parser_keeps_colors_and_hides_control_sequences() {
+        let decode = |raw: &str, st: &mut AnsiState| {
+            let mut out = Vec::new();
+            let used = parse_tty(raw, st, |op, s| out.push((op, s.effective_color())));
+            (out, used)
+        };
         let mut st = AnsiState::default();
-        let (text, spans) =
-            parse_ansi_chunk("\u{1b}[1;32mPASS\u{1b}[0m ok \u{1b}[31mfail\u{1b}[0m\r", &mut st);
-        assert_eq!(text, "PASS ok fail");
+        let (ops, used) = decode("\u{1b}[1;32mOK\u{1b}[0m\r\n", &mut st);
+        assert_eq!(used, "\u{1b}[1;32mOK\u{1b}[0m\r\n".len());
         assert_eq!(
-            spans,
+            ops,
             vec![
-                AnsiSpan {
-                    start: 0,
-                    end: 4,
-                    color: AnsiColor::Green,
-                    bold: true
-                },
-                AnsiSpan {
-                    start: 8,
-                    end: 12,
-                    color: AnsiColor::Red,
-                    bold: false
-                },
+                (TtyOp::Char('O'), AnsiColor::Green),
+                (TtyOp::Char('K'), AnsiColor::Green),
+                (TtyOp::Return, AnsiColor::Default),
+                (TtyOp::Newline, AnsiColor::Default),
             ]
         );
         assert!(st.is_plain());
 
-        let (plain, no_spans) = parse_ansi_chunk("plain output", &mut st);
-        assert_eq!(plain, "plain output");
-        assert!(no_spans.is_empty());
+        // Title (OSC + ST), charset pick, bracketed paste, modifyOtherKeys,
+        // BEL and readline's prompt markers all print nothing.
+        let quiet = "\u{1b}]0;root@host:~\u{1b}\\\u{1b}(B\u{1b}[?2004h\u{1b}[>4;2m\u{7}\u{1}\u{2}";
+        let (ops, used) = decode(quiet, &mut st);
+        assert_eq!((ops, used), (vec![], quiet.len()));
+        assert!(st.is_plain());
+
+        // A cut-off sequence is left for the next read, not printed.
+        for cut in [
+            "\u{1b}",
+            "\u{1b}[3",
+            "\u{1b}]0;tit",
+            "\u{1b}]0;t\u{1b}",
+            "\u{1b}(",
+        ] {
+            let (ops, used) = decode(&format!("ab{cut}"), &mut st);
+            assert_eq!(used, 2, "{cut:?}");
+            assert_eq!(ops.len(), 2);
+        }
+
+        let (ops, _) = decode(
+            "\u{1b}[999C\u{1b}[5D\u{1b}[3G\u{1b}[K\u{1b}[2P\u{1b}[@\u{1b}[2J",
+            &mut st,
+        );
+        let ops: Vec<_> = ops.into_iter().map(|(op, _)| op).collect();
+        assert_eq!(
+            ops,
+            vec![
+                TtyOp::Right(TTY_COLS as usize),
+                TtyOp::Left(5),
+                TtyOp::Column(2),
+                TtyOp::Erase(0),
+                TtyOp::Delete(2),
+                TtyOp::Insert(1),
+                TtyOp::ClearScreen,
+            ]
+        );
+        assert_eq!(
+            crate::proc::strip_ansi("\u{1b}]0;t\u{1b}\\a\tb\u{1b}(B\r\n"),
+            "a\tb\n"
+        );
     }
 
     #[test]

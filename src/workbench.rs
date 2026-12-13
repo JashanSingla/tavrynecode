@@ -629,6 +629,8 @@ pub(crate) struct Line {
     pub link: Option<(SharedString, u32, u32)>,
     pub run: Option<SharedString>,
     pub spans: Option<Vec<crate::term::AnsiSpan>>,
+    /// Where a terminal program left the cursor on this open line, in chars. None is the end.
+    pub cursor: Option<usize>,
 }
 
 impl Line {
@@ -642,6 +644,7 @@ impl Line {
             link: None,
             run: None,
             spans: None,
+            cursor: None,
         }
     }
 }
@@ -3682,7 +3685,10 @@ impl Workbench {
             ProcEvent::Output { id, text, err } => {
                 if let Some(ix) = self.terms.iter().position(|t| t.proc == Some(id)) {
                     let tab = &mut self.terms[ix];
-                    push_text_ansi(&mut tab.lines, &text, err, &mut tab.ansi);
+                    let mut raw = std::mem::take(&mut tab.esc_tail);
+                    raw.push_str(&text);
+                    let used = push_text_ansi(&mut tab.lines, &raw, err, &mut tab.ansi);
+                    tab.esc_tail = raw.split_off(used);
                     tab.scroll.scroll_to_bottom();
                     notify_now = true;
                 } else if Some(id) == self.out_proc {
@@ -3712,6 +3718,7 @@ impl Workbench {
                 if let Some(ix) = self.terms.iter().position(|t| t.proc == Some(id)) {
                     self.terms[ix].proc = None;
                     self.terms[ix].ansi = crate::term::AnsiState::default();
+                    self.terms[ix].esc_tail.clear();
                     self.terms[ix].last_exit = code;
                     self.finish_run(Some(ix), code, cx);
                 } else if Some(id) == self.out_proc {
@@ -6379,43 +6386,13 @@ pub(crate) fn close_line(lines: &mut [Line]) {
 }
 
 pub(crate) fn push_text(lines: &mut Vec<Line>, text: &str, err: bool) {
-    let mut plain = crate::term::AnsiState::default();
-    push_text_inner(lines, text, err, &mut plain, false);
-}
-
-pub(crate) fn push_text_ansi(
-    lines: &mut Vec<Line>,
-    text: &str,
-    err: bool,
-    ansi: &mut crate::term::AnsiState,
-) {
-    push_text_inner(lines, text, err, ansi, true);
-}
-
-fn push_text_inner(
-    lines: &mut Vec<Line>,
-    text: &str,
-    err: bool,
-    ansi: &mut crate::term::AnsiState,
-    keep_spans: bool,
-) {
-    let (clean, raw_spans) = if keep_spans {
-        crate::term::parse_ansi_chunk(text, ansi)
-    } else {
-        (crate::proc::strip_ansi(text), Vec::new())
-    };
-    let mut offset = 0usize;
+    let clean = crate::proc::strip_ansi(text);
     let mut parts = clean.split('\n').peekable();
     while let Some(part) = parts.next() {
-        let part_start = offset;
-        let part_end = part_start + part.len();
-        offset = part_end.saturating_add(1);
         let last_piece = parts.peek().is_none();
-        let base_len = match lines.last_mut() {
+        match lines.last_mut() {
             Some(l) if l.open && l.err == err => {
-                let prev_len = l.text.len();
                 l.text = format!("{}{}", l.text, part).into();
-                prev_len
             }
             _ if part.is_empty() && last_piece => break,
             _ => {
@@ -6423,50 +6400,170 @@ fn push_text_inner(
                 l.open = true;
                 l.err = err;
                 lines.push(l);
-                0
-            }
-        };
-        let n = lines.len();
-        let prev = (n >= 2).then(|| lines[n - 2].kind);
-        let l = &mut lines[n - 1];
-        if !raw_spans.is_empty() && part_end > part_start {
-            for sp in &raw_spans {
-                if sp.end <= part_start || sp.start >= part_end {
-                    continue;
-                }
-                let s = sp.start.max(part_start) - part_start + base_len;
-                let e = sp.end.min(part_end) - part_start + base_len;
-                if e <= s {
-                    continue;
-                }
-                let vec = l.spans.get_or_insert_with(Vec::new);
-                if let Some(last) = vec.last_mut() {
-                    if last.end == s && last.color == sp.color && last.bold == sp.bold {
-                        last.end = e;
-                        continue;
-                    }
-                }
-                vec.push(crate::term::AnsiSpan {
-                    start: s,
-                    end: e,
-                    color: sp.color,
-                    bold: sp.bold,
-                });
             }
         }
-        l.kind = crate::term::classify(&l.text, l.err, prev);
-        l.link = match l.kind {
-            LineKind::Frame => crate::term::parse_frame(&l.text)
-                .map(|(p, n, _)| (p.into(), n, 0))
-                .or_else(|| crate::term::parse_path_loc(&l.text).map(|(p, n, c)| (p.into(), n, c))),
-            LineKind::Blank | LineKind::Cmd | LineKind::Status | LineKind::Fixed => None,
-            _ => crate::term::parse_path_loc(&l.text).map(|(p, n, c)| (p.into(), n, c)),
-        };
+        retag_last(lines);
         if !last_piece {
             close_line(lines);
         }
     }
     trim(lines);
+}
+
+/// Writes PTY output the way a terminal would: `\r`, backspace, tabs and
+/// erase-line edit the open last line instead of being appended to it.
+/// Returns the bytes used; the rest is an unfinished escape for the next chunk.
+pub(crate) fn push_text_ansi(
+    lines: &mut Vec<Line>,
+    text: &str,
+    err: bool,
+    ansi: &mut crate::term::AnsiState,
+) -> usize {
+    use crate::term::TtyOp;
+    let mut cur: Option<TtyLine> = None;
+    let used = crate::term::parse_tty(text, ansi, |op, st| match op {
+        TtyOp::Newline => cur
+            .take()
+            .unwrap_or_else(|| TtyLine::load(lines, err))
+            .store(lines, false),
+        TtyOp::ClearScreen => {
+            cur = None;
+            // `clear` inside a shell wipes this run's output, never earlier commands.
+            let keep = lines
+                .iter()
+                .rposition(|l| l.kind == LineKind::Cmd)
+                .map_or(0, |i| i + 1);
+            lines.truncate(keep);
+        }
+        op => cur
+            .get_or_insert_with(|| TtyLine::load(lines, err))
+            .apply(op, st),
+    });
+    if let Some(line) = cur {
+        line.store(lines, true);
+    }
+    trim(lines);
+    used
+}
+
+/// The open last line as cells while a chunk of PTY output edits it.
+struct TtyLine {
+    cells: Vec<(char, Option<(crate::term::AnsiColor, bool)>)>,
+    col: usize,
+    err: bool,
+    existed: bool,
+}
+
+impl TtyLine {
+    fn load(lines: &[Line], err: bool) -> Self {
+        let Some(l) = lines.last().filter(|l| l.open && l.err == err) else {
+            return Self {
+                cells: Vec::new(),
+                col: 0,
+                err,
+                existed: false,
+            };
+        };
+        let spans = l.spans.as_deref().unwrap_or_default();
+        let cells: Vec<_> = l
+            .text
+            .char_indices()
+            .map(|(b, ch)| {
+                let span = spans.iter().find(|s| s.start <= b && b < s.end);
+                (ch, span.map(|s| (s.color, s.bold)))
+            })
+            .collect();
+        Self {
+            col: l.cursor.unwrap_or(cells.len()),
+            cells,
+            err,
+            existed: true,
+        }
+    }
+
+    fn apply(&mut self, op: crate::term::TtyOp, st: crate::term::AnsiState) {
+        use crate::term::TtyOp;
+        let len = self.cells.len();
+        let last = crate::term::TTY_COLS as usize - 1;
+        match op {
+            TtyOp::Char(ch) => {
+                let style = (!st.is_plain()).then(|| (st.effective_color(), st.bold));
+                if self.col < len {
+                    self.cells[self.col] = (ch, style);
+                } else {
+                    self.cells.resize(self.col, (' ', None));
+                    self.cells.push((ch, style));
+                }
+                self.col += 1;
+            }
+            TtyOp::Return => self.col = 0,
+            TtyOp::Tab => self.col = (self.col / 8 + 1) * 8,
+            TtyOp::Left(n) => self.col = self.col.saturating_sub(n),
+            TtyOp::Right(n) => self.col = (self.col + n).min(last.max(self.col)),
+            TtyOp::Column(n) => self.col = n.min(last),
+            TtyOp::Erase(0) => self.cells.truncate(self.col),
+            TtyOp::Erase(1) => self.cells[..(self.col + 1).min(len)].fill((' ', None)),
+            TtyOp::Erase(_) => self.cells.clear(),
+            TtyOp::Delete(n) if self.col < len => {
+                self.cells.drain(self.col..(self.col + n).min(len));
+            }
+            TtyOp::Insert(n) if self.col < len => {
+                self.cells
+                    .splice(self.col..self.col, std::iter::repeat_n((' ', None), n));
+            }
+            _ => {}
+        }
+    }
+
+    fn store(self, lines: &mut Vec<Line>, open: bool) {
+        if !self.existed {
+            // A lone `\r` or colour reset must not leave an empty row behind.
+            if open && self.cells.is_empty() {
+                return;
+            }
+            let mut l = Line::new("", LineKind::Normal);
+            l.err = self.err;
+            lines.push(l);
+        }
+        let mut text = String::with_capacity(self.cells.len());
+        let mut spans: Vec<crate::term::AnsiSpan> = Vec::new();
+        for &(ch, style) in &self.cells {
+            let start = text.len();
+            text.push(ch);
+            let Some((color, bold)) = style else { continue };
+            match spans.last_mut() {
+                Some(s) if s.end == start && s.color == color && s.bold == bold => {
+                    s.end = text.len()
+                }
+                _ => spans.push(crate::term::AnsiSpan {
+                    start,
+                    end: text.len(),
+                    color,
+                    bold,
+                }),
+            }
+        }
+        let l = lines.last_mut().expect("line pushed above");
+        l.text = text.into();
+        l.spans = (!spans.is_empty()).then_some(spans);
+        l.open = open;
+        l.cursor = (open && self.col != self.cells.len()).then_some(self.col);
+        retag_last(lines);
+    }
+}
+
+fn retag_last(lines: &mut [Line]) {
+    let n = lines.len();
+    let prev = (n >= 2).then(|| lines[n - 2].kind);
+    let Some(l) = lines.last_mut() else { return };
+    l.kind = crate::term::classify(&l.text, l.err, prev);
+    l.link = match l.kind {
+        LineKind::Frame => crate::term::parse_frame(&l.text)
+            .map(|(p, n, _)| (p.into(), n, 0))
+            .or_else(|| crate::term::parse_path_loc(&l.text).map(|(p, n, c)| (p.into(), n, c))),
+        LineKind::Blank | LineKind::Cmd | LineKind::Status | LineKind::Fixed => None,
+        _ => crate::term::parse_path_loc(&l.text).map(|(p, n, c)| (p.into(), n, c)),
+    };
 }
 
 fn trim(lines: &mut Vec<Line>) {
@@ -8220,5 +8317,188 @@ fn apply_glass(window: &mut Window) {
         } else {
             WindowBackgroundAppearance::Opaque
         });
+    }
+}
+
+#[cfg(test)]
+mod tty_tests {
+    use super::{push_line, push_text_ansi, Line, LineKind};
+    use crate::term::{AnsiColor, AnsiState};
+
+    /// Feeds PTY output in the given reads, carrying cut-off escapes like `on_proc_event`.
+    fn feed(lines: &mut Vec<Line>, chunks: &[&str]) {
+        let mut ansi = AnsiState::default();
+        let mut tail = String::new();
+        for chunk in chunks {
+            tail.push_str(chunk);
+            let used = push_text_ansi(lines, &tail, false, &mut ansi);
+            tail = tail.split_off(used);
+        }
+    }
+
+    fn texts(chunks: &[&str]) -> Vec<String> {
+        let mut lines = Vec::new();
+        feed(&mut lines, chunks);
+        lines.iter().map(|l| l.text.to_string()).collect()
+    }
+
+    #[test]
+    fn sudo_su_prompt_has_no_stray_backslash_and_keeps_the_cursor() {
+        // Bash on Arch sets the title with ST before `[\u@\h \W]\$ `.
+        let mut lines = Vec::new();
+        feed(
+            &mut lines,
+            &["\u{1b}]0;root@host:~/Projects/learningbos\u{1b}\\[root@host learningbos]# "],
+        );
+        let last = lines.last().unwrap();
+        assert_eq!(last.text.as_ref(), "[root@host learningbos]# ");
+        assert!(last.open);
+        assert_eq!(last.cursor, None);
+    }
+
+    #[test]
+    fn common_terminal_output_renders_like_a_terminal() {
+        let cases: &[(&str, &[&str], &[&str])] = &[
+            ("crlf endings", &["one\r\ntwo\r\n"], &["one", "two"]),
+            ("progress bar", &["10%\r50%\r100%\r\n"], &["100%"]),
+            ("progress split across reads", &["dl 10%", "\rdl 99%", "\rdone  \r\n"], &["done  "]),
+            ("spinner erase line", &["\u{1b}[2K\r| build", "\u{1b}[2K\r/ build", "\u{1b}[2K\rok\n"], &["ok"]),
+            ("readline backspace echo", &["$ lsx\u{8}\u{1b}[K\r\n"], &["$ ls"]),
+            ("backspace space backspace", &["pwq\u{8} \u{8}d\n"], &["pwd"]),
+            ("ls columns use tab stops", &["app\tbuild\tenv\n"], &["app     build   env"]),
+            ("tput sgr0 charset", &["\u{1b}(B\u{1b}[mready\n"], &["ready"]),
+            ("bell and prompt markers", &["\u{1}\u{1b}[32m\u{2}ok\u{1}\u{1b}[0m\u{2}\u{7}\n"], &["ok"]),
+            ("bracketed paste toggle", &["\u{1b}[?2004hecho\u{1b}[?2004l\n"], &["echo"]),
+            ("escape cut between reads", &["a\u{1b}]0;ti", "tle\u{1b}", "\\b\u{1b}[", "Kc\n"], &["abc"]),
+            ("cursor jump is clamped", &["\u{1b}[999Cx\n"], &[&"                                                                               x"]),
+            ("insert in the middle", &["$ ac\u{1b}[D\u{1b}[@b\n"], &["$ abc"]),
+            ("delete in the middle", &["$ abxc\u{1b}[2D\u{1b}[P\n"], &["$ abc"]),
+            ("erase to the left", &["secret\u{1b}[1K\n"], &["      "]),
+            ("blank lines stay", &["a\n\nb\n"], &["a", "", "b"]),
+            ("lone carriage return leaves no row", &["done\n", "\r"], &["done"]),
+            ("utf-8 overwrite", &["héllo 🙂\rHé\n"], &["Héllo 🙂"]),
+        ];
+        assert!(cases.len() >= 10);
+        for (name, chunks, want) in cases {
+            assert_eq!(texts(chunks), *want, "{name}");
+        }
+    }
+
+    #[test]
+    fn colors_survive_overwrites() {
+        let mut lines = Vec::new();
+        feed(
+            &mut lines,
+            &["\u{1b}[31mFAIL\u{1b}[0m x\r\u{1b}[32mPASS\u{1b}[0m\n"],
+        );
+        let l = &lines[0];
+        assert_eq!(l.text.as_ref(), "PASS x");
+        let spans = l.spans.as_ref().unwrap();
+        assert_eq!(spans.len(), 1);
+        assert_eq!(
+            (spans[0].start, spans[0].end, spans[0].color),
+            (0, 4, AnsiColor::Green)
+        );
+    }
+
+    #[test]
+    fn cursor_follows_arrow_keys_on_the_prompt_line() {
+        let mut lines = Vec::new();
+        let mut ansi = AnsiState::default();
+        push_text_ansi(&mut lines, "# abc", false, &mut ansi);
+        push_text_ansi(&mut lines, "\u{8}\u{8}", false, &mut ansi);
+        assert_eq!(lines[0].cursor, Some(3));
+        push_text_ansi(&mut lines, "X", false, &mut ansi);
+        assert_eq!(
+            (lines[0].text.as_ref(), lines[0].cursor),
+            ("# aXc", Some(4))
+        );
+        push_text_ansi(&mut lines, "\u{1b}[C", false, &mut ansi);
+        assert_eq!(lines[0].cursor, None);
+        push_text_ansi(&mut lines, "\r\n", false, &mut ansi);
+        assert!(!lines[0].open && lines[0].cursor.is_none());
+    }
+
+    #[test]
+    fn clear_only_wipes_the_running_command() {
+        let mut lines = Vec::new();
+        push_line(&mut lines, "old output", LineKind::Normal);
+        push_line(&mut lines, "sudo su", LineKind::Cmd);
+        feed(
+            &mut lines,
+            &[
+                "[root@host ~]# clear\r\n",
+                "\u{1b}[H\u{1b}[2J\u{1b}[3J[root@host ~]# ",
+            ],
+        );
+        let texts: Vec<&str> = lines.iter().map(|l| l.text.as_ref()).collect();
+        assert_eq!(texts, ["old output", "sudo su", "[root@host ~]# "]);
+    }
+
+    /// End to end on a real PTY: an interactive bash with the Arch root prompt.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn interactive_bash_prompt_through_a_real_pty() {
+        use crate::proc::{ProcEvent, Procs};
+        use std::time::{Duration, Instant};
+        if !crate::term::on_path("bash") {
+            return;
+        }
+        let mut cmd = std::process::Command::new("bash");
+        cmd.args(["--norc", "--noprofile", "-i"])
+            .env("PS1", "[\\u@\\h \\W]\\$ ")
+            .env("PROMPT_COMMAND", r#"printf '\033]0;title\033\\'"#);
+        let (mut procs, mut rx) = Procs::new();
+        let id = procs.spawn_terminal(cmd, None).unwrap();
+        let mut lines = Vec::new();
+        let mut ansi = AnsiState::default();
+        let mut tail = String::new();
+        let mut sent = 0;
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            assert!(
+                Instant::now() < deadline,
+                "bash stalled: {:?}",
+                lines
+                    .iter()
+                    .map(|l: &Line| l.text.to_string())
+                    .collect::<Vec<_>>()
+            );
+            match rx.try_recv() {
+                Ok(ProcEvent::Output { text, err, .. }) => {
+                    tail.push_str(&text);
+                    let used = push_text_ansi(&mut lines, &tail, err, &mut ansi);
+                    tail = tail.split_off(used);
+                }
+                Ok(ProcEvent::Exit { .. }) => break,
+                Err(_) => std::thread::sleep(Duration::from_millis(10)),
+            }
+            let prompt_waiting = lines
+                .last()
+                .is_some_and(|l| l.open && (l.text.ends_with("]$ ") || l.text.ends_with("]# ")));
+            if prompt_waiting {
+                let next = [
+                    "printf 'a\\tb\\n'\r",
+                    "typo\u{7f}\u{7f}\u{7f}\u{7f}echo ok\r",
+                    "exit\r",
+                ];
+                if let Some(keys) = next.get(sent) {
+                    assert!(procs.write_stdin(id, keys));
+                    sent += 1;
+                }
+            }
+        }
+        procs.forget(id);
+        let texts: Vec<String> = lines.iter().map(|l| l.text.to_string()).collect();
+        assert!(
+            texts
+                .iter()
+                .all(|t| !t.starts_with('\\') && !t.contains('\u{1b}')),
+            "{texts:?}"
+        );
+        assert!(texts.iter().any(|t| t == "a       b"), "{texts:?}");
+        assert!(texts.iter().any(|t| t.ends_with("echo ok")), "{texts:?}");
+        assert!(texts.iter().any(|t| t == "ok"), "{texts:?}");
+        assert!(texts[0].starts_with('['), "{texts:?}");
     }
 }

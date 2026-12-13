@@ -1159,35 +1159,14 @@ fn pump(
 }
 
 pub fn strip_ansi(s: &str) -> String {
+    use crate::term::TtyOp;
     let mut out = String::with_capacity(s.len());
-    let mut it = s.chars().peekable();
-    while let Some(c) = it.next() {
-        if c == '\u{1b}' {
-            match it.peek() {
-                Some('[') => {
-                    it.next();
-                    while let Some(&n) = it.peek() {
-                        it.next();
-                        if ('@'..='~').contains(&n) {
-                            break;
-                        }
-                    }
-                }
-                Some(']') => {
-                    while let Some(n) = it.next() {
-                        if n == '\u{7}' || n == '\u{1b}' {
-                            break;
-                        }
-                    }
-                }
-                _ => {
-                    it.next();
-                }
-            }
-        } else if c != '\r' {
-            out.push(c);
-        }
-    }
+    crate::term::parse_tty(s, &mut Default::default(), |op, _| match op {
+        TtyOp::Char(c) => out.push(c),
+        TtyOp::Newline => out.push('\n'),
+        TtyOp::Tab => out.push('\t'),
+        _ => {}
+    });
     out
 }
 
