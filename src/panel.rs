@@ -187,6 +187,8 @@ pub(crate) struct TermTab {
     pub prev_cwd: Option<PathBuf>,
     pub env: HashMap<String, String>,
     pub ansi: AnsiState,
+    /// An escape sequence split across two PTY reads, kept until the rest arrives.
+    pub esc_tail: String,
     pub last_exit: Option<i32>,
     pub history: Vec<String>,
     pub hist_ix: Option<usize>,
@@ -211,6 +213,7 @@ impl TermTab {
             prev_cwd: None,
             env: HashMap::new(),
             ansi: AnsiState::default(),
+            esc_tail: String::new(),
             last_exit: None,
             history: Vec::new(),
             hist_ix: None,
@@ -672,6 +675,17 @@ impl Workbench {
         self.terms[self.term_ix]
             .proc
             .is_some_and(|id| self.procs.is_running(id))
+    }
+
+    /// A PTY command waiting on an open line (a prompt) keeps its cursor on that
+    /// line: (line index, char column, None for the end of the line).
+    fn pty_inline_cursor(&self) -> Option<(usize, Option<usize>)> {
+        if !cfg!(target_os = "linux") || !self.term_running() {
+            return None;
+        }
+        let lines = &self.terms[self.term_ix].lines;
+        let l = lines.last().filter(|l| l.open)?;
+        Some((lines.len() - 1, l.cursor))
     }
 
     fn set_term_input(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -1693,6 +1707,7 @@ impl Workbench {
         first: bool,
         byte_start: usize,
         terminal: bool,
+        cursor: Option<usize>,
         m: Metrics,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -1731,6 +1746,15 @@ impl Workbench {
             .whitespace_nowrap()
             .overflow_hidden()
             .children(highlight)
+            .children(cursor.map(|col| {
+                div()
+                    .absolute()
+                    .left(text_left + px(col as f32 * m.em))
+                    .top(m.row * 0.15)
+                    .h(m.row * 0.7)
+                    .w(px(2.))
+                    .bg(c(theme::ACCENT))
+            }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
@@ -3200,7 +3224,9 @@ impl Workbench {
         let gap = 4.;
         let row = f32::from(m.row);
         let measured = height > 0.;
-        let prompt_rows = if terminal { 1. } else { 0. };
+        let inline = terminal.then(|| self.pty_inline_cursor()).flatten();
+        let prompt_rows = if terminal && inline.is_none() { 1. } else { 0. };
+        let caret = inline.filter(|_| self.term_input.focus_handle(cx).is_focused(window));
         let room = height - gap - prompt_rows * row;
         let fit = if room > 0. {
             (room / row).floor() * row
@@ -3220,6 +3246,20 @@ impl Workbench {
                         } else {
                             &this.out_lines
                         };
+                        let cursor = caret.and_then(|(at, col)| {
+                            let l = lines.get(at).filter(|_| r.line == at)?;
+                            let last_row = rows.get(i + 1).is_none_or(|n| n.line != at);
+                            let len = r.text.chars().count();
+                            let Some(col) = col else {
+                                return last_row.then_some(len);
+                            };
+                            let start = match r.byte_start {
+                                _ if r.first => 0,
+                                usize::MAX => return last_row.then_some(len),
+                                b => l.text.get(..b)?.chars().count(),
+                            };
+                            (col >= start && (col < start + len || last_row)).then(|| col - start)
+                        });
                         match lines.get(r.line) {
                             Some(l) => this.render_line(
                                 i,
@@ -3229,6 +3269,7 @@ impl Workbench {
                                 r.first,
                                 r.byte_start,
                                 terminal,
+                                cursor,
                                 m,
                                 cx,
                             ),
@@ -3385,8 +3426,11 @@ impl Workbench {
             // Reuse the focus handle, not the editor: the tty is the sole
             // source of echo. With ECHO off there is nothing to render, undo,
             // save as a draft, copy to history or share as terminal output.
+            // A prompt on an open line already shows the cursor, so this row
+            // only keeps the keyboard focus and takes no space.
+            let inline = self.pty_inline_cursor().is_some();
             return h_flex()
-                .h(row_h)
+                .h(if inline { px(0.) } else { row_h })
                 .w_full()
                 .flex_none()
                 .px_3()
@@ -3395,7 +3439,7 @@ impl Workbench {
                 .on_key_down(cx.listener(move |this, ev, window, cx| {
                     this.on_pty_key(id, ev, window, cx);
                 }))
-                .when(focused, |h| {
+                .when(focused && !inline, |h| {
                     h.child(div().w(px(2.)).h(font_size).bg(c(theme::ACCENT)))
                 })
                 .into_any_element();
