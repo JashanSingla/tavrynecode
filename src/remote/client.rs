@@ -392,7 +392,7 @@ fn fetch(distro: &str) -> Result<PathBuf, String> {
         ));
     }
     let want = release_digest(&asset)?;
-    let got = sha256_of(&tmp)?;
+    let got = crate::update::sha256_of(&tmp)?;
     if got != want {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!(
@@ -418,30 +418,8 @@ fn release_digest(asset: &str) -> Result<String, String> {
         return Err("the release could not be read to check the helper".into());
     }
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).map_err(|e| e.to_string())?;
-    let digest = v["assets"]
-        .as_array()
-        .and_then(|a| a.iter().find(|x| x["name"].as_str() == Some(asset)))
-        .and_then(|x| x["digest"].as_str())
-        .ok_or("the release has no SHA-256 for the Linux helper")?;
-    let hex = digest
-        .strip_prefix("sha256:")
-        .ok_or("the release's helper digest is not SHA-256")?;
-    Ok(hex.to_ascii_lowercase())
-}
-
-fn sha256_of(path: &std::path::Path) -> Result<String, String> {
-    use sha2::{Digest, Sha256};
-    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut hasher = Sha256::new();
-    let mut buf = [0u8; 64 * 1024];
-    loop {
-        let n = f.read(&mut buf).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
-    Ok(hex::encode(hasher.finalize()))
+    crate::update::asset_sha256(&v, asset)
+        .ok_or_else(|| "the release has no SHA-256 for the Linux helper".into())
 }
 
 fn pack_single(out: &std::path::Path, binary: &[u8]) -> Result<(), String> {
@@ -805,20 +783,6 @@ mod tests {
     fn the_helper_is_off_until_it_is_turned_on() {
         assert!(!helper_enabled());
         assert!(with_client("Ubuntu", |_| ()).is_none());
-    }
-
-    #[test]
-    fn a_file_hashes_to_its_sha256() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-sha-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let f = dir.join("a.txt");
-        std::fs::write(&f, b"abc").unwrap();
-        assert_eq!(
-            sha256_of(&f).unwrap(),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
