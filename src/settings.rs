@@ -2773,6 +2773,19 @@ impl Workbench {
                 w.settings.scroll_sensitivity = ((w.settings.scroll_speed() * 100.).round() as i32 + d * 10).clamp(50, 300) as f32 / 100.
             })),
             SettingEntry::inline("Completions", "Copilot suggestions", tr("Ghost-text completions from GitHub Copilot, a moment after you stop typing. Tab accepts, Esc dismisses. The Copilot language server does the work in its own process, so the editor stays light.").into(), "copilot ai autocomplete ghost", settings_toggle("cpl", "Copilot suggestions", s.copilot, cx, |w| w.settings.copilot = !w.settings.copilot)),
+            SettingEntry::inline(
+                "Import",
+                "Settings from VS Code",
+                tr("Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.").into(),
+                "import vscode vs code cursor vscodium migrate",
+                Button::new("import-vscode")
+                    .label(tr("Import"))
+                    .xsmall()
+                    .on_click(cx.listener(|this, _, w, cx| {
+                        this.on_import_vscode_settings(&crate::workbench::ImportVsCodeSettings, w, cx)
+                    }))
+                    .into_any_element(),
+            ),
         ]
     }
 

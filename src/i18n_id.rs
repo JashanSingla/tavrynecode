@@ -2823,6 +2823,14 @@ pub const ID: &[(&str, &str)] = &[
     ("Show the side activity bar.", "Tampilkan activity bar di sisi samping."),
     ("Compact mode", "Mode ringkas"),
     ("Hide the activity bar, status bar, and breadcrumbs for more editor space.", "Sembunyikan activity bar, status bar, dan breadcrumbs untuk ruang editor lebih luas."),
+    ("Preferences: Import Settings from VS Code", "Preferensi: Impor Pengaturan dari VS Code"),
+    ("Import", "Impor"),
+    ("Settings from VS Code", "Pengaturan dari VS Code"),
+    ("Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.", "Menyalin font, ukuran tab, wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium di komputer ini, mana yang terakhir kamu simpan. Pengaturan yang tidak ada di FluxCode dilewati."),
+    ("No VS Code, Cursor or VSCodium settings found on this computer.", "Pengaturan VS Code, Cursor, atau VSCodium tidak ditemukan di komputer ini."),
+    ("Could not read {path}.", "Tidak bisa membaca {path}."),
+    ("{name} has no settings that FluxCode can use.", "{name} tidak punya pengaturan yang bisa dipakai FluxCode."),
+    ("Settings imported from {name}: {n}.", "Pengaturan diimpor dari {name}: {n}."),
 ];
 
 #[cfg(test)]
