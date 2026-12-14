@@ -105,6 +105,9 @@ Pre-release terbaru: [Releases](https://github.com/MuaraAI/FluxCode/releases) (r
 | Windows Portable | `...-windows-x64.zip` | Ekstrak lalu jalankan `FluxCode.exe` |
 | macOS (preview) | `...-macos-universal.dmg` | Tarik ke Applications (**Open Anyway** sekali) |
 | Linux (x64, Vulkan) | `...-linux-x64.tar.gz` | Ekstrak lalu jalankan `./install.sh` |
+| Nix (x86_64-linux) | `nix run github:MuaraAI/FluxCode` | Menjalankan rilis prebuilt yang sudah di-patch untuk Nix |
+
+Build Linux dibuat di runner Ubuntu 22.04 dan butuh glibc 2.35 atau lebih baru. `packaging/linux/appimage.sh` mengubah binary rilis jadi AppImage; rilis belum menyertakannya. Salinan AppImage atau Nix tidak bisa update sendiri: FluxCode menampilkan link ke rilis baru. Flake ini mengunci satu rilis (sekarang `v0.0.1-pre.17`) dan diperbarui manual. Di distro selain NixOS, build Nix mungkin tidak menemukan driver Vulkan.
 
 ## Pintasan
 

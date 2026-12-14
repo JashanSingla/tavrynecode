@@ -665,6 +665,54 @@ fn install(archive: &Path, tag: &str) -> Result<PathBuf, String> {
     Ok(exe)
 }
 
+// An AppImage runs from a read-only mount (APPDIR) and a Nix build from the read-only store
+// (patched for Nix, so a release binary would not even start there): install() cannot swap either.
+fn read_only_copy(
+    exe: &Path,
+    appimage: Option<&std::ffi::OsStr>,
+    appdir: Option<&std::ffi::OsStr>,
+) -> bool {
+    exe.starts_with("/nix/store")
+        || (appimage.is_some_and(|a| !a.is_empty())
+            && appdir.is_some_and(|d| !d.is_empty() && exe.starts_with(d)))
+}
+
+pub(crate) fn cannot_self_update() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        std::env::current_exe().is_ok_and(|exe| {
+            read_only_copy(
+                &exe,
+                std::env::var_os("APPIMAGE").as_deref(),
+                std::env::var_os("APPDIR").as_deref(),
+            )
+        })
+    })
+}
+
+/// The path to store in agent configs: inside an AppImage the binary sits in a mount that changes every launch.
+pub(crate) fn launch_exe() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    Some(stable_exe(
+        exe,
+        std::env::var_os("APPIMAGE").as_deref(),
+        std::env::var_os("APPDIR").as_deref(),
+    ))
+}
+
+fn stable_exe(
+    exe: PathBuf,
+    appimage: Option<&std::ffi::OsStr>,
+    appdir: Option<&std::ffi::OsStr>,
+) -> PathBuf {
+    match appimage {
+        Some(a) if !exe.starts_with("/nix/store") && read_only_copy(&exe, appimage, appdir) => {
+            PathBuf::from(a)
+        }
+        _ => exe,
+    }
+}
+
 pub fn cleanup() {
     if let Ok(exe) = std::env::current_exe() {
         if std::fs::remove_file(sibling(&exe, "old")).is_ok() {
@@ -792,6 +840,10 @@ impl Workbench {
             Phase::Available(r) | Phase::Failed(Some(r), _) => r.clone(),
             _ => return,
         };
+        if cannot_self_update() {
+            cx.open_url(&rel.page);
+            return;
+        }
         let path = download_path(&rel);
         self.update.phase = Phase::Downloading(rel.clone());
         self.update.done = 0;
@@ -967,8 +1019,15 @@ impl Workbench {
                         .bg(c(theme::ACCENT))
                         .text_color(c(theme::ON_ACCENT))
                         .hover(|s| s.opacity(0.88))
-                        .child(if failed { tr("Try again") } else { tr("Restart") })
-                        .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(tr("Install the update and restart FluxCode; your open files come back.")).build(w, cx))
+                        .child(if cannot_self_update() { tr("Download") } else if failed { tr("Try again") } else { tr("Restart") })
+                        .tooltip(|w, cx| {
+                            let tip = if cannot_self_update() {
+                                tr("Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.")
+                            } else {
+                                tr("Install the update and restart FluxCode; your open files come back.")
+                            };
+                            gpui_kit::component::tooltip::Tooltip::new(tip).build(w, cx)
+                        })
                         .on_click(cx.listener(|this, _, _, cx| this.update_start(cx))),
                 )
             })
@@ -1283,6 +1342,43 @@ mod tests {
         assert!(newest(&list, "v0.0.1-pre.2").is_none());
         let from_dev = newest(&list, "BuildDev-2026-12-04-21-18-18").unwrap();
         assert_eq!(from_dev.tag, "v0.0.1-pre.2");
+    }
+
+    #[test]
+    fn appimage_and_nix_copies_do_not_replace_their_binary() {
+        use super::read_only_copy;
+        use std::ffi::OsStr;
+        use std::path::Path;
+        let exe = Path::new("/tmp/.mount_FluxCoAb12/usr/bin/fluxcode");
+        let img = Some(OsStr::new("/home/u/FluxCode.AppImage"));
+        let dir = Some(OsStr::new("/tmp/.mount_FluxCoAb12"));
+        assert!(read_only_copy(exe, img, dir));
+        assert!(!read_only_copy(exe, None, dir));
+        assert!(!read_only_copy(exe, Some(OsStr::new("")), dir));
+        assert!(!read_only_copy(exe, img, None));
+        // APPIMAGE leaked into a terminal: an installed copy started there still updates itself.
+        let installed = Path::new("/home/u/.local/share/fluxcode/fluxcode");
+        assert!(!read_only_copy(installed, img, dir));
+        assert!(!read_only_copy(installed, None, None));
+        let nix = Path::new("/nix/store/abc-fluxcode-0.0.1-pre.17/bin/fluxcode");
+        assert!(read_only_copy(nix, None, None));
+    }
+
+    #[test]
+    fn agent_configs_get_the_appimage_path_not_its_mount() {
+        use super::stable_exe;
+        use std::ffi::OsStr;
+        use std::path::PathBuf;
+        let mount = PathBuf::from("/tmp/.mount_FluxCoAb12/usr/bin/fluxcode");
+        let img = Some(OsStr::new("/home/u/FluxCode.AppImage"));
+        let dir = Some(OsStr::new("/tmp/.mount_FluxCoAb12"));
+        assert_eq!(
+            stable_exe(mount.clone(), img, dir),
+            PathBuf::from("/home/u/FluxCode.AppImage")
+        );
+        assert_eq!(stable_exe(mount.clone(), None, dir), mount);
+        let installed = PathBuf::from("/home/u/.local/share/fluxcode/fluxcode");
+        assert_eq!(stable_exe(installed.clone(), img, dir), installed);
     }
 
     #[test]

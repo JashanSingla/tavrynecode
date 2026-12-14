@@ -105,6 +105,9 @@ Latest pre-release: [Releases](https://github.com/MuaraAI/FluxCode/releases) (ve
 | Windows Portable | `...-windows-x64.zip` | Extract and run `FluxCode.exe` |
 | macOS (preview) | `...-macos-universal.dmg` | Drag to Applications (**Open Anyway** once) |
 | Linux (x64, Vulkan) | `...-linux-x64.tar.gz` | Extract and run `./install.sh` |
+| Nix (x86_64-linux) | `nix run github:MuaraAI/FluxCode` | Runs the prebuilt release, patched for Nix |
+
+Linux builds come from an Ubuntu 22.04 runner and need glibc 2.35 or newer. `packaging/linux/appimage.sh` turns a release binary into an AppImage; releases do not ship one yet. An AppImage or Nix copy does not update itself: FluxCode shows a link to the new release instead. The flake pins one release (now `v0.0.1-pre.17`) and is updated by hand. On a distro other than NixOS, the Nix build may not find your Vulkan driver.
 
 ## Shortcuts
 

@@ -1267,7 +1267,7 @@ pub fn mcp_server_entries(enabled: bool, agent_already_has_gflow: bool) -> Vec<V
         { "name": "GFLOW_CLI_UPDATE_CHECK", "value": "0" }
     ]);
     let mut entries = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
+    if let Some(exe) = crate::update::launch_exe() {
         entries.push(json!({
             "name": "fluxcode-gflow",
             "command": exe,
