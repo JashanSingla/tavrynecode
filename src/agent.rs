@@ -4718,7 +4718,7 @@ impl Workbench {
         let a = &self.agent;
         let archived_n = a.history.iter().filter(|c| c.archived).count();
         let working = a.working_ids();
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let liq = crate::ui::liquid::keyed_state("ag-hist-liq", window, cx);
         let row_cross = 260.0f32;
@@ -6298,7 +6298,7 @@ impl Workbench {
     ) -> Option<AnyElement> {
         let (list, sel) = self.agent.slash.as_ref()?;
         let name = agent_name();
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let liq = crate::ui::liquid::keyed_state("ag-slash-liq", window, cx);
         let row_cross = 260.0f32;
@@ -6460,7 +6460,7 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let (_, hits, sel) = self.agent.mention.as_ref()?;
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let liq = crate::ui::liquid::keyed_state("ag-mention-liq", window, cx);
         let row_cross = 260.0f32;

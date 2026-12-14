@@ -1119,7 +1119,7 @@ Move to Right Side Bar	Pindah ke Bar Sisi Kanan
 Run and Debug	Jalankan dan Nyahpepijat
 Hide	Sembunyikan
 Liquid glass	Kaca cecair
-Translucent panels over a blurred window, with floating cards. Off gives solid panels (a little lighter on the GPU).	Panel lut sinar di atas tetingkap yang dikaburkan, dengan kad terapung. Mati memberikan panel padu (lebih ringan sedikit untuk GPU).
+Translucent panels over a blurred window, floating cards and a gliding highlight. Off gives solid panels and a still highlight (lighter on the GPU).	Panel lut sinar di atas tetingkap yang dikaburkan, kad terapung dan sorotan yang meluncur. Mati memberikan panel padu dan sorotan statik (lebih ringan untuk GPU).
 Usage limit reached	Had penggunaan dicapai
 Resets {0} (in {1})	Ditetapkan semula {0} (dalam {1})
 Resets {0}	Ditetapkan semula {0}

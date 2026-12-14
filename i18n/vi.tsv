@@ -1119,7 +1119,7 @@ Move to Right Side Bar	Chuyển sang Sidebar phải
 Run and Debug	Chạy và Debug
 Hide	Ẩn
 Liquid glass	Liquid glass
-Translucent panels over a blurred window, with floating cards. Off gives solid panels (a little lighter on the GPU).	Panel bán trong suốt trên nền cửa sổ làm mờ, kèm thẻ nổi. Tắt để dùng panel đặc (nhẹ GPU hơn một chút).
+Translucent panels over a blurred window, floating cards and a gliding highlight. Off gives solid panels and a still highlight (lighter on the GPU).	Panel bán trong suốt trên nền cửa sổ làm mờ, thẻ nổi và vùng chọn trượt mượt. Tắt để dùng panel đặc và vùng chọn đứng yên (nhẹ GPU hơn).
 Usage limit reached	Đã chạm giới hạn sử dụng
 Resets {0} (in {1})	Đặt lại lúc {0} (sau {1})
 Resets {0}	Đặt lại lúc {0}

@@ -223,7 +223,7 @@ impl RenderOnce for SegmentedControl {
             cx,
         );
         let active_ix = self.items.iter().position(|it| it.active);
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let count = self.items.len();
         let cross = f32::from(theme::u(26.));
         let (frame, has_active_liq) =
@@ -847,6 +847,11 @@ pub mod liquid {
         SharedString, Styled as _, Window,
     };
     use std::time::{Duration, Instant};
+
+    /// The gliding pill redraws every frame while it moves, so it follows the Liquid glass switch.
+    pub fn motion(cx: &App) -> bool {
+        !cx.reduce_motion() && crate::theme::glass()
+    }
 
     /// 64-byte cache-line-aligned axis-agnostic liquid capsule span (Drepper 2007).
     #[repr(C, align(64))]

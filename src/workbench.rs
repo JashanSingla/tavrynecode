@@ -4222,7 +4222,7 @@ impl Workbench {
         let slot_h = f32::from(theme::u(36.));
         let pill_h = (slot_h - 6.).max(20.);
         let pill_w = (bar_w - 8.).max(20.);
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let primary_slot = self.primary_ab_slot();
         let now = std::time::Instant::now();
 
@@ -4972,7 +4972,7 @@ impl Workbench {
         self.tabs_scroll_x.set(scroll_x);
         let (range, left_w, right_w) =
             visible_tab_window_from_offsets(&tab_lefts, scroll_x, viewport_w);
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let opened_tab = self.opened_tab.as_ref();
         let top_inset = (2.0 * scale).round();
         let bar_h = (f32::from(theme::u(35.)) - top_inset).max(20.);

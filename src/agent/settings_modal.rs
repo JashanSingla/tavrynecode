@@ -172,7 +172,7 @@ impl Workbench {
         let card_h = (f32::from(vp.height) - 72.).clamp(320., 580.);
         let compact = card_w < COMPACT;
         let tab = self.agent.settings_tab;
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let vertical_nav = !compact;
         let nav_liq = crate::ui::liquid::keyed_state("ag-set-nav-liq", window, cx);

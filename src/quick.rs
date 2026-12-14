@@ -772,7 +772,7 @@ impl Workbench {
                 .children(self.scm_picker_rows(picker, cx));
             return self.quick_frame(list, cx).into_any_element();
         }
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let liq = crate::ui::liquid::keyed_state("quick-row-liq", window, cx);
         let row_cross = 500.0f32;

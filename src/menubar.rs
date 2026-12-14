@@ -1197,7 +1197,7 @@ impl Workbench {
         self.menubar.visible_count.set(vis_count);
         let has_overflow = vis_count < TOP_MENU_COUNT;
 
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let bar_h = 24.0 * sc;
         let active_ix = self.menubar.active_slot().map(|ix| {
             if ix == OVERFLOW_IX || ix >= vis_count {
@@ -1616,7 +1616,7 @@ impl Workbench {
         let open_ix = self.menubar.open_index()?;
         let sc = theme::scale();
         let dark = theme::live_dark();
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let win_w = f32::from(window.viewport_size().width);
         let win_h = f32::from(window.viewport_size().height);
         let top_y = f32::from(theme::u(34.0)) + 2.0;
@@ -1847,7 +1847,7 @@ impl Workbench {
         let pad_y = 4.0 * sc;
         let row_h = (26.0 * sc).round();
         let cross_w = (panel_w - 8.0 * sc).max(120.0);
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let now = Instant::now();
 
         let active_row = focused_ix.or(active_sub_row);
