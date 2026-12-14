@@ -10,6 +10,54 @@
 //   @en / @id                the Markdown that follows is English / Indonesian
 // Lines starting with // before the first @release are comments.
 
+@release 2026-12-14
+@title en: Restricted Mode, hot exit, local history, checked updates, VS Code settings import, Open VSX, Nix, and Liquid glass off by default
+@title id: Mode Terbatas, hot exit, riwayat lokal, update yang dicek, impor pengaturan VS Code, Open VSX, Nix, serta Liquid glass mati secara default
+@en
+**Restricted Mode for new folders**: a folder you have not trusted before opens in Restricted Mode. FluxCode does not run Git in it (a repo's `core.fsmonitor` or hooks can run code as soon as Git looks at it), does not use its `.venv` Python, does not run its project tasks such as `npm run` scripts or `gradlew`, and does not start the agent there, because agent CLIs read the project's `AGENTS.md`, `CLAUDE.md` and config files. Click **Trust folder** in the Explorer or run `Workspace: Trust Folder`. Trusting a folder also trusts every folder inside it, and `Workspace: Stop Trusting Folder` turns it off again. Folders already in Open Recent or your last session stay trusted after this update. ([#202](https://github.com/MuaraAI/FluxCode/pull/202))
+
+**Hot exit**: unsaved tabs come back after you quit FluxCode or it crashes. Edits are backed up a second after you stop typing. On the next start each one reopens with your text, marked unsaved, even if the file changed on disk or was deleted. Save to keep the text, or use Revert File or close the tab to drop it. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
+
+**Local history**: before a save or an agent edit overwrites a file, FluxCode keeps the previous version (up to 30 per file, files up to 1 MB). Use **File: Open Local History** to compare a version with the file on disk, or **File: Restore From Local History** to put it back. ([#201](https://github.com/MuaraAI/FluxCode/pull/201))
+
+**Checked updates**: before installing an update, FluxCode checks the downloaded file against the SHA-256 that GitHub lists for that release file. If they don't match, the file is deleted and nothing is installed. ([#196](https://github.com/MuaraAI/FluxCode/pull/196))
+
+**Import settings from VS Code**: `Preferences: Import Settings from VS Code` in the command palette (or Settings > Editor > Import) copies your font, tab size, word wrap, line numbers, auto save, layout and color theme from VS Code, Cursor or VSCodium, whichever you saved last. It runs only when you ask, and settings FluxCode does not have are skipped. Extensions are not installed. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
+
+**Open VSX**: Settings > Editor > Extension store lets the Marketplace tab search and install from Open VSX instead of the Visual Studio Marketplace. The Visual Studio Marketplace stays the default. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
+
+**Nix and AppImage on Linux**: `nix run github:MuaraAI/FluxCode` runs the prebuilt release, and `packaging/linux/appimage.sh` turns a release binary into an AppImage (releases do not ship one yet). Both run from a read-only place, so when a new build is out FluxCode offers a Download button that opens the release page instead of Restart. ([#199](https://github.com/MuaraAI/FluxCode/pull/199))
+
+**Liquid glass is off by default**: new installs start with solid panels, an opaque window and a still highlight in menus, tabs and lists. Turning Liquid glass on in Settings > Appearance brings back the translucent panels and the gliding highlight together. Settings you already saved keep their value. ([#195](https://github.com/MuaraAI/FluxCode/pull/195))
+
+**Source Control freeze fix**: refreshing Source Control no longer blocks the UI while it processes a workspace with a very large number of untracked files. A fully untracked folder now shows as one entry instead of listing every file inside it. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
+
+**Steadier theme tests**: the tests that change the theme (palette, fade and glass) no longer fail at random when they run in parallel. Nothing changes in the app itself. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
+
+**Translations**: the new Restricted Mode, local history, import, update and extension store texts are translated into French, Malay and Vietnamese. ([#203](https://github.com/MuaraAI/FluxCode/pull/203))
+@id
+**Mode Terbatas untuk folder baru**: folder yang belum pernah kamu percayai dibuka dalam Mode Terbatas. FluxCode tidak menjalankan Git di folder itu (`core.fsmonitor` atau hook di repo bisa menjalankan kode begitu Git membacanya), tidak memakai Python dari `.venv`-nya, tidak menjalankan task proyek seperti script `npm run` atau `gradlew`, dan tidak menyalakan agent di sana, karena CLI agent membaca `AGENTS.md`, `CLAUDE.md`, dan file konfigurasi proyek. Klik **Percayai folder** di Explorer atau jalankan `Workspace: Percayai Folder`. Folder yang dipercaya ikut membuat semua folder di dalamnya dipercaya, dan `Workspace: Batal Percayai Folder` mematikannya lagi. Folder yang sudah ada di Open Recent atau sesi terakhir tetap dipercaya setelah update ini. ([#202](https://github.com/MuaraAI/FluxCode/pull/202))
+
+**Hot exit**: tab yang belum disimpan muncul lagi setelah FluxCode ditutup atau crash. Editan dicadangkan satu detik setelah kamu berhenti mengetik. Saat FluxCode dibuka lagi, tiap tab kembali dengan teksmu dan tetap bertanda belum disimpan, walaupun file-nya sudah berubah di disk atau dihapus. Simpan untuk memakai teks itu, atau pakai Kembalikan File atau tutup tab-nya untuk membuangnya. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
+
+**Riwayat lokal**: sebelum file ditimpa saat disimpan atau diedit agen, FluxCode menyimpan versi sebelumnya (maksimal 30 per file, untuk file sampai 1 MB). Pakai **File: Buka Riwayat Lokal** untuk membandingkan versi lama dengan file di disk, atau **File: Pulihkan dari Riwayat Lokal** untuk mengembalikannya. ([#201](https://github.com/MuaraAI/FluxCode/pull/201))
+
+**Update dicek dulu**: sebelum memasang update, FluxCode mencocokkan file unduhan dengan SHA-256 yang dicantumkan GitHub untuk file rilis itu. Kalau tidak cocok, file dihapus dan tidak ada yang dipasang. ([#196](https://github.com/MuaraAI/FluxCode/pull/196))
+
+**Impor pengaturan dari VS Code**: `Preferensi: Impor Pengaturan dari VS Code` di command palette (atau Pengaturan > Editor > Impor) menyalin font, ukuran tab, word wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium, mana yang terakhir kamu simpan. Hanya jalan saat kamu minta, dan pengaturan yang tidak ada di FluxCode dilewati. Extension tidak ikut dipasang. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
+
+**Open VSX**: Settings > Editor > Toko ekstensi membuat tab Marketplace mencari dan memasang ekstensi dari Open VSX, bukan dari Visual Studio Marketplace. Visual Studio Marketplace tetap jadi bawaan. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
+
+**Nix dan AppImage untuk Linux**: `nix run github:MuaraAI/FluxCode` menjalankan rilis prebuilt, dan `packaging/linux/appimage.sh` mengubah binary rilis jadi AppImage (rilis belum menyertakannya). Keduanya berjalan dari lokasi read-only, jadi saat ada build baru FluxCode menampilkan tombol Unduh yang membuka halaman rilis, bukan Mulai ulang. ([#199](https://github.com/MuaraAI/FluxCode/pull/199))
+
+**Liquid glass mati secara default**: instalasi baru mulai dengan panel solid, jendela tidak transparan, dan highlight diam di menu, tab, dan daftar. Menyalakan Liquid glass di Settings > Appearance mengembalikan panel tembus pandang dan highlight yang meluncur sekaligus. Setting yang sudah tersimpan tetap seperti sebelumnya. ([#195](https://github.com/MuaraAI/FluxCode/pull/195))
+
+**Perbaikan macet Source Control**: refresh Source Control tidak lagi menahan UI saat memproses workspace dengan sangat banyak file untracked. Folder yang seluruhnya untracked kini tampil sebagai satu entri, bukan daftar semua file di dalamnya. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
+
+**Test tema lebih stabil**: test yang mengubah tema (palet, transisi, dan glass) tidak lagi gagal acak saat dijalankan paralel. Tidak ada perubahan di aplikasinya. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
+
+**Terjemahan**: teks baru untuk Mode Terbatas, riwayat lokal, impor, update, dan toko ekstensi sudah diterjemahkan ke bahasa Prancis, Melayu, dan Vietnam. ([#203](https://github.com/MuaraAI/FluxCode/pull/203))
+
 @release 2026-12-09
 @title en: Vietnamese UI localization, full agent polish, and instant diff jump
 @title id: Lokalisasi UI bahasa Vietnam, perbaikan UI Full Agent, dan lompat diff instan
@@ -27,26 +75,6 @@ Fullscreen agent chat hides the file explorer and puts chat history on the left.
 **Live File Explorer**: new, renamed, and deleted files and folders appear automatically without pressing Refresh. ([#186](https://github.com/MuaraAI/FluxCode/pull/186))
 
 **Linux terminal prompt**: the cursor stays on the prompt line in interactive shells like `sudo su`, the stray `\` before the root prompt is gone, `ls` columns line up, and progress bars that redraw with `\r` show only their last state. ([#188](https://github.com/MuaraAI/FluxCode/pull/188))
-
-**Steadier theme tests**: the tests that change the theme (palette, fade and glass) no longer fail at random when they run in parallel. Nothing changes in the app itself. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
-
-**Source Control freeze fix**: refreshing Source Control no longer blocks the UI while it processes a workspace with a very large number of untracked files. A fully untracked folder now shows as one entry instead of listing every file inside it. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
-
-**Nix and AppImage on Linux**: `nix run github:MuaraAI/FluxCode` runs the prebuilt release, and `packaging/linux/appimage.sh` turns a release binary into an AppImage (releases do not ship one yet). Both run from a read-only place, so when a new build is out FluxCode offers a Download button that opens the release page instead of Restart. ([#199](https://github.com/MuaraAI/FluxCode/pull/199))
-
-**Restricted Mode for new folders**: a folder you have not trusted before opens in Restricted Mode. FluxCode does not run Git in it (a repo's `core.fsmonitor` or hooks can run code as soon as Git looks at it), does not use its `.venv` Python, does not run its project tasks such as `npm run` scripts or `gradlew`, and does not start the agent there, because agent CLIs read the project's `AGENTS.md`, `CLAUDE.md` and config files. Click **Trust folder** in the Explorer or run `Workspace: Trust Folder`. Trusting a folder also trusts every folder inside it, and `Workspace: Stop Trusting Folder` turns it off again. Folders already in Open Recent or your last session stay trusted after this update. ([#202](https://github.com/MuaraAI/FluxCode/pull/202))
-
-**Local history**: before a save or an agent edit overwrites a file, FluxCode keeps the previous version (up to 30 per file, files up to 1 MB). Use **File: Open Local History** to compare a version with the file on disk, or **File: Restore From Local History** to put it back. ([#201](https://github.com/MuaraAI/FluxCode/pull/201))
-
-**Hot exit**: unsaved tabs come back after you quit FluxCode or it crashes. Edits are backed up a second after you stop typing. On the next start each one reopens with your text, marked unsaved, even if the file changed on disk or was deleted. Save to keep the text, or use Revert File or close the tab to drop it. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
-
-**Open VSX**: Settings > Editor > Extension store lets the Marketplace tab search and install from Open VSX instead of the Visual Studio Marketplace. The Visual Studio Marketplace stays the default. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
-
-**Import settings from VS Code**: `Preferences: Import Settings from VS Code` in the command palette (or Settings > Editor > Import) copies your font, tab size, word wrap, line numbers, auto save, layout and color theme from VS Code, Cursor or VSCodium, whichever you saved last. It runs only when you ask, and settings FluxCode does not have are skipped. Extensions are not installed. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
-
-**Liquid glass is off by default**: new installs start with solid panels, an opaque window and a still highlight in menus, tabs and lists. Turning Liquid glass on in Settings > Appearance brings back the translucent panels and the gliding highlight together. Settings you already saved keep their value. ([#195](https://github.com/MuaraAI/FluxCode/pull/195))
-
-**Checked updates**: before installing an update, FluxCode checks the downloaded file against the SHA-256 that GitHub lists for that release file. If they don't match, the file is deleted and nothing is installed. ([#196](https://github.com/MuaraAI/FluxCode/pull/196))
 @id
 **Terminal Linux**: perintah interaktif kini bisa menampilkan prompt kata sandi dan menerima input tanpa menampilkannya saat program meminta. ([#185](https://github.com/MuaraAI/FluxCode/pull/185))
 
@@ -61,26 +89,6 @@ Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwaya
 **Penjelajah file realtime**: file dan folder yang dibuat, diganti namanya, atau dihapus langsung diperbarui tanpa menekan Refresh. ([#186](https://github.com/MuaraAI/FluxCode/pull/186))
 
 **Prompt terminal Linux**: kursor tetap di baris prompt pada shell interaktif seperti `sudo su`, `\` nyasar sebelum prompt root sudah hilang, kolom `ls` rata, dan progress bar yang digambar ulang dengan `\r` hanya menampilkan kondisi terakhirnya. ([#188](https://github.com/MuaraAI/FluxCode/pull/188))
-
-**Test tema lebih stabil**: test yang mengubah tema (palet, transisi, dan glass) tidak lagi gagal acak saat dijalankan paralel. Tidak ada perubahan di aplikasinya. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
-
-**Perbaikan macet Source Control**: refresh Source Control tidak lagi menahan UI saat memproses workspace dengan sangat banyak file untracked. Folder yang seluruhnya untracked kini tampil sebagai satu entri, bukan daftar semua file di dalamnya. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
-
-**Nix dan AppImage untuk Linux**: `nix run github:MuaraAI/FluxCode` menjalankan rilis prebuilt, dan `packaging/linux/appimage.sh` mengubah binary rilis jadi AppImage (rilis belum menyertakannya). Keduanya berjalan dari lokasi read-only, jadi saat ada build baru FluxCode menampilkan tombol Unduh yang membuka halaman rilis, bukan Mulai ulang. ([#199](https://github.com/MuaraAI/FluxCode/pull/199))
-
-**Mode Terbatas untuk folder baru**: folder yang belum pernah kamu percayai dibuka dalam Mode Terbatas. FluxCode tidak menjalankan Git di folder itu (`core.fsmonitor` atau hook di repo bisa menjalankan kode begitu Git membacanya), tidak memakai Python dari `.venv`-nya, tidak menjalankan task proyek seperti script `npm run` atau `gradlew`, dan tidak menyalakan agent di sana, karena CLI agent membaca `AGENTS.md`, `CLAUDE.md`, dan file konfigurasi proyek. Klik **Percayai folder** di Explorer atau jalankan `Workspace: Percayai Folder`. Folder yang dipercaya ikut membuat semua folder di dalamnya dipercaya, dan `Workspace: Batal Percayai Folder` mematikannya lagi. Folder yang sudah ada di Open Recent atau sesi terakhir tetap dipercaya setelah update ini. ([#202](https://github.com/MuaraAI/FluxCode/pull/202))
-
-**Riwayat lokal**: sebelum file ditimpa saat disimpan atau diedit agen, FluxCode menyimpan versi sebelumnya (maksimal 30 per file, untuk file sampai 1 MB). Pakai **File: Buka Riwayat Lokal** untuk membandingkan versi lama dengan file di disk, atau **File: Pulihkan dari Riwayat Lokal** untuk mengembalikannya. ([#201](https://github.com/MuaraAI/FluxCode/pull/201))
-
-**Hot exit**: tab yang belum disimpan muncul lagi setelah FluxCode ditutup atau crash. Editan dicadangkan satu detik setelah kamu berhenti mengetik. Saat FluxCode dibuka lagi, tiap tab kembali dengan teksmu dan tetap bertanda belum disimpan, walaupun file-nya sudah berubah di disk atau dihapus. Simpan untuk memakai teks itu, atau pakai Kembalikan File atau tutup tab-nya untuk membuangnya. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
-
-**Open VSX**: Settings > Editor > Toko ekstensi membuat tab Marketplace mencari dan memasang ekstensi dari Open VSX, bukan dari Visual Studio Marketplace. Visual Studio Marketplace tetap jadi bawaan. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
-
-**Impor pengaturan dari VS Code**: `Preferensi: Impor Pengaturan dari VS Code` di command palette (atau Pengaturan > Editor > Impor) menyalin font, ukuran tab, word wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium, mana yang terakhir kamu simpan. Hanya jalan saat kamu minta, dan pengaturan yang tidak ada di FluxCode dilewati. Extension tidak ikut dipasang. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
-
-**Liquid glass mati secara default**: instalasi baru mulai dengan panel solid, jendela tidak transparan, dan highlight diam di menu, tab, dan daftar. Menyalakan Liquid glass di Settings > Appearance mengembalikan panel tembus pandang dan highlight yang meluncur sekaligus. Setting yang sudah tersimpan tetap seperti sebelumnya. ([#195](https://github.com/MuaraAI/FluxCode/pull/195))
-
-**Update dicek dulu**: sebelum memasang update, FluxCode mencocokkan file unduhan dengan SHA-256 yang dicantumkan GitHub untuk file rilis itu. Kalau tidak cocok, file dihapus dan tidak ada yang dipasang. ([#196](https://github.com/MuaraAI/FluxCode/pull/196))
 
 @release 2026-12-07
 @title en: Compact assistant UI, Free Plan label, working Google Flow, Screentone wallpaper, and menubar hover fix
