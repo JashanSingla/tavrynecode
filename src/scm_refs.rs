@@ -1,7 +1,9 @@
 use crate::i18n::tr;
 use crate::scm_git::{git_step, run_step, Step};
 use crate::theme::{self, c};
-use crate::workbench::{ScmCheckout, ScmFileHistory, ScmManage, Workbench};
+use crate::workbench::{
+    LocalHistory, RestoreLocalHistory, ScmCheckout, ScmFileHistory, ScmManage, Workbench,
+};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{h_flex, v_flex, Icon};
 use gpui_kit::{prelude::FluentBuilder, *};
@@ -109,6 +111,11 @@ enum RowAction {
         hash: String,
         short: String,
         path: String,
+    },
+    LocalVersion {
+        file: PathBuf,
+        copy: PathBuf,
+        restore: bool,
     },
 }
 
@@ -578,7 +585,11 @@ impl Workbench {
         let Some(picker) = &self.quick.git_picker else {
             return;
         };
-        if self.scm.repo.as_ref() != Some(&picker.repo)
+        let local = matches!(
+            picker.rows.first().map(|row| &row.action),
+            Some(RowAction::LocalVersion { .. })
+        );
+        if (!local && self.scm.repo.as_ref() != Some(&picker.repo))
             || self.scm.workspace_generation != picker.generation
         {
             self.quick_close(w, cx);
@@ -628,7 +639,124 @@ impl Workbench {
                 self.quick_close(w, cx);
                 self.scm_show_commit_file(hash, short, path, w, cx);
             }
+            RowAction::LocalVersion {
+                file,
+                copy,
+                restore,
+            } => {
+                self.quick_close(w, cx);
+                if restore {
+                    self.restore_local_version(file, copy, w, cx);
+                } else {
+                    let before = std::fs::read(&copy)
+                        .ok()
+                        .map(|bytes| crate::core::decode_text(&bytes).text);
+                    self.open_file_diff_tab(file, before, "history", tr("Local History"), w, cx);
+                }
+            }
         }
+    }
+
+    pub(crate) fn on_local_history(
+        &mut self,
+        _: &LocalHistory,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_local_history(false, w, cx);
+    }
+
+    pub(crate) fn on_restore_local_history(
+        &mut self,
+        _: &RestoreLocalHistory,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_local_history(true, w, cx);
+    }
+
+    fn show_local_history(&mut self, restore: bool, w: &mut Window, cx: &mut Context<Self>) {
+        let Some(file) = self
+            .active
+            .and_then(|ix| self.docs.get(ix))
+            .filter(|doc| doc.disk.is_some())
+            .map(|doc| doc.path.clone())
+        else {
+            self.status = tr("Open a saved file first.").into();
+            cx.notify();
+            return;
+        };
+        let rows: Vec<Row> = crate::history::versions(&file)
+            .into_iter()
+            .map(|(ms, copy)| Row {
+                label: chrono::DateTime::from_timestamp_millis(ms as i64)
+                    .map(|t| {
+                        t.with_timezone(&chrono::Local)
+                            .format("%Y-%m-%d %H:%M:%S")
+                            .to_string()
+                    })
+                    .unwrap_or_default(),
+                detail: String::new(),
+                action: RowAction::LocalVersion {
+                    file: file.clone(),
+                    copy,
+                    restore,
+                },
+            })
+            .collect();
+        if rows.is_empty() {
+            self.status =
+                tr("No local history for this file yet. A copy is kept each time it is saved.")
+                    .into();
+            cx.notify();
+            return;
+        }
+        let picker = Picker {
+            repo: file.clone(),
+            generation: self.scm.workspace_generation,
+            request: PICKER_REQUEST.fetch_add(1, Ordering::Relaxed),
+            title: if restore {
+                "Select a version to restore"
+            } else {
+                "Select a version to compare with the file on disk"
+            },
+            rows,
+            form: None,
+            pending: false,
+            error: None,
+        };
+        self.scm_show_picker(picker, w, cx);
+    }
+
+    fn restore_local_version(
+        &mut self,
+        file: PathBuf,
+        copy: PathBuf,
+        w: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let open = self.docs.iter().position(|doc| doc.path == file);
+        if open.is_some_and(|ix| self.docs[ix].dirty) {
+            self.status = tr("Save or revert your edits before restoring a version.").into();
+            cx.notify();
+            return;
+        }
+        let result = std::fs::read(&copy)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| {
+                crate::history::snapshot(&file, &bytes);
+                crate::core::write_bytes(&file, &bytes)
+            });
+        if result.is_ok() {
+            if let Some(ix) = open {
+                self.revert_from_disk(ix, w, cx);
+            }
+        }
+        self.status = match result {
+            Ok(()) => crate::trf!("Restored {0}"; 0 => file.display()).into(),
+            Err(e) => crate::trf!("Restore failed: {e}"; e => e).into(),
+        };
+        cx.notify();
     }
 
     fn scm_prompt(

@@ -33,6 +33,8 @@ pub fn commands() -> Vec<Command> {
         cmd!("File: Save All", "Ctrl+K S", SaveAll),
         cmd!("File: Toggle Auto Save", "", ToggleAutoSave),
         cmd!("File: Revert File", "", RevertFile),
+        cmd!("File: Open Local History", "", LocalHistory),
+        cmd!("File: Restore From Local History", "", RestoreLocalHistory),
         cmd!("File: Close Folder", "Ctrl+K F", CloseFolder),
         cmd!("View: Close Editor", "Ctrl+W", CloseTab),
         cmd!("View: Close Other Editors", "", CloseOtherTabs),

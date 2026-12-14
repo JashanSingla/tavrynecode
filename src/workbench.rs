@@ -52,6 +52,8 @@ actions!(
         NewWindow,
         ToggleAutoSave,
         RevertFile,
+        LocalHistory,
+        RestoreLocalHistory,
         Quit,
         ToggleSidebar,
         NextTab,
@@ -7173,6 +7175,8 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_scm_checkout))
             .on_action(cx.listener(Self::on_scm_manage))
             .on_action(cx.listener(Self::on_scm_file_history))
+            .on_action(cx.listener(Self::on_local_history))
+            .on_action(cx.listener(Self::on_restore_local_history))
             .on_action(cx.listener(Self::on_quick_close))
             .on_action(cx.listener(Self::on_quick_up))
             .on_action(cx.listener(Self::on_quick_down))

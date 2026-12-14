@@ -25,6 +25,7 @@ mod flux_anim;
 mod fluxdoc;
 mod gflow;
 mod github;
+mod history;
 mod i18n_id;
 mod instance;
 mod local_server;

@@ -120,6 +120,7 @@ pub(super) fn write_doc(
         .and_then(|t| super::remote_write(t, path, &bytes, false))
         .is_none()
     {
+        crate::history::snapshot(path, &bytes);
         crate::core::write_bytes(path, &bytes)?;
     }
     Ok(DiskVersion {
