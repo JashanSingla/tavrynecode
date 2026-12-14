@@ -1,10 +1,11 @@
 # VS Code extensions in FluxCode
 
 FluxCode installs extensions from the VS Code Marketplace (or a `.vsix` file) into
-`~/.fluxcode/vscode-extensions/<publisher>.<name>-<version>/`. It has no
-JavaScript extension host, so it applies what an extension **declares** in
-`package.json` → `contributes` as data. This page covers what is applied today,
-why grammars aren't, and a design for language-server extensions.
+`~/.fluxcode/vscode-extensions/<publisher>.<name>-<version>/`. What an extension
+**declares** in `package.json` → `contributes` is applied as data. Its JavaScript
+runs in a Node.js extension host, but only views, commands and the status bar reach
+FluxCode (see [Extension code](#extension-code)). This page covers what is applied
+today, why grammars aren't, and a design for language-server extensions.
 
 ## Applied today
 
@@ -62,6 +63,22 @@ Tested against the real Dracula Official (2 themes) and One Dark Pro (5 themes)
 packages: `cargo test --bin fluxcode marketplace_themes -- --ignored --nocapture`
 (needs the network; set `USERPROFILE` to a scratch folder so it installs there).
 
+## Extension code
+
+`src/ext/host.rs` writes `src/ext/ext_host.cjs` (built into the binary) to
+`<config>/ext-host/host.cjs` and runs it with the `node` found on PATH: one process
+for all extensions, JSON lines over stdin and stdout. Without Node, activation fails
+with "Node.js is required to run VS Code extension code". The script answers
+`require('vscode')` with its own module and calls an extension's `activate()` (from
+`main`, or `browser` when there is no `main`) when one of its views opens
+(`onView:`) or one of its commands runs (`onCommand:`).
+
+What reaches FluxCode: webview views and panels (served by a local bridge), tree
+views, status bar items, output channels, messages, context keys, and requests to
+open a URL, open a file or run a terminal command. `vscode.languages` providers
+(completion, hover, definition, diagnostics and the rest), `debug`, `tasks` and `scm`
+are accepted but do nothing.
+
 ## Not applied
 
 - **Grammars** (`contributes.grammars`, TextMate `.tmLanguage.json`): see below.
@@ -72,8 +89,9 @@ packages: `cargo test --bin fluxcode marketplace_themes -- --ignored --nocapture
   as plain text (the same limit Emmet has).
 - **Icon themes** (`iconThemes`): FluxCode draws its own Lucide file icons; an icon
   theme is a font or SVG set keyed by file type, possible as a later step.
-- **Anything with code** (`main` / `browser`): commands, debuggers, language
-  servers. See the extension-host design below.
+- **Language features and debuggers from extension code**: the extension host
+  stubs `vscode.languages` and `vscode.debug`, so language servers and debuggers
+  started by an extension don't reach the editor. See the design below.
 
 ## Grammars: evaluation
 
@@ -118,7 +136,9 @@ FluxCode already speaks LSP to Copilot (`src/copilot.rs`, inline completions
 only) and gpui-kit's editor has provider hooks for completion, hover,
 go-to-definition, code actions, document colors, semantic tokens and diagnostics.
 So the plan is to let Node run just enough of the extension to learn **how to start
-its server**, then have FluxCode run the server itself.
+its server**, then have FluxCode run the server itself. The extension host above
+already fakes `vscode` and calls `activate()`; it does not capture the server launch
+yet, and FluxCode has no general LSP client.
 
 ### Shape
 
@@ -147,8 +167,8 @@ FluxCode ──spawn──▶ the language server (stdio), its own LSP client
   `child_process`, which bundling doesn't hide. The first message the client
   writes to the server's stdin is `initialize`; the shim keeps its
   `initializationOptions` and kills the child.
-- **FluxCode's side**: a general LSP client (`src/lsp.rs`, generalizing what
-  `copilot.rs` does) with document sync, `publishDiagnostics` into the editor's
+- **FluxCode's side**: a general LSP client (a new module, generalizing what
+  `src/copilot.rs` does) with document sync, `publishDiagnostics` into the editor's
   `DiagnosticSet`, completion / hover / definition / code-action providers, and
   answers to `workspace/configuration` from the extension's
   `contributes.configuration` defaults plus a per-extension section in
