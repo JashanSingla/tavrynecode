@@ -5,6 +5,21 @@ FluxCode ships versioned pre-release builds (`v0.0.1-pre.N`) from `main` on the
 offer updates automatically. Earlier builds before `v0.0.1-pre.1` used `BuildDev-YYYY-MM-DD-HH-MM-SS`
 tags. Newest first.
 
+## Restricted Mode, hot exit, local history, checked updates, VS Code settings import, Open VSX, Nix, and Liquid glass off by default (14 December 2026)
+
+Everything merged after `v0.0.1-pre.16`.
+
+- **Restricted Mode** (#202): a folder you have not trusted before opens without running its code. FluxCode skips Git (a repo's `core.fsmonitor` or hooks can run code), the project's `.venv` Python, project tasks (`npm` scripts, `gradlew`, `mvnw`) and the agent until you press **Trust folder** in the Explorer banner or run `Workspace: Trust Folder`. Trusting a folder trusts everything inside it. Folders already in Open Recent or the last session are trusted on the first start, so existing workspaces keep working. F5 on a single file and commands you type in the terminal still run.
+- **Hot exit** (#200): unsaved tabs come back after a quit or a crash. Backups are written a second after you stop typing, on one background thread, and flushed on quit. Files over 4 MB are not backed up. Closing an unsaved tab still drops its edits without asking.
+- **Local history** (#201): before a save, an agent write (ACP `fs/write_text_file`) or an agent undo overwrites a file, the old version is kept (30 per file, files up to 1 MB). `File: Open Local History` diffs a version against the file; `File: Restore From Local History` writes it back. Saves to WSL paths and agent edits made through shell commands are not captured.
+- **Checked updates** (#196): the updater compares each download with the SHA-256 digest GitHub lists for the release file and refuses to install on a mismatch or a missing digest. This is a checksum, not a signature.
+- **Import settings from VS Code** (#198): `Preferences: Import Settings from VS Code` copies about 20 settings (font, tab size, wrapping, line numbers, auto save, layout, color and icon theme) from VS Code, Cursor or VSCodium, whichever was saved last. Extensions are not installed.
+- **Open VSX** (#197): Settings > Editor > Extension store switches the Marketplace tab between the Visual Studio Marketplace (default) and Open VSX.
+- **Nix and AppImage** (#199): `nix run github:MuaraAI/FluxCode` runs the prebuilt release (the flake pins one release and has not been test-built yet). `packaging/linux/appimage.sh` turns a release binary into an AppImage; releases do not ship one yet. Both copies show a Download link instead of updating themselves.
+- **Liquid glass off by default** (#195): new installs start with solid panels, an opaque window and a still highlight in menus, tabs and lists. The Liquid glass switch now turns the gliding highlight on and off together with the translucent panels. Saved settings keep their value.
+- **Source Control freeze** (#190): a fully untracked folder is one entry (`git status -unormal`) and the explorer marks are built off the UI thread. On a test repo with 300,000 untracked files that work used to block the UI thread for 1.95 s. The RAM jump reported in #189 is not fixed by this.
+- **Smaller fixes**: theme tests no longer fail at random in parallel (#192), a docs check for stale file references (#194), French, Malay and Vietnamese for the new texts (#203).
+
 ## v0.0.1-pre.1: First pre-release, reliable in-app changelog, visual ACP settings, and workspace layout controls (6 December 2026)
 
 - **Pre-release `v0.0.1-pre.1` & cleaner title bar**:
