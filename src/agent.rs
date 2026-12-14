@@ -3782,6 +3782,7 @@ impl Workbench {
                     .to_string();
                 let before = std::fs::read_to_string(&p).ok();
                 let crlf = before.as_deref().is_some_and(|b| b.contains("\r\n"));
+                crate::history::snapshot(&p, core::encode_text(&content, crlf).as_bytes());
                 let r = core::write_text(&p, &content, crlf);
                 if r.is_ok() {
                     if !self.agent.changes.iter().any(|ch| ch.path == p) {
@@ -5065,13 +5066,10 @@ impl Workbench {
         };
         let path = ch.path.clone();
         let before = ch.before.clone();
-        let rel = self
-            .rel_display(&ch.path.to_string_lossy())
-            .replace('\\', "/");
         if self.agent_full {
             self.agent_full = false;
         }
-        self.open_agent_diff_tab(path, rel, before, window, cx);
+        self.open_file_diff_tab(path, before, "agent", tr("Agent"), window, cx);
         cx.notify();
     }
 
@@ -5096,7 +5094,10 @@ impl Workbench {
             return;
         }
         let r = match &ch.before {
-            Some(b) => std::fs::write(&ch.path, b).map_err(|e| e.to_string()),
+            Some(b) => {
+                crate::history::snapshot(&ch.path, b.as_bytes());
+                std::fs::write(&ch.path, b).map_err(|e| e.to_string())
+            }
             None => core::delete_path(&ch.path),
         };
         self.status = match r {

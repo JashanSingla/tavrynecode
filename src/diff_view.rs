@@ -386,11 +386,12 @@ impl Workbench {
         .detach();
     }
 
-    pub(crate) fn open_agent_diff_tab(
+    pub(crate) fn open_file_diff_tab(
         &mut self,
         path: PathBuf,
-        rel: String,
         before: Option<String>,
+        kind: &str,
+        badge: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -398,7 +399,9 @@ impl Workbench {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "changes".into());
-        let virtual_key = PathBuf::from(format!("fluxcode-agent-diff://{rel}"));
+        let rel = self.rel_display(&path.to_string_lossy()).replace('\\', "/");
+        let virtual_key = PathBuf::from(format!("fluxcode-{kind}-diff://{rel}"));
+        let badge = badge.to_string();
         let (prev_mode, prev_context) = self
             .docs
             .iter()
@@ -436,7 +439,7 @@ impl Workbench {
                         virtual_key,
                         tab_title: format!("{name} (Diff)"),
                         display_name: rel,
-                        badge: tr("Agent").to_string(),
+                        badge,
                         patch,
                         conflict_text: None,
                         target: Some(path),
