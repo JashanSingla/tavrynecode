@@ -5,7 +5,23 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-const GALLERY: &str = "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery";
+// Open VSX serves the same extensionquery API, so only the base URLs differ.
+fn gallery(open_vsx: bool) -> &'static str {
+    if open_vsx {
+        "https://open-vsx.org/vscode/gallery/extensionquery"
+    } else {
+        "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery"
+    }
+}
+
+pub fn web_page(open_vsx: bool, publisher: &str, name: &str) -> String {
+    if open_vsx {
+        format!("https://open-vsx.org/extension/{publisher}/{name}")
+    } else {
+        format!("https://marketplace.visualstudio.com/items?itemName={publisher}.{name}")
+    }
+}
+
 const ACCEPT: &str = "Accept: application/json;api-version=3.0-preview.1";
 pub const ICON_SMALL: &str = "Microsoft.VisualStudio.Services.Icons.Small";
 pub const ICON_DEFAULT: &str = "Microsoft.VisualStudio.Services.Icons.Default";
@@ -124,6 +140,7 @@ pub struct Query {
     pub text: String,
     pub sort: Sort,
     pub category: Option<&'static str>,
+    pub open_vsx: bool,
 }
 
 impl Query {
@@ -138,14 +155,15 @@ impl Query {
             text,
             sort,
             category,
+            open_vsx: false,
         }
     }
 }
 
-pub type CacheKey = (String, Sort, Option<&'static str>, usize);
+pub type CacheKey = (String, Sort, Option<&'static str>, bool, usize);
 
 pub fn cache_key(q: &Query, page: usize) -> CacheKey {
-    (q.text.to_lowercase(), q.sort, q.category, page)
+    (q.text.to_lowercase(), q.sort, q.category, q.open_vsx, page)
 }
 
 pub fn query_body(q: &Query, page: usize) -> String {
@@ -390,7 +408,7 @@ pub fn search(query: &Query, page: usize) -> Result<Page, String> {
             "Content-Type: application/json",
             "--data-binary",
             "@-",
-            GALLERY,
+            gallery(query.open_vsx),
         ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -1330,6 +1348,171 @@ mod tests {
             format!("https://cdn/t/{ICON_SMALL}")
         );
         assert!(parse("{}").is_err() && parse("not json").is_err());
+    }
+
+    #[test]
+    fn store_picks_the_urls() {
+        assert_eq!(
+            gallery(false),
+            "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery"
+        );
+        assert_eq!(
+            gallery(true),
+            "https://open-vsx.org/vscode/gallery/extensionquery"
+        );
+        assert_eq!(
+            web_page(false, "ms-python", "python"),
+            "https://marketplace.visualstudio.com/items?itemName=ms-python.python"
+        );
+        assert_eq!(
+            web_page(true, "ms-python", "python"),
+            "https://open-vsx.org/extension/ms-python/python"
+        );
+        let q = Query::new("python", None, None);
+        assert!(
+            !q.open_vsx,
+            "the Visual Studio Marketplace stays the default"
+        );
+        let ovsx = Query {
+            open_vsx: true,
+            ..q.clone()
+        };
+        assert_ne!(cache_key(&q, 1), cache_key(&ovsx, 1));
+    }
+
+    #[test]
+    fn parses_an_open_vsx_answer() {
+        // Trimmed from a real open-vsx.org/vscode/gallery/extensionquery reply (flags 918).
+        const OPEN_VSX: &str = r#"
+            {
+              "results": [
+                {
+                  "extensions": [
+                    {
+                      "extensionName": "python",
+                      "displayName": "Python",
+                      "shortDescription": "Python language support with extension access points for IntelliSense (Pylance), Debugging (Python Debugger), linting, formatting, refactoring, unit tests, and more.",
+                      "publisher": {
+                        "displayName": "ms-python",
+                        "publisherName": "ms-python",
+                        "isDomainVerified": null
+                      },
+                      "statistics": [
+                        {
+                          "statisticName": "install",
+                          "value": 67252694.0
+                        },
+                        {
+                          "statisticName": "averagerating",
+                          "value": 3.875
+                        },
+                        {
+                          "statisticName": "ratingcount",
+                          "value": 16.0
+                        }
+                      ],
+                      "lastUpdated": "2026-12-10T03:52:13.371044Z",
+                      "categories": [
+                        "Programming Languages",
+                        "Debuggers",
+                        "Other",
+                        "Data Science",
+                        "Machine Learning"
+                      ],
+                      "flags": "",
+                      "versions": [
+                        {
+                          "version": "2026.14.0",
+                          "targetPlatform": "universal",
+                          "assetUri": "https://open-vsx.org/vscode/asset/ms-python/python/2026.14.0",
+                          "files": [
+                            {
+                              "assetType": "Microsoft.VisualStudio.Services.Icons.Default",
+                              "source": "https://open-vsx.org/api/ms-python/python/2026.14.0/file/icon.png"
+                            },
+                            {
+                              "assetType": "Microsoft.VisualStudio.Services.VSIXPackage",
+                              "source": "https://open-vsx.org/api/ms-python/python/2026.14.0/file/ms-python.python-2026.14.0.vsix"
+                            }
+                          ]
+                        },
+                        {
+                          "version": "2026.14.0",
+                          "targetPlatform": "linux-x64",
+                          "assetUri": "https://open-vsx.org/vscode/asset/ms-python/python/2026.14.0",
+                          "files": [
+                            {
+                              "assetType": "Microsoft.VisualStudio.Services.Icons.Default",
+                              "source": "https://open-vsx.org/api/ms-python/python/linux-x64/2026.14.0/file/icon.png"
+                            },
+                            {
+                              "assetType": "Microsoft.VisualStudio.Services.VSIXPackage",
+                              "source": "https://open-vsx.org/api/ms-python/python/linux-x64/2026.14.0/file/ms-python.python-2026.14.0@linux-x64.vsix"
+                            }
+                          ]
+                        },
+                        {
+                          "version": "2026.14.0",
+                          "targetPlatform": "win32-x64",
+                          "assetUri": "https://open-vsx.org/vscode/asset/ms-python/python/2026.14.0",
+                          "files": [
+                            {
+                              "assetType": "Microsoft.VisualStudio.Services.Icons.Default",
+                              "source": "https://open-vsx.org/api/ms-python/python/win32-x64/2026.14.0/file/icon.png"
+                            },
+                            {
+                              "assetType": "Microsoft.VisualStudio.Services.VSIXPackage",
+                              "source": "https://open-vsx.org/api/ms-python/python/win32-x64/2026.14.0/file/ms-python.python-2026.14.0@win32-x64.vsix"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "resultMetadata": [
+                    {
+                      "metadataType": "ResultCount",
+                      "metadataItems": [
+                        {
+                          "name": "TotalCount",
+                          "count": 1119
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+        "#;
+        let page = parse(OPEN_VSX).unwrap();
+        assert_eq!(page.total, Some(1119));
+        let py = &page.items[0];
+        assert_eq!(py.id(), "ms-python.python");
+        assert_eq!(
+            (
+                py.display.as_str(),
+                py.publisher_display.as_str(),
+                py.verified
+            ),
+            ("Python", "ms-python", false)
+        );
+        assert_eq!(
+            (py.version.as_str(), py.installs, py.rating_count),
+            ("2026.14.0", 67_252_694, 16)
+        );
+        assert!((py.rating.unwrap() - 3.875).abs() < 1e-4);
+        assert_eq!(py.updated, "2026-12-10");
+        let vsix = match target() {
+            "linux-x64" => "linux-x64/2026.14.0/file/ms-python.python-2026.14.0@linux-x64.vsix",
+            "win32-x64" => "win32-x64/2026.14.0/file/ms-python.python-2026.14.0@win32-x64.vsix",
+            _ => "2026.14.0/file/ms-python.python-2026.14.0.vsix",
+        };
+        assert_eq!(
+            py.asset(VSIX).unwrap(),
+            format!("https://open-vsx.org/api/ms-python/python/{vsix}")
+        );
+        assert!(py.asset(ICON_DEFAULT).unwrap().ends_with("/file/icon.png"));
+        assert!(py.asset(DETAILS).unwrap().ends_with(DETAILS));
     }
 
     #[test]

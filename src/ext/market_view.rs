@@ -66,7 +66,10 @@ fn chip(id: impl Into<ElementId>, label: SharedString, on: bool) -> Stateful<Div
 impl Workbench {
     fn market_query(&self, cx: &App) -> Query {
         let m = &self.ext.market;
-        Query::new(&self.ext.query.read(cx).value(), m.sort, m.category)
+        Query {
+            open_vsx: self.settings.open_vsx,
+            ..Query::new(&self.ext.query.read(cx).value(), m.sort, m.category)
+        }
     }
 
     pub(crate) fn market_query_changed(&mut self, cx: &mut Context<Self>) {
@@ -1002,10 +1005,7 @@ impl Workbench {
                 )
             }
         };
-        let url = format!(
-            "https://marketplace.visualstudio.com/items?itemName={}.{}",
-            it.publisher, it.name
-        );
+        let url = market::web_page(self.settings.open_vsx, &it.publisher, &it.name);
         actions = actions
             .child(
                 Button::new("vsx-web")

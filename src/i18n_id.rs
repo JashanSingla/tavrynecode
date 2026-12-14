@@ -1583,6 +1583,8 @@ pub const ID: &[(&str, &str)] = &[
     ("Typography & layout", "Tipografi & tata letak"),
     ("Editing & scrolling", "Pengeditan & scroll"),
     ("Completions", "Saran kode"),
+    ("Extension store", "Toko ekstensi"),
+    ("Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.", "Sumber pencarian dan unduhan di Extensions > Marketplace. Open VSX adalah registry terbuka yang dikelola Eclipse Foundation. Ada ekstensi yang cuma tersedia di salah satunya."),
     ("Permissions & behavior", "Izin & perilaku"),
     ("Accounts", "Akun"),
     ("Google accounts", "Akun Google"),
