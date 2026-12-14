@@ -20,6 +20,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+pub(crate) mod backup;
 mod disk;
 pub(crate) use disk::{DiskFile, DiskVersion};
 
@@ -1402,12 +1403,14 @@ impl Workbench {
             }
             if let Some(resume) = update_resume {
                 this.apply_update_resume(resume, window, cx);
-                this.apply_pending_dirty_docs(window, cx);
             }
+            this.queue_backups();
+            this.apply_pending_dirty_docs(window, cx);
         } else {
             if let Some(resume) = update_resume {
                 this.apply_update_resume(resume, window, cx);
             }
+            this.queue_backups();
             this.restore_session(open, window, cx);
         }
         this.take_forwarded_files(window, cx);
@@ -1845,22 +1848,23 @@ impl Workbench {
                             });
                     })
                     .detach();
-                    if auto {
-                        cx.spawn(async move |this, cx| {
-                            cx.background_executor()
-                                .timer(Duration::from_millis(1000))
-                                .await;
-                            _ = this.update(cx, |this, cx| {
-                                if let Some(ix) = this.docs.iter().position(|d| {
-                                    d.editor.as_ref() == Some(&editor) && d.gen == gen && d.dirty
-                                }) {
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor()
+                            .timer(Duration::from_millis(1000))
+                            .await;
+                        _ = this.update(cx, |this, cx| {
+                            if let Some(ix) = this.docs.iter().position(|d| {
+                                d.editor.as_ref() == Some(&editor) && d.gen == gen && d.dirty
+                            }) {
+                                if auto {
                                     this.save_doc(ix, true, cx);
                                     cx.notify();
                                 }
-                            });
-                        })
-                        .detach();
-                    }
+                                this.backup_doc(ix, cx);
+                            }
+                        });
+                    })
+                    .detach();
                 }
                 if let Some(ix) = doc_ix {
                     this.schedule_scm_editor_diff(ix, cx);
@@ -2806,6 +2810,7 @@ impl Workbench {
         let prev_active = self.active;
         let closed = self.docs.remove(ix);
         self.scm.diff_requests.remove(&closed.path);
+        backup::remove(&closed.path);
         if !closed.read_only {
             self.scm_editor.remove_disk_stamp(&closed.path);
             self.copilot.did_close(&closed.path);
@@ -2910,6 +2915,7 @@ impl Workbench {
                 }) {
                     if d.gen == gen {
                         d.dirty = false;
+                        backup::remove(path);
                     }
                     d.disk = Some(DiskFile::new(version));
                 }
@@ -3026,18 +3032,35 @@ impl Workbench {
 
     fn apply_pending_dirty_docs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let drafts = std::mem::take(&mut self.pending_dirty_docs);
+        let mut restored = 0;
         for draft in drafts {
-            let ix = match self.docs.iter().position(|d| d.path == draft.path) {
-                Some(ix) => ix,
-                None if draft.path.is_file() => {
+            let ix = self
+                .docs
+                .iter()
+                .position(|d| d.path == draft.path)
+                .unwrap_or_else(|| {
                     self.docs.push(Doc::dormant(draft.path.clone()));
                     self.docs.len() - 1
-                }
-                None => continue,
+                });
+            let ed = if draft.path.is_file() {
+                self.ensure_doc_editor(ix, window, cx)
+            } else {
+                let prep = disk::prepare_unsaved(&draft.path, &draft.text);
+                // Dirty first so install's cold-tab eviction can't drop an editor that has no file behind it.
+                self.docs[ix].dirty = true;
+                self.install_doc_editor(ix, prep, window, cx);
+                self.docs[ix].disk = None;
+                self.docs[ix].editor.clone()
             };
-            let Some(ed) = self.ensure_doc_editor(ix, window, cx) else {
+            let Some(ed) = ed else {
                 continue;
             };
+            let disk_text = self.docs[ix].disk.is_some().then(|| ed.read(cx).value());
+            if backup::restore_kind(disk_text.as_deref(), &draft.text) == backup::Restore::Saved {
+                backup::remove(&draft.path);
+                continue;
+            }
+            restored += 1;
             let pos = Position::new(draft.line, draft.col);
             ed.update(cx, |e, cx| {
                 e.set_value(draft.text.clone(), window, cx);
@@ -3046,6 +3069,9 @@ impl Workbench {
             });
             self.docs[ix].dirty = true;
             self.docs[ix].saved_cursor = pos;
+        }
+        if restored > 0 {
+            self.status = tr("Restored unsaved edits from your last session").into();
         }
     }
 
@@ -3422,6 +3448,7 @@ impl Workbench {
         self.force_quit = true;
         self.hidden_to_tray = false;
         self.save_session_now();
+        self.backup_dirty_docs(cx);
         self.agent_stop_all();
         if !self.restarting_for_update {
             self.local_servers.stop_all();
@@ -5345,6 +5372,7 @@ impl Workbench {
         for &i in doomed.iter().rev() {
             let closed = self.docs.remove(i);
             self.scm.diff_requests.remove(&closed.path);
+            backup::remove(&closed.path);
             if !closed.read_only {
                 self.scm_editor.remove_disk_stamp(&closed.path);
                 self.copilot.did_close(&closed.path);

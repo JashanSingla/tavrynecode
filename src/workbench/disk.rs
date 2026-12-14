@@ -61,6 +61,15 @@ fn read_version(
     ))
 }
 
+pub(super) fn prepare_unsaved(path: &Path, text: &str) -> PreparedFile {
+    let bytes = text.as_bytes().to_vec();
+    let version = DiskVersion {
+        stamp: None,
+        hash: fingerprint(&bytes),
+    };
+    prepare_file(path, bytes, version)
+}
+
 pub(super) fn read_prepared(wsl: Option<&WslTarget>, path: &Path) -> Result<PreparedFile, String> {
     let (version, bytes) = read_version(wsl, path, stamp(path))?;
     Ok(prepare_file(path, bytes, version))
@@ -134,6 +143,7 @@ impl Workbench {
             Ok(prep) => {
                 self.docs[ix].dirty = false;
                 self.docs[ix].gen += 1;
+                super::backup::remove(&self.docs[ix].path);
                 self.install_doc_editor(ix, prep, window, cx);
                 self.status = crate::i18n::tr("Reverted from disk").into();
             }
@@ -233,6 +243,7 @@ impl Doc {
             {
                 self.disk = Some(DiskFile::new(version));
                 self.dirty = false;
+                super::backup::remove(&self.path);
             }
         }
     }

@@ -32,6 +32,8 @@ Fullscreen agent chat hides the file explorer and puts chat history on the left.
 
 **Source Control freeze fix**: refreshing Source Control no longer blocks the UI while it processes a workspace with a very large number of untracked files. A fully untracked folder now shows as one entry instead of listing every file inside it. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
 
+**Hot exit**: unsaved tabs come back after you quit FluxCode or it crashes. Edits are backed up a second after you stop typing. On the next start each one reopens with your text, marked unsaved, even if the file changed on disk or was deleted. Save to keep the text, or use Revert File or close the tab to drop it. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
+
 **Open VSX**: Settings > Editor > Extension store lets the Marketplace tab search and install from Open VSX instead of the Visual Studio Marketplace. The Visual Studio Marketplace stays the default. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
 
 **Import settings from VS Code**: `Preferences: Import Settings from VS Code` in the command palette (or Settings > Editor > Import) copies your font, tab size, word wrap, line numbers, auto save, layout and color theme from VS Code, Cursor or VSCodium, whichever you saved last. It runs only when you ask, and settings FluxCode does not have are skipped. Extensions are not installed. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
@@ -57,6 +59,8 @@ Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwaya
 **Test tema lebih stabil**: test yang mengubah tema (palet, transisi, dan glass) tidak lagi gagal acak saat dijalankan paralel. Tidak ada perubahan di aplikasinya. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
 
 **Perbaikan macet Source Control**: refresh Source Control tidak lagi menahan UI saat memproses workspace dengan sangat banyak file untracked. Folder yang seluruhnya untracked kini tampil sebagai satu entri, bukan daftar semua file di dalamnya. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
+
+**Hot exit**: tab yang belum disimpan muncul lagi setelah FluxCode ditutup atau crash. Editan dicadangkan satu detik setelah kamu berhenti mengetik. Saat FluxCode dibuka lagi, tiap tab kembali dengan teksmu dan tetap bertanda belum disimpan, walaupun file-nya sudah berubah di disk atau dihapus. Simpan untuk memakai teks itu, atau pakai Kembalikan File atau tutup tab-nya untuk membuangnya. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
 
 **Open VSX**: Settings > Editor > Toko ekstensi membuat tab Marketplace mencari dan memasang ekstensi dari Open VSX, bukan dari Visual Studio Marketplace. Visual Studio Marketplace tetap jadi bawaan. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
 

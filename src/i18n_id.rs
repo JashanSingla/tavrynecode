@@ -1940,6 +1940,7 @@ pub const ID: &[(&str, &str)] = &[
     ("Reset Zoom", "Reset Zoom"),
     ("Revert File", "Kembalikan File"),
     ("Reverted from disk", "Dikembalikan dari disk"),
+    ("Restored unsaved edits from your last session", "Editan yang belum disimpan dari sesi terakhir sudah dipulihkan"),
     ("Auto save paused for {name}: the file changed on disk. Use Save to keep your edits or Revert File to load the disk copy.", "Auto save untuk {name} dijeda karena file berubah di disk. Pilih Simpan untuk menyimpan editanmu atau Kembalikan File untuk memuat versi dari disk."),
     ("Run Active File", "Jalankan File Aktif"),
     ("Run Selected Text", "Jalankan Teks Terpilih"),
