@@ -783,6 +783,7 @@ mod tests {
             page: "https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.2".into(),
             url: "https://example.com/a.xz".into(),
             size: 10,
+            sha256: None,
             between: vec![("v0.0.1-pre.2".into(), "Fixed changelog".into())],
             between_notes: vec![(
                 "v0.0.1-pre.2".into(),

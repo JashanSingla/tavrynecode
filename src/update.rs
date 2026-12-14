@@ -35,6 +35,7 @@ pub struct Release {
     pub page: String,
     pub url: String,
     pub size: u64,
+    pub sha256: Option<String>,
     pub between: Vec<(String, String)>,
     pub between_notes: Vec<(String, String)>,
 }
@@ -359,6 +360,7 @@ fn newest(list: &serde_json::Value, current: &str) -> Option<Release> {
                 page: r["html_url"].as_str().unwrap_or_default().to_string(),
                 url: url.to_string(),
                 size: asset["size"].as_u64().unwrap_or(0),
+                sha256: asset["name"].as_str().and_then(|n| asset_sha256(r, n)),
                 between: Vec::new(),
                 between_notes: Vec::new(),
             })
@@ -458,7 +460,61 @@ fn looks_like_exe(b: &[u8]) -> bool {
     }
 }
 
+pub(crate) fn asset_sha256(release: &serde_json::Value, name: &str) -> Option<String> {
+    release["assets"]
+        .as_array()?
+        .iter()
+        .find(|a| a["name"].as_str() == Some(name))?["digest"]
+        .as_str()?
+        .strip_prefix("sha256:")
+        .map(str::to_ascii_lowercase)
+}
+
+fn release_sha256(tag: &str, name: &str) -> Result<String, String> {
+    let url = format!("https://api.github.com/repos/MuaraAI/FluxCode/releases/tags/{tag}");
+    let v: serde_json::Value = get(&url, true)
+        .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()))
+        .map_err(
+            |e| crate::trf!("Could not read the release's SHA-256 ({0}). Try again later."; 0 => e),
+        )?;
+    asset_sha256(&v, name).ok_or_else(|| {
+        tr("The release lists no SHA-256 for this download, so it was not installed.").into()
+    })
+}
+
+pub(crate) fn sha256_of(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(hex::encode(hasher.finalize()))
+}
+
+fn verify(file: &Path, want: &str) -> Result<(), String> {
+    if sha256_of(file)? == want {
+        return Ok(());
+    }
+    let _ = std::fs::remove_file(file);
+    Err(tr(
+        "The download does not match the release's SHA-256, so it was deleted and not installed.",
+    )
+    .into())
+}
+
 fn download(r: &Release, to: &Path) -> Result<(), String> {
+    // The feed fallback carries no digest; GitHub hashes every upload, so a missing one is refused.
+    let want = match &r.sha256 {
+        Some(s) => s.clone(),
+        None => release_sha256(&r.tag, r.url.rsplit('/').next().unwrap_or_default())?,
+    };
     let _ = std::fs::remove_file(to);
     let out = curl()
         .args([
@@ -483,7 +539,7 @@ fn download(r: &Release, to: &Path) -> Result<(), String> {
     if r.size > 0 && got != r.size {
         return Err(format!("download incomplete ({got} of {} bytes)", r.size));
     }
-    Ok(())
+    verify(to, &want)
 }
 
 #[cfg(windows)]
@@ -1138,6 +1194,43 @@ mod tests {
             super::unpack_xz(&f).is_err(),
             "a cut-off download is refused"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reads_the_assets_sha256_digest() {
+        let list: serde_json::Value = serde_json::from_str(
+            &r#"[{ "tag_name": "v99.0.0-pre.1", "draft": false,
+                  "assets": [{ "name": "a-NEW", "browser_download_url": "https://example.com/new", "size": 5, "digest": "sha256:ABC123" },
+                             { "name": "b", "digest": "sha512:ff" },
+                             { "name": "c" }] }]"#
+                .replace("NEW", XZ_SUFFIX),
+        )
+        .unwrap();
+        assert_eq!(
+            newest(&list, BUILD).unwrap().sha256.as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(super::asset_sha256(&list[0], "b"), None);
+        assert_eq!(super::asset_sha256(&list[0], "c"), None);
+        assert_eq!(super::asset_sha256(&list[0], "missing"), None);
+        let feed = feed_releases("<entry><title>FluxCode v99.0.0-pre.1</title></entry>");
+        assert_eq!(newest(&feed, BUILD).unwrap().sha256, None);
+    }
+
+    #[test]
+    fn a_download_with_the_wrong_sha256_is_deleted() {
+        let dir = std::env::temp_dir().join(format!("fx-sha-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let f = dir.join("a.update.xz");
+        std::fs::write(&f, b"abc").unwrap();
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert_eq!(super::sha256_of(&f).unwrap(), abc);
+        assert!(super::verify(&f, abc).is_ok());
+        assert!(f.exists());
+        let e = super::verify(&f, &"0".repeat(64)).unwrap_err();
+        assert!(e.contains("SHA-256"), "{e}");
+        assert!(!f.exists(), "a mismatched download must not stay on disk");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
