@@ -482,7 +482,7 @@ impl Workbench {
         let search = searchable(m, total);
         let rows = self.agent_menu_filtered(cx);
         let sel = st.sel.min(rows.len().saturating_sub(1));
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let liq = crate::ui::liquid::keyed_state("ag-menu-liq", window, cx);
         let row_cross = 280.0f32;

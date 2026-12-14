@@ -1119,7 +1119,7 @@ Move to Right Side Bar	Déplacer vers la barre latérale droite
 Run and Debug	Exécuter et déboguer
 Hide	Masquer
 Liquid glass	Verre liquide
-Translucent panels over a blurred window, with floating cards. Off gives solid panels (a little lighter on the GPU).	Panneaux translucides sur une fenêtre floutée, avec des cartes flottantes. Désactivé : panneaux opaques (un peu plus léger pour le GPU).
+Translucent panels over a blurred window, floating cards and a gliding highlight. Off gives solid panels and a still highlight (lighter on the GPU).	Panneaux translucides sur une fenêtre floutée, cartes flottantes et surbrillance qui glisse. Désactivé : panneaux opaques et surbrillance fixe (plus léger pour le GPU).
 Usage limit reached	Limite d'utilisation atteinte
 Resets {0} (in {1})	Réinitialisation {0} (dans {1})
 Resets {0}	Réinitialisation {0}

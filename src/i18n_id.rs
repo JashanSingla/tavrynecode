@@ -1390,8 +1390,8 @@ pub const ID: &[(&str, &str)] = &[
     ("Hide", "Sembunyikan"),
     ("Liquid glass", "Liquid glass"),
     (
-        "Translucent panels over a blurred window, with floating cards. Off gives solid panels (a little lighter on the GPU).",
-        "Panel tembus pandang di atas jendela yang di-blur, dengan kartu melayang. Off: panel solid (sedikit lebih ringan untuk GPU).",
+        "Translucent panels over a blurred window, floating cards and a gliding highlight. Off gives solid panels and a still highlight (lighter on the GPU).",
+        "Panel tembus pandang di atas jendela yang di-blur, kartu melayang, dan highlight yang meluncur. Off: panel solid dan highlight diam (lebih ringan untuk GPU).",
     ),
     ("Usage limit reached", "Limit pemakaian tercapai"),
     ("Resets {0} (in {1})", "Reset {0} (dalam {1})"),

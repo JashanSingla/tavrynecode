@@ -176,7 +176,7 @@ impl Default for Settings {
             compact_mode: false,
             right_views: Vec::new(),
             left_views: Vec::new(),
-            glass: true,
+            glass: false,
             saver_packs: Vec::new(),
             saver_level: "full".into(),
             saver_compact: true,
@@ -1889,7 +1889,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let pill_h = f32::from(theme::u(28.));
         let top_liq = crate::ui::liquid::keyed_state("settings-top-liq", window, cx);
@@ -2064,7 +2064,7 @@ impl Workbench {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let view_id = window.current_view();
         let nav_w = f32::from(theme::u(if narrow { 188. } else { 240. }));
         let nav_cross = (nav_w - 20.).max(100.);
@@ -2699,8 +2699,8 @@ impl Workbench {
             SettingEntry::inline(
                 "Display & language",
                 "Liquid glass",
-                tr("Translucent panels over a blurred window, with floating cards. Off gives solid panels (a little lighter on the GPU).").into(),
-                "glass acrylic blur transparency",
+                tr("Translucent panels over a blurred window, floating cards and a gliding highlight. Off gives solid panels and a still highlight (lighter on the GPU).").into(),
+                "glass acrylic blur transparency animation motion",
                 settings_switch("glass", "Liquid glass", s.glass, cx, |this, w, cx| {
                     this.settings.glass = !this.settings.glass;
                     this.apply_appearance(w, cx);
@@ -3715,14 +3715,14 @@ mod tests {
     fn reset_defaults_restores_section_fields() {
         let mut s = Settings::default();
         s.theme = "flux-sky".into();
-        s.glass = false;
+        s.glass = true;
         s.bg_scene = "none".into();
         s.font_size = 20.;
         s.copilot = false;
 
         s.reset_appearance();
         assert_eq!(s.theme, Settings::default().theme);
-        assert!(s.glass);
+        assert!(!s.glass);
         assert_eq!(s.bg_scene, "screentone");
         assert_eq!(s.font_size, 20.);
 

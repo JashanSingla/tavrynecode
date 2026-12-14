@@ -843,7 +843,7 @@ impl Workbench {
         let root_target = self.ctx_target.clone();
         let focused = self.explorer.focus.is_focused(window);
         let count = self.explorer.rows.len();
-        let motion = !cx.reduce_motion();
+        let motion = crate::ui::liquid::motion(cx);
         let collapsed_row_ix = self
             .explorer
             .folder_anim
