@@ -684,6 +684,7 @@ impl Workbench {
                         d.disk = Some(crate::workbench::DiskFile::new(version));
                         if d.gen == gen {
                             d.dirty = false;
+                            crate::workbench::backup::remove(&d.path);
                         }
                     }
                 }
