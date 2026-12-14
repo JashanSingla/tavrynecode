@@ -153,8 +153,9 @@ pub fn parse_status(out: &str) -> RepoStatus {
                 .and_then(|b| b.trim_start_matches('-').parse().ok())
                 .unwrap_or(0);
         } else if let Some(p) = r.strip_prefix("? ") {
+            // `-unormal` reports a fully untracked folder as `dir/`.
             st.untracked.push(FileChange {
-                path: p.to_string(),
+                path: p.trim_end_matches('/').to_string(),
                 code: 'U',
                 orig: None,
             });
@@ -792,7 +793,7 @@ fn run_remote(
 pub(crate) fn read_status(dir: &Path, target: Option<&WslTarget>) -> Result<RepoStatus, String> {
     run_step(
         dir,
-        &git_step(&["status", "--porcelain=v2", "--branch", "-z", "-uall"]),
+        &git_step(&["status", "--porcelain=v2", "--branch", "-z", "-unormal"]),
         target,
     )
     .map(|s| parse_status(&s))
@@ -814,6 +815,9 @@ pub(crate) fn file_diff(
         full.is_file().then(|| full.clone())
     };
     if group == Group::Untracked {
+        if target.is_none() && full.is_dir() {
+            return Ok((String::new(), None, None));
+        }
         let limit = MAX_DIFF_BYTES as u64;
         let bytes = crate::workbench::read_file_bytes(target, &full, limit)?;
         let patch = if bytes.len() as u64 <= limit {
@@ -1029,9 +1033,10 @@ fn update_paths(
         (Group::Staged, false) => &["restore", "--staged"],
         (_, false) => &["add", "-A"],
         (Group::Untracked, true) => {
+            let is_dir = |path: &str| dir.join(path).symlink_metadata().is_ok_and(|m| m.is_dir());
             if paths
                 .iter()
-                .any(|path| dir.join(path).symlink_metadata().is_ok_and(|m| m.is_dir()))
+                .any(|path| is_dir(path) && dir.join(path).join(".git").exists())
             {
                 return Err(
                     tr("Discard untracked files individually inside nested repositories.")
@@ -1040,9 +1045,10 @@ fn update_paths(
             }
             // Git clean only accepts pathspecs as arguments, which are size-limited on Windows.
             for path in paths {
+                let flags = if is_dir(path) { "-fd" } else { "-f" };
                 run_step(
                     dir,
-                    &git_step(&["--literal-pathspecs", "clean", "-f", "--", path]),
+                    &git_step(&["--literal-pathspecs", "clean", flags, "--", path]),
                     target,
                 )?;
             }
@@ -1473,6 +1479,35 @@ mod tests {
         assert!(repo.status().branch.is_none());
         commit(&repo.0, "amended", true, false, None).unwrap();
         assert_eq!(repo.git(&["log", "-1", "--format=%s"]).trim(), "amended");
+    }
+
+    #[test]
+    fn untracked_folder_is_one_entry_that_can_be_previewed_staged_and_discarded() {
+        let repo = TestRepo::new();
+        std::fs::create_dir_all(repo.0.join("pkg/a")).unwrap();
+        repo.write("pkg/a/one.js", "1\n");
+        repo.write("pkg/two.js", "2\n");
+        repo.write("solo.txt", "s\n");
+        let status = repo.status();
+        let paths: Vec<_> = status.untracked.iter().map(|c| c.path.as_str()).collect();
+        assert_eq!(paths, ["pkg", "solo.txt"]);
+        let folder = &status.untracked[0];
+        let (patch, _, open) = file_diff(&repo.0, folder, Group::Untracked, None).unwrap();
+        assert!(patch.is_empty() && open.is_none());
+        update_paths(
+            &repo.0,
+            Group::Untracked,
+            std::slice::from_ref(folder),
+            true,
+            None,
+        )
+        .unwrap();
+        assert!(!repo.0.join("pkg").exists());
+        assert!(repo.0.join("solo.txt").is_file());
+        std::fs::create_dir_all(repo.0.join("pkg")).unwrap();
+        repo.write("pkg/two.js", "2\n");
+        repo.change(Group::Untracked, false).unwrap();
+        assert_eq!(repo.status().staged.len(), 2);
     }
 
     #[test]
