@@ -1289,3 +1289,40 @@ How far one notch of the mouse wheel scrolls (100%: the step the mouse sends).	S
 New Terminal	Terminal Baru
 New terminal	Terminal baru
 Terminal {0}	Terminal {0}
+The download does not match the release's SHA-256, so it was deleted and not installed.	File unduhan tidak cocok dengan SHA-256 rilisnya, jadi sudah dihapus dan tidak dipasang.
+The release lists no SHA-256 for this download, so it was not installed.	Rilis ini tidak mencantumkan SHA-256 untuk file unduhan ini, jadi tidak dipasang.
+Could not read the release's SHA-256 ({0}). Try again later.	Gagal membaca SHA-256 rilis ({0}). Coba lagi nanti.
+Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.	Buka halaman rilis untuk ambil build baru. Salinan ini (AppImage atau Nix) tidak bisa update sendiri.
+Extension store	Toko ekstensi
+Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.	Sumber pencarian dan unduhan di Extensions > Marketplace. Open VSX adalah registry terbuka yang dikelola Eclipse Foundation. Ada ekstensi yang cuma tersedia di salah satunya.
+Workspace: Trust Folder	Workspace: Percayai Folder
+Workspace: Stop Trusting Folder	Workspace: Batal Percayai Folder
+Restricted Mode	Mode Terbatas
+Trust folder	Percayai folder
+Open a folder first.	Buka folder dulu.
+Git, project tasks, the project's Python and the agent stay off here until you trust this folder.	Git, task proyek, Python bawaan proyek, dan agent tidak dijalankan di sini sampai kamu mempercayai folder ini.
+Trusted {name}. Git, project tasks, the project's Python and the agent can run here.	{name} sudah dipercaya. Git, task proyek, Python bawaan proyek, dan agent bisa jalan di sini.
+{name} is still trusted because {parent} is trusted.	{name} masih dipercaya karena {parent} dipercaya.
+{name} is in Restricted Mode now. Processes already running keep running.	{name} sekarang di Mode Terbatas. Proses yang sudah jalan tetap jalan.
+Restricted Mode: Git stays off until you trust this folder.	Mode Terbatas: Git tidak dijalankan sampai kamu mempercayai folder ini.
+Restricted Mode: trust this folder to run its tasks.	Mode Terbatas: percayai folder ini dulu untuk menjalankan task-nya.
+Restricted Mode: the agent reads this folder's instruction and config files, so it stays off until you trust the folder.	Mode Terbatas: agent membaca file instruksi dan konfigurasi di folder ini, jadi agent tidak dijalankan sampai kamu mempercayai folder ini.
+File: Open Local History	File: Buka Riwayat Lokal
+File: Restore From Local History	File: Pulihkan dari Riwayat Lokal
+Local History	Riwayat Lokal
+Open a saved file first.	Buka file yang sudah tersimpan dulu.
+No local history for this file yet. A copy is kept each time it is saved.	Belum ada riwayat lokal untuk file ini. Salinan disimpan tiap kali file disimpan.
+Select a version to restore	Pilih versi yang mau dipulihkan
+Select a version to compare with the file on disk	Pilih versi untuk dibandingkan dengan file di disk
+Save or revert your edits before restoring a version.	Simpan atau batalkan editanmu dulu sebelum memulihkan versi.
+Restored {0}	{0} dipulihkan
+Restore failed: {e}	Gagal memulihkan: {e}
+Restored unsaved edits from your last session	Editan yang belum disimpan dari sesi terakhir sudah dipulihkan
+Preferences: Import Settings from VS Code	Preferensi: Impor Pengaturan dari VS Code
+Import	Impor
+Settings from VS Code	Pengaturan dari VS Code
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Menyalin font, ukuran tab, wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium di komputer ini, mana yang terakhir kamu simpan. Pengaturan yang tidak ada di FluxCode dilewati.
+No VS Code, Cursor or VSCodium settings found on this computer.	Pengaturan VS Code, Cursor, atau VSCodium tidak ditemukan di komputer ini.
+Could not read {path}.	Tidak bisa membaca {path}.
+{name} has no settings that FluxCode can use.	{name} tidak punya pengaturan yang bisa dipakai FluxCode.
+Settings imported from {name}: {n}.	Pengaturan diimpor dari {name}: {n}.

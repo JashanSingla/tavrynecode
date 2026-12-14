@@ -2182,3 +2182,40 @@ Select File Icon Theme (type to filter)	Chọn bộ icon file (gõ để lọc)
 No matching color theme.	Không có theme màu nào khớp.
 No matching file icon theme.	Không có bộ icon file nào khớp.
 -- table {name}: {n}{approx} rows\n	-- bảng {name}: {n}{approx} dòng\n
+The download does not match the release's SHA-256, so it was deleted and not installed.	Tệp tải về không khớp SHA-256 của bản phát hành nên đã bị xóa và không được cài.
+The release lists no SHA-256 for this download, so it was not installed.	Bản phát hành không ghi SHA-256 cho tệp này nên chưa được cài.
+Could not read the release's SHA-256 ({0}). Try again later.	Không đọc được SHA-256 của bản phát hành ({0}). Thử lại sau.
+Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.	Mở trang phát hành để tải bản build mới. Bản này (AppImage hoặc Nix) không tự cập nhật được.
+Extension store	Kho tiện ích mở rộng
+Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.	Nơi Extensions > Marketplace tìm kiếm và tải về. Open VSX là kho mở do Eclipse Foundation vận hành. Một số tiện ích chỉ có ở một trong hai.
+Workspace: Trust Folder	Workspace: Tin cậy thư mục
+Workspace: Stop Trusting Folder	Workspace: Bỏ tin cậy thư mục
+Restricted Mode	Chế độ hạn chế
+Trust folder	Tin cậy thư mục
+Open a folder first.	Hãy mở một thư mục trước.
+Git, project tasks, the project's Python and the agent stay off here until you trust this folder.	Git, tác vụ dự án, Python của dự án và agent sẽ tắt ở đây cho đến khi bạn tin cậy thư mục này.
+Trusted {name}. Git, project tasks, the project's Python and the agent can run here.	Đã tin cậy {name}. Git, tác vụ dự án, Python của dự án và agent có thể chạy ở đây.
+{name} is still trusted because {parent} is trusted.	{name} vẫn được tin cậy vì {parent} được tin cậy.
+{name} is in Restricted Mode now. Processes already running keep running.	{name} đang ở chế độ hạn chế. Các tiến trình đang chạy vẫn tiếp tục.
+Restricted Mode: Git stays off until you trust this folder.	Chế độ hạn chế: Git tắt cho đến khi bạn tin cậy thư mục này.
+Restricted Mode: trust this folder to run its tasks.	Chế độ hạn chế: hãy tin cậy thư mục này để chạy tác vụ của nó.
+Restricted Mode: the agent reads this folder's instruction and config files, so it stays off until you trust the folder.	Chế độ hạn chế: agent đọc các tệp hướng dẫn và cấu hình của thư mục này nên sẽ tắt cho đến khi bạn tin cậy thư mục.
+File: Open Local History	Tệp: Mở lịch sử cục bộ
+File: Restore From Local History	Tệp: Khôi phục từ lịch sử cục bộ
+Local History	Lịch sử cục bộ
+Open a saved file first.	Hãy mở một tệp đã lưu trước.
+No local history for this file yet. A copy is kept each time it is saved.	Tệp này chưa có lịch sử cục bộ. Mỗi lần lưu sẽ giữ lại một bản sao.
+Select a version to restore	Chọn phiên bản để khôi phục
+Select a version to compare with the file on disk	Chọn phiên bản để so sánh với tệp trên đĩa
+Save or revert your edits before restoring a version.	Hãy lưu hoặc hoàn tác chỉnh sửa trước khi khôi phục một phiên bản.
+Restored {0}	Đã khôi phục {0}
+Restore failed: {e}	Khôi phục thất bại: {e}
+Restored unsaved edits from your last session	Đã khôi phục các chỉnh sửa chưa lưu từ phiên trước
+Preferences: Import Settings from VS Code	Tùy chọn: Nhập cài đặt từ VS Code
+Import	Nhập
+Settings from VS Code	Cài đặt từ VS Code
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Sao chép phông chữ, độ rộng tab, ngắt dòng, số dòng, tự động lưu, bố cục và chủ đề màu từ VS Code, Cursor hoặc VSCodium trên máy này, lấy bản bạn lưu gần nhất. Cài đặt mà FluxCode không có sẽ bị bỏ qua.
+No VS Code, Cursor or VSCodium settings found on this computer.	Không tìm thấy cài đặt VS Code, Cursor hoặc VSCodium trên máy này.
+Could not read {path}.	Không đọc được {path}.
+{name} has no settings that FluxCode can use.	{name} không có cài đặt nào FluxCode dùng được.
+Settings imported from {name}: {n}.	Đã nhập cài đặt từ {name}: {n}.

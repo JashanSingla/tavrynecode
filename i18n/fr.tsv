@@ -1289,3 +1289,40 @@ How far one notch of the mouse wheel scrolls (100%: the step the mouse sends).	D
 New Terminal	Nouveau terminal
 New terminal	Nouveau terminal
 Terminal {0}	Terminal {0}
+The download does not match the release's SHA-256, so it was deleted and not installed.	Le téléchargement ne correspond pas au SHA-256 de la version : il a été supprimé et n'a pas été installé.
+The release lists no SHA-256 for this download, so it was not installed.	La version n'indique aucun SHA-256 pour ce téléchargement : il n'a pas été installé.
+Could not read the release's SHA-256 ({0}). Try again later.	Impossible de lire le SHA-256 de la version ({0}). Réessayez plus tard.
+Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.	Ouvrez la page de la version pour récupérer la nouvelle build. Cette copie (AppImage ou Nix) ne peut pas se mettre à jour seule.
+Extension store	Boutique d'extensions
+Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.	Source des recherches et téléchargements de Extensions > Marketplace. Open VSX est le registre ouvert géré par la fondation Eclipse. Certaines extensions ne sont que dans l'un des deux.
+Workspace: Trust Folder	Espace de travail : faire confiance au dossier
+Workspace: Stop Trusting Folder	Espace de travail : ne plus faire confiance au dossier
+Restricted Mode	Mode restreint
+Trust folder	Faire confiance au dossier
+Open a folder first.	Ouvrez d'abord un dossier.
+Git, project tasks, the project's Python and the agent stay off here until you trust this folder.	Git, les tâches du projet, le Python du projet et l'agent restent désactivés ici tant que vous ne faites pas confiance à ce dossier.
+Trusted {name}. Git, project tasks, the project's Python and the agent can run here.	{name} est approuvé. Git, les tâches du projet, le Python du projet et l'agent peuvent s'exécuter ici.
+{name} is still trusted because {parent} is trusted.	{name} reste approuvé, car {parent} est approuvé.
+{name} is in Restricted Mode now. Processes already running keep running.	{name} est maintenant en mode restreint. Les processus déjà lancés continuent.
+Restricted Mode: Git stays off until you trust this folder.	Mode restreint : Git reste désactivé tant que vous ne faites pas confiance à ce dossier.
+Restricted Mode: trust this folder to run its tasks.	Mode restreint : faites confiance à ce dossier pour lancer ses tâches.
+Restricted Mode: the agent reads this folder's instruction and config files, so it stays off until you trust the folder.	Mode restreint : l'agent lit les fichiers d'instructions et de configuration de ce dossier, il reste donc désactivé tant que vous ne lui faites pas confiance.
+File: Open Local History	Fichier : ouvrir l'historique local
+File: Restore From Local History	Fichier : restaurer depuis l'historique local
+Local History	Historique local
+Open a saved file first.	Ouvrez d'abord un fichier enregistré.
+No local history for this file yet. A copy is kept each time it is saved.	Pas encore d'historique local pour ce fichier. Une copie est gardée à chaque enregistrement.
+Select a version to restore	Choisissez une version à restaurer
+Select a version to compare with the file on disk	Choisissez une version à comparer avec le fichier sur le disque
+Save or revert your edits before restoring a version.	Enregistrez ou annulez vos modifications avant de restaurer une version.
+Restored {0}	{0} restauré
+Restore failed: {e}	Échec de la restauration : {e}
+Restored unsaved edits from your last session	Modifications non enregistrées de la dernière session restaurées
+Preferences: Import Settings from VS Code	Préférences : importer les paramètres de VS Code
+Import	Importer
+Settings from VS Code	Paramètres de VS Code
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Copie la police, la taille des tabulations, le retour à la ligne, les numéros de ligne, l'enregistrement automatique, la disposition et le thème de couleurs depuis VS Code, Cursor ou VSCodium sur cet ordinateur, celui que vous avez enregistré en dernier. Les paramètres que FluxCode n'a pas sont ignorés.
+No VS Code, Cursor or VSCodium settings found on this computer.	Aucun paramètre VS Code, Cursor ou VSCodium trouvé sur cet ordinateur.
+Could not read {path}.	Impossible de lire {path}.
+{name} has no settings that FluxCode can use.	{name} n'a aucun paramètre utilisable par FluxCode.
+Settings imported from {name}: {n}.	Paramètres importés depuis {name} : {n}.
