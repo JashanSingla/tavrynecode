@@ -368,6 +368,37 @@ pub fn code_color(code: char) -> theme::Tok {
     }
 }
 
+/// Built off the UI thread: cost grows with the number of changed files.
+fn status_marks(snap: &crate::scm_git::Snapshot) -> (HashMap<String, char>, HashSet<String>) {
+    let mut marks = HashMap::new();
+    let mut dirty_dirs = HashSet::new();
+    let Some(repo) = &snap.repo else {
+        return (marks, dirty_dirs);
+    };
+    for (ch, mark) in snap
+        .status
+        .changes
+        .iter()
+        .chain(&snap.status.untracked)
+        .chain(&snap.status.staged)
+        .map(|ch| (ch, ch.code))
+        .chain(snap.status.conflicts.iter().map(|ch| (ch, '!')))
+    {
+        let full = repo.join(&ch.path);
+        let key = |path: &std::path::Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
+        marks.entry(key(&full)).or_insert(mark);
+        let mut p = full.parent();
+        while let Some(d) = p {
+            if !d.starts_with(repo) {
+                break;
+            }
+            dirty_dirs.insert(key(d));
+            p = d.parent();
+        }
+    }
+    (marks, dirty_dirs)
+}
+
 fn find_url(s: &str) -> Option<String> {
     let i = s.find("https://")?;
     Some(
@@ -499,7 +530,7 @@ impl Workbench {
         let with_log = self.scm.show_graph;
         let wsl = self.wsl.clone();
         cx.spawn(async move |this, cx| {
-            let (snap, graph) = cx
+            let (snap, graph, (marks, dirty_dirs)) = cx
                 .background_spawn(async move {
                     let snap = snapshot(&root, with_log, wsl.as_ref());
                     let graph = snap
@@ -507,7 +538,8 @@ impl Workbench {
                         .ok()
                         .and_then(|snap| snap.log.as_deref())
                         .map(crate::scm_graph::compute_graph);
-                    (snap, graph)
+                    let marks = snap.as_ref().ok().map(status_marks).unwrap_or_default();
+                    (snap, graph, marks)
                 })
                 .await;
             _ = this.update(cx, |this, cx| {
@@ -532,33 +564,6 @@ impl Workbench {
                     }
                 };
                 s.repo_error = None;
-                let mut marks = HashMap::new();
-                let mut dirty_dirs = HashSet::new();
-                if let Some(repo) = &snap.repo {
-                    for (ch, mark) in snap
-                        .status
-                        .changes
-                        .iter()
-                        .chain(&snap.status.untracked)
-                        .chain(&snap.status.staged)
-                        .map(|ch| (ch, ch.code))
-                        .chain(snap.status.conflicts.iter().map(|ch| (ch, '!')))
-                    {
-                        let full = repo.join(&ch.path);
-                        let key = |path: &std::path::Path| {
-                            path.to_string_lossy().replace('/', "\\").to_lowercase()
-                        };
-                        marks.entry(key(&full)).or_insert(mark);
-                        let mut p = full.parent();
-                        while let Some(d) = p {
-                            if !d.starts_with(repo) {
-                                break;
-                            }
-                            dirty_dirs.insert(key(d));
-                            p = d.parent();
-                        }
-                    }
-                }
                 s.marks = Rc::new(marks);
                 s.dirty_dirs = Rc::new(dirty_dirs);
                 if s.repo != snap.repo {
@@ -2958,8 +2963,8 @@ impl Workbench {
 mod tests {
     use super::{
         apply_sash_drag, change_tree_rows, find_url, lane_geometry, parse_log,
-        resolve_pane_heights, scm_row, ChangeTreeRow, FileChange, PaneSpec, ScmPane, ScmPaneDrag,
-        ROW_H,
+        resolve_pane_heights, scm_row, status_marks, ChangeTreeRow, FileChange, PaneSpec, ScmPane,
+        ScmPaneDrag, ROW_H,
     };
     use crate::theme;
     use gpui_kit::{Length, Overflow, Styled as _};
@@ -3122,5 +3127,28 @@ mod tests {
         assert!((h[0] + h[1] - 400.).abs() < 0.1);
         assert!(h[0] >= 72. && h[1] >= 72.);
         assert!(h[0] > h[1]);
+    }
+
+    #[test]
+    fn status_marks_flags_files_and_every_parent_dir_inside_the_repo() {
+        let change = |path: &str, code| FileChange {
+            path: path.into(),
+            code,
+            orig: None,
+        };
+        let mut status = crate::scm_git::RepoStatus::default();
+        status.changes.push(change("src/A.rs", 'M'));
+        status.untracked.push(change("src/A.rs", 'U'));
+        status.conflicts.push(change("b.txt", 'M'));
+        let snap = crate::scm_git::Snapshot {
+            repo: Some(std::path::PathBuf::from("/r")),
+            status,
+            ..Default::default()
+        };
+        let (marks, dirs) = status_marks(&snap);
+        assert_eq!(marks.get("\\r\\src\\a.rs"), Some(&'M'));
+        assert_eq!(marks.get("\\r\\b.txt"), Some(&'!'));
+        assert!(dirs.contains("\\r\\src") && dirs.contains("\\r"));
+        assert!(!dirs.contains("\\"));
     }
 }
