@@ -120,6 +120,7 @@ pub struct Settings {
     pub agent_browser: String,
     pub agent_browser_headless: bool,
     pub extensions: Vec<String>,
+    pub open_vsx: bool,
     pub agent_hint: u8,
     pub chat_view: String,
     pub full_left_w: f32,
@@ -196,6 +197,7 @@ impl Default for Settings {
             agent_browser: "auto".into(),
             agent_browser_headless: false,
             extensions: crate::ext::default_installed(),
+            open_vsx: false,
             agent_hint: 0,
             chat_view: String::new(),
             full_left_w: 0.,
@@ -342,6 +344,7 @@ impl Settings {
         self.scroll_past_end = def.scroll_past_end;
         self.scroll_sensitivity = def.scroll_sensitivity;
         self.copilot = def.copilot;
+        self.open_vsx = def.open_vsx;
     }
 }
 
@@ -649,6 +652,7 @@ impl SettingsSection {
                     || s.scroll_past_end != def.scroll_past_end
                     || s.scroll_sensitivity != def.scroll_sensitivity
                     || s.copilot != def.copilot
+                    || s.open_vsx != def.open_vsx
             }
             SettingsSection::Wsl => s.wsl_helper,
             SettingsSection::Agents => {
@@ -1056,6 +1060,14 @@ impl Workbench {
         self.copilot.set_enabled(self.settings.copilot);
         self.kick_copilot(cx);
         crate::remote::set_helper_enabled(self.settings.wsl_helper);
+        let m = &self.ext.market;
+        if m.shown
+            .as_ref()
+            .is_some_and(|q| q.open_vsx != self.settings.open_vsx)
+        {
+            // The list on screen came from the other store: search again the next time it shows.
+            m.kicked.set(false);
+        }
         if self.settings.wsl_helper {
             if let Some(t) = &self.wsl {
                 crate::remote::warm(&t.distro);
@@ -2740,6 +2752,20 @@ impl Workbench {
         cx: &mut Context<Self>,
     ) -> Vec<SettingEntry> {
         let font_controls = self.render_font_dropdown(compact, cx);
+        let store_controls = settings_segmented(
+            "seg-ext-store",
+            [("Visual Studio Marketplace", false), ("Open VSX", true)].map(|(label, on)| {
+                settings_pill(
+                    SharedString::from(format!("ext-store-{on}")),
+                    label,
+                    s.open_vsx == on,
+                    cx.listener(move |this, _, w, cx| {
+                        this.settings.open_vsx = on;
+                        this.apply_settings(w, cx);
+                    }),
+                )
+            }),
+        );
         vec![
             SettingEntry::inline(
                 "Typography & layout",
@@ -2773,6 +2799,7 @@ impl Workbench {
                 w.settings.scroll_sensitivity = ((w.settings.scroll_speed() * 100.).round() as i32 + d * 10).clamp(50, 300) as f32 / 100.
             })),
             SettingEntry::inline("Completions", "Copilot suggestions", tr("Ghost-text completions from GitHub Copilot, a moment after you stop typing. Tab accepts, Esc dismisses. The Copilot language server does the work in its own process, so the editor stays light.").into(), "copilot ai autocomplete ghost", settings_toggle("cpl", "Copilot suggestions", s.copilot, cx, |w| w.settings.copilot = !w.settings.copilot)),
+            SettingEntry::inline("Extensions", "Extension store", tr("Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.").into(), "marketplace open vsx openvsx registry store gallery", store_controls),
             SettingEntry::inline(
                 "Import",
                 "Settings from VS Code",
@@ -3732,6 +3759,7 @@ mod tests {
         s.bg_scene = "none".into();
         s.font_size = 20.;
         s.copilot = false;
+        s.open_vsx = true;
 
         s.reset_appearance();
         assert_eq!(s.theme, Settings::default().theme);
@@ -3742,6 +3770,12 @@ mod tests {
         s.reset_editor();
         assert_eq!(s.font_size, Settings::default().font_size);
         assert!(s.copilot);
+        assert!(!s.open_vsx);
+        let old: Settings = serde_json::from_str(r#"{"font_size":14}"#).unwrap();
+        assert!(
+            !old.open_vsx,
+            "settings saved before the store option keep the VS Code Marketplace"
+        );
     }
 
     #[test]
