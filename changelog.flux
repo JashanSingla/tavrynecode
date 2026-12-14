@@ -27,6 +27,8 @@ Fullscreen agent chat hides the file explorer and puts chat history on the left.
 **Live File Explorer**: new, renamed, and deleted files and folders appear automatically without pressing Refresh. ([#186](https://github.com/MuaraAI/FluxCode/pull/186))
 
 **Linux terminal prompt**: the cursor stays on the prompt line in interactive shells like `sudo su`, the stray `\` before the root prompt is gone, `ls` columns line up, and progress bars that redraw with `\r` show only their last state. ([#188](https://github.com/MuaraAI/FluxCode/pull/188))
+
+**Steadier theme tests**: the tests that change the theme (palette, fade and glass) no longer fail at random when they run in parallel. Nothing changes in the app itself. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
 @id
 **Terminal Linux**: perintah interaktif kini bisa menampilkan prompt kata sandi dan menerima input tanpa menampilkannya saat program meminta. ([#185](https://github.com/MuaraAI/FluxCode/pull/185))
 
@@ -41,6 +43,8 @@ Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwaya
 **Penjelajah file realtime**: file dan folder yang dibuat, diganti namanya, atau dihapus langsung diperbarui tanpa menekan Refresh. ([#186](https://github.com/MuaraAI/FluxCode/pull/186))
 
 **Prompt terminal Linux**: kursor tetap di baris prompt pada shell interaktif seperti `sudo su`, `\` nyasar sebelum prompt root sudah hilang, kolom `ls` rata, dan progress bar yang digambar ulang dengan `\r` hanya menampilkan kondisi terakhirnya. ([#188](https://github.com/MuaraAI/FluxCode/pull/188))
+
+**Test tema lebih stabil**: test yang mengubah tema (palet, transisi, dan glass) tidak lagi gagal acak saat dijalankan paralel. Tidak ada perubahan di aplikasinya. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
 
 @release 2026-12-07
 @title en: Compact assistant UI, Free Plan label, working Google Flow, Screentone wallpaper, and menubar hover fix

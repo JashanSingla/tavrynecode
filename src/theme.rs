@@ -890,6 +890,13 @@ pub fn apply(cx: &mut App) {
 mod tests {
     use super::*;
 
+    /// Palette, fade and glass state are process-wide, so tests that change them take turns.
+    static THEME_STATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn own_theme_state() -> std::sync::MutexGuard<'static, ()> {
+        THEME_STATE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     fn luminance(h: u32) -> f64 {
         let channel = |shift: u32| {
             let c = ((h >> shift) & 0xff) as f64 / 255.;
@@ -944,6 +951,7 @@ mod tests {
 
     #[test]
     fn extension_palettes_join_the_list_and_can_be_selected() {
+        let _theme = own_theme_state();
         let mut p = Palette { ..PALETTES[1] };
         p.id = "vsx:test.theme/one";
         p.name = "One";
@@ -960,6 +968,7 @@ mod tests {
 
     #[test]
     fn a_theme_change_fades_between_the_palettes() {
+        let _theme = own_theme_state();
         assert_eq!(mix(0x000000, 0xffffff, 0.), 0x000000);
         assert_eq!(mix(0x000000, 0xffffff, 1.), 0xffffff);
         assert_eq!(mix(0x102030, 0x304050, 0.5), 0x203040);
@@ -984,6 +993,7 @@ mod tests {
 
     #[test]
     fn color_lut_matches_uncached_across_modes_and_is_fast() {
+        let _theme = own_theme_state();
         *FADE_STATE.write().unwrap_or_else(|e| e.into_inner()) = None;
         FADING_ACTIVE.store(false, Ordering::Relaxed);
         set_glass(false);
