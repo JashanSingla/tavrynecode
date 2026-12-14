@@ -1875,10 +1875,18 @@ impl Workbench {
         ) {
             return;
         }
-        self.agent_browser_setup(cx);
         if self.agent.folder.is_none() {
             self.agent.folder = self.root.clone();
         }
+        // Agent CLIs load the project's AGENTS.md / CLAUDE.md and their own project config on start.
+        if crate::workspace::restricted(&self.agent_cwd()) {
+            self.agent.status = Status::Error(
+                tr("Restricted Mode: the agent reads this folder's instruction and config files, so it stays off until you trust the folder.").into(),
+            );
+            cx.notify();
+            return;
+        }
+        self.agent_browser_setup(cx);
         let id = agent_id();
         if crate::acp::locate(&id).is_none() {
             self.agent.status = Status::Error(

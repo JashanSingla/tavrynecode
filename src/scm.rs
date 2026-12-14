@@ -1297,6 +1297,13 @@ impl Workbench {
                 .child(tr("Open a folder to use Source Control."))
                 .into_any_element();
         }
+        if self
+            .root
+            .as_deref()
+            .is_some_and(crate::workspace::restricted)
+        {
+            return self.render_trust_banner(cx);
+        }
         if s.repo.is_none() {
             let status = if s.refreshing || s.last_refresh.is_none() {
                 tr("Checking for a Git repository…")

@@ -243,7 +243,7 @@ pub fn search_until(root: &Path, query: &str, match_case: bool, whole_word: bool
 }
 
 pub(crate) fn git_files(root: &Path) -> Option<Vec<PathBuf>> {
-    if !root.join(".git").exists() {
+    if crate::workspace::restricted(root) || !root.join(".git").exists() {
         return None;
     }
     let out = crate::proc::command("git")

@@ -330,6 +330,10 @@ pub(crate) fn run_step(
     target: Option<&WslTarget>,
 ) -> Result<String, String> {
     use std::io::Write;
+    // Repo config can name commands git runs on its own (core.fsmonitor, hooks, filters).
+    if !matches!(step, Step::Save { .. }) && crate::workspace::restricted(dir) {
+        return Err(tr("Restricted Mode: Git stays off until you trust this folder.").into());
+    }
     let (prog, args, input) = match step {
         Step::Save {
             path,

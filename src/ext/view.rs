@@ -308,6 +308,13 @@ impl Workbench {
 
     pub(crate) fn ext_run(&mut self, pix: usize, tix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(project), Some(task)) = (self.ext.found.get(pix).cloned(), self.ext.tasks.get(pix).and_then(|t| t.get(tix)).cloned()) else { return };
+        // Build files, package.json scripts and wrappers like gradlew are code from the project itself.
+        if crate::workspace::restricted(&project.dir) {
+            self.status = tr("Restricted Mode: trust this folder to run its tasks.").into();
+            self.reveal_view(SideView::Explorer, cx);
+            cx.notify();
+            return;
+        }
         self.ext_save_under(&project.dir, cx);
         if !task.native.is_empty() {
             self.ext_native(&project, &task.native, Some(window), cx);

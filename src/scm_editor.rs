@@ -726,7 +726,11 @@ impl crate::workbench::Workbench {
         ) else {
             return;
         };
-        if doc.read_only || self.wsl.is_some() || watch::relative_path(&doc.path, &root).is_none() {
+        if doc.read_only
+            || self.wsl.is_some()
+            || crate::workspace::restricted(&root)
+            || watch::relative_path(&doc.path, &root).is_none()
+        {
             return;
         }
         let path = doc.path.clone();

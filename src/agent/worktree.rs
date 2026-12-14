@@ -806,6 +806,11 @@ pub fn account_env(a: &Account) -> (&'static str, PathBuf) {
 }
 
 fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    if crate::workspace::restricted(dir) {
+        return Err(
+            crate::i18n::tr("Restricted Mode: Git stays off until you trust this folder.").into(),
+        );
+    }
     let mut cmd = Command::new("git");
     cmd.arg("-C")
         .arg(dir)

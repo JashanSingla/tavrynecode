@@ -46,6 +46,8 @@ actions!(
         CloseFolder,
         OpenFolder,
         AddFolderToWorkspace,
+        TrustFolder,
+        UntrustFolder,
         OpenFolderInWsl,
         OpenFile,
         NewTextFile,
@@ -1535,6 +1537,12 @@ impl Workbench {
     }
 
     pub(crate) fn open_folder(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        // Before push_folder: the first trust load seeds from Open Recent and must not see this folder.
+        crate::workspace::note_roots(
+            &std::iter::once(root.clone())
+                .chain(self.workspace.extra.iter().cloned())
+                .collect::<Vec<_>>(),
+        );
         if self.root.as_ref() != Some(&root) {
             self.scm_reset_workspace();
             self.reset_scm_editor_workspace(cx);
@@ -6016,6 +6024,23 @@ impl Workbench {
                     )
                 },
             )
+            .when(!self.restricted_roots().is_empty(), |h| {
+                h.child(
+                    h_flex()
+                        .id("sb-restricted")
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .h_full()
+                        .px_2()
+                        .cursor_pointer()
+                        .text_color(c(theme::WARN))
+                        .hover(|s| s.bg(c(theme::BG_HOVER)))
+                        .child(tr("Restricted Mode"))
+                        .on_click(
+                            cx.listener(|this, _, _, cx| this.reveal_view(SideView::Explorer, cx)),
+                        ),
+                )
+            })
             .when_some(
                 self.scm
                     .status
@@ -7228,6 +7253,8 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_close_folder))
             .on_action(cx.listener(Self::on_open_folder))
             .on_action(cx.listener(Self::on_add_folder_to_workspace))
+            .on_action(cx.listener(Self::on_trust_folder))
+            .on_action(cx.listener(Self::on_untrust_folder))
             .on_action(cx.listener(Self::on_open_folder_in_wsl))
             .on_action(cx.listener(Self::on_open_file))
             .on_action(cx.listener(Self::on_quit))
