@@ -655,7 +655,11 @@ impl Workbench {
                     .gap_2()
                     .child(
                         Button::new("wn-update")
-                            .label(tr("Update and restart"))
+                            .label(if crate::update::cannot_self_update() {
+                                tr("Download")
+                            } else {
+                                tr("Update and restart")
+                            })
                             .small()
                             .primary()
                             .on_click(cx.listener(|this, _, _, cx| {

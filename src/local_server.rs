@@ -316,7 +316,7 @@ impl LocalServerManager {
         if self.port == 0 {
             return None;
         }
-        let exe = std::env::current_exe().ok()?;
+        let exe = crate::update::launch_exe()?;
         Some(json!({
             "name": "fluxcode-local",
             "command": exe.to_string_lossy().into_owned(),

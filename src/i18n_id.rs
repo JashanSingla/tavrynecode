@@ -1519,6 +1519,7 @@ pub const ID: &[(&str, &str)] = &[
     ("Restart to update", "Mulai ulang untuk update"),
     ("Restart", "Mulai ulang"),
     ("Install the update and restart FluxCode; your open files come back.", "Pasang update lalu mulai ulang FluxCode; file yang terbuka kembali lagi."),
+    ("Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.", "Buka halaman rilis untuk ambil build baru. Salinan ini (AppImage atau Nix) tidak bisa update sendiri."),
     ("Screenshot", "Tangkapan layar"),
     ("{n} screenshots", "{n} tangkapan layar"),
     ("Show the preview", "Tampilkan pratinjau"),
