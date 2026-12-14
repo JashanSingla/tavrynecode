@@ -1289,3 +1289,40 @@ How far one notch of the mouse wheel scrolls (100%: the step the mouse sends).	S
 New Terminal	Terminal Baharu
 New terminal	Terminal baharu
 Terminal {0}	Terminal {0}
+The download does not match the release's SHA-256, so it was deleted and not installed.	Muat turun tidak sepadan dengan SHA-256 keluaran itu, jadi ia telah dipadam dan tidak dipasang.
+The release lists no SHA-256 for this download, so it was not installed.	Keluaran ini tidak menyenaraikan SHA-256 untuk muat turun ini, jadi ia tidak dipasang.
+Could not read the release's SHA-256 ({0}). Try again later.	Tidak dapat membaca SHA-256 keluaran ({0}). Cuba lagi nanti.
+Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.	Buka halaman keluaran untuk mendapatkan binaan baharu. Salinan ini (AppImage atau Nix) tidak boleh mengemas kini dirinya sendiri.
+Extension store	Kedai sambungan
+Where Extensions > Marketplace searches and downloads from. Open VSX is the open registry run by the Eclipse Foundation. Some extensions are only in one of the two.	Tempat Extensions > Marketplace mencari dan memuat turun. Open VSX ialah registri terbuka yang dikendalikan oleh Eclipse Foundation. Sesetengah sambungan hanya ada di salah satunya.
+Workspace: Trust Folder	Workspace: Percayai Folder
+Workspace: Stop Trusting Folder	Workspace: Berhenti Mempercayai Folder
+Restricted Mode	Mod Terhad
+Trust folder	Percayai folder
+Open a folder first.	Buka folder dahulu.
+Git, project tasks, the project's Python and the agent stay off here until you trust this folder.	Git, tugasan projek, Python projek dan agent tidak dijalankan di sini sehingga anda mempercayai folder ini.
+Trusted {name}. Git, project tasks, the project's Python and the agent can run here.	{name} dipercayai. Git, tugasan projek, Python projek dan agent boleh berjalan di sini.
+{name} is still trusted because {parent} is trusted.	{name} masih dipercayai kerana {parent} dipercayai.
+{name} is in Restricted Mode now. Processes already running keep running.	{name} kini dalam Mod Terhad. Proses yang sudah berjalan terus berjalan.
+Restricted Mode: Git stays off until you trust this folder.	Mod Terhad: Git tidak dijalankan sehingga anda mempercayai folder ini.
+Restricted Mode: trust this folder to run its tasks.	Mod Terhad: percayai folder ini untuk menjalankan tugasannya.
+Restricted Mode: the agent reads this folder's instruction and config files, so it stays off until you trust the folder.	Mod Terhad: agent membaca fail arahan dan konfigurasi folder ini, jadi ia tidak dijalankan sehingga anda mempercayai folder itu.
+File: Open Local History	Fail: Buka Sejarah Setempat
+File: Restore From Local History	Fail: Pulihkan daripada Sejarah Setempat
+Local History	Sejarah Setempat
+Open a saved file first.	Buka fail yang sudah disimpan dahulu.
+No local history for this file yet. A copy is kept each time it is saved.	Belum ada sejarah setempat untuk fail ini. Satu salinan disimpan setiap kali ia disimpan.
+Select a version to restore	Pilih versi untuk dipulihkan
+Select a version to compare with the file on disk	Pilih versi untuk dibandingkan dengan fail pada cakera
+Save or revert your edits before restoring a version.	Simpan atau batalkan suntingan anda sebelum memulihkan versi.
+Restored {0}	{0} dipulihkan
+Restore failed: {e}	Gagal memulihkan: {e}
+Restored unsaved edits from your last session	Suntingan yang belum disimpan daripada sesi terakhir telah dipulihkan
+Preferences: Import Settings from VS Code	Keutamaan: Import Tetapan daripada VS Code
+Import	Import
+Settings from VS Code	Tetapan daripada VS Code
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Menyalin fon, saiz tab, balutan baris, nombor baris, auto save, susun atur dan tema warna daripada VS Code, Cursor atau VSCodium pada komputer ini, mana-mana yang anda simpan terakhir. Tetapan yang tiada dalam FluxCode ditinggalkan.
+No VS Code, Cursor or VSCodium settings found on this computer.	Tiada tetapan VS Code, Cursor atau VSCodium ditemui pada komputer ini.
+Could not read {path}.	Tidak dapat membaca {path}.
+{name} has no settings that FluxCode can use.	{name} tiada tetapan yang boleh digunakan oleh FluxCode.
+Settings imported from {name}: {n}.	Tetapan diimport daripada {name}: {n}.
