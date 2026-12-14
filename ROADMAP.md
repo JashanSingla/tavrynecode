@@ -47,7 +47,7 @@ Closing the security and reliability items identified in our own audit (`docs/se
 Adding real language intelligence while keeping idle memory and startup speed intact.
 
 - [ ] **Opt-in LSP client**: connect to local language servers (`rust-analyzer`, `pyright`, `typescript-language-server`, `gopls`, `clangd`) over stdio only when a matching project is opened.
-- [ ] **Inline diagnostics, hover docs & go-to-definition**: build on top of our existing wavy underline diagnostics (`src/brackets.rs`) and symbol jump UI.
+- [ ] **Inline diagnostics, hover docs & go-to-definition**: build on top of our existing wavy underline diagnostics (`src/diagnostics.rs`) and symbol jump UI.
 - [ ] **Multi-cursor & split editors**: side-by-side split panes, synchronized diff editing, and multi-cursor selection (`Ctrl+D`, `Alt+Click`).
 - [ ] **macOS notarization & Linux polish**: notarized universal macOS `.dmg` builds plus Wayland/X11 clipboard and IME improvements.
 
