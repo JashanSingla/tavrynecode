@@ -83,6 +83,7 @@ actions!(
         CancelPending,
         RevealInExplorer,
         ShowSettings,
+        ImportVsCodeSettings,
         About,
         TogglePreview,
         ReloadPreview,
@@ -7249,6 +7250,7 @@ impl Render for Workbench {
             .on_action(cx.listener(Self::on_toggle_line_numbers))
             .on_action(cx.listener(Self::on_toggle_render_whitespace))
             .on_action(cx.listener(Self::on_toggle_glass))
+            .on_action(cx.listener(Self::on_import_vscode_settings))
             .on_action(cx.listener(Self::on_run_selected_text))
             .on_action(cx.listener(Self::on_focus_menu_bar))
             .on_action(

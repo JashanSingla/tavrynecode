@@ -106,6 +106,11 @@ pub fn commands() -> Vec<Command> {
         cmd!("Preferences: File Icon Theme", "", ChooseIconTheme),
         cmd!("Preferences: Next Color Theme", "", NextTheme),
         cmd!("Preferences: Next File Icon Theme", "", NextIconTheme),
+        cmd!(
+            "Preferences: Import Settings from VS Code",
+            "",
+            ImportVsCodeSettings
+        ),
         cmd!("Help: What's New", "", ShowWhatsNew),
         cmd!("Help: Check for Updates", "", CheckUpdates),
         cmd!("Help: About FluxCode", "", About),
