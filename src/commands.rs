@@ -27,6 +27,8 @@ pub fn commands() -> Vec<Command> {
         cmd!("File: Open File", "Ctrl+O", OpenFile),
         cmd!("File: Open Folder", "Ctrl+K Ctrl+O", OpenFolder),
         cmd!("File: Add Folder to Workspace", "", AddFolderToWorkspace),
+        cmd!("Workspace: Trust Folder", "", TrustFolder),
+        cmd!("Workspace: Stop Trusting Folder", "", UntrustFolder),
         cmd!("File: Open Folder in WSL...", "", OpenFolderInWsl),
         cmd!("File: Save", "Ctrl+S", Save),
         cmd!("File: Save As...", "Ctrl+Shift+S", SaveAs),

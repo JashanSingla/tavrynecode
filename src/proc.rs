@@ -777,7 +777,7 @@ pub fn shell_command(line: &str) -> Command {
 }
 
 pub fn python(workspace: Option<&Path>) -> String {
-    if let Some(ws) = workspace {
+    if let Some(ws) = workspace.filter(|ws| !crate::workspace::restricted(ws)) {
         for venv in [".venv", "venv", "env"] {
             let p = if cfg!(windows) {
                 ws.join(venv).join("Scripts").join("python.exe")

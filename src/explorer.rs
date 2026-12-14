@@ -1376,6 +1376,9 @@ impl Workbench {
                     .menu(tr("Copy Path"), Box::new(CopyPath))
                     .menu(tr("Reveal in File Explorer"), Box::new(RevealInExplorer))
             })
+            .when(!self.restricted_roots().is_empty(), |v| {
+                v.child(self.render_trust_banner(cx))
+            })
             .child(body)
             .into_any_element()
     }
