@@ -10,13 +10,17 @@
 //   @en / @id                the Markdown that follows is English / Indonesian
 // Lines starting with // before the first @release are comments.
 
-@release 2026-12-17
-@title en: Chinese UI localization
-@title id: Lokalisasi UI bahasa Mandarin
+@release 2026-12-18
+@title en: Chinese UI localization and a title bar fix for fullscreen on macOS
+@title id: Lokalisasi UI bahasa Mandarin dan perbaikan title bar saat fullscreen di macOS
 @en
-**Chinese UI localization**: added a Simplified Chinese (`简体中文`) interface translation for the menus, settings, panels and messages, with automatic Windows and POSIX locale detection and a `简体中文` option in Settings > Language.
+**Chinese UI localization**: added a Simplified Chinese (`简体中文`) interface translation for the menus, settings, panels and messages, with automatic Windows and POSIX locale detection and a `简体中文` option in Settings > Language. ([#211](https://github.com/MuaraAI/FluxCode/pull/211))
+
+**Title bar in fullscreen**: on macOS, native fullscreen no longer leaves an empty gap on the left of the title bar where the window buttons sit in a normal window. On Linux, the left padding in fullscreen is no longer doubled. ([#205](https://github.com/MuaraAI/FluxCode/pull/205))
 @id
-**Lokalisasi UI bahasa Mandarin**: menambahkan terjemahan antarmuka Mandarin Sederhana (`简体中文`) untuk menu, pengaturan, panel, dan pesan, lengkap dengan deteksi locale otomatis di Windows dan POSIX serta pilihan `简体中文` di Settings > Language.
+**Lokalisasi UI bahasa Mandarin**: menambahkan terjemahan antarmuka Mandarin Sederhana (`简体中文`) untuk menu, pengaturan, panel, dan pesan, lengkap dengan deteksi locale otomatis di Windows dan POSIX serta pilihan `简体中文` di Settings > Language. ([#211](https://github.com/MuaraAI/FluxCode/pull/211))
+
+**Title bar saat fullscreen**: di macOS, fullscreen bawaan tidak lagi menyisakan celah kosong di kiri title bar, tempat tombol jendela berada saat jendela biasa. Di Linux, padding kiri saat fullscreen tidak lagi dobel. ([#205](https://github.com/MuaraAI/FluxCode/pull/205))
 
 @release 2026-12-14
 @title en: Restricted Mode, hot exit, local history, checked updates, VS Code settings import, Open VSX, Nix, and Liquid glass off by default
