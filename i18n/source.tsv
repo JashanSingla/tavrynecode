@@ -1326,3 +1326,927 @@ No VS Code, Cursor or VSCodium settings found on this computer.	Pengaturan VS Co
 Could not read {path}.	Tidak bisa membaca {path}.
 {name} has no settings that FluxCode can use.	{name} tidak punya pengaturan yang bisa dipakai FluxCode.
 Settings imported from {name}: {n}.	Pengaturan diimpor dari {name}: {n}.
+Config file	File konfigurasi
+Edit the agent's saved configuration without editing source text.	Ubah konfigurasi agent lewat form.
+{name} does not expose any settings for this session.	{name} tidak menyediakan pengaturan untuk sesi ini.
+Object	Objek
+Text	Teks
+Number	Angka
+Boolean	On atau Off
+Null	Null
+User	Pengguna
+Config is not valid JSON or JSONC.	Konfigurasi bukan JSON atau JSONC yang valid.
+Config changed outside this form. Close and reopen it before saving.	Konfigurasi berubah di luar form ini. Tutup dan buka ulang sebelum menyimpan.
+Could not prepare the config file for saving.	Gagal menyiapkan file konfigurasi untuk disimpan.
+Could not write the config file.	Gagal menulis file konfigurasi.
+Could not replace the config file.	Gagal mengganti file konfigurasi.
+Could not read the config file.	Gagal membaca file konfigurasi.
+This file format does not have a visual editor. Session settings are under Model.	Format file ini belum punya editor visual. Pengaturan sesi ada di tab Model.
+Enter a new, unique setting name.	Masukkan nama pengaturan yang belum dipakai.
+Saved. Restart the agent to load the changes.	Tersimpan. Restart agent untuk memuat perubahan.
+No saved config file found. Session settings are under Model.	File konfigurasi tidak ditemukan. Pengaturan sesi ada di tab Model.
+No settings in this group.	Belum ada pengaturan di grup ini.
+Open group	Buka grup
+Apply field	Terapkan nilai
+Enter a valid number.	Masukkan angka yang valid.
+Choose a value type	Pilih tipe nilai
+Setting name	Nama pengaturan
+Add setting	Tambah pengaturan
+Save config	Simpan konfigurasi
+Open config source	Buka file konfigurasi
+Unsaved config changes	Perubahan konfigurasi belum disimpan
+Save or discard config changes before closing.	Simpan atau buang perubahan konfigurasi sebelum menutup.
+Discard changes	Buang perubahan
+Hunk preview	Pratinjau perubahan
+Open full diff	Buka diff lengkap
+Full diff is too large or complex to display.	Diff terlalu besar atau rumit untuk ditampilkan.
+No unstaged changes in this file.	Tidak ada perubahan yang belum di-stage di file ini.
+File is too large for gutter diff (over 2 MiB).	File terlalu besar untuk gutter diff (lebih dari 2 MiB).
+File changes exceed the gutter diff budget.	Perubahan file melewati batas gutter diff.
+Binary files do not have a gutter diff.	File biner tidak punya gutter diff.
+Symlinks do not have a gutter diff.	Symlink tidak punya gutter diff.
+Submodules do not have a gutter diff.	Submodule tidak punya gutter diff.
+Resolve file conflicts to show the gutter diff.	Selesaikan konflik file untuk menampilkan gutter diff.
+Ignored files do not have a gutter diff.	File yang diabaikan tidak punya gutter diff.
+Git diff timed out.	Git diff melewati batas waktu.
+Git diff could not be loaded.	Git diff gagal dimuat.
+Run command…	Jalankan perintah…
+Running… (Ctrl+C to stop)	Berjalan… (Ctrl+C berhenti)
+No output yet. Press F5 to run.	Belum ada output. Tekan F5 untuk run.
+exit {c}	keluar {c}
+FluxCode already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	FluxCode sudah otomatis mendinginkan RAM dan CPU agent saat diam tanpa memutus sambungannya. Nyalakan ini hanya jika kamu juga ingin proses agent dihentikan setelah 10 menit tanpa aktivitas.
+Sidebar on the right	Sidebar di kanan
+Place the primary sidebar on the right side of the window.	Tempatkan sidebar utama di sisi kanan jendela.
+Grammars and snippets aren't applied yet.	Grammar dan snippet belum dipakai.
+Its file icon themes are ready; click one to use it:	Tema ikon filenya sudah siap; klik salah satu untuk memakainya:
+Use built-in	Pakai bawaan
+Nothing it declares is applied: FluxCode applies color themes, file icon themes and the file types of languages.	Belum ada isinya yang dipakai: FluxCode memakai tema warna, tema ikon file, dan jenis file dari bahasa.
+Added to file icon themes: {list}. Pick one below or from the theme menu in the status bar.	Ditambahkan ke tema ikon file: {list}. Pilih di bawah atau dari menu tema di bilah status.
+Checking environment	Memeriksa environment komputer
+Installing runtime	Memasang runtime
+Verifying runtime integrity	Memverifikasi integritas runtime
+Setting up runtime	Menyiapkan runtime
+Verifying {name} (SHA-256)	Memverifikasi {name} (SHA-256)
+Setting up {name}	Menyiapkan {name}
+{name} isn't installed on this PC. Installing it safely...	{name} belum terpasang di komputer ini. Memasang dengan aman...
+{env} isn't installed on this PC yet. FluxCode will install it safely when you download.	{env} belum terpasang di komputer ini. FluxCode akan memasangnya dengan aman saat kamu unduh.
+Working on your request…	Sedang mengerjakan permintaanmu…
+Message the agent…	Kirim pesan ke agen…
+What should we build in {workspace}?	Mau bikin apa di {workspace}?
+Markdown table	Tabel Markdown
+Search table	Cari di tabel
+Filter rows	Cari baris…
+Close table search	Tutup pencarian tabel
+No matching rows	Tidak ada baris yang cocok
+{shown} of {total} rows	{shown} dari {total} baris
+Previous page	Halaman sebelumnya
+Next page	Halaman berikutnya
+Page {page} of {pages}	Halaman {page} dari {pages}
+Flowchart	Bagan alur
+Diagram	Diagram
+Zoom out	Perkecil
+Zoom in	Perbesar
+Reset diagram zoom	Atur ulang skala diagram
+Show diagram	Tampilkan diagram
+Show Mermaid source	Tampilkan sumber Mermaid
+Copy diagram Markdown	Salin Markdown diagram
+Find in chat	Cari di chat
+No messages match	Tidak ada pesan yang cocok
+{current} of {total} messages	{current} dari {total} pesan
+Previous message match	Hasil pencarian pesan sebelumnya
+Next message match	Hasil pencarian pesan berikutnya
+Close chat search	Tutup pencarian chat
+FluxCode already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	FluxCode sudah otomatis memangkas RAM dan CPU saat diam sambil menjaga agent tetap aktif. Nyalakan ini hanya jika ingin agent dimatikan penuh setelah 10 menit tanpa aktivitas.
+remaining	tersisa
+Off by default: the scene stands still and costs nothing while you work. On, it moves smoothly at up to 60 frames per second (pauses in the background and respects Windows Reduce Motion). Turning it on checks what your PC can take.	Mati secara default: scene diam dan tidak membebani apa pun saat kamu bekerja. Kalau dinyalakan, scene bergerak mulus hingga 60 frame per detik (otomatis jeda di latar belakang dan mengikuti Reduce Motion Windows). Saat dinyalakan, FluxCode mengecek kemampuan PC kamu.
+Zoom out (Ctrl+-, Ctrl+scroll)	Perkecil tampilan (Ctrl+-, Ctrl+scroll)
+Reset zoom to 100% (Ctrl+0)	Kembalikan zoom ke 100% (Ctrl+0)
+Zoom in (Ctrl+=, Ctrl+scroll)	Perbesar tampilan (Ctrl+=, Ctrl+scroll)
+Annotate over preview	Corat-coret di atas pratinjau
+Undo last stroke	Urungkan coretan terakhir
+Clear annotations	Hapus semua coretan
+Preview zoom: {n}%	Zoom pratinjau: {n}%
+Search settings…	Cari pengaturan…
+Long lines detected: syntax colors and folding are off	Baris terlalu panjang: pewarnaan sintaks dan folding dimatikan
+AI & accounts	AI & akun
+System	Sistem
+Application	Aplikasi
+Theme	Tema
+Reset defaults	Kembalikan ke default
+Appearance settings reset to defaults	Pengaturan tampilan dikembalikan ke default
+Editor settings reset to defaults	Pengaturan editor dikembalikan ke default
+Display & language	Tampilan & bahasa
+Backdrop & scenes	Latar belakang & scene
+No image. Panels use the theme's solid colors.	Belum ada gambar. Panel memakai warna solid dari tema.
+Typography & layout	Tipografi & tata letak
+Editing & scrolling	Pengeditan & scroll
+Completions	Saran kode
+Permissions & behavior	Izin & perilaku
+Accounts	Akun
+Google accounts	Akun Google
+Google accounts ({n})	Akun Google ({n})
+Engine	Mesin
+Native GPU UI with SIMD acceleration for large files and search.	UI GPU native dengan akselerasi SIMD untuk file besar dan pencarian cepat.
+Rust + Zig SIMD	Rust + Zig SIMD
+Pure Rust	Rust Murni
+Open section	Buka bagian
+Color scheme and surface palette across panels and editor.	Skema warna dan palet permukaan di seluruh panel dan editor.
+No settings match "{q}"	Tidak ada pengaturan yang cocok dengan "{q}"
+Clear search	Hapus pencarian
+Search results	Hasil pencarian
+Showing matches for "{q}"	Menampilkan hasil untuk "{q}"
+Loading…	Memuat…
+Empty folder	Folder kosong
+Add Folder to Workspace...	Tambah Folder ke Workspace...
+Add Folder to Workspace	Tambah Folder ke Workspace
+Problems	Masalah
+Run File (F5)	Jalankan File (F5)
+Loading file…	Memuat file…
+Opening file…	Membuka file…
+Show Problems (Ctrl+Shift+M)	Tampilkan Masalah (Ctrl+Shift+M)
+No problems detected	Tidak ada masalah terdeteksi
+Syntax and writing errors in open files appear here as you type.	Error sintaks dan penulisan di file yang terbuka muncul di sini saat kamu mengetik.
+File: Add Folder to Workspace	File: Tambah Folder ke Workspace
+File: Open Folder in WSL...	File: Buka Folder di WSL...
+View: Show Problems	Tampilan: Tampilkan Masalah
+Unterminated block comment	Komentar blok belum ditutup
+JSON strings must use double quotes	String JSON harus memakai tanda kutip ganda
+Unterminated string	String belum ditutup
+Unescaped control character in string	Karakter kontrol dalam string harus di-escape
+Invalid Unicode escape sequence	Urutan escape Unicode tidak valid
+Invalid escape sequence in string	Urutan escape dalam string tidak valid
+Leading zeros are not allowed in JSON numbers	Angka nol di depan tidak diizinkan pada angka JSON
+Invalid number	Angka tidak valid
+Expected digit after decimal point	Harus ada angka setelah titik desimal
+Expected digit in exponent	Harus ada angka di bagian eksponen
+Unexpected token '{tok}' in JSON	Token '{tok}' tidak terduga di JSON
+Unexpected character '{ch}' in JSON	Karakter '{ch}' tidak terduga di JSON
+Object keys in JSON must be double-quoted	Key objek JSON harus memakai tanda kutip ganda
+Expected property name or '}'	Harusnya nama properti atau '}'
+Duplicate key "{k}"	Key duplikat "{k}"
+Expected ':' after property name	Harusnya ':' setelah nama properti
+Expected value after ':'	Harusnya nilai setelah ':'
+Trailing comma is not allowed in JSON	Koma di akhir tidak diizinkan di JSON
+Expected ',' or '}'	Harusnya ',' atau '}'
+Expected ',' or ']'	Harusnya ',' atau ']'
+Unexpected trailing content after JSON value	Ada teks tambahan setelah nilai JSON
+Invalid operator '===='	Operator '====' tidak valid
+Expected expression after '='	Harusnya ekspresi setelah '='
+Unknown keyword '{bad}': did you mean '{fix}'?	Kata kunci '{bad}' tidak dikenal: maksudmu '{fix}'?
+Expected '(' after '{kw}'	Harusnya '(' setelah '{kw}'
+Unterminated template literal	Template literal belum ditutup
+Unterminated multiline string	String multibaris belum ditutup
+Mixed tabs and spaces in indentation	Indentasi mencampur tab dan spasi
+Expected ':' at end of statement	Harusnya ':' di akhir pernyataan
+Use '==' to compare values instead of '='	Gunakan '==' untuk membandingkan nilai, bukan '='
+Unterminated HTML comment	Komentar HTML belum ditutup
+Unclosed tag <{tag}>	Tag <{tag}> belum ditutup
+Unexpected closing tag </{tag}>	Tag penutup </{tag}> tidak terduga
+Expected '=' in TOML key-value assignment	Harusnya '=' pada penetapan key-value TOML
+Unterminated raw string	Raw string belum ditutup
+Unexpected string: missing operator or comma	String tidak terduga: kurang operator atau koma
+Unexpected number: missing operator or comma	Angka tidak terduga: kurang operator atau koma
+Unexpected identifier: missing operator or comma	Identifier tidak terduga: kurang operator atau koma
+Unexpected operator '{op}'	Operator '{op}' tidak terduga
+Unexpected '=-': did you mean '==='?	'=-' tidak terduga: maksudmu '==='?
+Assignment '=' in condition: did you mean '==='?	Penugasan '=' di dalam kondisi: maksudmu '==='?
+Unexpected character '\\'	Karakter '\\' tidak terduga
+Expected expression after '{op}'	Harusnya ekspresi setelah '{op}'
+Go to {name}	Buka {name}
+Hover to preview	Arahkan kursor untuk pratinjau
+Previewing {name} · {note}	Pratinjau {name} · {note}
+Disk Usage (WizTree)	Penggunaan Disk (WizTree)
+View: Disk Usage (WizTree)	Tampilan: Penggunaan Disk (WizTree)
+Select Folder for WizTree	Pilih Folder untuk WizTree
+Fast Rust folder and disk usage analyzer	Penganalisis ukuran folder dan disk cepat berbasis Rust
+Scanning... {files} files · {folders} folders · {size} ({ms} ms)	Memindai... {files} file · {folders} folder · {size} ({ms} ms)
+{files} files · {folders} folders · {size} in {ms} ms	{files} file · {folders} folder · {size} dalam {ms} ms
+{n} skipped	{n} dilewati
+Pick Folder...	Pilih Folder...
+Rescan	Pindai Ulang
+Hide Map	Sembunyikan Peta
+Show Map	Tampilkan Peta
+Indexing folder structure...	Mengindeks struktur folder...
+No folder scanned yet	Belum ada folder yang dipindai
+Open a project folder or pick any directory on your PC to inspect disk usage, largest files, and extension breakdown.	Buka folder proyek atau pilih direktori mana saja di PC kamu untuk melihat penggunaan disk, file terbesar, dan rincian ekstensi.
+Filter files, folders, or extensions...	Filter file, folder, atau ekstensi...
+Tree	Pohon
+Largest Files	File Terbesar
+This folder is empty.	Folder ini kosong.
+No matching files or folders.	Tidak ada file atau folder yang cocok.
+No matching extensions.	Tidak ada ekstensi yang cocok.
+Focus	Fokus
+Code	Kode
+Media	Media
+Build & Bin	Build & Biner
+Data	Data
+Logs & Temp	Log & Temp
+Hover a block to inspect size, click a folder to zoom in, or click a file to open it.	Arahkan ke blok untuk lihat ukuran, klik folder untuk masuk, atau klik file untuk membukanya.
+WizTree Settings	Pengaturan WizTree
+Show Treemap	Tampilkan Treemap
+Visual disk map at the bottom	Peta disk visual di bagian bawah
+Include hidden files	Sertakan file tersembunyi
+Scan dotfiles like .git and .env	Pindai dotfile seperti .git dan .env
+Skip build caches	Lewati cache build
+Skip node_modules, target, dist, build	Lewati node_modules, target, dist, build
+Size	Ukuran
+Files	File
+Share	Porsi
+Minimum size	Ukuran minimum
+100 KB+	100 KB+
+1 MB+	1 MB+
+10 MB+	10 MB+
+Treemap height	Tinggi treemap
+Compact	Ringkas
+Tall	Tinggi
+Back (Mouse Back / Alt+Left)	Kembali (Tombol Back Mouse / Alt+Left)
+Forward (Mouse Forward / Alt+Right)	Maju (Tombol Forward Mouse / Alt+Right)
+Parent folder (Alt+Up)	Folder induk (Alt+Up)
+Go: Back	Buka: Kembali
+Go: Forward	Buka: Maju
+Ask Agent	Tanya Agent
+Attach this WizTree disk summary to the AI agent	Lampirkan ringkasan disk WizTree ini ke agent AI
+Copy compact WizTree summary for AI	Salin ringkasan ringkas WizTree untuk AI
+Copied WizTree summary for AI	Ringkasan WizTree untuk AI disalin
+Disk usage summary	Ringkasan penggunaan disk
+Type a command and press Enter to run it.	Ketik perintah lalu tekan Enter untuk menjalankannya.
+↑ ↓ history · Tab completes · Ctrl+C stops · Click any file:line error to jump to code	↑ ↓ riwayat · Tab melengkapi · Ctrl+C hentikan · Klik file:baris error untuk langsung ke kode
+Runs next after {name} finishes	Jalan berikutnya setelah {name} selesai
+Starts when {name} is ready	Mulai saat {name} siap
+{name} couldn't start	{name} gagal dijalankan
+Queue ({n})	Antrean ({n})
+Priority	Prioritas
+Resume automatic queue	Lanjutkan antrean otomatis
+Pause automatic queue after the current turn	Jeda antrean otomatis setelah giliran ini
+Resume	Lanjut
+Pause	Jeda
+Clear all queued messages	Hapus semua pesan di antrean
+NOW	SEKARANG
+Next	Berikutnya
+Run next after the current turn	Jalankan berikutnya setelah giliran ini selesai
+Send this message now	Kirim pesan ini sekarang
+Move up	Naikkan
+Move down	Turunkan
+Edit in input	Edit di kotak pesan
+Queue first (Ctrl+Enter): runs after the current turn	Dahulukan antrean (Ctrl+Enter): jalan setelah giliran ini selesai
+Queue (Enter) · Queue first (Ctrl+Enter)	Antrekan (Enter) · Dahulukan antrean (Ctrl+Enter)
+FluxCode - AI Agent running (click to open)	FluxCode - AI Agent berjalan (klik untuk buka)
+FluxCode AI Agent	AI Agent FluxCode
+Still running in background. Click the tray icon or reopen FluxCode to return.	Masih berjalan di latar belakang. Klik ikon tray atau buka lagi FluxCode untuk kembali.
+Open FluxCode	Buka FluxCode
+Stop AI Agent & Exit	Hentikan AI Agent & Keluar
+FluxCode - AI Agent finished (click to open)	FluxCode - AI Agent selesai (klik untuk buka)
+AI Agent finished its task. Click the tray icon or reopen FluxCode to view the result.	AI Agent selesai mengerjakan tugasnya. Klik ikon tray atau buka lagi FluxCode untuk melihat hasilnya.
+1 row	1 baris
+{n} rows	{n} baris
+Copy table as Markdown	Salin tabel sebagai Markdown
+Table copied	Tabel disalin
+Copy table as CSV	Salin tabel sebagai CSV
+CSV copied	CSV disalin
+Click to sort	Klik untuk mengurutkan
+Click to open file	Klik untuk membuka file
+Copied: {0}	Disalin: {0}
+Copy extension ID	Salin ID ekstensi
+Copied {id}	{id} disalin
+Pen	Pena
+Marker	Spidol
+Highlighter	Stabilo
+Brush: {tool} (B, right-click to undo)	Kuas: {tool} (B, klik kanan untuk urungkan)
+Redo last stroke	Ulangi goresan terakhir
+Copy annotated preview PNG to clipboard	Salin PNG pratinjau beranotasi ke clipboard
+Save annotated preview as PNG ({name})	Simpan pratinjau beranotasi sebagai PNG ({name})
+Copied annotated preview PNG ({w}x{h})	PNG pratinjau beranotasi disalin ({w}x{h})
+Couldn't export preview PNG: {e}	Gagal mengekspor PNG pratinjau: {e}
+Exit annotation mode (Esc)	Keluar dari mode coret-coret (Esc)
+Amber (1)	Kuning (1)
+Red (2)	Merah (2)
+Green (3)	Hijau (3)
+Blue (4)	Biru (4)
+Settings (Ctrl+,)	Pengaturan (Ctrl+,)
+Stop (Shift+F5)	Hentikan (Shift+F5)
+Stop {f} (Shift+F5)	Hentikan {f} (Shift+F5)
+{0} can't be run: {1}	{0} tidak bisa dijalankan: {1}
+Not a runnable script	Bukan skrip yang bisa dijalankan
+Windows script not runnable here	Skrip Windows tidak bisa dijalankan di sini
+Runtime not installed	Runtime belum terpasang
+File has no executable code	File tidak punya kode untuk dijalankan
+UI component module is not directly runnable	Modul komponen UI tidak bisa dijalankan langsung
+Module, config, or type declaration is not standalone	Modul, konfigurasi, atau deklarasi tipe tidak bisa dijalankan langsung
+Minecraft Bedrock script requires the game runtime	Skrip Minecraft Bedrock butuh runtime gamenya, tidak bisa dijalankan di sini
+Browser or host-app module cannot run standalone	Modul browser atau aplikasi host tidak bisa dijalankan langsung
+Library module has no top-level entrypoint	Modul pustaka tidak punya titik masuk tingkat atas
+Package initializer is not a standalone script	File inisialisasi paket bukan skrip mandiri
+Rust file has no fn main()	File Rust tidak punya fn main()
+No Cargo.toml found for this Rust file	Cargo.toml tidak ditemukan untuk file Rust ini
+Go test files require go test	File tes Go harus dijalankan dengan go test
+Go file has no package main / func main()	File Go tidak punya package main / func main()
+Java file has no main method	File Java tidak punya metode main
+Dart file has no main()	File Dart tidak punya main()
+Zig file has no pub fn main()	File Zig tidak punya pub fn main()
+Embedded engine Lua script cannot run standalone	Skrip Lua mesin game tidak bisa dijalankan mandiri
+FluxCode (Built-in)	FluxCode (Bawaan)
+Built-in file and folder icons	Ikon file dan folder bawaan
+File icon theme	Tema ikon file
+File icon theme: {name}	Tema ikon file: {name}
+Icons shown next to files and folders in Explorer, tabs and lists.	Ikon yang tampil di samping file dan folder di Explorer, tab, dan daftar.
+Browse icon themes in Extensions	Cari tema ikon di Ekstensi
+Preferences: Next File Icon Theme	Preferensi: Tema Ikon File Berikutnya
+No file icon themes installed (browse Extensions to add one)	Belum ada tema ikon file yang terpasang (buka Ekstensi untuk menambah)
+Minecraft Bedrock	Minecraft Bedrock
+MINECRAFT BEDROCK	MINECRAFT BEDROCK
+View: Show Minecraft Bedrock Tools	Tampilan: Tampilkan Alat Minecraft Bedrock
+Open Minecraft Bedrock Tools	Buka Alat Minecraft Bedrock
+This workspace is a Minecraft Bedrock add-on. Deploy, manifest sync, and Script API tools live in the Minecraft Bedrock sidebar.	Workspace ini adalah add-on Minecraft Bedrock. Deploy, sinkronisasi manifest, dan alat Script API ada di sidebar Minecraft Bedrock.
+Official	Official
+MCBE {v} detected	MCBE {v} terdeteksi
+Not detected on PC	Tidak terdeteksi di PC
+Deploy	Deploy
+Check	Cek
+Pack	Pack
+Deploy to active channel's com.mojang folder	Salin ke folder com.mojang versi aktif
+Validate all manifests and UUIDs	Periksa semua manifest dan UUID
+Bundle into .mcaddon / .mcpack	Kemas menjadi .mcaddon / .mcpack
+PACKS & SYNC	PACK & SINKRONISASI
+All synced	Semua sinkron
+{n} issue	{n} masalah
+{n} issues	{n} masalah
+No packs detected yet. Generate BP/RP below.	Belum ada pack terdeteksi. Buat BP/RP di bawah.
+World	World
+BP	BP
+RP	RP
+Skin	Skin
+Sync	Sinkron
+Link	Hubungkan
+SCRIPT API & NPM TYPES	SCRIPT API & TIPE NPM
+Zero node_modules	Tanpa node_modules
+Cache: {kb} KB	Cache: {kb} KB
+Cached	Tercache
+Get types	Ambil tipe
++ Manifest	+ Manifest
+MANIFEST GENERATOR	GENERATOR MANIFEST
+New Pack / Manifest	Pack / Manifest Baru
+Generate	Buat
+Pack name	Nama pack
+Description (optional)	Deskripsi (opsional)
+BP + RP	BP + RP
+BP only	Hanya BP
+RP only	Hanya RP
+Script API	Script API
+Add @minecraft/server-ui	Tambah @minecraft/server-ui
+Refreshing @minecraft/* dist-tags…	Memperbarui versi @minecraft/*…
+Updated @minecraft/* dist-tags	Versi @minecraft/* diperbarui
+Fetching .d.ts into global compressed cache…	Mengambil .d.ts ke cache terkompresi global…
+Cached {pkg} ({kb} KB, 0 MB in workspace)	{pkg} tersimpan ({kb} KB, 0 MB di workspace)
+Generated {n} manifest(s)	{n} manifest berhasil dibuat
+Manifests synced	Manifest sudah sinkron
+Need a Behavior Pack first (generate one below)	Butuh Behavior Pack dulu (buat di bawah)
+Selection	Seleksi
+Go	Ke
+More menus	Menu lainnya
+AI Agent Side Bar	Panel Samping AI Agent
+Auto save off	Auto save nonaktif
+Auto save on	Auto save aktif
+Check for Updates...	Cek Pembaruan...
+Clear Recently Opened	Hapus Daftar Terbaru
+Clear Terminal	Bersihkan Terminal
+Close All Editors	Tutup Semua Editor
+Close Folder	Tutup Folder
+Close Other Editors	Tutup Editor Lain
+Close Saved Editors	Tutup Editor Tersimpan
+Could not launch a new window.	Gagal membuka jendela baru.
+Duplicate Selection	Duplikat Seleksi
+Editor Layout	Tata Letak Editor
+Expand Selection	Perluas Seleksi
+File no longer exists on disk.	File sudah tidak ada di disk.
+File: Close Folder	File: Tutup Folder
+File: New Text File	File: File Teks Baru
+File: New Window	File: Jendela Baru
+File: Revert File	File: Kembalikan File
+File: Save As...	File: Simpan Sebagai...
+File: Toggle Auto Save	File: Toggle Auto Save
+Folder closed	Folder ditutup
+Folder no longer exists on disk.	Folder sudah tidak ada di disk.
+Forward	Maju
+Go to Definition	Ke Definisi
+Go to Line/Column...	Ke Baris/Kolom...
+Indent Line	Indentasi Baris
+Line numbers off	Nomor baris disembunyikan
+Line numbers on	Nomor baris ditampilkan
+Liquid glass off	Liquid glass nonaktif
+Liquid glass on	Liquid glass aktif
+Liquid Glass Surface	Permukaan Liquid Glass
+Live Preview to the Side	Live Preview di Samping
+New Text File	File Teks Baru
+New Window	Jendela Baru
+Next Editor	Editor Berikutnya
+Next File Icon Theme	Tema Ikon File Berikutnya
+Next Problem	Masalah Berikutnya
+No text selected to run	Tidak ada teks yang dipilih untuk dijalankan
+Open Recent	Buka Terbaru
+Open Repository	Buka Repositori
+Outdent Line	Kurangi Indentasi Baris
+Panel	Panel
+Preferences	Preferensi
+Preferences: Color Theme	Preferensi: Tema Warna
+Preferences: File Icon Theme	Preferensi: Tema Ikon File
+Previous Editor	Editor Sebelumnya
+Previous Problem	Masalah Sebelumnya
+Primary Side Bar	Panel Samping Utama
+Recently opened list cleared	Daftar terbaru dibersihkan
+Reload Preview	Muat Ulang Preview
+Render Whitespace	Tampilkan Whitespace
+Reopen Closed Editor	Buka Kembali Editor Ditutup
+Replace	Ganti
+Report Issue	Laporkan Masalah
+Reset Zoom	Reset Zoom
+Revert File	Kembalikan File
+Reverted from disk	Dikembalikan dari disk
+Auto save paused for {name}: the file changed on disk. Use Save to keep your edits or Revert File to load the disk copy.	Auto save untuk {name} dijeda karena file berubah di disk. Pilih Simpan untuk menyimpan editanmu atau Kembalikan File untuk memuat versi dari disk.
+Run Active File	Jalankan File Aktif
+Run Selected Text	Jalankan Teks Terpilih
+Save As...	Simpan Sebagai...
+Select All	Pilih Semua
+Selection: Duplicate Selection	Seleksi: Duplikat Seleksi
+Selection: Expand Selection	Seleksi: Perluas Seleksi
+Selection: Shrink Selection	Seleksi: Perkecil Seleksi
+Show All Commands	Tampilkan Semua Perintah
+Show Run Panel	Tampilkan Panel Run
+Shrink Selection	Perkecil Seleksi
+Stop Running	Hentikan Eksekusi
+Switch Editor	Pindah Editor
+Terminal: New Terminal	Terminal: Terminal Baru
+Toggle Block Comment	Toggle Komentar Blok
+View: Close Other Editors	Tampilan: Tutup Editor Lain
+View: Close Saved Editors	Tampilan: Tutup Editor Tersimpan
+View: Toggle Full Screen	Tampilan: Toggle Layar Penuh
+View: Toggle Line Numbers	Tampilan: Toggle Nomor Baris
+View: Toggle Liquid Glass	Tampilan: Toggle Liquid Glass
+View: Toggle Render Whitespace	Tampilan: Toggle Whitespace
+Whitespace markers off	Penanda whitespace disembunyikan
+Whitespace markers on	Penanda whitespace ditampilkan
+Zoom In	Perbesar
+Zoom Out	Perkecil
+Optimized	Teroptimasi
+Optimized · {state}	Teroptimasi · {state}
+ACP optimizer active: adaptive Working Set trimming, EcoQoS when idle, lossless delta context, and frame-paced streaming.	Optimasi ACP aktif: pangkas Working Set adaptif, EcoQoS saat idle, konteks delta tanpa hilang data, dan streaming selaras frame.
+EcoQoS idle	EcoQoS idle
+RAM trimmed	RAM dipangkas
+Auto RAM & delta	RAM & delta otomatis
+Optimization	Optimasi
+Live Kalman-Lyapunov memory control, EcoQoS idle cooling, lossless multi-hunk delta context, and frame-paced streaming.	Kontrol memori Kalman-Lyapunov langsung, pendinginan EcoQoS saat idle, konteks delta multi-hunk tanpa hilang data, dan streaming selaras frame.
+RAM {ws} MB / target {eq} MB	RAM {ws} MB / target {eq} MB
+Delta saved {kb} KB	Delta hemat {kb} KB
+OpenCode Runtime	Runtime OpenCode
+Antigravity Runtime	Runtime Antigravity
+Node.js V8 Runtime	Runtime Node.js V8
+Python uv Runtime	Runtime Python uv
+Native ACP Runtime	Runtime ACP Native
+1 sidebar view	1 tampilan sidebar
+{n} sidebar views	{n} tampilan sidebar
+1 custom editor	1 editor kustom
+{n} custom editors	{n} editor kustom
+Open in Side Bar	Buka di Side Bar
+Reset to Material Icon Theme	Kembalikan ke Material Icon Theme
+It declares no themes, languages or extension views.	Ekstensi ini tidak mendeklarasikan tema, bahasa, atau tampilan.
+Install it to see what it declares (themes, languages, views, commands).	Pasang untuk melihat apa yang dideklarasikan (tema, bahasa, tampilan, perintah).
+Sidebar views, commands, and webviews run lazily on FluxCode's Node.js extension host.	Tampilan sidebar, perintah, dan webview dijalankan malas pada host ekstensi Node.js FluxCode.
+Install Node.js to activate extension code (views, commands, webviews).	Pasang Node.js untuk mengaktifkan kode ekstensi (tampilan, perintah, webview).
+Active now: {list}.	Aktif sekarang: {list}.
+Node.js is required to run VS Code extension code (nodejs.org).	Node.js diperlukan untuk menjalankan kode ekstensi VS Code (nodejs.org).
+Extension view unavailable.	Tampilan ekstensi tidak tersedia.
+More Actions	Tindakan Lainnya
+Interactive extension panel is ready via FluxCode's local bridge.	Panel ekstensi interaktif siap melalui jembatan lokal FluxCode.
+Starting interactive extension UI...	Memulai antarmuka ekstensi interaktif...
+Open Interactive Panel	Buka Panel Interaktif
+Open in Browser	Buka di Browser
+Starting extension host...	Memulai host ekstensi...
+Loading view...	Memuat tampilan...
+COMMANDS	PERINTAH
+Node.js not found on PATH; extension host disabled.	Node.js tidak ditemukan di PATH; host ekstensi dinonaktifkan.
+Extension host idle	Host ekstensi siaga
+Activate	Aktifkan
+Activating extension...	Mengaktifkan ekstensi...
+Extension active	Ekstensi aktif
+Retry	Coba lagi
+Opened {name}	Membuka {name}
+Ran {name}	Menjalankan {name}
+Extension	Ekstensi
+Open Extension Page	Buka Halaman Ekstensi
+EXTENSION	EKSTENSI
+World Folder	Folder World
+My Packs	Pack Saya
+My Packs ({n})	Pack Saya ({n})
+Pack Links	Sinkron Pack
+Pack Links ({n})	Sinkron Pack ({n})
+New Pack	Pack Baru
+Your Add-on Packs	Daftar Add-on Pack
+Manage every Behavior Pack and Resource Pack in this folder, test them in Minecraft, or export an .mcaddon file.	Kelola semua Behavior Pack dan Resource Pack di folder ini, uji langsung di Minecraft, atau ekspor jadi file .mcaddon.
+Deploy to Game	Pasang ke Game
+Copy packs into Minecraft's com.mojang folder	Salin pack ke folder com.mojang Minecraft
+Check Manifests	Cek Manifest
+Validate JSON syntax, UUIDs, and dependencies	Periksa sintaks JSON, UUID, dan dependensi
+Export .mcaddon	Ekspor .mcaddon
+Bundle packs into a ready-to-share package	Kemas semua pack menjadi paket siap bagikan
+Open manifest	Buka manifest
+No Behavior or Resource Packs found in this folder yet.	Belum ada Behavior atau Resource Pack di folder ini.
+Create New Pack	Buat Pack Baru
+Pack Links & Sync	Keterkaitan & Sinkronisasi Pack
+Minecraft only loads a Behavior Pack and Resource Pack together when their manifest UUIDs and versions match. This page checks those links and fixes mismatches in one click.	Minecraft hanya memuat Behavior Pack dan Resource Pack bersamaan jika UUID dan versinya cocok. Halaman ini mengecek hubungan tersebut dan memperbaikinya dalam satu klik.
+All pack links match. Minecraft will load your Behavior and Resource Packs together.	Semua tautan pack cocok. Minecraft akan memuat Behavior dan Resource Pack bersamaan.
+{n} link issue needs attention.	{n} masalah tautan perlu diperbaiki.
+{n} link issues need attention.	{n} masalah tautan perlu diperbaiki.
+No Behavior and Resource Pack pairs found yet. Create a linked BP + RP pair in New Pack.	Belum ada pasangan Behavior dan Resource Pack. Buat pasangan BP + RP terhubung di menu Pack Baru.
+Go to New Pack	Buka Pack Baru
+Synced	Sinkron
+Fix UUID	Perbaiki UUID
+Linked and matching ({ver}). Both packs load together in Minecraft.	Terhubung dan cocok ({ver}). Kedua pack dimuat bersamaan di Minecraft.
+Linked and matching. Both packs load together in Minecraft.	Terhubung dan cocok. Kedua pack dimuat bersamaan di Minecraft.
+Not linked yet. Click Link so enabling the Behavior Pack automatically loads its Resource Pack.	Belum terhubung. Klik Hubungkan agar mengaktifkan Behavior Pack otomatis memuat Resource Pack-nya.
+Version mismatch between paired packs. Click Sync to match both manifests.	Versi kedua pack berbeda. Klik Sinkron untuk menyamakan kedua manifest.
+World JSON activates this Behavior Pack, but its paired Resource Pack is missing or outdated.	JSON world mengaktifkan Behavior Pack ini, tetapi Resource Pack pasangannya hilang atau usang.
+Two packs share the same UUID, so Minecraft will skip one. Click Fix UUID to generate a fresh UUID.	Dua pack memakai UUID yang sama sehingga Minecraft akan melewati salah satunya. Klik Perbaiki UUID untuk membuat UUID baru.
+This pack points to a pack UUID that is not in this folder.	Pack ini menunjuk ke UUID pack yang tidak ada di folder ini.
+Script API & Code Autocomplete	Script API & Autocomplete Kode
+Add official @minecraft/* modules to your Behavior Pack manifest, or download autocomplete types without creating a node_modules folder.	Tambahkan modul resmi @minecraft/* ke manifest Behavior Pack kamu, atau unduh tipe autocomplete tanpa membuat folder node_modules.
+Type cache: {kb} KB · 0 MB in project	Cache tipe: {kb} KB · 0 MB di proyek
+Check Updates	Cek Pembaruan
+In manifest	Ada di manifest
+Update Manifest	Perbarui Manifest
+Add or update this module in your Behavior Pack manifest.json	Tambahkan atau perbarui modul ini di manifest.json Behavior Pack
+Types ready	Tipe siap
+Get Types	Ambil Tipe
+Download autocomplete definitions into FluxCode's global cache	Unduh definisi autocomplete ke cache global FluxCode
+Core entities, blocks, worlds, events & system ticks.	Entitas inti, blok, world, event, dan system tick.
+Popup menus and dialog forms (ActionForm, ModalForm, MessageForm).	Menu popup dan form dialog (ActionForm, ModalForm, MessageForm).
+Automated test suites and simulated players for GameTest.	Rangkaian tes otomatis dan pemain simulasi untuk GameTest.
+HTTP client requests for Bedrock Dedicated Server.	Permintaan HTTP client untuk Bedrock Dedicated Server.
+Server secrets, variables, and player transfer helpers (BDS).	Rahasia server, variabel, dan transfer pemain (BDS).
+Shared Bedrock Script API types, vectors, and errors.	Tipe bersama, vektor, dan error Bedrock Script API.
+Profiler watchdog and in-world debug shape rendering.	Pemantau performa dan gambar bentuk debug di dalam world.
+Generate clean manifest.json files with fresh UUIDs and the right engine version for your selected Minecraft channel.	Buat file manifest.json bersih dengan UUID baru dan versi engine sesuai channel Minecraft yang dipilih.
+Pack type	Jenis pack
+BP + RP (Linked)	BP + RP (Terhubung)
+Behavior Pack	Behavior Pack
+Resource Pack	Resource Pack
+Generates linked Behavior and Resource folders with matching UUIDs.	Membuat folder Behavior dan Resource yang langsung terhubung dengan UUID yang cocok.
+Generates a Behavior Pack for scripts, entities, recipes, or loot tables.	Membuat Behavior Pack untuk skrip, entitas, resep, atau loot table.
+Generates a Resource Pack for textures, models, UI, or sounds.	Membuat Resource Pack untuk tekstur, model, UI, atau suara.
+Include Script API (JavaScript)	Sertakan Script API (JavaScript)
+Adds @minecraft/server and a starter scripts/main.js file.	Menambahkan @minecraft/server dan file awal scripts/main.js.
+Include UI Forms (@minecraft/server-ui)	Sertakan Form UI (@minecraft/server-ui)
+Adds ActionFormData and ModalFormData support.	Menambahkan dukungan ActionFormData dan ModalFormData.
+Target engine: {ver} ({ch})	Engine target: {ver} ({ch})
+Create Pack	Buat Pack
+Open Studio	Buka Studio
+Antigravity & Google Flow	Antigravity & Google Flow
+Manage isolated Windows sessions for Antigravity and Google Flow, switch Sticky / Auto Rotate / Highest Credits mode, and check Flow credits.	Kelola sesi Windows terisolasi untuk Antigravity dan Google Flow, ganti mode Sticky / Auto Rotate / Highest Credits, serta cek kredit Flow.
+Isolated Windows sessions saved for this agent without touching global logins.	Sesi Windows terisolasi yang tersimpan untuk agent ini tanpa menyentuh login global.
+Pure-Rust multi-account router, Chrome session manager, credit check, and Flow MCP bridge.	Router multi-akun Rust murni, pengelola sesi Chrome, cek kredit, dan jembatan Flow MCP.
+Connect Flow MCP to agents	Hubungkan Flow MCP ke agent
+Sync with Antigravity account	Sinkronkan dengan akun Antigravity
+Flow routing mode	Mode rotasi Flow
+Sticky	Sticky
+Auto Rotate	Auto Rotate
+Highest Credits	Kredit Terbanyak
+Keeps every generation on one chosen profile for project continuity and steady pacing.	Mengunci semua generasi di satu profil pilihan agar proyek konsisten dan ritme tetap stabil.
+Cycles ready profiles in order (akun1 -> akun2 -> ...) and skips accounts in cooldown.	Memutar profil siap pakai secara berurutan (akun1 -> akun2 -> ...) dan melewati akun yang sedang jeda.
+Picks the ready profile with the most cached Veo credits from the latest check.	Memilih profil siap pakai dengan saldo kredit Veo terbanyak dari pengecekan terakhir.
+Add Flow account	Tambah akun Flow
+Check credits	Cek kredit
+Opened browser for Flow profile {name}.	Membuka browser untuk profil Flow {name}.
+Total Flow credits: {total}	Total kredit Flow: {total}
+Google Chrome not detected; install Google Chrome for full Flow login compatibility (fallback uses Edge/Brave).	Google Chrome tidak terdeteksi; pasang Google Chrome agar login Flow optimal (cadangan memakai Edge/Brave).
+No saved Flow profiles yet. Click Add Flow account to sign in with an isolated Chrome window.	Belum ada profil Flow tersimpan. Klik Tambah akun Flow untuk masuk lewat jendela Chrome terisolasi.
+Not signed in	Belum masuk
+Chrome	Chrome
+{n} credits	{n} kredit
+Cooldown	Jeda
+Pin	Sematkan
+Open login	Buka login
+Video	Video
+{n} videos	{n} video
+{n} media items	{n} item media
+Open video	Buka video
+Show in folder	Tampilkan di folder
+Side by side	Berdampingan
+Inline	Sebaris
+Full file	Seluruh file
+Changes only	Perubahan saja
+Checking for a Git repository…	Memeriksa repository Git…
+Commit the staged changes (Enter)	Commit perubahan yang sudah di-stage (Enter)
+Discard All	Buang Semua
+Discard {n} files in {group}?	Buang {n} file di {group}?
+Merge Conflicts	Konflik Merge
+Remove these files from the index and working tree.	Hapus file ini dari index dan working tree.
+Restore the index and working tree to the last commit.	Pulihkan index dan working tree ke commit terakhir.
+Restore the original merge conflict in the working tree.	Pulihkan konflik merge semula di working tree.
+Restore the working tree from the index.	Pulihkan working tree dari index.
+Running Git…	Menjalankan Git…
+Save or close the modified editor before discarding.	Simpan atau tutup editor yang sudah diubah sebelum membuang.
+Show {n} more files	Tampilkan {n} file lainnya
+Switch to a branch before pushing or syncing.	Pindah ke branch sebelum push atau sync.
+Untracked Files	File Untracked
+Untracked files will be deleted.	File untracked akan dihapus.
+Previous change	Perubahan sebelumnya
+Next change	Perubahan berikutnya
+No textual changes to compare (binary file or unchanged content).	Tidak ada perubahan teks untuk dibandingkan (file biner atau isinya sama).
+Commit	Commit
+Commit All	Commit Semua
+Commit (Sign Off)	Commit (Sign Off)
+Stage everything and commit	Stage semua dan commit
+Enter a commit message.	Masukkan pesan commit.
+Resolve the merge conflicts before committing.	Selesaikan konflik merge sebelum commit.
+There is no commit to amend.	Tidak ada commit untuk di-amend.
+Stage changes or enter a new commit message to amend.	Stage perubahan atau masukkan pesan commit baru untuk amend.
+Stage changes before committing.	Stage perubahan sebelum commit.
+There are no changes to commit.	Tidak ada perubahan untuk di-commit.
+Index	Index
+Index → Buffer	Index → Buffer
+File changed on disk. Your unsaved edits are preserved.	File berubah di disk. Perubahan yang belum disimpan tetap aman.
+Conflict	Konflik
+Working Tree	Working Tree
+List	Daftar
+View as List	Lihat sebagai Daftar
+View as Tree	Lihat sebagai Pohon
+No commits yet.	Belum ada commit.
+View full diff	Lihat diff penuh
+No changed files.	Tidak ada file berubah.
+No changes.	Tidak ada perubahan.
+Publish Branch	Publikasikan Branch
+Upstream unavailable	Upstream tidak tersedia
+Hunk {n}/{total}	Hunk {n}/{total}
+Previous hunk	Hunk sebelumnya
+Next hunk	Hunk berikutnya
+Hunk updated.	Hunk diperbarui.
+Stage Hunk	Stage Hunk
+Unstage Hunk	Unstage Hunk
+Save Resolution	Simpan Resolusi
+Choose a resolution for every conflict first.	Pilih resolusi untuk setiap konflik dulu.
+Conflict resolution saved and staged.	Resolusi konflik disimpan dan di-stage.
+Save unsaved editors before changing Git branches or files.	Simpan editor yang belum tersimpan sebelum mengganti branch atau file Git.
+The diff is too large to preview.	Diff terlalu besar untuk ditampilkan.
+Git helper failed. Refresh to check the result: {error}	Helper Git gagal. Refresh untuk memeriksa hasilnya: {error}
+The untracked file is too large to preview.	File untracked terlalu besar untuk ditampilkan.
+The diff changed. Reopen it before staging or unstaging a hunk.	Diff berubah. Buka ulang sebelum stage atau unstage hunk.
+The conflict changed. Reopen it before saving the resolution.	Konflik berubah. Buka ulang sebelum menyimpan resolusi.
+Conflict resolution was saved, but staging failed: {error}	Resolusi konflik sudah disimpan, tetapi gagal di-stage: {error}
+The selected files changed. Review Source Control and try again.	File terpilih berubah. Periksa Source Control lalu coba lagi.
+Discard untracked files individually inside nested repositories.	Buang file untracked satu per satu di dalam repositori bersarang.
+Discard or stage the working tree changes to these files first.	Buang atau stage perubahan working tree pada file ini dulu.
+Configure Git user.name and user.email before committing.	Atur user.name dan user.email Git sebelum commit.
+The remote branch has new commits. Pull or Sync before pushing again.	Branch remote punya commit baru. Pull atau Sync sebelum push lagi.
+Check Git credentials or your SSH connection in a terminal, then retry.	Periksa kredensial Git atau koneksi SSH di terminal, lalu coba lagi.
+No Git remote is configured. Add a remote before fetching, pulling, or pushing.	Belum ada remote Git terpasang. Tambahkan remote sebelum fetch, pull, atau push.
+Switch to a branch before pulling, pushing, or syncing.	Pindah ke sebuah branch sebelum pull, push, atau sync.
+Resolve and finish the merge, or abort it before using the remote.	Selesaikan dan akhiri merge, atau batalkan sebelum menggunakan remote.
+This branch has no upstream. Set one or publish the branch before pulling.	Branch ini belum punya upstream. Atur upstream atau publikasikan branch sebelum pull.
+Pull left unresolved conflicts. Resolve them before continuing.	Pull meninggalkan konflik yang belum selesai. Selesaikan dulu sebelum lanjut.
+Create a commit before publishing this branch.	Buat commit sebelum mempublikasikan branch ini.
+No origin remote is configured. Set the branch upstream before pushing.	Remote origin belum diatur. Atur upstream branch sebelum push.
+Fetching preview…	Memuat pratinjau…
+Copy link	Salin tautan
+Open link	Buka tautan
+Link preview	Pratinjau tautan
+Dismiss preview	Tutup pratinjau
+Paste Gemini API key	Tempel Gemini API key
+Choose login method…	Pilih metode login…
+Sign in required	Perlu masuk
+{name}: click to manage login or switch account	{name}: klik untuk kelola login atau ganti akun
+Log in with Google	Masuk dengan Google
+Opens your system default browser so you can pick your Google account.	Membuka browser default sistem agar kamu bisa memilih akun Google.
+Log in with Gemini Enterprise	Masuk dengan Gemini Enterprise
+Sign in with a Google Workspace or Gemini Enterprise account in your browser.	Masuk dengan akun Google Workspace atau Gemini Enterprise di browser.
+Gemini API key	Gemini API key
+Use an isolated Gemini Developer API key for this profile.	Pakai Gemini Developer API key terisolasi untuk profil ini.
+Gemini Enterprise Agent Platform	Gemini Enterprise Agent Platform
+Use Application Default Credentials on this PC.	Pakai Application Default Credentials di PC ini.
+Sign in with default browser	Masuk dengan browser default
+Authenticates with the agent's native sign-in flow.	Autentikasi menggunakan alur login bawaan agent.
+Sign in to {name}	Masuk ke {name}
+Profile: {profile} · opens your default browser account picker	Profil: {profile} · membuka pemilih akun browser default
+Waiting for sign-in in your default browser…	Menunggu selesai masuk di browser default…
+Save key	Simpan key
+Or switch back to your already signed-in default profile:	Atau kembali ke profil default yang sudah masuk:
+Use default account	Pakai akun default
+Sign in above to run queued messages	Masuk di atas untuk menjalankan antrean pesan
+No email detected yet	Email belum terdeteksi
+Use	Pakai
+Sign in / Switch login	Masuk / Ganti login
+Synced with real Antigravity profiles. Choose Google Default Browser, Gemini Enterprise, or API key login per profile.	Tersinkron dengan profil Antigravity asli. Pilih login Browser Default Google, Gemini Enterprise, atau API key per profil.
+Default browser	Browser default
+Isolated Chrome	Chrome terisolasi
+Opened Google Flow in your default browser for {name}.	Membuka Google Flow di browser default untuk {name}.
+Flow login browser	Browser login Flow
+Opens Google Flow in your system default browser so you can pick any signed-in Google account.	Membuka Google Flow di browser default sistem agar kamu bisa memilih akun Google mana pun.
+Opens an isolated Chrome profile window for multi-account Flow automation.	Membuka jendela profil Chrome terisolasi untuk otomasi Flow multi-akun.
+Loading extension UI...	Memuat antarmuka ekstensi...
+Commands & Output	Perintah & Output
+Reload View	Muat Ulang Tampilan
+Extension view failed to load.	Tampilan ekstensi gagal dimuat.
+Git: Checkout Branch or Tag	Git: Checkout Branch atau Tag
+Git: Branches, Tags, Remotes and Stashes	Git: Branch, Tag, Remote, dan Stash
+Git: Show Current File History	Git: Tampilkan Riwayat File Ini
+Enter the new branch name	Masukkan nama branch baru
+Enter the new tag name	Masukkan nama tag baru
+Enter the new name for the current branch	Masukkan nama baru untuk branch saat ini
+Enter a stash message or press Enter to use the default	Masukkan pesan stash atau tekan Enter untuk default
+Enter a remote name followed by its URL	Masukkan nama remote diikuti URL-nya
+Enter a commit hash to cherry-pick	Masukkan hash commit untuk di-cherry-pick
+Type drop to permanently delete this stash	Ketik drop untuk menghapus permanen stash ini
+Enter a folder path for the new worktree	Masukkan path folder untuk worktree baru
+Enter a name to continue.	Masukkan nama untuk melanjutkan.
+Enter both a remote name and URL.	Masukkan nama remote dan URL-nya.
+Enter a hexadecimal commit hash.	Masukkan hash commit heksadesimal.
+Select a stash first.	Pilih stash terlebih dahulu.
+Type drop to confirm.	Ketik drop untuk konfirmasi.
+Enter a folder path.	Masukkan path folder.
+Select a Git ref	Pilih ref Git
+Checkout Branch or Tag	Checkout Branch atau Tag
+Rename Current Branch	Ganti Nama Branch Saat Ini
+Delete Merged Branch	Hapus Branch yang Sudah Di-merge
+Merge into Current Branch	Merge ke Branch Saat Ini
+Rebase Current Branch	Rebase Branch Saat Ini
+Abort Merge	Batalkan Merge
+Abort Rebase	Batalkan Rebase
+Continue Rebase	Lanjutkan Rebase
+Abort Cherry-pick	Batalkan Cherry-pick
+Continue Cherry-pick	Lanjutkan Cherry-pick
+Cherry-pick Commit	Cherry-pick Commit
+Create Tag	Buat Tag
+Delete Local Tag	Hapus Tag Lokal
+Stash Changes (Include Untracked)	Stash Perubahan (Termasuk Untracked)
+Apply Stash	Terapkan Stash
+Pop Stash	Pop Stash
+Drop Stash	Hapus Stash
+Add Remote	Tambah Remote
+Remove Remote	Hapus Remote
+Set Branch Upstream	Atur Upstream Branch
+Create Worktree	Buat Worktree
+Open Worktree	Buka Worktree
+Remove Worktree	Hapus Worktree
+Create new branch…	Buat branch baru…
+Create new branch from…	Buat branch baru dari…
+Checkout detached…	Checkout detached…
+Open a file in this Git repository first.	Buka file di repositori Git ini dulu.
+Open a Git repository first.	Buka repositori Git dulu.
+Choose a Git operation	Pilih operasi Git
+Select a branch or tag to checkout	Pilih branch atau tag untuk checkout
+Select the starting branch or tag	Pilih branch atau tag awal
+Select a ref for detached checkout	Pilih ref untuk checkout detached
+Select a stash	Pilih stash
+Select a remote to remove	Pilih remote yang akan dihapus
+Select a worktree	Pilih worktree
+Select a commit to view the file diff	Pilih commit untuk melihat diff file
+Git operation completed.	Operasi Git selesai.
+Loading Git refs…	Memuat ref Git…
+No matching items.	Tidak ada item yang cocok.
+Staged Changes	Perubahan Staged
+Committing…	Melakukan commit…
+Committed	Terkomit
+Pushing…	Melakukan push…
+Committed and pushed	Terkomit dan ter-push
+Syncing…	Menyinkronkan…
+Discarding…	Membatalkan perubahan…
+Unstaging…	Melakukan unstage…
+Staging…	Melakukan stage…
+Initializing…	Menginisialisasi…
+Fetching…	Mengambil update…
+Pulling…	Melakukan pull…
+Discard	Buang
+Stage	Stage
+Unstage	Unstage
+Graph	Grafik
+SQLite header truncated · {size} · showing the bytes	Header SQLite terpotong · {size} · menampilkan byte mentah
+SQLite database · {size} · unreadable page size, showing the bytes	Database SQLite · {size} · ukuran halaman tidak terbaca, menampilkan byte mentah
+Settings...	Pengaturan...
+Hide FluxCode	Sembunyikan FluxCode
+Quit FluxCode	Keluar dari FluxCode
+Auto Save	Simpan Otomatis
+Quick Open...	Buka Cepat...
+WizTree	WizTree
+Toggle AI Agent	Toggle AI Agent
+Show Output	Tampilkan Output
+Show Problems	Tampilkan Masalah
+Toggle Preview	Toggle Preview
+Word Wrap	Bungkus Kata
+Line Numbers	Nomor Baris
+Liquid Glass	Liquid Glass
+Color Theme...	Tema Warna...
+Icon Theme...	Tema Ikon...
+Next Icon Theme	Tema Ikon Berikutnya
+Full Screen	Layar Penuh
+Go to Line...	Ke Baris...
+Show Run View	Tampilkan Tampilan Run
+Window	Jendela
+Minimize	Perkecil
+Go to File (Cmd+P)	Buka File (Cmd+P)
+Command Prompt	Command Prompt
+PowerShell	PowerShell
+Git Bash	Git Bash
+Bash	Bash
+Zsh	Zsh
+Shell (sh)	Shell (sh)
+Launch Profile…	Pilih Profil Shell…
+Set Default: {0}	Jadikan Default: {0}
+Default terminal: {0}	Terminal default: {0}
+Rename Terminal…	Ubah Nama Terminal…
+Duplicate Terminal	Duplikat Terminal
+Kill Terminal	Hentikan Terminal
+Stop (Shift+F5 or Ctrl+C)	Hentikan (Shift+F5 atau Ctrl+C)
+Copy selection (Ctrl+C)	Salin pilihan (Ctrl+C)
+Clear	Bersihkan
+Maximize Panel Size	Maksimalkan Panel
+Restore Panel Size	Kembalikan Ukuran Panel
+Close Panel	Tutup Panel
+MCP '{name}' switched from localhost to 127.0.0.1:{port}	MCP '{name}' dialihkan dari localhost ke 127.0.0.1:{port}
+MCP '{name}' paused automatically ({detail}); it will reconnect once available	MCP '{name}' dijeda otomatis ({detail}); akan terhubung lagi saat tersedia
+MCP '{name}' is back online and reconnected	MCP '{name}' kembali aktif dan terhubung ulang
+Repaired invalid MCP config JSON automatically	Config JSON MCP yang rusak sudah diperbaiki otomatis
+MCP '{name}' skipped for this session after failing to start	MCP '{name}' dilewati untuk sesi ini karena gagal dimulai
+{0}. Restarting session and retrying your message…	{0}. Memulai ulang sesi dan mencoba kirim ulang pesanmu…
+{name} closed before initialization finished.	{name} tertutup sebelum inisialisasi selesai.
+{name} didn't respond while starting. Try sending your message again.	{name} tidak merespons saat memulai. Coba kirim ulang pesanmu.
+{name} disconnected: restarting session and resending…	{name} terputus: memulai ulang sesi dan mengirim ulang…
+{name} stopped responding. Send a message to reconnect.	{name} berhenti merespons. Kirim pesan untuk menyambung ulang.
+{name} stopped responding after being idle: restarting session and resending…	{name} berhenti merespons setelah idle: memulai ulang sesi dan mengirim ulang…
+{name} stopped before receiving your message.	{name} berhenti sebelum menerima pesanmu.
+{name} closed while sending your message.	{name} tertutup saat mengirim pesanmu.
+{name} stopped after not responding to cancel.	{name} dihentikan karena tidak merespons pembatalan.
+{name} returned an empty session.	{name} mengembalikan sesi kosong.
+{name} started without returning a session ID.	{name} berjalan tanpa mengembalikan ID sesi.
+{name} is starting…	{name} sedang dimulai…
+{name} is thinking…	{name} sedang memproses…
+Paste API key	Tempel API key
+API key	API key
+API key…	API key…
+OpenCode API key	API key OpenCode
+OpenCode API key…	API key OpenCode…
+OpenCode CLI login	Login CLI OpenCode
+Add API key profile…	Tambah profil API key…
+OpenCode API key profiles.	Profil API key OpenCode.
+Synced Antigravity profiles.	Profil Antigravity tersinkron.
+Multi-account Flow sessions and credits.	Sesi dan kredit multi-akun Flow.
+Google Flow MCP	Google Flow MCP
+Set OpenCode API key	Atur API key OpenCode
+{name}: API key {mask}	{name}: API key {mask}
+No key	Belum ada key
+Signing in…	Sedang masuk…
+Sign in…	Masuk…
+gflow CLI ready	gflow CLI siap
+gflow CLI not found	gflow CLI belum terpasang
+Google Chrome detected	Google Chrome terdeteksi
+Built-in Chromium ready	Chromium bawaan siap
+Fallback browser	Browser cadangan
+{ready}/{total} ready	{ready}/{total} siap
+Built-in	Bawaan
+Output folder	Folder output
+Open Flow web	Buka web Flow
+Checking Flow credits…	Mengecek kredit Flow…
+Verify	Verifikasi
+Expired	Kedaluwarsa
+Flow session verified.	Sesi Flow terverifikasi.
+Flow session is not authenticated. Click Sign in.	Sesi Flow belum terautentikasi. Klik Masuk.
+Opening Flow sign-in window for {name}… Complete login in the browser.	Membuka jendela masuk Flow untuk {name}… Selesaikan login di browser.
+Verifying Flow session for {name}…	Memverifikasi sesi Flow untuk {name}…
+Uses Google Chrome when installed, otherwise gflow's built-in Chromium.	Memakai Google Chrome jika terpasang, atau Chromium bawaan gflow.
+Uses Google Chrome directly for Flow sign-in and cookie capture.	Memakai Google Chrome langsung untuk login Flow dan penyimpanan cookie.
+Uses gflow's isolated built-in Chromium browser.	Memakai browser Chromium bawaan gflow yang terisolasi.
+Google Chrome is not installed on this PC. Switch to Auto or Built-in to sign in with gflow's bundled Chromium.	Google Chrome belum terpasang di PC ini. Pilih Otomatis atau Bawaan untuk masuk lewat Chromium bawaan gflow.
+No saved Flow profiles yet. Click Add Flow account to sign in and verify a session on flow.google.com.	Belum ada profil Flow tersimpan. Klik Tambah akun Flow untuk masuk dan verifikasi sesi di flow.google.com.
+No saved Flow profiles yet. Install gflow-cli and click Add Flow account to sign in.	Belum ada profil Flow tersimpan. Pasang gflow-cli lalu klik Tambah akun Flow untuk masuk.
+Show status bar	Tampilkan status bar
+Show the bottom status bar.	Tampilkan status bar di bagian bawah.
+Show breadcrumbs	Tampilkan breadcrumbs
+Show the file path breadcrumbs above the editor.	Tampilkan path file breadcrumbs di atas editor.
+Show tab close button	Tampilkan tombol tutup tab
+Show the close button on inactive tabs.	Tampilkan tombol tutup pada tab yang tidak aktif.
+Line height	Tinggi baris
+Line height multiplier of the editor.	Pengali tinggi baris pada editor.
+Show activity bar	Tampilkan activity bar
+Show the side activity bar.	Tampilkan activity bar di sisi samping.
+Compact mode	Mode ringkas
+Hide the activity bar, status bar, and breadcrumbs for more editor space.	Sembunyikan activity bar, status bar, dan breadcrumbs untuk ruang editor lebih luas.
+-- table {name}: {n}{approx} rows\n	-- tabel {name}: {n}{approx} baris\n
+Annotate over workspace	Beri catatan di atas workspace
+Choose Color Theme	Pilih Tema Warna
+Choose Icon Theme	Pilih Tema Ikon
+Choose the agent ({name})	Pilih agen ({name})
+Copied annotated PNG ({w}x{h})	PNG beranotasi disalin ({w}x{h})
+Copy annotated PNG to clipboard	Salin PNG beranotasi ke clipboard
+Could not send input to the terminal	Gagal mengirim input ke terminal
+Couldn't export PNG: {e}	Gagal mengekspor PNG: {e}
+If you trust this command, run it manually in the integrated Terminal and enter your password there, never in Agent chat.	Jika kamu percaya perintah ini, jalankan manual di Terminal terintegrasi dan masukkan kata sandi di sana, jangan pernah di chat Agen.
+Minecraft Bedrock NBT (v{ver}) · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Bedrock NBT (v{ver}) · {size} · edit nilai lalu tekan Ctrl+S untuk menyimpan kembali ke biner
+Minecraft Bedrock NBT · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Bedrock NBT · {size} · edit nilai lalu tekan Ctrl+S untuk menyimpan kembali ke biner
+Minecraft Bedrock Studio	Minecraft Bedrock Studio
+Minecraft Java NBT (gzip) · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Java NBT (gzip) · {size} · edit nilai lalu tekan Ctrl+S untuk menyimpan kembali ke biner
+Minecraft Java NBT · {size} · edit values and press Ctrl+S to save back to binary	Minecraft Java NBT · {size} · edit nilai lalu tekan Ctrl+S untuk menyimpan kembali ke biner
+No matching color theme.	Tidak ada tema warna yang cocok.
+No matching file icon theme.	Tidak ada tema ikon file yang cocok.
+Save annotated PNG ({name})	Simpan PNG beranotasi ({name})
+Scroll left	Gulir ke kiri
+Scroll right	Gulir ke kanan
+Select Color Theme (type to filter)	Pilih Tema Warna (ketik untuk menyaring)
+Select File Icon Theme (type to filter)	Pilih Tema Ikon File (ketik untuk menyaring)
+Updated and resumed your session	Sesi kamu diperbarui dan dilanjutkan
+{name} · click to open	{name} · klik untuk membuka

@@ -10,6 +10,14 @@
 //   @en / @id                the Markdown that follows is English / Indonesian
 // Lines starting with // before the first @release are comments.
 
+@release 2026-12-17
+@title en: Chinese UI localization
+@title id: Lokalisasi UI bahasa Mandarin
+@en
+**Chinese UI localization**: added a Simplified Chinese (`简体中文`) interface translation for the menus, settings, panels and messages, with automatic Windows and POSIX locale detection and a `简体中文` option in Settings > Language.
+@id
+**Lokalisasi UI bahasa Mandarin**: menambahkan terjemahan antarmuka Mandarin Sederhana (`简体中文`) untuk menu, pengaturan, panel, dan pesan, lengkap dengan deteksi locale otomatis di Windows dan POSIX serta pilihan `简体中文` di Settings > Language.
+
 @release 2026-12-14
 @title en: Restricted Mode, hot exit, local history, checked updates, VS Code settings import, Open VSX, Nix, and Liquid glass off by default
 @title id: Mode Terbatas, hot exit, riwayat lokal, update yang dicek, impor pengaturan VS Code, Open VSX, Nix, serta Liquid glass mati secara default
