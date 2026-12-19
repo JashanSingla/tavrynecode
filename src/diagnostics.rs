@@ -2033,7 +2033,7 @@ system.afterEvents.scriptEventReceive.subscribe(({ id, sourceEntity }) => {
     }
 
     #[test]
-    fn fluxcode_own_rust_sources_have_zero_false_positives() {
+    fn tavrynecode_own_rust_sources_have_zero_false_positives() {
         fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
             for e in std::fs::read_dir(dir).unwrap().flatten() {
                 let p = e.path();

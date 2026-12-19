@@ -7,7 +7,7 @@ const MAX_BYTES: u64 = 1024 * 1024;
 fn root() -> PathBuf {
     // Tests save files through write_doc too; keep their copies out of the real config dir.
     if cfg!(test) {
-        std::env::temp_dir().join(format!("fluxcode-history-{}", std::process::id()))
+        std::env::temp_dir().join(format!("tavrynecode-history-{}", std::process::id()))
     } else {
         crate::settings::config_dir().join("history")
     }
@@ -72,7 +72,7 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("fluxcode-hist-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-hist-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir

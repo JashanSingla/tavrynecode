@@ -2,7 +2,7 @@
   "id": "java-gradle",
   "name": "Gradle",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Java",
   "icon": "coffee",
   "summary": "Build, test and run Java and Kotlin projects with Gradle, using the JDK each project asks for.",

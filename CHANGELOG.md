@@ -1,7 +1,7 @@
 # Changelog
 
-FluxCode ships versioned pre-release builds (`v0.0.1-pre.N`) from `main` on the
-[Releases](https://github.com/MuaraAI/FluxCode/releases) page, and installed copies
+Tavryne Code ships versioned pre-release builds (`v0.0.1-pre.N`) from `main` on the
+[Releases](https://github.com/JashanSingla/tavrynecode/releases) page, and installed copies
 offer updates automatically. Earlier builds before `v0.0.1-pre.1` used `BuildDev-YYYY-MM-DD-HH-MM-SS`
 tags. Newest first.
 
@@ -9,13 +9,13 @@ tags. Newest first.
 
 Everything merged after `v0.0.1-pre.16`.
 
-- **Restricted Mode** (#202): a folder you have not trusted before opens without running its code. FluxCode skips Git (a repo's `core.fsmonitor` or hooks can run code), the project's `.venv` Python, project tasks (`npm` scripts, `gradlew`, `mvnw`) and the agent until you press **Trust folder** in the Explorer banner or run `Workspace: Trust Folder`. Trusting a folder trusts everything inside it. Folders already in Open Recent or the last session are trusted on the first start, so existing workspaces keep working. F5 on a single file and commands you type in the terminal still run.
+- **Restricted Mode** (#202): a folder you have not trusted before opens without running its code. Tavryne Code skips Git (a repo's `core.fsmonitor` or hooks can run code), the project's `.venv` Python, project tasks (`npm` scripts, `gradlew`, `mvnw`) and the agent until you press **Trust folder** in the Explorer banner or run `Workspace: Trust Folder`. Trusting a folder trusts everything inside it. Folders already in Open Recent or the last session are trusted on the first start, so existing workspaces keep working. F5 on a single file and commands you type in the terminal still run.
 - **Hot exit** (#200): unsaved tabs come back after a quit or a crash. Backups are written a second after you stop typing, on one background thread, and flushed on quit. Files over 4 MB are not backed up. Closing an unsaved tab still drops its edits without asking.
 - **Local history** (#201): before a save, an agent write (ACP `fs/write_text_file`) or an agent undo overwrites a file, the old version is kept (30 per file, files up to 1 MB). `File: Open Local History` diffs a version against the file; `File: Restore From Local History` writes it back. Saves to WSL paths and agent edits made through shell commands are not captured.
 - **Checked updates** (#196): the updater compares each download with the SHA-256 digest GitHub lists for the release file and refuses to install on a mismatch or a missing digest. This is a checksum, not a signature.
 - **Import settings from VS Code** (#198): `Preferences: Import Settings from VS Code` copies about 20 settings (font, tab size, wrapping, line numbers, auto save, layout, color and icon theme) from VS Code, Cursor or VSCodium, whichever was saved last. Extensions are not installed.
 - **Open VSX** (#197): Settings > Editor > Extension store switches the Marketplace tab between the Visual Studio Marketplace (default) and Open VSX.
-- **Nix and AppImage** (#199): `nix run github:MuaraAI/FluxCode` runs the prebuilt release (the flake pins one release and has not been test-built yet). `packaging/linux/appimage.sh` turns a release binary into an AppImage; releases do not ship one yet. Both copies show a Download link instead of updating themselves.
+- **Nix and AppImage** (#199): `nix run github:JashanSingla/tavrynecode` runs the prebuilt release (the flake pins one release and has not been test-built yet). `packaging/linux/appimage.sh` turns a release binary into an AppImage; releases do not ship one yet. Both copies show a Download link instead of updating themselves.
 - **Liquid glass off by default** (#195): new installs start with solid panels, an opaque window and a still highlight in menus, tabs and lists. The Liquid glass switch now turns the gliding highlight on and off together with the translucent panels. Saved settings keep their value.
 - **Source Control freeze** (#190): a fully untracked folder is one entry (`git status -unormal`) and the explorer marks are built off the UI thread. On a test repo with 300,000 untracked files that work used to block the UI thread for 1.95 s. The RAM jump reported in #189 is not fixed by this.
 - **Smaller fixes**: theme tests no longer fail at random in parallel (#192), a docs check for stale file references (#194), French, Malay and Vietnamese for the new texts (#203).
@@ -50,7 +50,7 @@ Everything merged after `v0.0.1-pre.16`.
 - **Built-in Pure-Rust WizTree & Zero-Overhead AI Disk Context**:
   - Open from the Activity Bar drive icon, **View > Disk Usage (WizTree)**, or `Ctrl+Shift+Y`. Indexes your workspace or any folder in parallel using a compact flat arena with zero extra dependencies and zero idle resource usage.
   - Includes an interactive squarified treemap with hover inspection and folder zoom, expandable size-sorted tree, extension breakdown, top 100 largest files, aligned columns (`Name`, `Share`, `Size`, `Files`), synchronized tree/treemap hover, directional transitions, and an animated **WizTree Settings (`⚙`)** popover (Show Treemap, hidden files, skip build caches, sorting, minimum size filter, and treemap height).
-  - Single-pass `DiskTree::ai_summary` feeds folder hierarchy (largest -> smallest), lightweight folders & tiny files, cache/waste hotspots, extensions, and top 12 largest files directly to AI agents via `@wiztree` / `@wizztree`, **Ask Agent** / **Copy** buttons, automatic disk-intent detection, workspace context, and CLI `fluxcode --wiztree`.
+  - Single-pass `DiskTree::ai_summary` feeds folder hierarchy (largest -> smallest), lightweight folders & tiny files, cache/waste hotspots, extensions, and top 12 largest files directly to AI agents via `@wiztree` / `@wizztree`, **Ask Agent** / **Copy** buttons, automatic disk-intent detection, workspace context, and CLI `tavrynecode --wiztree`.
   - Fixed prompt context extraction so `@wiztree`, `@file`, terminal output, and error blocks are read from the actual sent message text instead of the already-cleared composer input, allowing AI agents to answer disk questions in **0-1 tool calls** instead of multi-step shell scripts.
 - **Rebuilt Agent Queue, Context-Aware Force Send, & Startup Effort Fix**:
   - Executes queued messages one-by-one in strict FIFO order with a full Queue panel (**Pause / Resume**, **Clear**, and per-item **Send Now**, **Move Up / Down**, **Edit in input**, and **Remove**).
@@ -62,10 +62,10 @@ Everything merged after `v0.0.1-pre.16`.
   - Click any column header to sort smartly (byte sizes like `33.71 MB` > `5.68 MB` > `240 KB`, percentages, integers, and text) with `Total` summary rows pinned at the bottom; click cells to open workspace files directly or copy cell values; one-click **Copy** (Markdown) and **CSV** export in the table bar.
 - **Isolated Agent Process Environment, Live Physics/Math Resource Optimizer, & Safe Runtime Auto-Install**:
   - Spawns AI agents suspended inside a dedicated Windows process group and **Job Object** (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, assigned before `ResumeThread` plus Win32 `CreateToolhelp32Snapshot` recursive tree sweep and `Drop for Procs`) while retaining full access to the host laptop's `PATH`, SDKs, tools, and workspace.
-  - Closing FluxCode while an AI agent is actively running hides the window to the **Windows System Tray** (with status & completion balloons, `Open FluxCode`, `Stop AI Agent & Exit`, and single-instance wake when relaunching `fluxcode.exe`). Closing when agents are stopped performs a full shutdown and terminates every agent process tree (including Bun/OpenCode child servers) with zero zombie processes.
-  - **Auto-stop on idle is now off by default** (`agent_idle_min = 0`): instead of disconnecting OpenCode 2, FluxCode applies a non-destructive **Newton's Law of Cooling + EMA arrival half-life + critically damped harmonic oscillator (`zeta = 1`)** controller (`src/agent/opt.rs`) that trims cold Working Set pages and engages Windows **EcoQoS** across the live Job Object (reducing idle OpenCode 2 RAM by up to ~94% while waking in ~25 ms on the next prompt).
+  - Closing Tavryne Code while an AI agent is actively running hides the window to the **Windows System Tray** (with status & completion balloons, `Open Tavryne Code`, `Stop AI Agent & Exit`, and single-instance wake when relaunching `tavrynecode.exe`). Closing when agents are stopped performs a full shutdown and terminates every agent process tree (including Bun/OpenCode child servers) with zero zombie processes.
+  - **Auto-stop on idle is now off by default** (`agent_idle_min = 0`): instead of disconnecting OpenCode 2, Tavryne Code applies a non-destructive **Newton's Law of Cooling + EMA arrival half-life + critically damped harmonic oscillator (`zeta = 1`)** controller (`src/agent/opt.rs`) that trims cold Working Set pages and engages Windows **EcoQoS** across the live Job Object (reducing idle OpenCode 2 RAM by up to ~94% while waking in ~25 ms on the next prompt).
   - Adds **Shannon information-theoretic lossless context deduplication & line-numbered delta encoding**, structural workspace signatures with 1-line git status deltas, **Gibbs-Boltzmann softmax + Lagrangian water-filling** ambient context budgeting, lean lossless OpenCode 2 runtime env flags (preserving 100% of ACP tools, FFF search, and models), zero-copy UTF-8 stdout pipe pumping, `O(N)` JSON-RPC line framing with buffer shrinking, and GPUI `ProcEvent` burst coalescing.
-  - Fixes `npm could not start (nul byte found in provided data)` by sanitizing Windows registry `Path` entries (`REG_SZ` / `REG_EXPAND_SZ`) and automatically installs **SHA-256-verified** Node.js/npm or `uv` atomically into `~/.fluxcode/runtime/` when missing or broken.
+  - Fixes `npm could not start (nul byte found in provided data)` by sanitizing Windows registry `Path` entries (`REG_SZ` / `REG_EXPAND_SZ`) and automatically installs **SHA-256-verified** Node.js/npm or `uv` atomically into `~/.tavrynecode/runtime/` when missing or broken.
 - **Full Editable Minecraft Bedrock Data Support**:
   - Pure-Rust binary decoder/encoder (`src/nbt.rs`) opens `level.dat`, `level.dat_old` (old and modern headered formats), `.mcstructure`, `.nbt`, and Java NBT as editable SNBT with live syntax diagnostics and lossless binary save.
   - Adds read-only **LevelDB** (`db/*.log` WAL and `db/*.ldb` SSTable with pure-Rust Snappy/Zlib decompression) viewer, Bedrock world summary in workspace context, and pack discovery inside world folders.
@@ -76,14 +76,14 @@ Everything merged after `v0.0.1-pre.16`.
 - **Precision Native UI, Navigation, & Editor Ergonomics**:
   - Tightens heavy rounded radii (`8-14 px` / pills) across the Agent panel and glass overlays to crisp `2-6 px` native geometry; removes the redundant assistant speaker header above `Worked`; aligns activity timeline circles and `1 px` connector rails to exact odd-pixel centers with uniform spacing.
   - Fixes Windows frameless window top border offset (`WindowBorderOffset` via `ClientToScreen`) so the top of the title bar is never clipped above the monitor, centers the `Minimize` glyph mathematically at `y=12`, and balances `Run` / `Minimize` / `Maximize` / `Close` title bar icon alignment.
-  - Fixes Explorer hover pill alignment at any scroll depth using measured `uniform_list` row metrics; adds global **Mouse Back/Forward** (`Alt+Left` / `Alt+Right` + Title Bar & WizTree `←`/`→` buttons); adds **Settings > Editor > Wheel scroll speed** (50% to 300% in 10% steps, [#112](https://github.com/MuaraAI/FluxCode/issues/112)); fixes narrow-width overlaps across the workbench; adds a live hover-preview theme dropdown, smooth gliding toggles, smooth Agent file chip jumps, and auto-scrolling tab bar.
+  - Fixes Explorer hover pill alignment at any scroll depth using measured `uniform_list` row metrics; adds global **Mouse Back/Forward** (`Alt+Left` / `Alt+Right` + Title Bar & WizTree `←`/`→` buttons); adds **Settings > Editor > Wheel scroll speed** (50% to 300% in 10% steps, [#112](https://github.com/JashanSingla/tavrynecode/issues/112)); fixes narrow-width overlaps across the workbench; adds a live hover-preview theme dropdown, smooth gliding toggles, smooth Agent file chip jumps, and auto-scrolling tab bar.
 - **Removed Discontinued Features**:
   - Completely removes Live Share (`src/collab/`, `relay/`, and 4 unused dependencies) and Mura ACP agent entries/references.
 
 ## Saving in a WSL folder no longer hangs (21 November 2026)
 
 - Saving a file through the WSL helper hung the editor: the helper answers a write
-  with one JSON frame, and FluxCode waited for a second frame that a write never sends.
+  with one JSON frame, and Tavryne Code waited for a second frame that a write never sends.
   The save never returned, so the window stopped responding instead of falling back
   to the shared folder. A write now reads only the answer it gets and returns.
 - A test starts a mock helper that answers exactly as the real one does for a write,
@@ -93,29 +93,29 @@ Everything merged after `v0.0.1-pre.16`.
 
 - A bracket with no partner gets a red underline a moment after you stop typing,
   so an extra `}` or a missing `)` shows before you run anything
-  ([#105](https://github.com/MuaraAI/FluxCode/issues/105)). Hover it to read
+  ([#105](https://github.com/JashanSingla/tavrynecode/issues/105)). Hover it to read
   whether it is unmatched, not closed, or closes the wrong kind.
 - Works in Python, Rust, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Go,
   Swift, Dart, PHP, JSON and CSS, and skips brackets inside strings and comments.
   Only brackets are checked, not the rest of the syntax; no grammar is added, so
   the program stays the same size.
 
-## Open with FluxCode (16 November 2026)
+## Open with Tavryne Code (16 November 2026)
 
 - Right-click a file or folder in Windows Explorer and pick **Open with
-  FluxCode**, or double-click a code file ([#87](https://github.com/MuaraAI/FluxCode/issues/87)).
+  Tavryne Code**, or double-click a code file ([#87](https://github.com/JashanSingla/tavrynecode/issues/87)).
   The installer has this as an option on its components page (on by default),
-  **Settings > Windows** turns it on and off, and `FluxCode.exe
+  **Settings > Windows** turns it on and off, and `TavryneCode.exe
   --register-shell` / `--unregister-shell` do the same from a script.
-- FluxCode joins Open with for .js, .ts, .json, .html, .css, .py and other code
+- Tavryne Code joins Open with for .js, .ts, .json, .html, .css, .py and other code
   and text files (`src/shell.rs` has the list), and becomes the default only
   for types no app opens yet. Windows doesn't let an app take a type over from
-  another one: pick FluxCode once in Open with and tick Always. Everything is
+  another one: pick Tavryne Code once in Open with and tick Always. Everything is
   written under `HKCU\Software\Classes`, so no administrator rights are needed,
   and uninstalling takes it away again.
-- A file opened from Explorer (or `fluxcode file.ts` in a terminal) goes to the
-  FluxCode window that is already open, which comes to the front. With no
-  FluxCode open it starts one with your last session and the file on top, so
+- A file opened from Explorer (or `tavrynecode file.ts` in a terminal) goes to the
+  Tavryne Code window that is already open, which comes to the front. With no
+  Tavryne Code open it starts one with your last session and the file on top, so
   closing it no longer saves a one-file session over the real one.
   `--new-window` still opens a window of its own.
 
@@ -123,15 +123,15 @@ Everything merged after `v0.0.1-pre.16`.
 
 - A color theme installed from the VS Code Marketplace (Dracula, One Dark Pro,
   ...) now appears in the theme menu, in Settings and in Ctrl+K Ctrl+T, and
-  recolors both the interface and the code. FluxCode reads the theme's JSON
+  recolors both the interface and the code. Tavryne Code reads the theme's JSON
   (following `include`), takes the closest VS Code key for each of its own
   colors, uses the theme's signature color as the accent, and lifts text colors
   that would fall below 4.5:1 contrast. Code colors come from the theme's
   `tokenColors`, matched the way VS Code matches TextMate scopes.
 - File types an extension adds in `contributes.languages` (`.svelte`,
-  `.blade.php`, ...) open as that language when FluxCode doesn't already know
+  `.blade.php`, ...) open as that language when Tavryne Code doesn't already know
   them.
-- The extension's page says what FluxCode applied, and its theme names are
+- The extension's page says what Tavryne Code applied, and its theme names are
   buttons that switch to the theme. Grammars, snippets and icon themes are not
   applied yet; `docs/vscode-extensions.md` explains why and sketches how
   language-server extensions could run.
@@ -139,8 +139,8 @@ Everything merged after `v0.0.1-pre.16`.
 ## Command Code over ACP (16 November 2026)
 
 - The agent panel lists **Command Code**, the coding agent for open models.
-  FluxCode doesn't download it: install it once with `npm i -g command-code`,
-  log in with `cmd login`, and FluxCode finds `commandcode` on PATH and starts
+  Tavryne Code doesn't download it: install it once with `npm i -g command-code`,
+  log in with `cmd login`, and Tavryne Code finds `commandcode` on PATH and starts
   it over the Agent Client Protocol when you pick it. Its Get button opens
   Command Code's quickstart instead of a download.
 
@@ -162,7 +162,7 @@ Everything merged after `v0.0.1-pre.16`.
 ## HTML preview says it runs a WebView (15 November 2026)
 
 - Opening the HTML preview now shows a notice first: the preview runs a
-  WebView (WebView2), not FluxCode's native Rust UI. The preview only starts
+  WebView (WebView2), not Tavryne Code's native Rust UI. The preview only starts
   after Continue; Cancel opens nothing. A "Do not show again" box keeps the
   notice off from then on.
 
@@ -211,7 +211,7 @@ Everything merged after `v0.0.1-pre.16`.
 
 - Settings is now two panes, like Antigravity: a narrow navigation on the
   left lists Appearance, Editor, WSL, AI agents and GitHub, Agent
-  instructions, Keyboard shortcuts, Updates, and About FluxCode, and the main
+  instructions, Keyboard shortcuts, Updates, and About Tavryne Code, and the main
   area shows one section at a time. Every setting is still there, in the same
   place it was, with the same controls: theme cards, language, interface
   size, background image, all editor toggles and steppers, the WSL helper,
@@ -228,7 +228,7 @@ Everything merged after `v0.0.1-pre.16`.
   reads the soul files or lists the shortcuts of the rest, and a toggle
   inside a section does not replay the animation. Under the system's
   reduce-motion setting there is no motion at all.
-- FluxCode's own detail: a section whose settings differ from the defaults
+- Tavryne Code's own detail: a section whose settings differ from the defaults
   carries a small dot on its nav row, so a changed setting stays findable
   without opening every section.
 
@@ -265,11 +265,11 @@ Everything merged after `v0.0.1-pre.16`.
   Esc dismisses it. Turn it on or off in **Settings > Editor > Copilot
   suggestions**, and sign in in **Settings > AI agents and GitHub > GitHub
   Copilot**.
-- FluxCode stays a thin client: the server runs as its own process and does
+- Tavryne Code stays a thin client: the server runs as its own process and does
   the model work, so the editor stays native and light. Install it once with
   `npm install -g @github/copilot-language-server` (needs Node.js 20.8 or
   later), then sign in with a Copilot plan (a free plan exists). The GitHub
-  sign-in FluxCode already has is a personal access token for git and the
+  sign-in Tavryne Code already has is a personal access token for git and the
   terminal; it is not a Copilot subscription, so it does not unlock this.
 - Only the open file is sent to the server, as the document sync the
   protocol requires. Next edit suggestions (edits to code that is already
@@ -299,9 +299,9 @@ Everything merged after `v0.0.1-pre.16`.
   distro, instead of reaching it over Windows' 9p share. Opening a folder, walking
   the tree, opening and saving a file, find-in-files and git all go through it.
   It is off by default: turn it on in **Settings > WSL**.
-- The helper is FluxCode itself, built for Linux, taken from the release of the
+- The helper is Tavryne Code itself, built for Linux, taken from the release of the
   build that is running: the two are always the same version, and nothing extra
-  ships. It is installed once per build in `~/.fluxcode/helper/<build>/`.
+  ships. It is installed once per build in `~/.tavrynecode/helper/<build>/`.
 - If the helper cannot be installed or started, everything falls back to the
   `\\wsl.localhost\...` path, so a WSL folder still opens and saves.
 
@@ -312,7 +312,7 @@ Everything merged after `v0.0.1-pre.16`.
   distro, so the paths, line endings and toolchains are the Linux ones.
 - **File > Open Folder in WSL...** lists the installed distros and opens the chosen one's
   home folder. The status bar says `WSL: Ubuntu` while such a folder is open.
-- What it does not do yet: no language server (FluxCode has none), no interactive terminal
+- What it does not do yet: no language server (Tavryne Code has none), no interactive terminal
   (the terminal runs one line at a time), and no file watcher (there is none). A folder
   under `/mnt/c` works but is slow, so keep the repo in the Linux filesystem.
 
@@ -328,7 +328,7 @@ Everything merged after `v0.0.1-pre.16`.
   **Preview** draws it the way GitHub shows it (headings, tables, lists, task boxes,
   local images, links), **Source** goes back to editing. `![alt](image)` and
   `[![badge](image)](link)` lines become pictures, GitHub's `> [!NOTE]` / `[!TIP]` /
-  `[!WARNING]` / `[!CAUTION]` quotes become FluxCode's callouts, a YAML front-matter
+  `[!WARNING]` / `[!CAUTION]` quotes become Tavryne Code's callouts, a YAML front-matter
   block and loose HTML tags disappear, and code fences are left exactly as they are.
   Web images stay offline: a badge shows as a chip you can click. The editor keeps the
   real text, so edits land in the drawing when you switch back.
@@ -337,7 +337,7 @@ Everything merged after `v0.0.1-pre.16`.
 
 ## Pull requests open to everyone, with automatic checks (13 November 2026)
 
-- Pull requests from outside the MuaraAI organization are no longer closed. Anyone can
+- Pull requests from outside the Jashan Singla organization are no longer closed. Anyone can
   fork, change and open one; [CONTRIBUTING.md](CONTRIBUTING.md) says how.
 - Every pull request gets a **safety scan** that only reads the diff (malware patterns,
   leaked secrets, Trojan Source characters, committed executables, dependencies from
@@ -349,11 +349,11 @@ Everything merged after `v0.0.1-pre.16`.
 - Changes to CI, build, packaging, updater and network code ask the maintainers for a
   review automatically (`.github/CODEOWNERS`).
 
-## Two new color themes, FluxMuara and FluxMuara Dark (13 November 2026)
+## Two new color themes, TavryneBlue and TavryneBlue Dark (13 November 2026)
 
-- FluxMuara joins the color themes, with a dark companion. The light one is the Muara
+- TavryneBlue joins the color themes, with a dark companion. The light one is the Muara
   AI brand palette: a mist water canvas, white surfaces, riverbed ink text and one
-  river current blue accent (`#0369A1`). FluxMuara Dark is the same river at night:
+  river current blue accent (`#0369A1`). TavryneBlue Dark is the same river at night:
   riverbed ink surfaces (the design's code-block colors) with the accent lifted so it
   reads on the dark canvas. Both appear in the theme menu in the status bar, in
   `Ctrl+K Ctrl+T` cycling and as cards in Settings.
@@ -363,8 +363,8 @@ Everything merged after `v0.0.1-pre.16`.
 
 ## Our own Live Share relay, and a README in two languages (11 November 2026)
 
-- Live Share now goes through MuaraAI's own relay at `live.muaraai.com` before it falls
-  back to the free public one. The panel says which is in use: **Relay (MuaraAI)** when
+- Live Share now goes through Jashan Singla's own relay at `live.jashansingla.com` before it falls
+  back to the free public one. The panel says which is in use: **Relay (Jashan Singla)** when
   ours carries the session, **Relay (public)** when the fallback does. Ours is faster and
   has a bandwidth ceiling, so it stops instead of running up a bill.
 - A shared session refuses to send what should never leave a PC: environment files,
@@ -376,7 +376,7 @@ Everything merged after `v0.0.1-pre.16`.
   across the session, edits are charged by the bytes they change, and the peer table is
   bounded.
 - The README and the Flux guide come in English and Indonesian (`README.id.md`,
-  `docs/flux.id.md`), English first. `fluxcode --flux-to-md ... --lang id` writes the
+  `docs/flux.id.md`), English first. `tavrynecode --flux-to-md ... --lang id` writes the
   Indonesian file, and the tests keep all four generated files in step.
 - The relay's own setup, from the VPS to the DNS record, is documented in
   [`relay/README.md`](relay/README.md).
@@ -385,7 +385,7 @@ Everything merged after `v0.0.1-pre.16`.
 
 - When the agent wants to run a command or change a file, a card in the chat says what it
   wants to do, with the exact command, and the agent waits for Allow once, Always allow or
-  Reject. The panel opens if it was hidden, and the taskbar button flashes while FluxCode is
+  Reject. The panel opens if it was hidden, and the taskbar button flashes while Tavryne Code is
   in the background. Two requests at once are shown one after the other; none is lost.
 - Full access is a switch: on, every request is answered yes; off, the agent asks. What the
   agent's own config denies stays denied either way.
@@ -402,13 +402,13 @@ Everything merged after `v0.0.1-pre.16`.
 
 ## A Windows installer and a macOS build (10 November 2026)
 
-- Windows releases have an installer: `FluxCode-<build>-windows-x64-setup.exe`. It installs
-  for your account without admin rights in `%USERPROFILE%\.fluxcode\app` (where FluxCode
+- Windows releases have an installer: `Tavryne Code-<build>-windows-x64-setup.exe`. It installs
+  for your account without admin rights in `%USERPROFILE%\.tavrynecode\app` (where Tavryne Code
   updates itself), adds Start Menu and Desktop shortcuts and an entry in Settings > Apps
-  with a working Uninstall, and offers to open FluxCode when it's done. The ZIP stays for a
+  with a working Uninstall, and offers to open Tavryne Code when it's done. The ZIP stays for a
   portable copy (and for the built-in updater). CI installs, runs and uninstalls each
   installer before it's published.
-- FluxCode runs on macOS 11 and newer: `FluxCode-<build>-macos-universal.dmg`, one app for
+- Tavryne Code runs on macOS 11 and newer: `Tavryne Code-<build>-macos-universal.dmg`, one app for
   Apple silicon and Intel. It updates itself like the other builds. It is signed ad hoc,
   not notarized, so the first open asks once (Privacy & Security > Open Anyway). CI opens
   the packed app and checks it is still running 15 s later.
@@ -440,7 +440,7 @@ Everything merged after `v0.0.1-pre.16`.
   "Searched the web" and "Fetched a page" instead of "Done websearch".
 - Headings in answers are a step or two above the body text (a `#` was twice its size),
   and paragraphs sit a little closer.
-- FluxCode's own memory is gone: the "Used 1 note from memory" lines, the Memory view and
+- Tavryne Code's own memory is gone: the "Used 1 note from memory" lines, the Memory view and
   button, `/remember` and `/memory`, and the note asking the agent to save facts. Agents
   keep their own memory.
 - Effort: press on the rail and drag; the handle follows the pointer, names the level under
@@ -463,7 +463,7 @@ Everything merged after `v0.0.1-pre.16`.
   and in Start, because the shell caches a shortcut's icon by the exe's path. The updater
   now tells the shell the exe changed (and again on the first start after an update), and
   the installer refreshes the icon cache.
-- Debug builds keep line numbers for FluxCode's own code and no debug info for the
+- Debug builds keep line numbers for Tavryne Code's own code and no debug info for the
   dependencies: the local build cache went from 48 GB to 2.5 GB. Release builds are
   unchanged.
 
@@ -515,7 +515,7 @@ Everything merged after `v0.0.1-pre.16`.
 - The message box's model, mode and permission buttons give way in a narrow panel instead
   of pushing Send out of the box; "Default (recommended)" shows as "Default".
 
-## Extensions, FluxCompile, OpenCode 2 and a theme picker (10 November 2026)
+## Extensions, TavryneCompile, OpenCode 2 and a theme picker (10 November 2026)
 
 - An Extensions view (`Ctrl+Shift+X`, a new activity bar icon): 11 built-in extensions as
   small JSON manifests (`extensions/*.json`), with a search box and All / Installed / This
@@ -530,10 +530,10 @@ Everything merged after `v0.0.1-pre.16`.
   on Java 25, as Paper's docs say; 1.21.x: `-R0.1-SNAPSHOT` on Java 21).
 - Bedrock add-ons: Check manifests, Deploy to Minecraft (the GDK build's
   `%APPDATA%\Minecraft Bedrock` folders or the Store build's), Pack `.mcaddon`/`.mcpack`
-  (FluxCode's own ZIP writer), New add-on with fresh UUIDs.
+  (Tavryne Code's own ZIP writer), New add-on with fresh UUIDs.
 - Gradle, Maven, Node.js (every package.json script, the package manager from the lock
   file), Rust, Python (the project's venv), Go, C/C++ (CMake, Make) and .NET tasks.
-- FluxCompile runs Java builds with the JDK the project asks for (on JAVA_HOME and PATH),
+- TavryneCompile runs Java builds with the JDK the project asks for (on JAVA_HOME and PATH),
   Gradle's local build cache unless the project turns it off, and the project's own
   parallel and configuration-cache settings. It doesn't force those two: Gradle's docs and
   28 large plugins' builds show that forcing them breaks some projects. Gradle's task lines
@@ -545,7 +545,7 @@ Everything merged after `v0.0.1-pre.16`.
   what it is, the commands that build it, the JDK and test server (Paper) or the packs
   (Bedrock), and the extension's notes.
 - OpenCode 2 replaces OpenCode in the agent list: the ACP registry's `opencode-v2` build
-  from opencode.ai, installed by FluxCode and checked against its SHA-256. An `opencode`
+  from opencode.ai, installed by Tavryne Code and checked against its SHA-256. An `opencode`
   choice and its options move to it. Measured here, both start a session in about 1.8 s
   and use about the same memory (they are the same OpenCode 2.2.x); OpenCode 2 skips the
   npm `cmd.exe` launcher and always matches the registry's version.
@@ -584,9 +584,9 @@ Everything merged after `v0.0.1-pre.16`.
   console messages and network requests, takes screenshots (JPEG, at most 1280 px wide)
   and accessibility snapshots, and records performance traces; 32 tools in all.
 - Light: no browser is downloaded; the tool (15 MB) is installed once into
-  `~/.fluxcode/tools/browser` with the Node.js already used for npm agents, the first time
+  `~/.tavrynecode/tools/browser` with the Node.js already used for npm agents, the first time
   an agent starts, and it runs only with an agent. The browser uses its own profile
-  (`~/.fluxcode/browser-profile`: Chrome ignores remote debugging on the default profile
+  (`~/.tavrynecode/browser-profile`: Chrome ignores remote debugging on the default profile
   since 136, and the agent never sees your cookies), and the tool's usage statistics to
   Google are off.
 - Agent settings > Browser: the browsers found (Chrome marked recommended), Off, with a
@@ -602,7 +602,7 @@ Everything merged after `v0.0.1-pre.16`.
 - A `.flux` file opens drawn, with Preview and Source above it. Flux is Markdown's text
   plus one-line blocks: `@image` with `width=`, `align=`, `dark=` and `link=`,
   `@gallery`, `@video` (a poster; a click plays it in the system's player), `@flow`
-  flowcharts laid out and drawn by FluxCode, `@note` / `@tip` / `@warn` / `@danger`,
+  flowcharts laid out and drawn by Tavryne Code, `@note` / `@tip` / `@warn` / `@danger`,
   `@details`, `@columns`, `@table` with alignment and widths, `@toc`, `@en` / `@id`
   sections and `@style`. Inline it adds `{kbd ...}`, `{badge ...}`, `{color=... ...}` and
   `==highlight==`. The syntax is in `docs/flux.flux` (and `docs/flux.md`).
@@ -612,10 +612,10 @@ Everything merged after `v0.0.1-pre.16`.
   reading) while the rest is read on another thread; over 1 MB its text is kept
   DEFLATE-packed in 64 KB frames, unpacked only for what is on screen; over 2 MB the
   source editor fills only when Source is shown. 1,300,003 lines (31.8 MB, a 200,000-row
-  table) read in 49 ms and keep their text in 2.3 MB; opened in FluxCode the window is up
+  table) read in 49 ms and keep their text in 2.3 MB; opened in Tavryne Code the window is up
   in 0.28 s, Task Manager shows 16 MB and the process reserves 81.5 MB (this page: 5 MB
   and 47.6 MB).
-- `README.md` is made from `README.flux`: `fluxcode --flux-to-md README.flux README.md`
+- `README.md` is made from `README.flux`: `tavrynecode --flux-to-md README.flux README.md`
   (`--check` only compares), or **Save as Markdown** above any Flux document. Flowcharts
   become Mermaid, callouts GitHub's alerts, `@details` `<details>`, images HTML where they
   need it. The tests fail when a generated file is out of date.
@@ -639,7 +639,7 @@ Everything merged after `v0.0.1-pre.16`.
 
 ## One look for the agent menus, and models for GitHub Copilot (10 November 2026)
 
-- The agent, model, mode and permission menus are drawn by FluxCode now, in one style:
+- The agent, model, mode and permission menus are drawn by Tavryne Code now, in one style:
   each opens inside the agent panel and as wide as it (the agent list under the title,
   the others right above the message box), so none runs off the panel or covers the box.
   The agent and model lists have a search box; Up, Down, Enter and Esc work in all four,
@@ -649,7 +649,7 @@ Everything merged after `v0.0.1-pre.16`.
   not the ACP registry has loaded yet.
 - Effort is a row of choices at the top of the model list, so it changes without closing
   it. Mode and permission rows show their description in up to two lines.
-- GitHub Copilot CLI sends no models over ACP. FluxCode reads them from
+- GitHub Copilot CLI sends no models over ACP. Tavryne Code reads them from
   `copilot help config`, groups them by maker, and restarts Copilot with `--model` when
   one is picked; the chat continues in the same session (Copilot can resume sessions).
   Its effort setting is left out because Copilot refuses to start when the model can't
@@ -679,11 +679,11 @@ Everything merged after `v0.0.1-pre.16`.
 
 ## What's new in an update, and the benchmark in the README (10 November 2026)
 
-- The update card's "What's new" opens a page in FluxCode instead of the browser: every
+- The update card's "What's new" opens a page in Tavryne Code instead of the browser: every
   build between yours and the new one with its first note, then the new build's
   `changelog.flux` entries that yours doesn't have, and Update and restart. It reads one
   small text file from GitHub when clicked.
-- README: a Benchmark section with FluxCode, Zed 1.27 and VS Code 1.145 measured on the
+- README: a Benchmark section with Tavryne Code, Zed 1.27 and VS Code 1.145 measured on the
   same PC (window time, memory in Task Manager, memory reserved, idle CPU, processes,
   size on disk), drawn for GitHub's light and dark themes, with the exact numbers, the
   method and what it does not measure. `tools/bench/bench.ps1` and `chart.py` reproduce it.
@@ -715,15 +715,15 @@ Everything merged after `v0.0.1-pre.16`.
 
 Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 
-- FluxCode's own code was about 1 MB of it; the rest was GPUI's DirectX renderer. It now
+- Tavryne Code's own code was about 1 MB of it; the rest was GPUI's DirectX renderer. It now
   builds with a copy of `gpui-fast-windows` (`vendor/gpui-fast-windows`, see its
-  FLUXCODE.md) that makes the two window-sized path textures, one of them 4x
+  TAVRYNECODE.md) that makes the two window-sized path textures, one of them 4x
   multisampled, only while frames draw paths, and keeps two swap-chain buffers instead
   of three.
-- 6 s after start, and after the window has been in the background for 15 s, FluxCode
+- 6 s after start, and after the window has been in the background for 15 s, Tavryne Code
   hands the memory it isn't using back to Windows (`EmptyWorkingSet`; on Linux the
   allocator's free pages). The pages come back, a few milliseconds' worth, when used.
-- `FLUXCODE_STARTUP_LOG` now writes the working set and private memory at each start-up
+- `TAVRYNECODE_STARTUP_LOG` now writes the working set and private memory at each start-up
   step, and once more 5 s after the first frame.
 
 ## New look, any ACP agent with one click, agents that ask, and VS Code's keys (10 November 2026)
@@ -731,8 +731,8 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 | | Before | After |
 | --- | --- | --- |
 | Icon | blue tile with `</>` and a lightning bolt | a meander in ivory and ochre on ink (README, The icon) |
-| FluxDark | near-black with a crimson accent on every button and switch | ink and ivory, one muted ochre accent |
-| FluxCream, FluxRed | red accents | umber accent on paper; FluxRed is a quieter oxblood with a clay accent |
+| TavryneDark | near-black with a crimson accent on every button and switch | ink and ivory, one muted ochre accent |
+| TavryneCream, TavryneRed | red accents | umber accent on paper; TavryneRed is a quieter oxblood with a clay accent |
 | Agents | Mura or OpenCode, installed by hand | every agent in the ACP registry; the agent menu downloads any of them |
 | No agent installed | an error after the first message | the panel lists agents to download, each with a button |
 | Agent menu | names only | each agent's own icon from the ACP registry, tinted to the theme |
@@ -743,12 +743,12 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 | Agent questions | not supported | a card with lettered choices (A, B, C...), descriptions and "Type my own answer" (ACP elicitation) |
 | Removing an agent | one click | type its name twice |
 | Agent instruction files | find them yourself | Settings > Agent instructions (soul files): Open or Create for each |
-| Shortcuts | 15 of VS Code's | VS Code's for every command FluxCode has, plus a Command Palette (`Ctrl+Shift+P`, `F1`) |
+| Shortcuts | 15 of VS Code's | VS Code's for every command Tavryne Code has, plus a Command Palette (`Ctrl+Shift+P`, `F1`) |
 | Line editing | the editor's defaults | toggle comment, move / copy / delete line, new line above / below, go to line |
 | After an update | nothing | a "What's new" page from `changelog.flux`, once, in the interface language |
 | Editor settings | font size, tab size, wrap, whitespace, auto save | also font, line numbers, folding, bracket closing, smart indent, cursor padding, scrolling past the end |
 
-- Agents FluxCode installs live in `~/.fluxcode/agents/<id>`. Native builds are
+- Agents Tavryne Code installs live in `~/.tavrynecode/agents/<id>`. Native builds are
   preferred; the download is checked against the registry's SHA-256 before it is used.
   npm agents are installed into that folder and started with `node` directly. The agent
   menu can remove an agent it installed.
@@ -767,11 +767,11 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 - Every text color still reaches WCAG AA (4.5:1) on every surface, and over a
   background image at the Balanced strength.
 - Start-up, measured on one Windows 11 PC: the window shows about 0.21 s after launch
-  (the previous build: 0.21 s) and FluxCode holds about 95 MB. Finding installed agents
+  (the previous build: 0.21 s) and Tavryne Code holds about 95 MB. Finding installed agents
   reads each PATH folder once, skips the Windows folders, and runs on its own thread
-  while GPUI opens the window. `FLUXCODE_STARTUP_LOG=<file>` writes the time of each
+  while GPUI opens the window. `TAVRYNECODE_STARTUP_LOG=<file>` writes the time of each
   start-up step.
-- The agent is told the interface language, so it defaults to Indonesian when FluxCode is
+- The agent is told the interface language, so it defaults to Indonesian when Tavryne Code is
   in Indonesian.
 - Tests cover every install failure (missing file, wrong checksum, broken archive,
   missing program), the animation's geometry (no NaN point can reach the tessellator,
@@ -781,12 +781,12 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 
 | | Before | After |
 | --- | --- | --- |
-| Settings | no word about the project | About FluxCode: open source, in development, links to the repository, issues and changelog |
+| Settings | no word about the project | About Tavryne Code: open source, in development, links to the repository, issues and changelog |
 | Long setting descriptions | ran off the right edge and pushed the buttons out of view | wrap under the title; the buttons stay visible |
 | Title bar in Bahasa Indonesia | the search box covered the Bantuan menu | the box moves right of the menus; centered whenever there is room |
 | README | one screenshot | seven, in pairs of the same size, each with a description |
 
-- Settings > About FluxCode says FluxCode is open source and still in development, and
+- Settings > About Tavryne Code says Tavryne Code is open source and still in development, and
   links to the repository, the issue form and this changelog.
 - Debug builds no longer stop when Settings opens (the theme cards set two hover styles).
 
@@ -799,21 +799,21 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 
 ## First public build (9 November 2026)
 
-FluxCode is public, builds for Windows and Linux on every change, and updates itself.
+Tavryne Code is public, builds for Windows and Linux on every change, and updates itself.
 
 | | Before | Now |
 | --- | --- | --- |
 | Build name | `0.9.1-dev.2026-11-09-1655` | `BuildDev-2026-11-09-HH-MM-SS` |
 | Downloads | Windows | Windows x64 and Linux x64 |
 | Updating | download the ZIP, run `Install.cmd` again | a card offers the new build; one click downloads it, swaps the program and restarts |
-| Name in the taskbar preview and Alt+Tab | empty | FluxCode Development (BuildDev-...) |
+| Name in the taskbar preview and Alt+Tab | empty | Tavryne Code Development (BuildDev-...) |
 | Repository | two editors (Tauri + CodeMirror, and GPUI in `gpui-app/`) | one: the native GPUI editor, at the root |
-| Pull requests | anyone | MuaraAI members; others are closed with a pointer to Issues |
+| Pull requests | anyone | Jashan Singla members; others are closed with a pointer to Issues |
 | New issues | no checks | a bot lists similar earlier issues and checks the build ID |
 
 ### Updates
 
-- FluxCode asks GitHub for its release list 4 seconds after start and every 6 hours.
+- Tavryne Code asks GitHub for its release list 4 seconds after start and every 6 hours.
   The request is a plain `GET` with no build ID, machine ID or cookie. Settings >
   Updates turns it off; Help > Check for Updates asks right away.
 - A new build shows as a card in the bottom-right corner with the first lines of its
@@ -825,18 +825,18 @@ FluxCode is public, builds for Windows and Linux on every change, and updates it
 
 ### Builds
 
-- GitHub Actions builds Windows (`FluxCode-BuildDev-...-windows-x64.zip`) and Linux
-  (`FluxCode-BuildDev-...-linux-x64.tar.gz`) and publishes both as one release. The
+- GitHub Actions builds Windows (`Tavryne Code-BuildDev-...-windows-x64.zip`) and Linux
+  (`Tavryne Code-BuildDev-...-linux-x64.tar.gz`) and publishes both as one release. The
   release notes list the commits since the previous build.
-- Linux: `./install.sh` installs for the current user (binary in `~/.local/share/fluxcode`,
-  app menu entry, `fluxcode` on PATH). Dragging the title bar now moves the window on
+- Linux: `./install.sh` installs for the current user (binary in `~/.local/share/tavrynecode`,
+  app menu entry, `tavrynecode` on PATH). Dragging the title bar now moves the window on
   Linux; before, only Windows had this.
 - Windows: `packaging/windows/build.ps1` builds and packs the same ZIP locally.
 
 ### Interface
 
 - A small DEV mark next to the name in the title bar; hovering it shows the build.
-- Help > About FluxCode shows the build and copies it to the clipboard, ready for an issue.
+- Help > About Tavryne Code shows the build and copies it to the clipboard, ready for an issue.
 
 ### Repository
 
@@ -854,7 +854,7 @@ FluxCode is public, builds for Windows and Linux on every change, and updates it
 
 | | Before (0.9.0) | After (0.9.1) |
 | --- | --- | --- |
-| Files the agent changed | not visible, except the ones written through FluxCode | Changes card: each file with +lines -lines, diff and undo |
+| Files the agent changed | not visible, except the ones written through Tavryne Code | Changes card: each file with +lines -lines, diff and undo |
 | Mouse wheel in the agent chat | jumps | glides like the editor |
 | Status bar errors | full path and system message, never cleared | a short sentence, gone after 6 seconds |
 | Source Control with thousands of new files | every row drawn, slow | 200 rows per section, plus folders to ignore |
@@ -877,7 +877,7 @@ Measured on one Windows 11 laptop, release builds, median of 3 launches:
 
 | | Before (0.8.2) | After (0.9.0) |
 | --- | --- | --- |
-| FluxCode.exe | 28.6 MB | 15.1 MB |
+| TavryneCode.exe | 28.6 MB | 15.1 MB |
 | Click to window | 231 ms | 226 ms |
 | Idle memory (working set) | 120 MB | 123 MB |
 | Languages with syntax colors | 19 | about 200 |
@@ -897,7 +897,7 @@ Measured on one Windows 11 laptop, release builds, median of 3 launches:
 - Multi-root workspaces: Go to File, Find in Files, `@` and the agent cover every folder.
 - The agent gets a workspace overview with its first message: project types, README,
   layout, languages, git branch and changes, open tabs.
-- Mura (MuaraAI's agent harness, a separate Rust program) can run the agent panel.
+- Mura (Jashan Singla's agent harness, a separate Rust program) can run the agent panel.
 - Agent memory runs in Rust with no background process, and can be switched off.
 
 ## 0.6.2 to 0.8.2 (8 and 9 November 2026)
@@ -913,5 +913,5 @@ Measured on one Windows 11 laptop, release builds, median of 3 launches:
 
 ## Before 0.6
 
-FluxCode started as a Tauri + CodeMirror editor (0.1 to 0.5). The native GPUI editor
+Tavryne Code started as a Tauri + CodeMirror editor (0.1 to 0.5). The native GPUI editor
 replaced it; its history is in the git log.

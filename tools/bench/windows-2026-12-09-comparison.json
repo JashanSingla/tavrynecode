@@ -2,21 +2,21 @@
   "date": "2026-12-09",
   "started_at": "2026-12-09T19:47:48.2803931+07:00",
   "launch_order": [
-    "FluxCode",
+    "Tavryne Code",
     "Zed",
     "VS Code",
     "Zed",
     "VS Code",
-    "FluxCode",
+    "Tavryne Code",
     "VS Code",
-    "FluxCode",
+    "Tavryne Code",
     "Zed",
-    "FluxCode",
-    "Zed",
-    "VS Code",
+    "Tavryne Code",
     "Zed",
     "VS Code",
-    "FluxCode"
+    "Zed",
+    "VS Code",
+    "Tavryne Code"
   ],
   "machine": {
     "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics",
@@ -25,10 +25,10 @@
     "os": "Microsoft Windows 11 IoT Enterprise LTSC 26200"
   },
   "workspace": "no folder",
-  "method": "Fresh profiles, update checks and telemetry off, no user extensions. Cache managed by Windows; app order rotates each round. window_ms: Windows monotonic timer from process launch to the first visible titled window owned by that process, polled every 2 ms. memory_mb / total_ws_mb / commit_mb: private working set, total working set and private bytes, sampled at about 9 s. cpu_pct: CPU from about 9 s to 39 s, as % of one logical core. Memory and CPU cover processes with the app's executable name and exclude helpers with other names. Disk sizes are in MiB (FluxCode: one program file).",
+  "method": "Fresh profiles, update checks and telemetry off, no user extensions. Cache managed by Windows; app order rotates each round. window_ms: Windows monotonic timer from process launch to the first visible titled window owned by that process, polled every 2 ms. memory_mb / total_ws_mb / commit_mb: private working set, total working set and private bytes, sampled at about 9 s. cpu_pct: CPU from about 9 s to 39 s, as % of one logical core. Memory and CPU cover processes with the app's executable name and exclude helpers with other names. Disk sizes are in MiB (Tavryne Code: one program file).",
   "apps": [
     {
-      "name": "FluxCode",
+      "name": "Tavryne Code",
       "version": "v0.0.1-pre.6",
       "build_commit": "a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5",
       "sha256": "d91c7432ddcdf44018f0c870e219759c902b31f4caee4af4bafa18031a051b87",

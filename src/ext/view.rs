@@ -96,7 +96,7 @@ pub(crate) fn arrange(tasks: &[Task]) -> (Option<usize>, Vec<usize>, Vec<usize>)
 
 fn task_tip(t: &Task) -> SharedString {
     match (t.line.is_empty(), t.terminal) {
-        (true, _) => tr("Done by FluxCode itself").into(),
+        (true, _) => tr("Done by Tavryne Code itself").into(),
         (false, true) => crate::trf!("Runs in the Terminal: {line}"; line => t.line).into(),
         (false, false) => t.line.clone().into(),
     }
@@ -341,7 +341,7 @@ impl Workbench {
         self.out_lines.clear();
         let ext_name = self.ext_manifest(&project.ext).map(|m| m.name.clone()).unwrap_or_default();
         let mut head = Line::new(&task.line, LineKind::Cmd);
-        head.meta = if task.java { format!("{} · FluxCompile {}", project.name, task.label.to_lowercase()) } else { format!("{} · {}", project.name, task.label) }.into();
+        head.meta = if task.java { format!("{} · TavryneCompile {}", project.name, task.label.to_lowercase()) } else { format!("{} · {}", project.name, task.label) }.into();
         self.out_lines.push(head);
         if let Some(j) = &jdk {
             push_line(&mut self.out_lines, &crate::trf!("JDK {v}: {path}"; v => j.major, path => j.home.display()), LineKind::Dim);
@@ -458,7 +458,7 @@ impl Workbench {
                 let took = self.out_lines.iter().rev().find(|l| l.kind == LineKind::Status).map(|l| l.meta.to_string()).unwrap_or_default();
                 if let Some(s) = crate::ext::compile::summary(&p, &took) {
                     let mut l = Line::new(&s, LineKind::Result);
-                    l.meta = "FluxCompile".into();
+                    l.meta = "TavryneCompile".into();
                     close_line(&mut self.out_lines);
                     self.out_lines.push(l);
                 }
@@ -497,7 +497,7 @@ impl Workbench {
         let roots = self.roots();
         let who = project.name.clone();
         match native {
-            "paper.deploy" => self.ext_background(format!("{who} · FluxCompile"), tr("Deploy to the test server").into(), cx, move || super::compile::deploy(&p, &roots)),
+            "paper.deploy" => self.ext_background(format!("{who} · TavryneCompile"), tr("Deploy to the test server").into(), cx, move || super::compile::deploy(&p, &roots)),
             "bedrock.deploy" => self.ext_background(who, tr("Deploy to Minecraft").into(), cx, move || super::bedrock::deploy(&p)),
             "bedrock.pack" => self.ext_background(who, tr("Pack the add-on").into(), cx, move || super::bedrock::pack(&p)),
             "bedrock.validate" => self.ext_background(who, tr("Check the manifests").into(), cx, move || {
@@ -616,7 +616,7 @@ impl Workbench {
         }
         meta.push(format!("v{}", m.version));
         meta.push(if m.builtin() {
-            tr("Built into FluxCode").to_string()
+            tr("Built into Tavryne Code").to_string()
         } else if m.publisher.is_empty() {
             tr("Installed from a file").to_string()
         } else {
@@ -774,7 +774,7 @@ impl Workbench {
             } else if t.native == "npm.scripts" {
                 tr("One task per script in package.json").into()
             } else {
-                tr("Done by FluxCode itself").into()
+                tr("Done by Tavryne Code itself").into()
             };
             tasks = tasks.child(
                 h_flex()
@@ -802,8 +802,8 @@ impl Workbench {
                                 .border_color(c(theme::BORDER))
                                 .text_xs()
                                 .text_color(c(theme::FG_MUTED))
-                                .child("FluxCompile")
-                                .tooltip(|w, cx| Tooltip::new(crate::trf!("FluxCompile runs it with {what}"; what => crate::ext::compile::ABOUT)).build(w, cx)),
+                                .child("TavryneCompile")
+                                .tooltip(|w, cx| Tooltip::new(crate::trf!("TavryneCompile runs it with {what}"; what => crate::ext::compile::ABOUT)).build(w, cx)),
                         )
                     }),
             );

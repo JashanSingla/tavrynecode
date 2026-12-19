@@ -149,7 +149,7 @@ pub fn home() -> PathBuf {
 }
 
 pub fn user_dir() -> PathBuf {
-    home().join(".fluxcode").join("extensions")
+    home().join(".tavrynecode").join("extensions")
 }
 
 pub fn catalog() -> Vec<Manifest> {
@@ -640,7 +640,7 @@ pub fn agent_notes(
     if s.is_empty() {
         return None;
     }
-    let mut out = String::from("\nProjects and how FluxCode builds them (its extensions; the user runs these from the Run view):\n");
+    let mut out = String::from("\nProjects and how Tavryne Code builds them (its extensions; the user runs these from the Run view):\n");
     out.push_str(&s);
     for id in noted {
         if let Some(m) = catalog.iter().find(|m| m.id == id) {

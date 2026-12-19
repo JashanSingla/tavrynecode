@@ -2490,16 +2490,16 @@ mod tests {
         );
 
         assert_eq!(
-            format_shell_prompt(ShellProfile::Cmd, r"C:\Work\FluxCode", 60),
-            r"C:\Work\FluxCode>"
+            format_shell_prompt(ShellProfile::Cmd, r"C:\Work\Tavryne Code", 60),
+            r"C:\Work\Tavryne Code>"
         );
         assert_eq!(
-            format_shell_prompt(ShellProfile::PowerShell, r"C:\Work\FluxCode", 60),
-            r"PS C:\Work\FluxCode>"
+            format_shell_prompt(ShellProfile::PowerShell, r"C:\Work\Tavryne Code", 60),
+            r"PS C:\Work\Tavryne Code>"
         );
         assert_eq!(
-            format_shell_prompt(ShellProfile::GitBash, r"C:\Work\FluxCode", 60),
-            "/c/Work/FluxCode $"
+            format_shell_prompt(ShellProfile::GitBash, r"C:\Work\Tavryne Code", 60),
+            "/c/Work/Tavryne Code $"
         );
         assert_eq!(
             format_shell_prompt(ShellProfile::Wsl, "/home/me/app", 60),

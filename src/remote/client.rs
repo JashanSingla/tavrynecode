@@ -22,7 +22,7 @@ const HEAVY_RPC_TIMEOUT: Duration = Duration::from_secs(60);
 const CONNECT_BACKOFF_SECS: u64 = 60;
 
 fn helper_dir() -> String {
-    format!(".fluxcode/helper/{}", crate::update::BUILD)
+    format!(".tavrynecode/helper/{}", crate::update::BUILD)
 }
 
 fn spawn_frame_reader(mut stdout: impl Read + Send + 'static) -> mpsc::Receiver<FrameMsg> {
@@ -311,7 +311,7 @@ fn write_request(
 
 fn install(distro: &str) -> Result<String, String> {
     let dir = helper_dir();
-    let path = format!("{dir}/fluxcode");
+    let path = format!("{dir}/tavrynecode");
     if runs(distro, &path) {
         return helper_exe(distro);
     }
@@ -325,7 +325,7 @@ fn install(distro: &str) -> Result<String, String> {
 
 fn helper_exe(distro: &str) -> Result<String, String> {
     let home = super::home_dir(distro).ok_or("the distro's home folder could not be read")?;
-    Ok(format!("{home}/{}/fluxcode", helper_dir()))
+    Ok(format!("{home}/{}/tavrynecode", helper_dir()))
 }
 
 fn runs(distro: &str, path: &str) -> bool {
@@ -366,8 +366,8 @@ fn curl_digest_args() -> &'static [&'static str] {
 }
 
 fn fetch(distro: &str) -> Result<PathBuf, String> {
-    let tmp = std::env::temp_dir().join(format!("fluxcode-helper-{}.tar.gz", crate::update::BUILD));
-    if let Ok(local) = std::env::var("FLUXCODE_HELPER") {
+    let tmp = std::env::temp_dir().join(format!("tavrynecode-helper-{}.tar.gz", crate::update::BUILD));
+    if let Ok(local) = std::env::var("TAVRYNECODE_HELPER") {
         let src = PathBuf::from(&local);
         if src.is_file() {
             let bytes = std::fs::read(&src).map_err(|e| e.to_string())?;
@@ -375,9 +375,9 @@ fn fetch(distro: &str) -> Result<PathBuf, String> {
             return Ok(tmp);
         }
     }
-    let asset = format!("FluxCode-{}-linux-x64.tar.gz", crate::update::BUILD);
+    let asset = format!("Tavryne Code-{}-linux-x64.tar.gz", crate::update::BUILD);
     let url = format!(
-        "https://github.com/MuaraAI/FluxCode/releases/download/{build}/{asset}",
+        "https://github.com/JashanSingla/tavrynecode/releases/download/{build}/{asset}",
         build = crate::update::BUILD
     );
     let mut cmd = crate::proc::command("curl");
@@ -406,7 +406,7 @@ fn fetch(distro: &str) -> Result<PathBuf, String> {
 
 fn release_digest(asset: &str) -> Result<String, String> {
     let url = format!(
-        "https://api.github.com/repos/MuaraAI/FluxCode/releases/tags/{}",
+        "https://api.github.com/repos/JashanSingla/tavrynecode/releases/tags/{}",
         crate::update::BUILD
     );
     let out = crate::proc::command("curl")
@@ -423,10 +423,10 @@ fn release_digest(asset: &str) -> Result<String, String> {
 }
 
 fn pack_single(out: &std::path::Path, binary: &[u8]) -> Result<(), String> {
-    let dir = std::env::temp_dir().join(format!("fluxcode-helper-src-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tavrynecode-helper-src-{}", std::process::id()));
     let inner = dir.join(crate::update::BUILD);
     std::fs::create_dir_all(&inner).map_err(|e| e.to_string())?;
-    std::fs::write(inner.join("fluxcode"), binary).map_err(|e| e.to_string())?;
+    std::fs::write(inner.join("tavrynecode"), binary).map_err(|e| e.to_string())?;
     let status = crate::proc::command("tar")
         .arg("-czf")
         .arg(out)
@@ -448,7 +448,7 @@ fn push(distro: &str, tarball: &std::path::Path, dir: &str) -> Result<(), String
         &WslTarget::new(distro, "/"),
         "/",
         "sh",
-        &["-c", r#"mkdir -p "$HOME/$1" && tar -xzf - -C "$HOME/$1" --strip-components=1 && chmod 755 "$HOME/$1/fluxcode""#, "--", dir],
+        &["-c", r#"mkdir -p "$HOME/$1" && tar -xzf - -C "$HOME/$1" --strip-components=1 && chmod 755 "$HOME/$1/tavrynecode""#, "--", dir],
     )
     .stdin(Stdio::piped())
     .stdout(Stdio::null())

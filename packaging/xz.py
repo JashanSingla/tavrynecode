@@ -1,4 +1,4 @@
-"""Compress one file as .xz for FluxCode's updater: python packaging/xz.py IN OUT
+"""Compress one file as .xz for Tavryne Code's updater: python packaging/xz.py IN OUT
 
 LZMA2 at preset 9 extreme with a CRC64 check (src/update.rs reads it with lzma-rs and
 refuses a damaged download). Python's own lzma module, so every CI runner has it.

@@ -13,15 +13,15 @@ Open this folder	Mở thư mục này
 Open {path}	Mở {path}
 WSL	WSL
 Read WSL folders through a helper in the distro	Đọc thư mục WSL qua helper trong distro
-Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is FluxCode itself, built for Linux, taken from this build's release and installed once in ~/.fluxcode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	Nhanh hơn: helper đọc trực tiếp ổ đĩa của distro thay vì share 9p của Windows. Đó chính là FluxCode bản Linux, lấy từ bản phát hành này và cài một lần vào ~/.fluxcode/helper. Tắt: đọc thư mục qua \\\\wsl.localhost, vẫn chạy nhưng chậm hơn.
+Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is Tavryne Code itself, built for Linux, taken from this build's release and installed once in ~/.tavrynecode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	Nhanh hơn: helper đọc trực tiếp ổ đĩa của distro thay vì share 9p của Windows. Đó chính là Tavryne Code bản Linux, lấy từ bản phát hành này và cài một lần vào ~/.tavrynecode/helper. Tắt: đọc thư mục qua \\\\wsl.localhost, vẫn chạy nhưng chậm hơn.
 WSL is only available on Windows.	WSL chỉ hỗ trợ trên Windows.
 Windows	Windows
-How FluxCode shows up in Windows Explorer.	Cách FluxCode hiển thị trong Windows Explorer.
-Open with FluxCode	Mở bằng FluxCode
-Adds "Open with FluxCode" to the right-click menu of files and folders, and FluxCode to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in FluxCode on a double-click. For the rest, Windows asks you: pick FluxCode once in Open with, tick Always, or set it in Default apps. A file opened this way joins the FluxCode window that is already open.	Thêm "Open with FluxCode" vào menu chuột phải của file và thư mục, và thêm FluxCode vào Open with cho các file code và văn bản (.js, .ts, .json, .html, .css, .py, v.v.). Loại file chưa gắn ứng dụng nào sẽ mở thẳng bằng FluxCode khi nhấp đúp. Các loại khác do Windows hỏi: chọn FluxCode một lần trong Open with rồi tick Always, hoặc đặt trong Default apps. File mở theo cách này sẽ vào cửa sổ FluxCode đang mở.
+How Tavryne Code shows up in Windows Explorer.	Cách Tavryne Code hiển thị trong Windows Explorer.
+Open with Tavryne Code	Mở bằng Tavryne Code
+Adds "Open with Tavryne Code" to the right-click menu of files and folders, and Tavryne Code to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in Tavryne Code on a double-click. For the rest, Windows asks you: pick Tavryne Code once in Open with, tick Always, or set it in Default apps. A file opened this way joins the Tavryne Code window that is already open.	Thêm "Open with Tavryne Code" vào menu chuột phải của file và thư mục, và thêm Tavryne Code vào Open with cho các file code và văn bản (.js, .ts, .json, .html, .css, .py, v.v.). Loại file chưa gắn ứng dụng nào sẽ mở thẳng bằng Tavryne Code khi nhấp đúp. Các loại khác do Windows hỏi: chọn Tavryne Code một lần trong Open with rồi tick Always, hoặc đặt trong Default apps. File mở theo cách này sẽ vào cửa sổ Tavryne Code đang mở.
 Default apps…	Ứng dụng mặc định…
-FluxCode is in Explorer's right-click menu and in Open with	FluxCode đã có trong menu chuột phải Explorer và Open with
-Removed FluxCode from Explorer's right-click menu and Open with	Đã gỡ FluxCode khỏi menu chuột phải Explorer và Open with
+Tavryne Code is in Explorer's right-click menu and in Open with	Tavryne Code đã có trong menu chuột phải Explorer và Open with
+Removed Tavryne Code from Explorer's right-click menu and Open with	Đã gỡ Tavryne Code khỏi menu chuột phải Explorer và Open with
 Could not change the Explorer entries: {0}	Không thể thay đổi mục Explorer: {0}
 Couldn't reach {name}.	Không thể kết nối tới {name}.
 New File...	File mới...
@@ -50,8 +50,8 @@ Stop	Dừng
 Live Preview	Live Preview
 Toggle Terminal	Ẩn/hiện Terminal
 Next Color Theme	Theme màu tiếp theo
-About FluxCode	Giới thiệu FluxCode
-FluxCode	FluxCode
+About Tavryne Code	Giới thiệu Tavryne Code
+Tavryne Code	Tavryne Code
 Search files in {f}	Tìm file trong {f}
 Go to File (Ctrl+P)	Đi tới File (Ctrl+P)
 EXPLORER	EXPLORER
@@ -150,7 +150,7 @@ Open a folder or an HTML file to preview it	Mở một thư mục hoặc file HT
 Preview server failed: {e}	Máy chủ xem trước bị lỗi: {e}
 WebView2 is not available: {e}	WebView2 không khả dụng: {e}
 HTML preview runs a WebView	Xem trước HTML dùng WebView
-This preview opens a WebView (WebView2), not FluxCode's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	Chế độ xem trước này mở WebView (WebView2), không phải giao diện Rust native của FluxCode. Trang chạy trong trình duyệt hệ thống, không thuộc trình soạn thảo native.
+This preview opens a WebView (WebView2), not Tavryne Code's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	Chế độ xem trước này mở WebView (WebView2), không phải giao diện Rust native của Tavryne Code. Trang chạy trong trình duyệt hệ thống, không thuộc trình soạn thảo native.
 Do not show again	Không hiện lại
 Continue	Tiếp tục
 Live Preview: {url} (reloads on save)	Live Preview: {url} (tự tải lại khi lưu)
@@ -201,7 +201,7 @@ A picture of your own behind the panels. Stays on your PC. Current: {0}	Ảnh c�
 Background visibility	Độ rõ ảnh nền
 Strong: the picture shows clearly. Over very bright pictures, dim text (line numbers, hints) can drop below comfortable contrast.	Rõ: ảnh hiển thị rõ nét. Với ảnh quá sáng, chữ mờ (số dòng, gợi ý) có thể giảm độ tương phản.
 How much of the picture shows through the panels. The code side of the editor always gets less of it than the right edge.	Mức độ ảnh nền xuyên qua các panel. Phía khung code luôn mờ hơn so với mép phải.
-{0} is not an image FluxCode can show (PNG, JPEG, WebP, GIF or BMP).	{0} không phải ảnh FluxCode hỗ trợ (PNG, JPEG, WebP, GIF hoặc BMP).
+{0} is not an image Tavryne Code can show (PNG, JPEG, WebP, GIF or BMP).	{0} không phải ảnh Tavryne Code hỗ trợ (PNG, JPEG, WebP, GIF hoặc BMP).
 {0} was not found. Choose another image or remove it.	Không tìm thấy {0}. Hãy chọn ảnh khác hoặc gỡ bỏ.
 Background image set	Đã đặt ảnh nền
 Background image removed	Đã gỡ ảnh nền
@@ -230,7 +230,7 @@ Agent panel on the right	Panel agent ở bên phải
 Agent panel	Panel agent
 Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.	Ghim khung chat agent cạnh trình soạn thảo thay vì trong sidebar. Nút mũi tên trên tiêu đề cũng có tác dụng tương tự.
 GitHub	GitHub
-Sign in so gh, git and OpenCode inside FluxCode can use your account (GH_TOKEN).	Đăng nhập để gh, git và OpenCode trong FluxCode dùng được tài khoản của bạn (GH_TOKEN).
+Sign in so gh, git and OpenCode inside Tavryne Code can use your account (GH_TOKEN).	Đăng nhập để gh, git và OpenCode trong Tavryne Code dùng được tài khoản của bạn (GH_TOKEN).
 Stored in {0}	Lưu tại {0}
 Signed in to GitHub	Đã đăng nhập GitHub
 Sign out	Đăng xuất
@@ -263,29 +263,29 @@ Remove from the queue	Xóa khỏi hàng đợi
 Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	Đính kèm file: ảnh, PDF, Word, Excel, PowerPoint, code… (hoặc kéo thả / dán)
 Mention a file in the project	Nhắc tới file trong dự án
 Stop the answer	Dừng trả lời
-FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	FluxCode là phần mềm mã nguồn mở theo giấy phép GPL-3.0 (bản thử nghiệm). Sẵn sàng dùng hằng ngày, cập nhật đều trên GitHub.
-A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.	Dự án của MuaraAI. Bản quyền (C) 2026 MuaraAI và cộng đồng đóng góp.
+Tavryne Code is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	Tavryne Code là phần mềm mã nguồn mở theo giấy phép GPL-3.0 (bản thử nghiệm). Sẵn sàng dùng hằng ngày, cập nhật đều trên GitHub.
+A Jashan Singla project. Copyright (C) 2026 Jashan Singla and contributors.	Dự án của Jashan Singla. Bản quyền (C) 2026 Jashan Singla và cộng đồng đóng góp.
 Open the repository	Mở repository
 Report a problem	Báo lỗi
 What changed	Có gì mới
 Check for Updates	Kiểm tra cập nhật
-FluxCode {0} (copied)	FluxCode {0} (đã sao chép)
-FluxCode {0} · Click to view changelog	FluxCode {0} · Nhấn để xem changelog
+Tavryne Code {0} (copied)	Tavryne Code {0} (đã sao chép)
+Tavryne Code {0} · Click to view changelog	Tavryne Code {0} · Nhấn để xem changelog
 Show all releases	Hiện tất cả bản phát hành
 Updates	Cập nhật
 Check for new builds	Kiểm tra bản build mới
-FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	FluxCode kiểm tra danh sách bản phát hành trên github.com khi khởi động và mỗi 6 giờ. Không gửi thông tin cá nhân, máy tính hay file của bạn. Đây là {0}.
+Tavryne Code asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	Tavryne Code kiểm tra danh sách bản phát hành trên github.com khi khởi động và mỗi 6 giờ. Không gửi thông tin cá nhân, máy tính hay file của bạn. Đây là {0}.
 Check now	Kiểm tra ngay
 Checking for a new build…	Đang kiểm tra bản mới…
 {0} is available	Đã có bản {0}
 You have the newest build ({0})	Bạn đang dùng bản mới nhất ({0})
 Could not check for updates: {0}	Không thể kiểm tra cập nhật: {0}
-Installed, but FluxCode could not restart ({0}). Open it again.	Đã cài xong, nhưng FluxCode không tự khởi động lại được ({0}). Hãy mở lại thủ công.
+Installed, but Tavryne Code could not restart ({0}). Open it again.	Đã cài xong, nhưng Tavryne Code không tự khởi động lại được ({0}). Hãy mở lại thủ công.
 Installing…	Đang cài đặt…
 The update did not finish	Quá trình cập nhật chưa hoàn tất
 Later	Để sau
 {0} of {1} MB	{0} / {1} MB
-FluxCode restarts on its own in a moment. Your open files and folders come back.	FluxCode sẽ tự khởi động lại ngay. Các file và thư mục đang mở sẽ được khôi phục.
+Tavryne Code restarts on its own in a moment. Your open files and folders come back.	Tavryne Code sẽ tự khởi động lại ngay. Các file và thư mục đang mở sẽ được khôi phục.
 Try again	Thử lại
 Update and restart	Cập nhật và khởi động lại
 What's new	Có gì mới
@@ -332,7 +332,7 @@ Read only: reads and explains	Chỉ đọc: đọc và giải thích
 Read & write: edits files, commands ask	Đọc & ghi: sửa file, chạy lệnh phải hỏi
 Full access: nothing asks	Toàn quyền: không cần hỏi
 Refused (read only): {0}	Đã từ chối (chỉ đọc): {0}
-FluxCode is in read-only mode: files can't be changed. Describe the change instead.	FluxCode đang ở chế độ chỉ đọc: không thể sửa file. Hãy mô tả thay đổi cần làm.
+Tavryne Code is in read-only mode: files can't be changed. Describe the change instead.	Tavryne Code đang ở chế độ chỉ đọc: không thể sửa file. Hãy mô tả thay đổi cần làm.
 Allow once	Cho phép một lần
 Always allow	Luôn cho phép
 Reject	Từ chối
@@ -340,7 +340,7 @@ Always reject	Luôn từ chối
 1 file changed by the agent	Agent đã sửa 1 file
 {n} files changed by the agent	Agent đã sửa {n} file
 Mura, not installed	Mura chưa được cài
-Mura isn't installed on this PC (FluxCode looks on PATH and in ~/.local/bin). Build it from github.com/MuaraAI/Mura-Harness, or pick another agent in the menu above.	Mura chưa được cài trên máy này (FluxCode đã tìm trong PATH và ~/.local/bin). Hãy build từ github.com/MuaraAI/Mura-Harness, hoặc chọn agent khác ở menu trên.
+Mura isn't installed on this PC (Tavryne Code looks on PATH and in ~/.local/bin). Build it from github.com/JashanSingla/Mura-Harness, or pick another agent in the menu above.	Mura chưa được cài trên máy này (Tavryne Code đã tìm trong PATH và ~/.local/bin). Hãy build từ github.com/JashanSingla/Mura-Harness, hoặc chọn agent khác ở menu trên.
 Queue it (Enter): sent when the answer ends · Shift+Enter new line	Đưa vào hàng đợi (Enter): gửi khi câu trả lời xong · Shift+Enter xuống dòng
 Send (Enter) · Shift+Enter new line	Gửi (Enter) · Shift+Enter xuống dòng
 Open the file	Mở file
@@ -351,7 +351,7 @@ Incoming	Thay đổi từ remote
 Allow joining over the internet	Cho phép tham gia qua internet
 Code together in real time, from your own PC.	Cùng code trực tiếp theo thời gian thực ngay từ máy của bạn.
 Edits go straight between your PC and each guest, encrypted with the invite code. No account or server needed.	Nội dung sửa đổi đi thẳng giữa máy bạn và khách, được mã hóa bằng mã mời. Không cần tài khoản hay server.
-Every way in that opened is in the code; a guest's FluxCode tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow FluxCode through the firewall.	Mọi đường kết nối mở được đều nằm trong mã mời; FluxCode của khách sẽ thử lần lượt và giữ kết nối đầu tiên phản hồi. Relay chỉ chuyển dữ liệu đã mã hóa bằng khóa bí mật của mã. Nếu không kết nối được, hãy cho phép FluxCode qua tường lửa.
+Every way in that opened is in the code; a guest's Tavryne Code tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow Tavryne Code through the firewall.	Mọi đường kết nối mở được đều nằm trong mã mời; Tavryne Code của khách sẽ thử lần lượt và giữ kết nối đầu tiên phản hồi. Relay chỉ chuyển dữ liệu đã mã hóa bằng khóa bí mật của mã. Nếu không kết nối được, hãy cho phép Tavryne Code qua tường lửa.
 From the internet	Qua internet
 Guests can join from anywhere.	Khách có thể tham gia từ bất kỳ đâu.
 Host this folder	Chia sẻ thư mục này
@@ -374,7 +374,7 @@ You appear as {name}.	Bạn hiển thị với tên {name}.
 Finished	Đã xong
 Stopped	Đã dừng
 Nothing has run yet. Press F5 to run the open file, or pick a task under Run.	Chưa có gì được chạy. Nhấn F5 để chạy file đang mở, hoặc chọn tác vụ trong mục Chạy.
-Built into FluxCode	Tích hợp sẵn trong FluxCode
+Built into Tavryne Code	Tích hợp sẵn trong Tavryne Code
 Installed from a file	Cài từ file
 By {who}	Bởi {who}
 Their tasks are in the Run view too (Ctrl+Shift+D).	Tác vụ của tiện ích cũng có trong mục Chạy (Ctrl+Shift+D).
@@ -448,7 +448,7 @@ Show fewer	Thu gọn
 The agent asks your plan for extra usage, so you can keep working after a limit. Your admin may approve it, or it may be turned off for your organization.	Agent sẽ xin thêm hạn mức từ gói của bạn để bạn tiếp tục làm việc khi chạm giới hạn. Quản trị viên có thể duyệt yêu cầu hoặc tính năng này đang tắt ở tổ chức của bạn.
 The agent didn't report any limits.	Agent không báo cáo giới hạn nào.
 The search failed	Tìm kiếm thất bại
-Turn the agent on to read your limits: it knows them, FluxCode doesn't.	Bật agent để đọc giới hạn của bạn: agent biết thông số này, FluxCode thì không.
+Turn the agent on to read your limits: it knows them, Tavryne Code doesn't.	Bật agent để đọc giới hạn của bạn: agent biết thông số này, Tavryne Code thì không.
 Usage	Mức sử dụng
 Usage: limits, context and cost	Mức sử dụng: giới hạn, ngữ cảnh và chi phí
 What this chat holds now. A new chat (/new) starts it empty.	Nội dung hiện tại của đoạn chat này. Lệnh (/new) sẽ bắt đầu đoạn chat trống mới.
@@ -476,12 +476,12 @@ Color theme (Ctrl+K Ctrl+T for the next one)	Theme màu (Ctrl+K Ctrl+T đổi sa
 Couldn't install it: {e}	Không thể cài đặt: {e}
 Deploy to Minecraft	Deploy vào Minecraft
 Deploy to the test server	Deploy lên server thử nghiệm
-Done by FluxCode itself	Do FluxCode tự thực hiện
+Done by Tavryne Code itself	Do Tavryne Code tự thực hiện
 Download page	Trang tải xuống
 EXTENSIONS	TIỆN ÍCH
 Extensions	Tiện ích mở rộng
 F5 runs the active file (Python, Node, PowerShell, batch, Rust via cargo). Output appears in the Output panel. Projects get their build, test and deploy buttons above from their extension (Ctrl+Shift+X).	F5 chạy file đang mở (Python, Node, PowerShell, batch, Rust qua cargo). Kết quả hiện ở panel Output. Dự án có sẵn nút build, test và deploy từ tiện ích tương ứng (Ctrl+Shift+X).
-FluxCompile runs it with {what}	FluxCompile chạy bằng {what}
+TavryneCompile runs it with {what}	TavryneCompile chạy bằng {what}
 For {name}	Cho {name}
 Goes into {dir}	Lưu vào {dir}
 In this folder	Trong thư mục này
@@ -570,10 +570,10 @@ This extension has no README.	Tiện ích này không có README.
 It declares {list}.	Bao gồm: {list}.
 It declares no themes, languages or snippets.	Không khai báo theme, ngôn ngữ hay snippet nào.
 Install it to see what it declares (themes, languages, snippets).	Cài đặt để xem nội dung khai báo (theme, ngôn ngữ, snippet).
-VS Code's JavaScript extension host isn't available in FluxCode, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	FluxCode không có JavaScript extension host của VS Code, nên mã chạy trong VS Code (lệnh, debugger, language server do tiện ích khởi chạy) sẽ không chạy tại đây.
+VS Code's JavaScript extension host isn't available in Tavryne Code, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	Tavryne Code không có JavaScript extension host của VS Code, nên mã chạy trong VS Code (lệnh, debugger, language server do tiện ích khởi chạy) sẽ không chạy tại đây.
 Grammars, snippets and icon themes aren't applied yet.	Grammar, snippet và icon theme chưa được áp dụng.
 Its color themes are in the theme menu; click one to use it:	Theme màu đã có trong menu theme; nhấn chọn để sử dụng:
-Nothing it declares is applied: FluxCode applies color themes and the file types of languages.	Chưa thành phần nào được áp dụng: FluxCode áp dụng theme màu và loại file của ngôn ngữ.
+Nothing it declares is applied: Tavryne Code applies color themes and the file types of languages.	Chưa thành phần nào được áp dụng: Tavryne Code áp dụng theme màu và loại file của ngôn ngữ.
 Files open as {list}.	File được mở dưới dạng {list}.
 Couldn't read: {list}	Không thể đọc: {list}
 VS Code theme from {ext}	Theme VS Code từ {ext}
@@ -593,7 +593,7 @@ snippets	snippets
 {n} keybindings	{n} phím tắt
 1 debugger	1 debugger
 {n} debuggers	{n} debugger
-The extension's name or version has characters FluxCode won't use in a folder name.	Tên hoặc phiên bản tiện ích chứa ký tự FluxCode không dùng để đặt tên thư mục.
+The extension's name or version has characters Tavryne Code won't use in a folder name.	Tên hoặc phiên bản tiện ích chứa ký tự Tavryne Code không dùng để đặt tên thư mục.
 The Marketplace lists no package for it.	Marketplace không có gói cài đặt cho tiện ích này.
 The package unpacks to more than 1 GB.	Gói giải nén vượt quá 1 GB.
 The package has no extension/package.json.	Gói không có file extension/package.json.
@@ -638,7 +638,7 @@ How long the model thinks before it answers. More thinking is slower and more ca
 Model	Model
 Free (OpenCode Zen)	Miễn phí (OpenCode Zen)
 Agent mode	Chế độ agent
-In FluxCode	Trong FluxCode
+In Tavryne Code	Trong Tavryne Code
 Turn off after 10 idle minutes to free memory	Tắt sau 10 phút nhàn rỗi để giải phóng RAM
 Open OpenCode's config file	Mở file cấu hình OpenCode
 Edit this message	Sửa tin nhắn này
@@ -694,7 +694,7 @@ Installing {name}	Đang cài {name}
 {name} isn't installed yet. Download it from the agent menu above, or pick another agent.	{name} chưa được cài. Hãy tải từ menu agent ở trên, hoặc chọn agent khác.
 Pick an agent to start	Chọn một agent để bắt đầu
 Download it, or pick an agent you have in the menu above.	Tải về, hoặc chọn agent bạn đã có từ menu phía trên.
-Every agent here speaks the Agent Client Protocol. FluxCode downloads it into its own folder and starts it only while you use it.	Mọi agent ở đây đều dùng Agent Client Protocol. FluxCode tải agent về thư mục riêng và chỉ chạy khi bạn sử dụng.
+Every agent here speaks the Agent Client Protocol. Tavryne Code downloads it into its own folder and starts it only while you use it.	Mọi agent ở đây đều dùng Agent Client Protocol. Tavryne Code tải agent về thư mục riêng và chỉ chạy khi bạn sử dụng.
 Edit files	Chỉnh sửa file
 The menu above lists every agent in the ACP registry.	Menu trên liệt kê toàn bộ agent trong ACP registry.
 Reads files and answers. Changes nothing.	Đọc file và trả lời. Không chỉnh sửa gì.
@@ -735,7 +735,7 @@ Full changelog on GitHub	Toàn bộ changelog trên GitHub
 Go to Line	Đi tới dòng
 Go to line {l}, column {col}.	Đi tới dòng {l}, cột {col}.
 Go to line {l}.	Đi tới dòng {l}.
-Help: About FluxCode	Trợ giúp: Giới thiệu FluxCode
+Help: About Tavryne Code	Trợ giúp: Giới thiệu Tavryne Code
 Help: Check for Updates	Trợ giúp: Kiểm tra cập nhật
 Help: What's New	Trợ giúp: Có gì mới
 Insert Line Above	Chèn dòng phía trên
@@ -803,7 +803,7 @@ View: Toggle Word Wrap	Xem: Bật/tắt xuống dòng tự động
 View: Zoom In (editor font)	Xem: Phóng to (cỡ chữ editor)
 View: Zoom Out (editor font)	Xem: Thu nhỏ (cỡ chữ editor)
 What's New	Có gì mới
-What's new in FluxCode	Có gì mới trong FluxCode
+What's new in Tavryne Code	Có gì mới trong Tavryne Code
 Word wrap off	Đã tắt xuống dòng tự động
 Word wrap on	Đã bật xuống dòng tự động
 Agent instructions (soul files)	Chỉ dẫn cho agent (soul files)
@@ -895,7 +895,7 @@ Opening ways in from the internet. The code updates as each one opens.	Đang m�
 Through your router, our relay, or a public one if ours is down. Only encrypted bytes pass through. No VPN, no server of your own.	Qua router của bạn, relay của chúng tôi, hoặc relay công cộng nếu relay chính gặp sự cố. Chỉ dữ liệu đã mã hóa đi qua. Không cần VPN hay tự thuê server.
 People	Thành viên
 Public IPv6	IPv6 công khai
-Relay (MuaraAI)	Relay (MuaraAI)
+Relay (Jashan Singla)	Relay (Jashan Singla)
 Relay (public)	Relay (công cộng)
 Router port (UPnP)	Cổng router (UPnP)
 Same network	Cùng mạng
@@ -903,7 +903,7 @@ Share {folder}. Your PC is the server: guests connect straight to it, encrypted.
 Shared files	File được chia sẻ
 Straight to the host over the internet, encrypted.	Kết nối thẳng tới host qua internet, có mã hóa.
 Straight to the host over your network, encrypted.	Kết nối thẳng tới host qua mạng nội bộ, có mã hóa.
-The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow FluxCode through the firewall.	Relay chỉ chuyển dữ liệu đã mã hóa bằng khóa bí mật của mã mời. Nếu có người không kết nối thẳng được, hãy cho phép FluxCode qua tường lửa.
+The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow Tavryne Code through the firewall.	Relay chỉ chuyển dữ liệu đã mã hóa bằng khóa bí mật của mã mời. Nếu có người không kết nối thẳng được, hãy cho phép Tavryne Code qua tường lửa.
 The router did not answer (UPnP is off in its settings, or it has none).	Router không phản hồi (UPnP đang tắt hoặc router không hỗ trợ).
 The router offers no port forwarding over UPnP.	Router không hỗ trợ mở cổng qua UPnP.
 The router opened the port but did not give its public address.	Router đã mở cổng nhưng không trả về địa chỉ IP công khai.
@@ -912,7 +912,7 @@ The router refused to open port {port} (another device may use it).	Router từ 
 The router's UPnP description could not be read.	Không đọc được thông tin UPnP của router.
 This PC has a public IPv6 address, but the session could not listen on it.	Máy này có địa chỉ IPv6 công khai, nhưng phiên không thể lắng nghe trên địa chỉ đó.
 This session is full.	Phiên này đã đầy.
-Through the MuaraAI relay, encrypted end to end: the relay can't read it.	Qua relay MuaraAI, mã hóa đầu cuối: relay không đọc được nội dung.
+Through the Jashan Singla relay, encrypted end to end: the relay can't read it.	Qua relay Jashan Singla, mã hóa đầu cuối: relay không đọc được nội dung.
 Through the public relay, encrypted end to end: the relay can't read it.	Qua relay công cộng, mã hóa đầu cuối: relay không đọc được nội dung.
 Too many requests, slow down.	Quá nhiều yêu cầu, vui lòng chậm lại.
 Ways in	Đường kết nối
@@ -945,7 +945,7 @@ Code together in real time. Your PC is the server: no account, no VPN, no server
 Connected · {host}'s {folder}	Đã kết nối · {folder} của {host}
 Connection	Kết nối
 End session	Kết thúc phiên
-Every way in that opened is in the code. A guest's FluxCode tries them all at once and keeps the first that answers.	Mọi đường kết nối mở được đều nằm trong mã mời. FluxCode của khách sẽ thử đồng thời và giữ đường phản hồi đầu tiên.
+Every way in that opened is in the code. A guest's Tavryne Code tries them all at once and keeps the first that answers.	Mọi đường kết nối mở được đều nằm trong mã mời. Tavryne Code của khách sẽ thử đồng thời và giữ đường phản hồi đầu tiên.
 Files on this PC	File trên máy này
 Invite code	Mã mời
 Live share	Live share
@@ -1037,7 +1037,7 @@ Without full access	Khi không có toàn quyền
 Used again when you switch full access off.	Sẽ áp dụng lại khi bạn tắt chế độ toàn quyền.
 Reads always go through. Choose whether edits ask too.	Đọc file luôn được phép. Chọn xem việc sửa file có cần hỏi không.
 Tell me when it waits	Thông báo khi agent chờ
-The request shows in the chat and the taskbar button flashes while FluxCode is in the background.	Yêu cầu hiện trong chat và biểu tượng trên thanh tác vụ sẽ nhấp nháy khi FluxCode đang chạy nền.
+The request shows in the chat and the taskbar button flashes while Tavryne Code is in the background.	Yêu cầu hiện trong chat và biểu tượng trên thanh tác vụ sẽ nhấp nháy khi Tavryne Code đang chạy nền.
 The agent's own rules still come first: what its config denies stays denied, even with full access, and what it allows never reaches you.	Quy tắc riêng của agent luôn được ưu tiên: mục bị chặn trong cấu hình vẫn bị từ chối kể cả khi bật toàn quyền, và mục được phép sẵn sẽ không hỏi bạn.
 Stop when idle	Tự dừng khi nhàn rỗi
 Turns the agent off after 10 quiet minutes to free memory. Your next message starts it again in the same chat.	Tắt agent sau 10 phút không hoạt động để giải phóng RAM. Tin nhắn tiếp theo sẽ khởi động lại trong cùng đoạn chat.
@@ -1047,7 +1047,7 @@ Switch agent	Đổi agent
 Program	Chương trình
 OpenCode's config	Cấu hình OpenCode
 Providers, models and agents of your own.	Nhà cung cấp, model và agent tùy chỉnh của riêng bạn.
-Deletes the program FluxCode downloaded. Your chats stay.	Xóa chương trình mà FluxCode đã tải về. Các đoạn chat vẫn được giữ lại.
+Deletes the program Tavryne Code downloaded. Your chats stay.	Xóa chương trình mà Tavryne Code đã tải về. Các đoạn chat vẫn được giữ lại.
 Remove…	Gỡ bỏ…
 Browser for agents	Trình duyệt cho agent
 Copy the selection (Ctrl+C)	Sao chép vùng chọn (Ctrl+C)
@@ -1111,8 +1111,8 @@ Theme, language, interface size, and the picture behind the panels.	Theme, ngôn
 Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	Font chữ, xuống dòng, số dòng và gợi ý Copilot hiện khi bạn gõ.
 Read folders inside a WSL distro through a helper, instead of the slow Windows share.	Đọc thư mục trong distro WSL qua helper, thay cho chia sẻ chậm của Windows.
 What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	Quyền hạn của agent, vị trí neo panel và đăng nhập GitHub / Copilot.
-Check for new pre-release builds and whether FluxCode looks for them.	Kiểm tra bản thử nghiệm mới và tùy chọn tự động tìm kiếm bản mới.
-What FluxCode is, where its code lives, and how to report a problem.	Giới thiệu FluxCode, nơi lưu mã nguồn và cách báo lỗi.
+Check for new pre-release builds and whether Tavryne Code looks for them.	Kiểm tra bản thử nghiệm mới và tùy chọn tự động tìm kiếm bản mới.
+What Tavryne Code is, where its code lives, and how to report a problem.	Giới thiệu Tavryne Code, nơi lưu mã nguồn và cách báo lỗi.
 Agent instructions	Chỉ dẫn cho agent
 Move to Left Side Bar	Chuyển sang Sidebar trái
 Move to Right Side Bar	Chuyển sang Sidebar phải
@@ -1241,7 +1241,7 @@ Not available	Chưa khả dụng
 Restarting in a moment; your files come back.	Sẽ khởi động lại ngay; các file của bạn sẽ mở lại như cũ.
 Restart to update	Khởi động lại để cập nhật
 Restart	Khởi động lại
-Install the update and restart FluxCode; your open files come back.	Cài bản cập nhật và khởi động lại FluxCode; các file đang mở sẽ quay lại.
+Install the update and restart Tavryne Code; your open files come back.	Cài bản cập nhật và khởi động lại Tavryne Code; các file đang mở sẽ quay lại.
 Screenshot	Ảnh chụp màn hình
 {n} screenshots	{n} ảnh chụp màn hình
 Show the preview	Hiện bản xem trước
@@ -1249,7 +1249,7 @@ Hide the preview	Ẩn bản xem trước
 Full screen	Toàn màn hình
 Open in a tab	Mở trong tab
 Copy the file path	Sao chép đường dẫn file
-{name} is already on this PC: FluxCode uses that copy.	{name} đã có sẵn trên máy này: FluxCode sẽ dùng bản đó.
+{name} is already on this PC: Tavryne Code uses that copy.	{name} đã có sẵn trên máy này: Tavryne Code sẽ dùng bản đó.
 {cli} found · adds its ACP bridge	Đã thấy {cli} · thêm cầu nối ACP tương ứng
 Clouds	Mây trời
 Dusk sky and clouds, peach accent	Bầu trời hoàng hôn và mây, điểm nhấn màu đào
@@ -1270,15 +1270,15 @@ Update all ({0})	Cập nhật tất cả ({0})
 Hide (the update goes on)	Ẩn (quá trình cập nhật vẫn tiếp tục)
 The next chat uses the new version.	Đoạn chat tiếp theo sẽ dùng phiên bản mới.
 Agent updates	Cập nhật agent
-Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while FluxCode is in front (much less behind other windows). Turning it on checks what your PC can take.	Mặc định tắt: cảnh nền đứng yên và không tốn tài nguyên khi bạn làm việc. Khi bật, cảnh chuyển động 24 khung hình/giây, dùng khoảng 10 đến 15% một nhân CPU khi FluxCode ở cửa sổ chính (ít hơn nhiều khi ở nền). Bật lên sẽ tự kiểm tra sức tải máy.
-Checking what your PC can take: watching FluxCode's CPU use for a few seconds…	Đang kiểm tra mức tải máy: theo dõi CPU của FluxCode trong vài giây…
+Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while Tavryne Code is in front (much less behind other windows). Turning it on checks what your PC can take.	Mặc định tắt: cảnh nền đứng yên và không tốn tài nguyên khi bạn làm việc. Khi bật, cảnh chuyển động 24 khung hình/giây, dùng khoảng 10 đến 15% một nhân CPU khi Tavryne Code ở cửa sổ chính (ít hơn nhiều khi ở nền). Bật lên sẽ tự kiểm tra sức tải máy.
+Checking what your PC can take: watching Tavryne Code's CPU use for a few seconds…	Đang kiểm tra mức tải máy: theo dõi CPU của Tavryne Code trong vài giây…
 Turn it off	Tắt đi
 {cores} cores, {ram} RAM	{cores} nhân, {ram} RAM
-Couldn't measure it here. With {spec}, it may be heavy: leave it off if FluxCode feels slow.	Không đo được trên máy này. Với cấu hình {spec}, có thể hơi nặng: hãy tắt nếu thấy FluxCode chậm.
+Couldn't measure it here. With {spec}, it may be heavy: leave it off if Tavryne Code feels slow.	Không đo được trên máy này. Với cấu hình {spec}, có thể hơi nặng: hãy tắt nếu thấy Tavryne Code chậm.
 Couldn't measure it here, but {spec} should take it.	Không đo được trên máy này, nhưng cấu hình {spec} chắc chạy ổn.
 {pct}% of one core ({whole}% of the whole CPU, {spec})	{pct}% của một nhân ({whole}% toàn CPU, {spec})
 Your PC takes it easily: {used}.	Máy bạn chạy dư sức: {used}.
-It runs fine here: {used}. It is the heaviest thing FluxCode does while you type.	Chạy ổn trên máy này: {used}. Đây là tác vụ nặng nhất của FluxCode khi bạn gõ.
+It runs fine here: {used}. It is the heaviest thing Tavryne Code does while you type.	Chạy ổn trên máy này: {used}. Đây là tác vụ nặng nhất của Tavryne Code khi bạn gõ.
 Heavy for this PC: {used}. Leave it off unless you want the motion.	Hơi nặng với máy này: {used}. Nên tắt trừ khi bạn thực sự muốn hiệu ứng chuyển động.
 You are on battery: it drains a little faster while the scene moves.	Bạn đang dùng pin: pin sẽ hao nhanh hơn một chút khi cảnh nền chuyển động.
 Unmatched {b}	Dấu {b} không có cặp khớp
@@ -1337,13 +1337,13 @@ Run command…	Chạy lệnh…
 Running… (Ctrl+C to stop)	Đang chạy… (Ctrl+C để dừng)
 No output yet. Press F5 to run.	Chưa có kết quả. Nhấn F5 để chạy.
 exit {c}	thoát {c}
-FluxCode already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	FluxCode tự động hạ RAM và CPU khi agent rảnh mà không ngắt kết nối. Chỉ bật tùy chọn này nếu bạn muốn dừng hẳn tiến trình agent sau 10 phút không hoạt động.
+Tavryne Code already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	Tavryne Code tự động hạ RAM và CPU khi agent rảnh mà không ngắt kết nối. Chỉ bật tùy chọn này nếu bạn muốn dừng hẳn tiến trình agent sau 10 phút không hoạt động.
 Sidebar on the right	Sidebar bên phải
 Place the primary sidebar on the right side of the window.	Đặt sidebar chính ở cạnh phải cửa sổ.
 Grammars and snippets aren't applied yet.	Grammar và snippet chưa được áp dụng.
 Its file icon themes are ready; click one to use it:	Bộ icon file đã sẵn sàng; nhấn để sử dụng:
 Use built-in	Dùng mặc định
-Nothing it declares is applied: FluxCode applies color themes, file icon themes and the file types of languages.	Chưa thành phần nào được áp dụng: FluxCode áp dụng theme màu, bộ icon file và loại file ngôn ngữ.
+Nothing it declares is applied: Tavryne Code applies color themes, file icon themes and the file types of languages.	Chưa thành phần nào được áp dụng: Tavryne Code áp dụng theme màu, bộ icon file và loại file ngôn ngữ.
 Added to file icon themes: {list}. Pick one below or from the theme menu in the status bar.	Đã thêm vào bộ icon file: {list}. Chọn bên dưới hoặc trong menu theme trên thanh trạng thái.
 Checking environment	Đang kiểm tra môi trường
 Installing runtime	Đang cài đặt runtime
@@ -1352,8 +1352,8 @@ Setting up runtime	Đang thiết lập runtime
 Verifying {name} (SHA-256)	Đang xác minh {name} (SHA-256)
 Setting up {name}	Đang thiết lập {name}
 {name} isn't installed on this PC. Installing it safely...	{name} chưa được cài trên máy này. Đang cài đặt an toàn...
-{env} isn't installed on this PC yet. FluxCode will install it safely when you download.	{env} chưa được cài trên máy này. FluxCode sẽ cài đặt an toàn khi bạn tải về.
-FluxCode already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	FluxCode tự động dọn RAM và giảm CPU khi rảnh nhưng vẫn giữ agent hoạt động. Chỉ bật tùy chọn này nếu bạn muốn tắt hẳn agent sau 10 phút không dùng.
+{env} isn't installed on this PC yet. Tavryne Code will install it safely when you download.	{env} chưa được cài trên máy này. Tavryne Code sẽ cài đặt an toàn khi bạn tải về.
+Tavryne Code already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	Tavryne Code tự động dọn RAM và giảm CPU khi rảnh nhưng vẫn giữ agent hoạt động. Chỉ bật tùy chọn này nếu bạn muốn tắt hẳn agent sau 10 phút không dùng.
 remaining	còn lại
 Off by default: the scene stands still and costs nothing while you work. On, it moves smoothly at up to 60 frames per second (pauses in the background and respects Windows Reduce Motion). Turning it on checks what your PC can take.	Mặc định tắt: cảnh nền đứng yên và không tốn tài nguyên khi bạn làm việc. Khi bật, cảnh chuyển động mượt tới 60 khung hình/giây (tự tạm dừng khi ở nền và tuân theo tùy chọn Giảm chuyển động của Windows). Bật lên sẽ kiểm tra sức tải máy.
 Zoom out (Ctrl+-, Ctrl+scroll)	Thu nhỏ (Ctrl+-, Ctrl+cuộn)
@@ -1526,13 +1526,13 @@ Move down	Chuyển xuống
 Edit in input	Sửa trong ô nhập
 Force send now (Ctrl+Enter): pause current task, handle this first, then continue if unfinished	Ép gửi ngay (Ctrl+Enter): tạm dừng việc hiện tại, xử lý tin này trước rồi làm tiếp nếu chưa xong
 Queue (Enter): runs next in order · Ctrl+Enter force send now	Đưa vào hàng đợi (Enter): chạy theo thứ tự · Ctrl+Enter ép gửi ngay
-FluxCode - AI Agent running (click to open)	FluxCode - AI Agent đang chạy (nhấn để mở)
-FluxCode AI Agent	FluxCode AI Agent
-Still running in background. Click the tray icon or reopen FluxCode to return.	Vẫn đang chạy nền. Nhấn vào biểu tượng khay hệ thống hoặc mở lại FluxCode để quay về.
-Open FluxCode	Mở FluxCode
+Tavryne Code - AI Agent running (click to open)	Tavryne Code - AI Agent đang chạy (nhấn để mở)
+Tavryne Code AI Agent	Tavryne Code AI Agent
+Still running in background. Click the tray icon or reopen Tavryne Code to return.	Vẫn đang chạy nền. Nhấn vào biểu tượng khay hệ thống hoặc mở lại Tavryne Code để quay về.
+Open Tavryne Code	Mở Tavryne Code
 Stop AI Agent & Exit	Dừng AI Agent & Thoát
-FluxCode - AI Agent finished (click to open)	FluxCode - AI Agent đã xong (nhấn để mở)
-AI Agent finished its task. Click the tray icon or reopen FluxCode to view the result.	AI Agent đã hoàn thành công việc. Nhấn biểu tượng khay hệ thống hoặc mở lại FluxCode để xem kết quả.
+Tavryne Code - AI Agent finished (click to open)	Tavryne Code - AI Agent đã xong (nhấn để mở)
+AI Agent finished its task. Click the tray icon or reopen Tavryne Code to view the result.	AI Agent đã hoàn thành công việc. Nhấn biểu tượng khay hệ thống hoặc mở lại Tavryne Code để xem kết quả.
 1 row	1 dòng
 {n} rows	{n} dòng
 Copy table as Markdown	Sao chép bảng dạng Markdown
@@ -1580,7 +1580,7 @@ Java file has no main method	File Java không có hàm main
 Dart file has no main()	File Dart không có hàm main()
 Zig file has no pub fn main()	File Zig không có hàm pub fn main()
 Embedded engine Lua script cannot run standalone	Script Lua nhúng trong engine không thể chạy độc lập
-FluxCode (Built-in)	FluxCode (Tích hợp sẵn)
+Tavryne Code (Built-in)	Tavryne Code (Tích hợp sẵn)
 Built-in file and folder icons	Bộ icon file và thư mục tích hợp sẵn
 File icon theme	Bộ icon file
 File icon theme: {name}	Bộ icon file: {name}
@@ -1744,13 +1744,13 @@ Open in Side Bar	Mở trong Sidebar
 Reset to Material Icon Theme	Đặt lại về Material Icon Theme
 It declares no themes, languages or extension views.	Tiện ích không khai báo theme, ngôn ngữ hay giao diện mở rộng nào.
 Install it to see what it declares (themes, languages, views, commands).	Cài đặt để xem nội dung khai báo (theme, ngôn ngữ, giao diện, lệnh).
-Sidebar views, commands, and webviews run lazily on FluxCode's Node.js extension host.	Giao diện sidebar, lệnh và webview chỉ chạy khi dùng trên Node.js extension host của FluxCode.
+Sidebar views, commands, and webviews run lazily on Tavryne Code's Node.js extension host.	Giao diện sidebar, lệnh và webview chỉ chạy khi dùng trên Node.js extension host của Tavryne Code.
 Install Node.js to activate extension code (views, commands, webviews).	Cài Node.js để kích hoạt mã tiện ích mở rộng (giao diện, lệnh, webview).
 Active now: {list}.	Đang bật: {list}.
 Node.js is required to run VS Code extension code (nodejs.org).	Cần Node.js để chạy mã tiện ích VS Code (nodejs.org).
 Extension view unavailable.	Giao diện tiện ích không khả dụng.
 More Actions	Thao tác khác
-Interactive extension panel is ready via FluxCode's local bridge.	Panel tiện ích tương tác đã sẵn sàng qua cầu nối cục bộ của FluxCode.
+Interactive extension panel is ready via Tavryne Code's local bridge.	Panel tiện ích tương tác đã sẵn sàng qua cầu nối cục bộ của Tavryne Code.
 Starting interactive extension UI...	Đang khởi động giao diện tiện ích tương tác...
 Open Interactive Panel	Mở Panel tương tác
 Open in Browser	Mở trong trình duyệt
@@ -1810,7 +1810,7 @@ Update Manifest	Cập nhật Manifest
 Add or update this module in your Behavior Pack manifest.json	Thêm hoặc cập nhật module này trong manifest.json của Behavior Pack
 Types ready	Type đã sẵn sàng
 Get Types	Tải Types
-Download autocomplete definitions into FluxCode's global cache	Tải định nghĩa gợi ý code vào bộ nhớ đệm dùng chung của FluxCode
+Download autocomplete definitions into Tavryne Code's global cache	Tải định nghĩa gợi ý code vào bộ nhớ đệm dùng chung của Tavryne Code
 Core entities, blocks, worlds, events & system ticks.	Entity, block, world, sự kiện và system tick cốt lõi.
 Popup menus and dialog forms (ActionForm, ModalForm, MessageForm).	Menu bật lên và hộp thoại (ActionForm, ModalForm, MessageForm).
 Automated test suites and simulated players for GameTest.	Bộ kiểm thử tự động và người chơi giả lập cho GameTest.
@@ -2054,8 +2054,8 @@ Graph	Đồ thị
 SQLite header truncated · {size} · showing the bytes	Header SQLite bị cắt · {size} · đang hiển thị byte thô
 SQLite database · {size} · unreadable page size, showing the bytes	Cơ sở dữ liệu SQLite · {size} · không đọc được kích thước trang, đang hiển thị byte thô
 Settings...	Cài đặt...
-Hide FluxCode	Ẩn FluxCode
-Quit FluxCode	Thoát FluxCode
+Hide Tavryne Code	Ẩn Tavryne Code
+Quit Tavryne Code	Thoát Tavryne Code
 Auto Save	Tự động lưu
 Quick Open...	Mở nhanh...
 WizTree	WizTree
@@ -2214,8 +2214,8 @@ Restored unsaved edits from your last session	Đã khôi phục các chỉnh s�
 Preferences: Import Settings from VS Code	Tùy chọn: Nhập cài đặt từ VS Code
 Import	Nhập
 Settings from VS Code	Cài đặt từ VS Code
-Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Sao chép phông chữ, độ rộng tab, ngắt dòng, số dòng, tự động lưu, bố cục và chủ đề màu từ VS Code, Cursor hoặc VSCodium trên máy này, lấy bản bạn lưu gần nhất. Cài đặt mà FluxCode không có sẽ bị bỏ qua.
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings Tavryne Code does not have are left out.	Sao chép phông chữ, độ rộng tab, ngắt dòng, số dòng, tự động lưu, bố cục và chủ đề màu từ VS Code, Cursor hoặc VSCodium trên máy này, lấy bản bạn lưu gần nhất. Cài đặt mà Tavryne Code không có sẽ bị bỏ qua.
 No VS Code, Cursor or VSCodium settings found on this computer.	Không tìm thấy cài đặt VS Code, Cursor hoặc VSCodium trên máy này.
 Could not read {path}.	Không đọc được {path}.
-{name} has no settings that FluxCode can use.	{name} không có cài đặt nào FluxCode dùng được.
+{name} has no settings that Tavryne Code can use.	{name} không có cài đặt nào Tavryne Code dùng được.
 Settings imported from {name}: {n}.	Đã nhập cài đặt từ {name}: {n}.

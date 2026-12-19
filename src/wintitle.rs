@@ -464,7 +464,7 @@ mod bg {
                             let (open_lbl, quit_lbl) = TRAY_LABELS
                                 .lock()
                                 .map(|g| (g.0.clone(), g.1.clone()))
-                                .unwrap_or_else(|_| ("Open FluxCode".into(), "Stop AI Agent & Exit".into()));
+                                .unwrap_or_else(|_| ("Open Tavryne Code".into(), "Stop AI Agent & Exit".into()));
                             let open_w = wide_z(&open_lbl);
                             let quit_w = wide_z(&quit_lbl);
                             AppendMenuW(menu, MF_STRING, ID_SHOW, open_w.as_ptr());
@@ -522,10 +522,10 @@ mod bg {
         let b_title = balloon_title.map(str::to_string);
         let b_body = balloon_body.map(str::to_string);
         std::thread::Builder::new()
-            .name("fluxcode-tray".into())
+            .name("tavrynecode-tray".into())
             .spawn(move || unsafe {
                 let hinst = GetModuleHandleW(std::ptr::null());
-                let class_w = wide_z("FluxCodeTrayHost");
+                let class_w = wide_z("TavryneCodeTrayHost");
                 let wc = WndClassW {
                     style: 0,
                     wnd_proc: tray_wnd_proc,
@@ -539,7 +539,7 @@ mod bg {
                     class_name: class_w.as_ptr(),
                 };
                 RegisterClassW(&wc);
-                let title_w = wide_z("FluxCode");
+                let title_w = wide_z("Tavryne Code");
                 let hwnd = CreateWindowExW(
                     0,
                     class_w.as_ptr(),

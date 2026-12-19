@@ -1,20 +1,20 @@
-# VS Code extensions in FluxCode
+# VS Code extensions in Tavryne Code
 
-FluxCode installs extensions from the VS Code Marketplace (or a `.vsix` file) into
-`~/.fluxcode/vscode-extensions/<publisher>.<name>-<version>/`. What an extension
+Tavryne Code installs extensions from the VS Code Marketplace (or a `.vsix` file) into
+`~/.tavrynecode/vscode-extensions/<publisher>.<name>-<version>/`. What an extension
 **declares** in `package.json` → `contributes` is applied as data. Its JavaScript
 runs in a Node.js extension host, but only views, commands and the status bar reach
-FluxCode (see [Extension code](#extension-code)). This page covers what is applied
+Tavryne Code (see [Extension code](#extension-code)). This page covers what is applied
 today, why grammars aren't, and a design for language-server extensions.
 
 ## Applied today
 
-| Contribution | What FluxCode does | Code |
+| Contribution | What Tavryne Code does | Code |
 | --- | --- | --- |
 | `themes` | Each color theme becomes a palette in the status bar's theme menu, Settings → Appearance and Ctrl+K Ctrl+T. It recolors the interface and the code. | `src/ext/native.rs`, `src/ext/vsx_theme.rs`, `src/theme.rs` |
-| `languages` | File extensions (`.svelte`, `.blade.php`) and file names pick a language for files FluxCode doesn't already know. Endings with two dots win over FluxCode's own single-dot ones (`.blade.php` over `.php`). | `native::language`, `files::language_for` |
+| `languages` | File extensions (`.svelte`, `.blade.php`) and file names pick a language for files Tavryne Code doesn't already know. Endings with two dots win over Tavryne Code's own single-dot ones (`.blade.php` over `.php`). | `native::language`, `files::language_for` |
 
-The extension's page ("In FluxCode") lists what was applied, and its theme names
+The extension's page ("In Tavryne Code") lists what was applied, and its theme names
 are buttons that switch to that theme.
 
 ### How a theme is converted
@@ -25,9 +25,9 @@ are buttons that switch to that theme.
    path to another JSON file. `.tmTheme` (XML plist) files are not read.
 2. Dark or light comes from `uiTheme` in the manifest, else the file's `type`,
    else the editor background's lightness.
-3. FluxCode's 21 palette tokens take the closest VS Code key, with fallbacks:
+3. Tavryne Code's 21 palette tokens take the closest VS Code key, with fallbacks:
 
-   | FluxCode | VS Code keys, first found |
+   | Tavryne Code | VS Code keys, first found |
    | --- | --- |
    | editor surface | `editor.background` |
    | side bar | `sideBar.background` |
@@ -42,7 +42,7 @@ are buttons that switch to that theme.
    | editor selection | `editor.selectionBackground` |
 
    Colors with alpha are blended onto the surface they sit on. A border equal to
-   its background gets a faint hairline (FluxCode separates panels with them).
+   its background gets a faint hairline (Tavryne Code separates panels with them).
    The accent is the badge color rather than the button color because many themes
    keep buttons grey (Dracula: pink badge, grey buttons).
 4. Text colors are moved toward white (dark) or black (light) until they reach
@@ -60,7 +60,7 @@ are buttons that switch to that theme.
    and similar keys.
 
 Tested against the real Dracula Official (2 themes) and One Dark Pro (5 themes)
-packages: `cargo test --bin fluxcode marketplace_themes -- --ignored --nocapture`
+packages: `cargo test --bin tavrynecode marketplace_themes -- --ignored --nocapture`
 (needs the network; set `USERPROFILE` to a scratch folder so it installs there).
 
 ## Extension code
@@ -73,7 +73,7 @@ with "Node.js is required to run VS Code extension code". The script answers
 `main`, or `browser` when there is no `main`) when one of its views opens
 (`onView:`) or one of its commands runs (`onCommand:`).
 
-What reaches FluxCode: webview views and panels (served by a local bridge), tree
+What reaches Tavryne Code: webview views and panels (served by a local bridge), tree
 views, status bar items, output channels, messages, context keys, and requests to
 open a URL, open a file or run a terminal command. `vscode.languages` providers
 (completion, hover, definition, diagnostics and the rest), `debug`, `tasks` and `scm`
@@ -87,7 +87,7 @@ are accepted but do nothing.
   others do.
 - **Snippets**: gpui-kit's editor has no tab stops yet, so a snippet would insert
   as plain text (the same limit Emmet has).
-- **Icon themes** (`iconThemes`): FluxCode draws its own Lucide file icons; an icon
+- **Icon themes** (`iconThemes`): Tavryne Code draws its own Lucide file icons; an icon
   theme is a font or SVG set keyed by file type, possible as a later step.
 - **Language features and debuggers from extension code**: the extension host
   stubs `vscode.languages` and `vscode.debug`, so language servers and debuggers
@@ -132,18 +132,18 @@ JavaScript: the extension's `activate()` builds a `LanguageClient` from
 and `clientOptions` (document selector, settings section, initialization options),
 and the client spawns the server over stdio. The server is what does the work.
 
-FluxCode already speaks LSP to Copilot (`src/copilot.rs`, inline completions
+Tavryne Code already speaks LSP to Copilot (`src/copilot.rs`, inline completions
 only) and gpui-kit's editor has provider hooks for completion, hover,
 go-to-definition, code actions, document colors, semantic tokens and diagnostics.
 So the plan is to let Node run just enough of the extension to learn **how to start
-its server**, then have FluxCode run the server itself. The extension host above
+its server**, then have Tavryne Code run the server itself. The extension host above
 already fakes `vscode` and calls `activate()`; it does not capture the server launch
-yet, and FluxCode has no general LSP client.
+yet, and Tavryne Code has no general LSP client.
 
 ### Shape
 
 ```
-FluxCode ──spawn──▶ node fluxcode-host.js <extension folder>
+Tavryne Code ──spawn──▶ node tavrynecode-host.js <extension folder>
                       │ fake `vscode` module (require hook)
                       │ hooks child_process.spawn / fork
                       │ calls the extension's activate(context)
@@ -151,10 +151,10 @@ FluxCode ──spawn──▶ node fluxcode-host.js <extension folder>
                       │ writes {command, args, cwd, env, transport,
                       │         documentSelector, initializationOptions,
                       │         settings section} as JSON to stdout, exits
-FluxCode ──spawn──▶ the language server (stdio), its own LSP client
+Tavryne Code ──spawn──▶ the language server (stdio), its own LSP client
 ```
 
-- **The shim** (`fluxcode-host.js`, about 600–1,000 lines, shipped with FluxCode):
+- **The shim** (`tavrynecode-host.js`, about 600–1,000 lines, shipped with Tavryne Code):
   a `vscode` module with the activation-time surface `vscode-languageclient`
   touches: `workspace.getConfiguration` / `workspaceFolders` / `onDidChange*`
   events, `window.createOutputChannel` / `showInformationMessage` (logged),
@@ -167,7 +167,7 @@ FluxCode ──spawn──▶ the language server (stdio), its own LSP client
   `child_process`, which bundling doesn't hide. The first message the client
   writes to the server's stdin is `initialize`; the shim keeps its
   `initializationOptions` and kills the child.
-- **FluxCode's side**: a general LSP client (a new module, generalizing what
+- **Tavryne Code's side**: a general LSP client (a new module, generalizing what
   `src/copilot.rs` does) with document sync, `publishDiagnostics` into the editor's
   `DiagnosticSet`, completion / hover / definition / code-action providers, and
   answers to `workspace/configuration` from the extension's
@@ -175,7 +175,7 @@ FluxCode ──spawn──▶ the language server (stdio), its own LSP client
   settings.json. One server per (extension, workspace folder), started when a file
   matching the document selector opens, stopped with the folder.
 - **Caching**: the captured launch is stored next to the extension
-  (`.fluxcode-launch.json`, keyed by version), so Node runs once per install, not
+  (`.tavrynecode-launch.json`, keyed by version), so Node runs once per install, not
   on every start.
 
 ### What it would and wouldn't cover
@@ -194,10 +194,10 @@ engine): their licenses allow use with Microsoft products only.
 
 | | |
 | --- | --- |
-| Requires | Node.js on PATH (FluxCode already detects it for the Copilot server install). Without Node, an extension with a server says so on its page. |
+| Requires | Node.js on PATH (Tavryne Code already detects it for the Copilot server install). Without Node, an extension with a server says so on its page. |
 | Memory | Node only during capture (~40–60 MB for a second or two, once per install). Each server costs what it costs in VS Code (rust-analyzer: hundreds of MB on a large crate). |
-| Startup | None at FluxCode start; a server starts when its first file opens. |
-| Exe size | The shim is a JS file of a few tens of KB; the LSP client is Rust FluxCode mostly has. |
+| Startup | None at Tavryne Code start; a server starts when its first file opens. |
+| Exe size | The shim is a JS file of a few tens of KB; the LSP client is Rust Tavryne Code mostly has. |
 | Effort | Shim with a test corpus of 10 popular extensions: ~1 week. General LSP client (sync, diagnostics, completion, hover, definition, code actions, configuration): ~2 weeks. Settings UI for per-extension configuration: a few days. |
 | Risk | Extensions do unexpected things in `activate()` (download a server, read VS Code-only APIs). The shim logs every unimplemented API it is asked for, and capture fails cleanly ("this extension needs VS Code's host") instead of half-working. |
 

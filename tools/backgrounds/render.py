@@ -1,4 +1,4 @@
-"""Render FluxCode's animated backgrounds into looping pixel videos (animated WebP).
+"""Render Tavryne Code's animated backgrounds into looping pixel videos (animated WebP).
 
 Each scene is a field of brightness and color, sampled on a grid of tiny 4 x 5 pixel
 cells and written with a pixel "character ramp" (3 x 4 glyphs from a dot to a full

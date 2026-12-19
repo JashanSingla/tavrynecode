@@ -31,8 +31,8 @@ pub const TOP_MENU_COUNT: usize = 8;
 pub const OVERFLOW_IX: usize = TOP_MENU_COUNT;
 const MAX_RECENT_ENTRIES: usize = 10;
 const MAX_RECENT_LABEL_CHARS: usize = 40;
-const REPO_URL: &str = "https://github.com/MuaraAI/FluxCode";
-const ISSUES_URL: &str = "https://github.com/MuaraAI/FluxCode/issues/new/choose";
+const REPO_URL: &str = "https://github.com/JashanSingla/tavrynecode";
+const ISSUES_URL: &str = "https://github.com/JashanSingla/tavrynecode/issues/new/choose";
 
 const TOP_LABELS: [&str; TOP_MENU_COUNT] = [
     "File",
@@ -937,7 +937,7 @@ impl Workbench {
                     Box::new(PrevProblem)
                 }),
             ],
-            // Run menu (mirrors VS Code MenubarDebugMenu adapted to FluxCode)
+            // Run menu (mirrors VS Code MenubarDebugMenu adapted to Tavryne Code)
             5 => vec![
                 item("Run Active File", "F5", true, || Box::new(RunFile)),
                 item("Stop Running", "Shift+F5", self.out_proc.is_some(), || {
@@ -990,7 +990,7 @@ impl Workbench {
                 },
                 MenuEntry::Separator,
                 item("Check for Updates...", "", true, || Box::new(CheckUpdates)),
-                item("About FluxCode", "", true, || Box::new(About)),
+                item("About Tavryne Code", "", true, || Box::new(About)),
             ],
             // Overflow menu (`•••`) holds menus that didn't fit horizontally
             _ => {
@@ -2158,7 +2158,7 @@ mod tests {
     fn truncate_middle_preserves_utf8_and_bounds_length() {
         let short = "README.md";
         assert_eq!(truncate_middle(short, 40), short);
-        let long = r"C:\Users\Administrator\Documents\MyGwehProject\FluxCode\src\menubar.rs";
+        let long = r"C:\Users\Administrator\Documents\MyGwehProject\Tavryne Code\src\menubar.rs";
         let out = truncate_middle(long, 32);
         assert_eq!(out.chars().count(), 32);
         assert!(out.contains('…'));

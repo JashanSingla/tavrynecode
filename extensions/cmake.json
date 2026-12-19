@@ -2,7 +2,7 @@
   "id": "cmake",
   "name": "C/C++ (CMake, Make)",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Systems",
   "icon": "cpu",
   "summary": "Configure and build CMake projects in a build folder, or run make; errors open the file at the line.",

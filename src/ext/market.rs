@@ -401,7 +401,7 @@ pub fn search(query: &Query, page: usize) -> Result<Page, String> {
             "--max-time",
             "20",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             "-H",
             ACCEPT,
             "-H",
@@ -433,7 +433,7 @@ fn download(url: &str, to: &Path, max_secs: u32, max_bytes: u64) -> Result<(), S
             "-L",
             "--compressed",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             "--max-time",
             &max_secs.to_string(),
             "--max-filesize",
@@ -513,7 +513,7 @@ pub fn readme(item: &Item, installed: Option<&Path>) -> Result<String, String> {
                     "--max-filesize",
                     "4000000",
                     "-H",
-                    "User-Agent: FluxCode",
+                    "User-Agent: Tavryne Code",
                     &url,
                 ])
                 .stdin(Stdio::null())
@@ -782,7 +782,7 @@ pub fn fetch_readme_images(md: &str, installed: Option<&Path>) -> HashMap<String
 }
 
 pub fn dir() -> PathBuf {
-    super::home().join(".fluxcode").join("vscode-extensions")
+    super::home().join(".tavrynecode").join("vscode-extensions")
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -956,7 +956,7 @@ pub fn install(item: &Item) -> Result<(), String> {
     let url = item
         .asset(VSIX)
         .ok_or_else(|| tr("The Marketplace lists no package for it.").to_string())?;
-    let tmp = std::env::temp_dir().join(format!("fluxcode-{folder}.vsix"));
+    let tmp = std::env::temp_dir().join(format!("tavrynecode-{folder}.vsix"));
     download(&url, &tmp, 900, 1 << 30)?;
     let bytes = std::fs::read(&tmp).map_err(|e| e.to_string());
     let _ = std::fs::remove_file(&tmp);
@@ -992,7 +992,7 @@ pub fn install_file(path: &Path) -> Result<String, String> {
 }
 
 fn bad_name() -> String {
-    tr("The extension's name or version has characters FluxCode won't use in a folder name.")
+    tr("The extension's name or version has characters Tavryne Code won't use in a folder name.")
         .to_string()
 }
 

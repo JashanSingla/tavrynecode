@@ -117,7 +117,7 @@ pub fn commands() -> Vec<Command> {
         ),
         cmd!("Help: What's New", "", ShowWhatsNew),
         cmd!("Help: Check for Updates", "", CheckUpdates),
-        cmd!("Help: About FluxCode", "", About),
+        cmd!("Help: About Tavryne Code", "", About),
     ]
 }
 

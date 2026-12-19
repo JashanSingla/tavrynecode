@@ -27,7 +27,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: never
   # Same build ID on both sides, so build.rs embeds the same string.
-  FLUXCODE_BUILD: v0.0.1-pre.0
+  TAVRYNECODE_BUILD: v0.0.1-pre.0
 
 jobs:
   quality:
@@ -58,7 +58,7 @@ jobs:
         working-directory: pr
         run: |
           set +e
-          cargo clippy --bin fluxcode --message-format=json -- -W clippy::all > "$RUNNER_TEMP/clippy.json"
+          cargo clippy --bin tavrynecode --message-format=json -- -W clippy::all > "$RUNNER_TEMP/clippy.json"
           echo "clippy exit: $?"
       - name: Grade the added lines
         run: |
@@ -107,18 +107,18 @@ jobs:
         run: |
           git -C pr worktree add --detach ../build HEAD^1
           if grep -q 'BuildDev-2026-11-09' build/build.rs; then
-            FLUXCODE_BUILD=BuildDev-2000-01-01-00-00-00 cargo build --release --locked --manifest-path build/Cargo.toml --bin fluxcode
+            TAVRYNECODE_BUILD=BuildDev-2000-01-01-00-00-00 cargo build --release --locked --manifest-path build/Cargo.toml --bin tavrynecode
           else
-            cargo build --release --locked --manifest-path build/Cargo.toml --bin fluxcode
+            cargo build --release --locked --manifest-path build/Cargo.toml --bin tavrynecode
           fi
-          cp target/release/fluxcode "$RUNNER_TEMP/fluxcode-base"
+          cp target/release/tavrynecode "$RUNNER_TEMP/tavrynecode-base"
       - name: Build the pull request
         run: |
           git -C build checkout --quiet --detach "$(git -C pr rev-parse HEAD)"
-          cargo build --release --manifest-path build/Cargo.toml --bin fluxcode
-          cp target/release/fluxcode "$RUNNER_TEMP/fluxcode-head"
-          strip "$RUNNER_TEMP/fluxcode-base" "$RUNNER_TEMP/fluxcode-head"
-          if cmp -s "$RUNNER_TEMP/fluxcode-base" "$RUNNER_TEMP/fluxcode-head"; then
+          cargo build --release --manifest-path build/Cargo.toml --bin tavrynecode
+          cp target/release/tavrynecode "$RUNNER_TEMP/tavrynecode-head"
+          strip "$RUNNER_TEMP/tavrynecode-base" "$RUNNER_TEMP/tavrynecode-head"
+          if cmp -s "$RUNNER_TEMP/tavrynecode-base" "$RUNNER_TEMP/tavrynecode-head"; then
             echo "the two binaries are identical"
             # The Windows-only platform crate doesn't reach this Linux binary.
             if ! git -C pr diff --quiet HEAD^1 HEAD -- src build.rs Cargo.toml Cargo.lock vendor ':(exclude)vendor/gpui-fast-windows'; then
@@ -128,7 +128,7 @@ jobs:
       - name: Measure
         run: |
           mkdir -p out
-          python3 -I "$TRUSTED/scripts/pr_perf.py" --base-bin "$RUNNER_TEMP/fluxcode-base" --head-bin "$RUNNER_TEMP/fluxcode-head" \
+          python3 -I "$TRUSTED/scripts/pr_perf.py" --base-bin "$RUNNER_TEMP/tavrynecode-base" --head-bin "$RUNNER_TEMP/tavrynecode-head" \
             --base-dir base --head-dir pr --runs 40 --out out/perf.json
       - uses: actions/upload-artifact@v4
         if: always()

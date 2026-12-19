@@ -152,7 +152,7 @@ impl Workbench {
                                     .child(Icon::new(IconName::Globe).size(theme::u(16.)).text_color(c(theme::ACCENT)))
                                     .child(div().min_w_0().truncate().text_color(c(theme::FG_STRONG)).font_weight(FontWeight::SEMIBOLD).child(tr("HTML preview runs a WebView"))),
                             )
-                            .child(div().text_sm().text_color(c(theme::FG_MUTED)).child(tr("This preview opens a WebView (WebView2), not FluxCode's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.")))
+                            .child(div().text_sm().text_color(c(theme::FG_MUTED)).child(tr("This preview opens a WebView (WebView2), not Tavryne Code's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.")))
                             .child(
                                 h_flex()
                                     .id("preview-ask-hide")

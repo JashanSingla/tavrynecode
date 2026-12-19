@@ -144,8 +144,8 @@ impl Palette {
 
 pub static PALETTES: [Palette; 7] = [
     Palette {
-        id: "flux-dark",
-        name: "FluxDark",
+        id: "tavryne-dark",
+        name: "TavryneDark",
         note: "Ink and ivory, ochre accent",
         dark: true,
         title: 0x111214,
@@ -172,8 +172,8 @@ pub static PALETTES: [Palette; 7] = [
         syntax: None,
     },
     Palette {
-        id: "flux-cream",
-        name: "FluxCream",
+        id: "tavryne-cream",
+        name: "TavryneCream",
         note: "Paper and ink, umber accent",
         dark: false,
         title: 0xe6e1d6,
@@ -200,8 +200,8 @@ pub static PALETTES: [Palette; 7] = [
         syntax: None,
     },
     Palette {
-        id: "flux-mono",
-        name: "FluxMono",
+        id: "tavryne-mono",
+        name: "TavryneMono",
         note: "Grey UI, red only for errors",
         dark: true,
         title: 0x0b0b0b,
@@ -228,8 +228,8 @@ pub static PALETTES: [Palette; 7] = [
         syntax: None,
     },
     Palette {
-        id: "flux-red",
-        name: "FluxRed",
+        id: "tavryne-red",
+        name: "TavryneRed",
         note: "Dark oxblood, clay accent",
         dark: true,
         title: 0x150f10,
@@ -257,8 +257,8 @@ pub static PALETTES: [Palette; 7] = [
     },
 
     Palette {
-        id: "flux-muara",
-        name: "FluxMuara",
+        id: "tavryne-blue",
+        name: "TavryneBlue",
         note: "Warm cream, river-blue accent",
         dark: false,
         title: 0xe8dfce,
@@ -286,8 +286,8 @@ pub static PALETTES: [Palette; 7] = [
     },
 
     Palette {
-        id: "flux-muara-dark",
-        name: "FluxMuara Dark",
+        id: "tavryne-blue-dark",
+        name: "TavryneBlue Dark",
         note: "Night water, river-blue accent",
         dark: true,
         title: 0x0e1922,
@@ -315,8 +315,8 @@ pub static PALETTES: [Palette; 7] = [
     },
 
     Palette {
-        id: "flux-sky",
-        name: "FluxSky",
+        id: "tavryne-sky",
+        name: "TavryneSky",
         note: "Dusk sky and clouds, peach accent",
         dark: true,
         title: 0x15131f,
@@ -925,7 +925,7 @@ mod tests {
             let r = contrast(p.hex(Tok::OnAccent), p.hex(Tok::Accent));
             assert!(r >= 5.1, "{}: OnAccent on Accent is only {r:.2}:1", p.id);
         }
-        let cream = find("flux-muara").unwrap();
+        let cream = find("tavryne-blue").unwrap();
         let (_, strongest) = glass_pop_opacity(cream.id, Some(Visibility::Strong));
         let (_, subtle) = glass_pop_opacity(cream.id, Some(Visibility::Subtle));
         assert!(strongest < subtle && subtle < glass_pop_opacity(cream.id, None).1);
@@ -972,10 +972,10 @@ mod tests {
         assert_eq!(mix(0x000000, 0xffffff, 0.), 0x000000);
         assert_eq!(mix(0x000000, 0xffffff, 1.), 0xffffff);
         assert_eq!(mix(0x102030, 0x304050, 0.5), 0x203040);
-        assert!(find("flux-sky").is_some_and(|p| p.dark));
-        set("flux-dark", None);
+        assert!(find("tavryne-sky").is_some_and(|p| p.dark));
+        set("tavryne-dark", None);
         let snap = snapshot_live();
-        set("flux-cream", None);
+        set("tavryne-cream", None);
         fade_from_snapshot(snap, std::time::Duration::from_millis(260), true);
         assert!(fading());
         let mid = snapshot_live();
@@ -985,8 +985,8 @@ mod tests {
     }
 
     #[test]
-    fn flux_muara_comes_in_light_and_dark() {
-        for id in ["flux-muara", "flux-muara-dark"] {
+    fn tavryne_blue_comes_in_light_and_dark() {
+        for id in ["tavryne-blue", "tavryne-blue-dark"] {
             assert!(PALETTES.iter().any(|p| p.id == id), "{id} palette is missing");
         }
     }
@@ -999,9 +999,9 @@ mod tests {
         set_glass(false);
         set_scene_backdrop(false);
         for (id, vis) in [
-            ("flux-dark", None),
-            ("flux-cream", Some(Visibility::Balanced)),
-            ("flux-muara-dark", None),
+            ("tavryne-dark", None),
+            ("tavryne-cream", Some(Visibility::Balanced)),
+            ("tavryne-blue-dark", None),
         ] {
             set(id, vis);
             set_glass(vis.is_none());
@@ -1009,7 +1009,7 @@ mod tests {
                 assert_eq!(c(tok), c_uncached(tok), "LUT mismatch for {id} {tok:?}");
             }
         }
-        set("flux-dark", None);
+        set("tavryne-dark", None);
         set_glass(false);
         let t0 = std::time::Instant::now();
         let mut sum = 0.0f32;
@@ -1044,7 +1044,7 @@ pub fn glass_pop_fill() -> Background {
 
 fn glass_pop_opacity(theme: &str, backdrop: Option<Visibility>) -> (f32, f32) {
     match (theme, backdrop) {
-        ("flux-muara", Some(vis)) => (0.96 - vis.strength() * 0.28, 0.94 - vis.strength() * 0.36),
+        ("tavryne-blue", Some(vis)) => (0.96 - vis.strength() * 0.28, 0.94 - vis.strength() * 0.36),
         _ => (0.97, 0.95),
     }
 }

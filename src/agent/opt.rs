@@ -619,7 +619,7 @@ impl ContextCache {
                     .map(|l| format!(" (cursor line {l})"))
                     .unwrap_or_default();
                 let note = format!(
-                    "[FluxCode context] {rel}{loc} is unchanged since earlier in this session; reuse its earlier contents or read with your tools if needed."
+                    "[Tavryne Code context] {rel}{loc} is unchanged since earlier in this session; reuse its earlier contents or read with your tools if needed."
                 );
                 self.hits_unchanged = self.hits_unchanged.saturating_add(1);
                 self.bytes_saved = self
@@ -860,7 +860,7 @@ fn build_multi_hunk_delta(
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "[FluxCode context delta] {rel} updated since earlier in this session ({} -> {} lines):",
+        "[Tavryne Code context delta] {rel} updated since earlier in this session ({} -> {} lines):",
         old.len(),
         new.len()
     );

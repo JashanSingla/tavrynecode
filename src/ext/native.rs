@@ -513,7 +513,7 @@ mod tests {
 
     #[test]
     fn an_installed_theme_extension_is_applied() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-native-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-native-{}", std::process::id()));
         let ext = dir.join("acme.night-1.0.0");
         std::fs::create_dir_all(ext.join("themes")).unwrap();
         std::fs::write(
@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn icon_theme_manifest_entry_parses_and_checks_path() {
         let dir =
-            std::env::temp_dir().join(format!("fluxcode-native-icons-{}", std::process::id()));
+            std::env::temp_dir().join(format!("tavrynecode-native-icons-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let ext = dir.join("acme.icons-1.0.0");
         std::fs::create_dir_all(&ext).unwrap();

@@ -145,7 +145,7 @@ fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
     let pid = std::process::id();
     for _ in 0..16 {
         let n = SEQ.fetch_add(1, Ordering::Relaxed);
-        let tmp = p.with_file_name(format!(".{name}.fluxcode-tmp-{pid}-{n}"));
+        let tmp = p.with_file_name(format!(".{name}.tavrynecode-tmp-{pid}-{n}"));
         let mut opts = std::fs::OpenOptions::new();
         opts.write(true).create_new(true);
         #[cfg(unix)]
@@ -315,7 +315,7 @@ mod tests {
 
     #[test]
     fn a_write_is_atomic_and_keeps_crlf() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-server-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-server-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("a.txt");
@@ -328,7 +328,7 @@ mod tests {
 
     #[test]
     fn a_scan_lists_every_file_and_stops_at_the_cap() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-scan-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-scan-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("a.txt"), b"x").unwrap();
@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn a_listing_puts_folders_first() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-list-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-list-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("zzz")).unwrap();
         std::fs::write(dir.join("aaa.txt"), b"x").unwrap();
@@ -360,7 +360,7 @@ mod tests {
 
     #[test]
     fn git_receives_stdin_when_input_is_given() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-git-in-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-git-in-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let args = vec!["hash-object".to_string(), "--stdin".to_string()];
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn git_with_no_input_sees_eof() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-git-eof-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-git-eof-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let args = vec!["hash-object".to_string(), "--stdin".to_string()];

@@ -7,10 +7,10 @@ use crate::i18n::tr;
 use crate::theme::{self, c, GlassExt};
 use crate::workbench::Workbench;
 
-pub const BUILD: &str = env!("FLUXCODE_BUILD");
-const RELEASES: &str = "https://api.github.com/repos/MuaraAI/FluxCode/releases?per_page=20";
-const FEED: &str = "https://github.com/MuaraAI/FluxCode/releases.atom";
-const DOWNLOAD: &str = "https://github.com/MuaraAI/FluxCode/releases/download";
+pub const BUILD: &str = env!("TAVRYNECODE_BUILD");
+const RELEASES: &str = "https://api.github.com/repos/JashanSingla/tavrynecode/releases?per_page=20";
+const FEED: &str = "https://github.com/JashanSingla/tavrynecode/releases.atom";
+const DOWNLOAD: &str = "https://github.com/JashanSingla/tavrynecode/releases/download";
 const EVERY: Duration = Duration::from_secs(6 * 60 * 60);
 const FIRST: Duration = Duration::from_secs(4);
 
@@ -174,7 +174,7 @@ fn get(url: &str, api: bool) -> Result<Vec<u8>, String> {
         "--max-time",
         "20",
         "-H",
-        "User-Agent: FluxCode",
+        "User-Agent: Tavryne Code",
     ]);
     if api {
         cmd.args(["-H", "Accept: application/vnd.github+json"]);
@@ -221,7 +221,7 @@ fn size_of(url: &str) -> Option<u64> {
             "--max-time",
             "20",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             url,
         ])
         .output()
@@ -256,7 +256,7 @@ fn feed_releases(xml: &str) -> serde_json::Value {
                 .or_else(|| title.split_whitespace().find(|w| is_release_tag(w)))?
                 .to_string();
             let notes = between(e, "<content type=\"html\">", "</content>").map(|h| feed_notes(&unescape(h))).unwrap_or_default();
-            let name = format!("FluxCode-{tag}-{XZ_SUFFIX}");
+            let name = format!("Tavryne Code-{tag}-{XZ_SUFFIX}");
             Some(serde_json::json!({
                 "tag_name": tag, "draft": false, "body": notes, "html_url": page,
                 "assets": [{ "name": name, "browser_download_url": format!("{DOWNLOAD}/{tag}/{name}"), "size": 0 }],
@@ -439,7 +439,7 @@ fn download_path(r: &Release) -> PathBuf {
     } else {
         ASSET_SUFFIX
     };
-    staging_dir().join(format!("FluxCode-{}-{suffix}", r.tag))
+    staging_dir().join(format!("Tavryne Code-{}-{suffix}", r.tag))
 }
 
 fn unpack_xz(archive: &Path) -> Result<Vec<u8>, String> {
@@ -471,7 +471,7 @@ pub(crate) fn asset_sha256(release: &serde_json::Value, name: &str) -> Option<St
 }
 
 fn release_sha256(tag: &str, name: &str) -> Result<String, String> {
-    let url = format!("https://api.github.com/repos/MuaraAI/FluxCode/releases/tags/{tag}");
+    let url = format!("https://api.github.com/repos/JashanSingla/tavrynecode/releases/tags/{tag}");
     let v: serde_json::Value = get(&url, true)
         .and_then(|b| serde_json::from_slice(&b).map_err(|e| e.to_string()))
         .map_err(
@@ -525,7 +525,7 @@ fn download(r: &Release, to: &Path) -> Result<(), String> {
             "--max-time",
             "900",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             "-o",
         ])
         .arg(to)
@@ -551,9 +551,9 @@ fn unpack(archive: &Path) -> Result<Vec<u8>, String> {
         .find(|e| {
             e.0.rsplit('/')
                 .next()
-                .is_some_and(|n| n.eq_ignore_ascii_case("FluxCode.exe"))
+                .is_some_and(|n| n.eq_ignore_ascii_case("TavryneCode.exe"))
         })
-        .ok_or("FluxCode.exe is missing from the download")?;
+        .ok_or("TavryneCode.exe is missing from the download")?;
     let data = b.get(*off..*off + *csize).ok_or("the ZIP is cut short")?;
     match method {
         0 => Ok(data.to_vec()),
@@ -584,13 +584,13 @@ fn unpack(archive: &Path) -> Result<Vec<u8>, String> {
         .map(|e| e.path())
         .flat_map(|p| {
             [
-                p.join("FluxCode.app/Contents/MacOS/fluxcode"),
-                p.join("fluxcode"),
+                p.join("Tavryne Code.app/Contents/MacOS/tavrynecode"),
+                p.join("tavrynecode"),
                 p,
             ]
         })
-        .find(|p| p.is_file() && p.file_name().is_some_and(|n| n == "fluxcode"))
-        .ok_or("fluxcode is missing from the download")?;
+        .find(|p| p.is_file() && p.file_name().is_some_and(|n| n == "tavrynecode"))
+        .ok_or("tavrynecode is missing from the download")?;
     let bytes = std::fs::read(found).map_err(|e| e.to_string());
     let _ = std::fs::remove_dir_all(&dir);
     bytes
@@ -612,7 +612,7 @@ fn install(archive: &Path, tag: &str) -> Result<PathBuf, String> {
         unpack(archive)?
     };
     if bytes.len() < 1 << 20 || !looks_like_exe(&bytes) {
-        return Err("the download is not a FluxCode executable".into());
+        return Err("the download is not a Tavryne Code executable".into());
     }
     let new = sibling(&exe, "new");
     let old = sibling(&exe, "old");
@@ -650,7 +650,7 @@ fn install(archive: &Path, tag: &str) -> Result<PathBuf, String> {
     refresh_icon(&exe);
     #[cfg(windows)]
     {
-        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\FluxCode";
+        let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tavryne Code";
         if crate::proc::command("reg")
             .args(["query", key])
             .output()
@@ -895,7 +895,7 @@ impl Workbench {
                             this.restarting_for_update = false;
                             this.force_quit = false;
                             crate::settings::UpdateResume::clear();
-                            this.update.phase = Phase::Failed(None, crate::trf!("Installed, but FluxCode could not restart ({0}). Open it again."; 0 => e));
+                            this.update.phase = Phase::Failed(None, crate::trf!("Installed, but Tavryne Code could not restart ({0}). Open it again."; 0 => e));
                             cx.notify();
                         }
                     }
@@ -1024,7 +1024,7 @@ impl Workbench {
                             let tip = if cannot_self_update() {
                                 tr("Open the release page to get the new build. This copy (AppImage or Nix) cannot update itself.")
                             } else {
-                                tr("Install the update and restart FluxCode; your open files come back.")
+                                tr("Install the update and restart Tavryne Code; your open files come back.")
                             };
                             gpui_kit::component::tooltip::Tooltip::new(tip).build(w, cx)
                         })
@@ -1157,10 +1157,10 @@ mod tests {
 
     #[test]
     fn reads_the_releases_feed() {
-        let xml = r#"<feed><title>Release notes from FluxCode</title>
+        let xml = r#"<feed><title>Release notes from Tavryne Code</title>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/MuaraAI/FluxCode/releases/tag/v99.0.0-pre.2"/>
-    <title>FluxCode v99.0.0-pre.2</title>
+    <link rel="alternate" type="text/html" href="https://github.com/JashanSingla/tavrynecode/releases/tag/v99.0.0-pre.2"/>
+    <title>Tavryne Code v99.0.0-pre.2</title>
     <content type="html">&lt;p&gt;Pre-release build, made from &lt;code&gt;0b745e2&lt;/code&gt;.&lt;/p&gt;
 &lt;h2&gt;What changed&lt;/h2&gt;
 &lt;ul&gt;
@@ -1171,8 +1171,8 @@ mod tests {
 &lt;table&gt;&lt;tr&gt;&lt;td&gt;x&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;</content>
   </entry>
   <entry>
-    <link rel="alternate" type="text/html" href="https://github.com/MuaraAI/FluxCode/releases/tag/v99.0.0-pre.1"/>
-    <title>FluxCode v99.0.0-pre.1</title>
+    <link rel="alternate" type="text/html" href="https://github.com/JashanSingla/tavrynecode/releases/tag/v99.0.0-pre.1"/>
+    <title>Tavryne Code v99.0.0-pre.1</title>
     <content type="html">&lt;ul&gt;&lt;li&gt;Older&lt;/li&gt;&lt;/ul&gt;</content>
   </entry>
 </feed>"#;
@@ -1181,18 +1181,18 @@ mod tests {
         assert_eq!(r.tag, "v99.0.0-pre.2");
         assert_eq!(
             r.page,
-            "https://github.com/MuaraAI/FluxCode/releases/tag/v99.0.0-pre.2"
+            "https://github.com/JashanSingla/tavrynecode/releases/tag/v99.0.0-pre.2"
         );
         assert!(
             r.url.ends_with(&format!(
-                "/v99.0.0-pre.2/FluxCode-v99.0.0-pre.2-{XZ_SUFFIX}"
+                "/v99.0.0-pre.2/Tavryne Code-v99.0.0-pre.2-{XZ_SUFFIX}"
             )),
             "{}",
             r.url
         );
         assert!(r
             .url
-            .starts_with("https://github.com/MuaraAI/FluxCode/releases/download/"));
+            .starts_with("https://github.com/JashanSingla/tavrynecode/releases/download/"));
         assert!(
             !r.notes.contains("Download") && !r.notes.contains('<'),
             "{}",
@@ -1242,8 +1242,8 @@ mod tests {
             0x93, 0x7f, 0xb1, 0xc4, 0x67, 0xfb, 0x02, 0x00, 0x00, 0x00, 0x00, 0x04, 0x59, 0x5a,
         ];
         std::fs::write(&f, PY).unwrap();
-        assert_eq!(super::unpack_xz(&f).unwrap(), b"FluxCode ".repeat(50));
-        let data = b"FluxCode update test ".repeat(1000);
+        assert_eq!(super::unpack_xz(&f).unwrap(), b"Tavryne Code ".repeat(50));
+        let data = b"Tavryne Code update test ".repeat(1000);
         let mut xz = Vec::new();
         lzma_rs::xz_compress(&mut &data[..], &mut xz).unwrap();
         std::fs::write(&f, &xz).unwrap();
@@ -1273,7 +1273,7 @@ mod tests {
         assert_eq!(super::asset_sha256(&list[0], "b"), None);
         assert_eq!(super::asset_sha256(&list[0], "c"), None);
         assert_eq!(super::asset_sha256(&list[0], "missing"), None);
-        let feed = feed_releases("<entry><title>FluxCode v99.0.0-pre.1</title></entry>");
+        let feed = feed_releases("<entry><title>Tavryne Code v99.0.0-pre.1</title></entry>");
         assert_eq!(newest(&feed, BUILD).unwrap().sha256, None);
     }
 
@@ -1323,7 +1323,7 @@ mod tests {
     fn picks_the_newest_newer_build_with_this_platforms_file() {
         let text = r#"[
             { "tag_name": "v0.0.1-pre.2", "draft": false, "prerelease": true, "body": "- **Faster** start\n- See [notes](https://x)",
-              "html_url": "https://github.com/r/1", "assets": [{ "name": "FluxCode-v0.0.1-pre.2-SUFFIX", "browser_download_url": "https://dl/1", "size": 10 }] },
+              "html_url": "https://github.com/r/1", "assets": [{ "name": "Tavryne Code-v0.0.1-pre.2-SUFFIX", "browser_download_url": "https://dl/1", "size": 10 }] },
             { "tag_name": "v0.0.1-pre.3", "draft": true, "assets": [] },
             { "tag_name": "v0.0.1-pre.4", "draft": false, "assets": [{ "name": "something-else.zip", "browser_download_url": "x", "size": 1 }] },
             { "tag_name": "gpui-v0.9.1-dev", "draft": false, "assets": [] }
@@ -1349,18 +1349,18 @@ mod tests {
         use super::read_only_copy;
         use std::ffi::OsStr;
         use std::path::Path;
-        let exe = Path::new("/tmp/.mount_FluxCoAb12/usr/bin/fluxcode");
-        let img = Some(OsStr::new("/home/u/FluxCode.AppImage"));
+        let exe = Path::new("/tmp/.mount_FluxCoAb12/usr/bin/tavrynecode");
+        let img = Some(OsStr::new("/home/u/Tavryne Code.AppImage"));
         let dir = Some(OsStr::new("/tmp/.mount_FluxCoAb12"));
         assert!(read_only_copy(exe, img, dir));
         assert!(!read_only_copy(exe, None, dir));
         assert!(!read_only_copy(exe, Some(OsStr::new("")), dir));
         assert!(!read_only_copy(exe, img, None));
         // APPIMAGE leaked into a terminal: an installed copy started there still updates itself.
-        let installed = Path::new("/home/u/.local/share/fluxcode/fluxcode");
+        let installed = Path::new("/home/u/.local/share/tavrynecode/tavrynecode");
         assert!(!read_only_copy(installed, img, dir));
         assert!(!read_only_copy(installed, None, None));
-        let nix = Path::new("/nix/store/abc-fluxcode-0.0.1-pre.17/bin/fluxcode");
+        let nix = Path::new("/nix/store/abc-tavrynecode-0.0.1-pre.17/bin/tavrynecode");
         assert!(read_only_copy(nix, None, None));
     }
 
@@ -1369,15 +1369,15 @@ mod tests {
         use super::stable_exe;
         use std::ffi::OsStr;
         use std::path::PathBuf;
-        let mount = PathBuf::from("/tmp/.mount_FluxCoAb12/usr/bin/fluxcode");
-        let img = Some(OsStr::new("/home/u/FluxCode.AppImage"));
+        let mount = PathBuf::from("/tmp/.mount_FluxCoAb12/usr/bin/tavrynecode");
+        let img = Some(OsStr::new("/home/u/Tavryne Code.AppImage"));
         let dir = Some(OsStr::new("/tmp/.mount_FluxCoAb12"));
         assert_eq!(
             stable_exe(mount.clone(), img, dir),
-            PathBuf::from("/home/u/FluxCode.AppImage")
+            PathBuf::from("/home/u/Tavryne Code.AppImage")
         );
         assert_eq!(stable_exe(mount.clone(), None, dir), mount);
-        let installed = PathBuf::from("/home/u/.local/share/fluxcode/fluxcode");
+        let installed = PathBuf::from("/home/u/.local/share/tavrynecode/tavrynecode");
         assert_eq!(stable_exe(installed.clone(), img, dir), installed);
     }
 

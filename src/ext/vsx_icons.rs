@@ -233,7 +233,7 @@ fn state() -> &'static RwLock<IconState> {
 
 pub fn normalize_id(id: &str) -> &str {
     match id.trim() {
-        "" | "fluxcode" | "default" | "material-icon-theme" => MATERIAL_ID,
+        "" | "tavrynecode" | "default" | "material-icon-theme" => MATERIAL_ID,
         other => other,
     }
 }
@@ -952,7 +952,7 @@ mod tests {
 
     #[test]
     fn parses_resolves_light_dark_and_rejects_traversal() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-icons-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-icons-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let ext = dir.join("acme.icons-1.0.0");
         let theme_json = ext.join("themes/dim.json");
@@ -1098,7 +1098,7 @@ mod tests {
 
     #[test]
     fn loads_when_json_path_is_canonicalized_and_ext_folder_is_not() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-icons-win-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-icons-win-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let ext = dir.join("thang-nm.flow-icons-2.0.10");
         let dawn_json = ext.join("dawn.json");

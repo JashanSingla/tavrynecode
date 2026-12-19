@@ -13,9 +13,9 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-const REPO_URL: &str = "https://github.com/MuaraAI/FluxCode";
-const ISSUES_URL: &str = "https://github.com/MuaraAI/FluxCode/issues/new/choose";
-pub(crate) const CHANGELOG_URL: &str = "https://github.com/MuaraAI/FluxCode/blob/main/CHANGELOG.md";
+const REPO_URL: &str = "https://github.com/JashanSingla/tavrynecode";
+const ISSUES_URL: &str = "https://github.com/JashanSingla/tavrynecode/issues/new/choose";
+pub(crate) const CHANGELOG_URL: &str = "https://github.com/JashanSingla/tavrynecode/blob/main/CHANGELOG.md";
 
 pub(crate) fn config_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA")
@@ -23,7 +23,7 @@ pub(crate) fn config_dir() -> PathBuf {
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
         .unwrap_or_else(std::env::temp_dir);
-    base.join("FluxCode-GPUI")
+    base.join("TavryneCode-GPUI")
 }
 
 pub(crate) fn load_json<T: for<'a> Deserialize<'a> + Default>(name: &str) -> T {
@@ -591,7 +591,7 @@ impl SettingsSection {
             SettingsSection::SoulFiles => "Agent instructions (soul files)",
             SettingsSection::Shortcuts => "Keyboard shortcuts",
             SettingsSection::Updates => "Updates",
-            SettingsSection::About => "About FluxCode",
+            SettingsSection::About => "About Tavryne Code",
         }
     }
 
@@ -607,12 +607,12 @@ impl SettingsSection {
             SettingsSection::Appearance => "Theme, language, interface size, and the picture behind the panels.",
             SettingsSection::Editor => "Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.",
             SettingsSection::Wsl => "Read folders inside a WSL distro through a helper, instead of the slow Windows share.",
-            SettingsSection::Windows => "How FluxCode shows up in Windows Explorer.",
+            SettingsSection::Windows => "How Tavryne Code shows up in Windows Explorer.",
             SettingsSection::Agents => "What the agent may do, how it docks, and the GitHub and Copilot sign-ins.",
             SettingsSection::SoulFiles => "The files each installed agent reads for its standing instructions and character. Open one to read or edit it; a missing one can be created empty.",
             SettingsSection::Shortcuts => "VS Code's keys. Ctrl+Shift+P (or F1) opens every command with its keys; type to filter.",
-            SettingsSection::Updates => "Check for new pre-release builds and whether FluxCode looks for them.",
-            SettingsSection::About => "What FluxCode is, where its code lives, and how to report a problem.",
+            SettingsSection::Updates => "Check for new pre-release builds and whether Tavryne Code looks for them.",
+            SettingsSection::About => "What Tavryne Code is, where its code lives, and how to report a problem.",
         }
     }
 
@@ -1463,7 +1463,7 @@ impl Workbench {
             "Theme",
             "Color theme",
             desc,
-            "theme color palette dark light FluxDark FluxCream FluxMono FluxRed FluxMuara FluxSky",
+            "theme color palette dark light TavryneDark TavryneCream TavryneMono TavryneRed TavryneBlue TavryneSky",
             self.render_theme_dropdown(compact, cx),
         )
     }
@@ -1674,7 +1674,7 @@ impl Workbench {
             this.update_in(cx, |this, window, cx| {
                 let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
                 if !IMAGE_EXTENSIONS.contains(&ext.as_str()) {
-                    this.status = crate::trf!("{0} is not an image FluxCode can show (PNG, JPEG, WebP, GIF or BMP)."; 0 => path.display()).into();
+                    this.status = crate::trf!("{0} is not an image Tavryne Code can show (PNG, JPEG, WebP, GIF or BMP)."; 0 => path.display()).into();
                     cx.notify();
                     return;
                 }
@@ -2288,7 +2288,7 @@ impl Workbench {
             SettingsSection::Wsl => vec![SettingEntry::inline(
                 "WSL",
                 "Read WSL folders through a helper in the distro",
-                tr("Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is FluxCode itself, built for Linux, taken from this build's release and installed once in ~/.fluxcode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.").into(),
+                tr("Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is Tavryne Code itself, built for Linux, taken from this build's release and installed once in ~/.tavrynecode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.").into(),
                 "wsl linux distro helper 9p share",
                 settings_toggle("wslh", "Read WSL folders through a helper in the distro", s.wsl_helper, cx, |w| w.settings.wsl_helper = !w.settings.wsl_helper),
             )],
@@ -2300,11 +2300,11 @@ impl Workbench {
                     .when(on, |h| {
                         h.child(Button::new("shell-defaults").label(tr("Default apps…")).xsmall().ghost().on_click(|_, _, cx| cx.open_url("ms-settings:defaultapps")))
                     })
-                    .child(settings_switch("shell-open-with", "Open with FluxCode", on, cx, move |this, _, cx| {
+                    .child(settings_switch("shell-open-with", "Open with Tavryne Code", on, cx, move |this, _, cx| {
                         let r = if on { crate::shell::unregister() } else { crate::shell::register() };
                         this.status = match (r, on) {
-                            (Ok(()), false) => tr("FluxCode is in Explorer's right-click menu and in Open with").into(),
-                            (Ok(()), true) => tr("Removed FluxCode from Explorer's right-click menu and Open with").into(),
+                            (Ok(()), false) => tr("Tavryne Code is in Explorer's right-click menu and in Open with").into(),
+                            (Ok(()), true) => tr("Removed Tavryne Code from Explorer's right-click menu and Open with").into(),
                             (Err(e), _) => crate::trf!("Could not change the Explorer entries: {0}"; 0 => e).into(),
                         };
                         cx.notify();
@@ -2312,8 +2312,8 @@ impl Workbench {
                     .into_any_element();
                 vec![SettingEntry::inline(
                     "Windows",
-                    "Open with FluxCode",
-                    tr("Adds \"Open with FluxCode\" to the right-click menu of files and folders, and FluxCode to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in FluxCode on a double-click. For the rest, Windows asks you: pick FluxCode once in Open with, tick Always, or set it in Default apps. A file opened this way joins the FluxCode window that is already open.").into(),
+                    "Open with Tavryne Code",
+                    tr("Adds \"Open with Tavryne Code\" to the right-click menu of files and folders, and Tavryne Code to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in Tavryne Code on a double-click. For the rest, Windows asks you: pick Tavryne Code once in Open with, tick Always, or set it in Default apps. A file opened this way joins the Tavryne Code window that is already open.").into(),
                     "windows explorer context menu open with default apps",
                     controls,
                 )]
@@ -2328,7 +2328,7 @@ impl Workbench {
                 vec![SettingEntry::inline(
                     "Updates",
                     "Check for new builds",
-                    crate::trf!("FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}."; 0 => crate::update::BUILD).into(),
+                    crate::trf!("Tavryne Code asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}."; 0 => crate::update::BUILD).into(),
                     "updates releases build check github",
                     update_controls,
                 )]
@@ -2804,7 +2804,7 @@ impl Workbench {
             SettingEntry::inline(
                 "Import",
                 "Settings from VS Code",
-                tr("Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.").into(),
+                tr("Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings Tavryne Code does not have are left out.").into(),
                 "import vscode vs code cursor vscodium migrate",
                 Button::new("import-vscode")
                     .label(tr("Import"))
@@ -2841,10 +2841,10 @@ impl Workbench {
         );
         vec![
             SettingEntry::inline("Permissions & behavior", "AI agent: access", tr("Read only: it reads and explains, edits and commands are refused. Read & write: it edits files (Undo is under the chat), commands ask first. Full access: nothing asks.").into(), "agent access permissions", access_controls),
-            SettingEntry::inline("Permissions & behavior", "AI agent: turn off when idle", tr("FluxCode already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.").into(), "idle memory agent timeout", settings_toggle("idle", "AI agent: turn off when idle", s.agent_idle_min > 0, cx, |w| w.settings.agent_idle_min = if w.settings.agent_idle_min == 0 { 10 } else { 0 })),
+            SettingEntry::inline("Permissions & behavior", "AI agent: turn off when idle", tr("Tavryne Code already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.").into(), "idle memory agent timeout", settings_toggle("idle", "AI agent: turn off when idle", s.agent_idle_min > 0, cx, |w| w.settings.agent_idle_min = if w.settings.agent_idle_min == 0 { 10 } else { 0 })),
             SettingEntry::inline("Permissions & behavior", "Agent panel on the right", tr("Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.").into(), "agent dock right panel", settings_toggle("ar", "Agent panel on the right", s.agent_right, cx, |w| w.settings.agent_right = !w.settings.agent_right)),
             SettingEntry::inline("Permissions & behavior", "Follow the agent's edits", tr("When the agent changes a file, it opens in the editor and the change is typed in line by line while the view follows it. Takes under a second and never slows the agent.").into(), "agent follow edits typing", settings_toggle("follow", "Follow the agent's edits", s.agent_follow_edits, cx, |w| w.settings.agent_follow_edits = !w.settings.agent_follow_edits)),
-            SettingEntry::stacked("Accounts", "GitHub", tr("Sign in so gh, git and OpenCode inside FluxCode can use your account (GH_TOKEN).").into(), "github token cli account login", self.render_github(cx)),
+            SettingEntry::stacked("Accounts", "GitHub", tr("Sign in so gh, git and OpenCode inside Tavryne Code can use your account (GH_TOKEN).").into(), "github token cli account login", self.render_github(cx)),
             SettingEntry::stacked("Accounts", "GitHub Copilot", tr("Sign in so the editor can suggest the next lines of code. Needs the Copilot language server installed once, and a Copilot plan (a free plan exists).").into(), "copilot github login server", self.render_copilot(cx)),
             SettingEntry::stacked("Accounts", "Antigravity & Google Flow", tr("Manage isolated Windows sessions for Antigravity and Google Flow, switch Sticky / Auto Rotate / Highest Credits mode, and check Flow credits.").into(), "antigravity gflow flow accounts rotate sticky credits video", self.render_gflow_panel(cx)),
         ]
@@ -2991,9 +2991,9 @@ impl Workbench {
                                 div()
                                     .text_sm()
                                     .text_color(c(theme::FG_STRONG))
-                                    .child(tr("FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.")),
+                                    .child(tr("Tavryne Code is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.")),
                             )
-                            .child(div().text_color(c(theme::FG_MUTED)).child(tr("A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.")))
+                            .child(div().text_color(c(theme::FG_MUTED)).child(tr("A Jashan Singla project. Copyright (C) 2026 Jashan Singla and contributors.")))
                             .child(
                                 h_flex()
                                     .pt_1()
@@ -3003,7 +3003,7 @@ impl Workbench {
                                     .child(Button::new("about-issue").label(tr("Report a problem")).xsmall().ghost().on_click(|_, _, cx| cx.open_url(ISSUES_URL)))
                                     .child(Button::new("about-changes").label(tr("What changed")).xsmall().ghost().on_click(|_, w, cx| w.dispatch_action(Box::new(crate::workbench::ShowWhatsNew), cx))),
                             )
-                            .child(div().text_color(c(theme::FG_DIM)).child(format!("github.com/MuaraAI/FluxCode · {}", crate::update::BUILD))),
+                            .child(div().text_color(c(theme::FG_DIM)).child(format!("github.com/JashanSingla/tavrynecode · {}", crate::update::BUILD))),
                     )
                     .into_any_element(),
                 settings_row_inline(
@@ -3058,7 +3058,7 @@ impl Workbench {
                 }
             }
             let color_hit = sec == SettingsSection::Appearance
-                && matches_query(query, &["theme color palette dark light FluxDark FluxCream FluxMono FluxRed FluxMuara FluxSky", tr("Theme"), tr("Color theme")]);
+                && matches_query(query, &["theme color palette dark light TavryneDark TavryneCream TavryneMono TavryneRed TavryneBlue TavryneSky", tr("Theme"), tr("Color theme")]);
             if color_hit {
                 rows.insert(0, self.theme_setting_entry(compact, cx).render(compact));
             }
@@ -3108,7 +3108,7 @@ impl Workbench {
                 )
             {
                 rows.push(settings_row_inline(
-                    tr("About FluxCode"),
+                    tr("About Tavryne Code"),
                     tr(sec.description()).into(),
                     open_btn(SettingsSection::About, cx).into_any_element(),
                 ));
@@ -3755,7 +3755,7 @@ mod tests {
     #[test]
     fn reset_defaults_restores_section_fields() {
         let mut s = Settings::default();
-        s.theme = "flux-sky".into();
+        s.theme = "tavryne-sky".into();
         s.glass = true;
         s.bg_scene = "none".into();
         s.font_size = 20.;

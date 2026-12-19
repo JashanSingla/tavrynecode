@@ -13,8 +13,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 const MAX_SERVERS: usize = 12;
 const MAX_LOG_LINES: usize = 400;
 const MAX_REQUEST_BYTES: u64 = 64 * 1024;
-const PORT_ENV: &str = "FLUXCODE_SERVICE_PORT";
-const TOKEN_ENV: &str = "FLUXCODE_SERVICE_TOKEN";
+const PORT_ENV: &str = "TAVRYNECODE_SERVICE_PORT";
+const TOKEN_ENV: &str = "TAVRYNECODE_SERVICE_TOKEN";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct SavedServer {
@@ -318,7 +318,7 @@ impl LocalServerManager {
         }
         let exe = crate::update::launch_exe()?;
         Some(json!({
-            "name": "fluxcode-local",
+            "name": "tavrynecode-local",
             "command": exe.to_string_lossy().into_owned(),
             "args": ["--local-server-mcp"],
             "env": [
@@ -887,7 +887,7 @@ fn mcp_tools_schema() -> Value {
     json!([
         {
             "name": "start_local_server",
-            "description": "Start a persistent local backend or dev server (Laravel, Vite, Node, Python, etc.) owned by FluxCode so it stays alive across turns, cancellations, and restarts without blocking.",
+            "description": "Start a persistent local backend or dev server (Laravel, Vite, Node, Python, etc.) owned by Tavryne Code so it stays alive across turns, cancellations, and restarts without blocking.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -902,7 +902,7 @@ fn mcp_tools_schema() -> Value {
         },
         {
             "name": "list_local_servers",
-            "description": "List local servers managed by FluxCode with their status, PID, and detected URLs.",
+            "description": "List local servers managed by Tavryne Code with their status, PID, and detected URLs.",
             "inputSchema": {
                 "type": "object",
                 "properties": {}
@@ -951,7 +951,7 @@ fn handle_mcp_request(msg: &Value, port: u16, token: &str) -> Option<Value> {
                 "result": {
                     "protocolVersion": ver,
                     "capabilities": { "tools": { "listChanged": false } },
-                    "serverInfo": { "name": "fluxcode-local", "version": crate::update::BUILD },
+                    "serverInfo": { "name": "tavrynecode-local", "version": crate::update::BUILD },
                     "instructions": "Use start_local_server to launch dev servers or backends (php artisan serve, npm run dev, vite, etc.) so they persist outside your command sandbox across turns and restarts."
                 }
             })
@@ -1010,7 +1010,7 @@ pub fn mcp_cli() -> i32 {
         .unwrap_or(0);
     let token = std::env::var(TOKEN_ENV).unwrap_or_default();
     if port == 0 || token.is_empty() {
-        eprintln!("fluxcode --local-server-mcp: missing host IPC configuration");
+        eprintln!("tavrynecode --local-server-mcp: missing host IPC configuration");
         return 2;
     }
     let stdin = std::io::stdin();

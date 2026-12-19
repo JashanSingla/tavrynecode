@@ -35,7 +35,7 @@ const FAST_SETTLE_DELAY_MS: u64 = 85;
 const PANE_ANIM_MS: u64 = 185;
 
 actions!(
-    fluxcode,
+    tavrynecode,
     [
         Save,
         SaveAs,
@@ -405,16 +405,16 @@ fn build_macos_menus() -> Vec<Menu> {
     use gpui_kit::component::input;
     vec![
         Menu {
-            name: tr("FluxCode").into(),
+            name: tr("Tavryne Code").into(),
             disabled: false,
             items: vec![
-                MenuItem::action(tr("About FluxCode"), About),
+                MenuItem::action(tr("About Tavryne Code"), About),
                 MenuItem::separator(),
                 MenuItem::action(tr("Settings..."), ShowSettings),
                 MenuItem::separator(),
-                MenuItem::action(tr("Hide FluxCode"), HideApp),
+                MenuItem::action(tr("Hide Tavryne Code"), HideApp),
                 MenuItem::separator(),
-                MenuItem::action(tr("Quit FluxCode"), Quit),
+                MenuItem::action(tr("Quit Tavryne Code"), Quit),
             ],
         },
         Menu {
@@ -578,7 +578,7 @@ fn build_macos_menus() -> Vec<Menu> {
                 MenuItem::action(tr("What's New"), ShowWhatsNew),
                 MenuItem::action(tr("Check for Updates..."), CheckUpdates),
                 MenuItem::separator(),
-                MenuItem::action(tr("About FluxCode"), About),
+                MenuItem::action(tr("About Tavryne Code"), About),
             ],
         },
     ]
@@ -3004,9 +3004,9 @@ impl Workbench {
         {
             Some(match &self.agent.active_user_prompt {
                 Some(p) if !p.trim().is_empty() => format!(
-                    "FluxCode just restarted after an update while working on this task. Continue seamlessly from where you left off without repeating completed work:\n\n{p}"
+                    "Tavryne Code just restarted after an update while working on this task. Continue seamlessly from where you left off without repeating completed work:\n\n{p}"
                 ),
-                _ => "FluxCode just restarted after an update while working. Continue seamlessly from where you left off.".into(),
+                _ => "Tavryne Code just restarted after an update while working. Continue seamlessly from where you left off.".into(),
             })
         } else {
             None
@@ -3392,10 +3392,10 @@ impl Workbench {
                 self.hidden_to_tray = true;
                 crate::instance::set_hidden(true);
                 if let Some(mut rx) = crate::wintitle::tray_show(
-                    tr("FluxCode - AI Agent running (click to open)"),
-                    Some(tr("FluxCode AI Agent")),
-                    Some(tr("Still running in background. Click the tray icon or reopen FluxCode to return.")),
-                    tr("Open FluxCode"),
+                    tr("Tavryne Code - AI Agent running (click to open)"),
+                    Some(tr("Tavryne Code AI Agent")),
+                    Some(tr("Still running in background. Click the tray icon or reopen Tavryne Code to return.")),
+                    tr("Open Tavryne Code"),
                     tr("Stop AI Agent & Exit"),
                 ) {
                     cx.spawn_in(window, async move |this, cx| {
@@ -3442,9 +3442,9 @@ impl Workbench {
     pub(crate) fn sync_tray_agent_state(&self) {
         if self.hidden_to_tray && !self.any_agent_working() {
             crate::wintitle::tray_update(
-                tr("FluxCode - AI Agent finished (click to open)"),
-                Some(tr("FluxCode AI Agent")),
-                Some(tr("AI Agent finished its task. Click the tray icon or reopen FluxCode to view the result.")),
+                tr("Tavryne Code - AI Agent finished (click to open)"),
+                Some(tr("Tavryne Code AI Agent")),
+                Some(tr("AI Agent finished its task. Click the tray icon or reopen Tavryne Code to view the result.")),
             );
         }
     }
@@ -3700,7 +3700,7 @@ impl Workbench {
 
     fn on_about(&mut self, _: &About, _: &mut Window, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(crate::update::BUILD.to_string()));
-        self.status = crate::trf!("FluxCode {0} (copied)"; 0 => crate::update::BUILD).into();
+        self.status = crate::trf!("Tavryne Code {0} (copied)"; 0 => crate::update::BUILD).into();
         cx.notify();
     }
 
@@ -3879,7 +3879,7 @@ impl Workbench {
             .gap_1()
             .text_xs()
             .text_color(c(theme::FG_MUTED))
-            .child(div().flex_none().text_sm().text_color(c(theme::FG_STRONG)).font_weight(FontWeight::SEMIBOLD).child(tr("FluxCode")))
+            .child(div().flex_none().text_sm().text_color(c(theme::FG_STRONG)).font_weight(FontWeight::SEMIBOLD).child(tr("Tavryne Code")))
             .child(
                 div()
                     .id("build-mark")
@@ -3912,7 +3912,7 @@ impl Workbench {
                     .child(crate::update::BUILD)
                     .tooltip(|w, cx| {
                         gpui_kit::component::tooltip::Tooltip::new(
-                            crate::trf!("FluxCode {0} · Click to view changelog"; 0 => crate::update::BUILD),
+                            crate::trf!("Tavryne Code {0} · Click to view changelog"; 0 => crate::update::BUILD),
                         )
                         .build(w, cx)
                     }),
@@ -5821,7 +5821,7 @@ impl Workbench {
                                         .text_size(theme::u(32.))
                                         .font_weight(FontWeight::SEMIBOLD)
                                         .text_color(c(theme::FG_STRONG))
-                                        .child(tr("FluxCode")),
+                                        .child(tr("Tavryne Code")),
                                 )
                                 .child(
                                     div()

@@ -8,8 +8,8 @@
 
 <!-- Commands you ran, what you clicked, which systems (Windows / Linux / macOS). -->
 
-- [ ] `cargo test --bin fluxcode` passes
-- [ ] `cargo clippy --bin fluxcode -- -W clippy::all` shows no new warning in my lines
+- [ ] `cargo test --bin tavrynecode` passes
+- [ ] `cargo clippy --bin tavrynecode -- -W clippy::all` shows no new warning in my lines
 - [ ] New or changed user-visible text is in English and Indonesian
 - [ ] No new dependency, or I say below why it is needed
 

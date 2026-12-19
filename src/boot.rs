@@ -9,7 +9,7 @@ static MARKS: Mutex<Vec<(&'static str, f64, (f64, f64))>> = Mutex::new(Vec::new(
 pub fn start() {
     START.get_or_init(Instant::now);
     ON.store(
-        std::env::var_os("FLUXCODE_STARTUP_LOG").is_some(),
+        std::env::var_os("TAVRYNECODE_STARTUP_LOG").is_some(),
         Ordering::Relaxed,
     );
 }
@@ -137,7 +137,7 @@ pub fn pending() -> bool {
 }
 
 fn write() {
-    let Some(path) = std::env::var_os("FLUXCODE_STARTUP_LOG") else {
+    let Some(path) = std::env::var_os("TAVRYNECODE_STARTUP_LOG") else {
         return;
     };
     let text: String = MARKS

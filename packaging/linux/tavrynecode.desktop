@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=FluxCode
+Name=Tavryne Code
 GenericName=Code Editor
 Comment=Lightweight native code editor with an AI agent panel
-Exec=fluxcode %F
-Icon=fluxcode
+Exec=tavrynecode %F
+Icon=tavrynecode
 Terminal=false
 Categories=Development;TextEditor;IDE;
 MimeType=text/plain;inode/directory;
-StartupWMClass=fluxcode
+StartupWMClass=tavrynecode
 Keywords=code;editor;python;web;rust;

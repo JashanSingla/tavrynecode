@@ -1,4 +1,4 @@
-// C-ABI SIMD kernels for hot paths in FluxCode; built into a static archive when Zig is installed.
+// C-ABI SIMD kernels for hot paths in Tavryne Code; built into a static archive when Zig is installed.
 
 pub export fn flux_zig_active() u32 {
     return 1;

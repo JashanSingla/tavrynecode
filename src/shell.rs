@@ -19,20 +19,20 @@ pub(crate) fn open_with_extensions() -> impl Iterator<Item = &'static str> {
     EXTENSIONS.iter().copied().filter(|ext| !is_script(ext))
 }
 
-pub(crate) const PROG_ID: &str = "FluxCode.File";
-const MENU_KEY: &str = "FluxCode";
-const MENU_LABEL: &str = "Open with FluxCode";
+pub(crate) const PROG_ID: &str = "TavryneCode.File";
+const MENU_KEY: &str = "Tavryne Code";
+const MENU_LABEL: &str = "Open with Tavryne Code";
 
 fn entries(exe: &str) -> Vec<(String, Option<&'static str>, String)> {
     let open_file = format!("\"{exe}\" \"%1\"");
     let open_dir = format!("\"{exe}\" \"%V\"");
     let icon = format!("\"{exe}\",0");
     let mut v: Vec<(String, Option<&'static str>, String)> = vec![
-        (PROG_ID.into(), None, "FluxCode file".into()),
+        (PROG_ID.into(), None, "Tavryne Code file".into()),
         (format!("{PROG_ID}\\DefaultIcon"), None, icon.clone()),
         (format!("{PROG_ID}\\shell\\open\\command"), None, open_file.clone()),
-        ("Applications\\FluxCode.exe".into(), Some("FriendlyAppName"), "FluxCode".into()),
-        ("Applications\\FluxCode.exe\\shell\\open\\command".into(), None, open_file.clone()),
+        ("Applications\\TavryneCode.exe".into(), Some("FriendlyAppName"), "Tavryne Code".into()),
+        ("Applications\\TavryneCode.exe\\shell\\open\\command".into(), None, open_file.clone()),
     ];
     for (key, cmd) in [("*", &open_file), ("Directory", &open_dir), ("Directory\\Background", &open_dir)] {
         v.push((format!("{key}\\shell\\{MENU_KEY}"), None, MENU_LABEL.into()));
@@ -206,7 +206,7 @@ pub(crate) fn register() -> Result<(), String> {
     for ext in open_with_extensions() {
         let key = format!("{CLASSES}\\.{ext}");
         set(HKCU, &format!("{key}\\OpenWithProgids"), Some(PROG_ID), None)?;
-        set(HKCU, &format!("{CLASSES}\\Applications\\FluxCode.exe\\SupportedTypes"), Some(&format!(".{ext}")), Some(""))?;
+        set(HKCU, &format!("{CLASSES}\\Applications\\TavryneCode.exe\\SupportedTypes"), Some(&format!(".{ext}")), Some(""))?;
         if get(HKCR, &format!(".{ext}"), None).filter(|v| !v.is_empty()).is_none() {
             set(HKCU, &key, None, Some(PROG_ID))?;
         }
@@ -217,7 +217,7 @@ pub(crate) fn register() -> Result<(), String> {
         let _ = reg::delete_value(HKCU, &format!("{key}\\OpenWithProgids"), Some(PROG_ID));
         reg::delete_if_empty(HKCU, &format!("{key}\\OpenWithProgids"));
         reg::delete_if_empty(HKCU, &key);
-        let _ = reg::delete_value(HKCU, &format!("{CLASSES}\\Applications\\FluxCode.exe\\SupportedTypes"), Some(&format!(".{ext}")));
+        let _ = reg::delete_value(HKCU, &format!("{CLASSES}\\Applications\\TavryneCode.exe\\SupportedTypes"), Some(&format!(".{ext}")));
     }
     notify_shell();
     Ok(())
@@ -241,7 +241,7 @@ pub(crate) fn unregister() -> Result<(), String> {
         reg::delete_if_empty(HKCU, &format!("{key}\\OpenWithProgids"));
         reg::delete_if_empty(HKCU, &key);
     }
-    for key in [PROG_ID.to_string(), "Applications\\FluxCode.exe".into()]
+    for key in [PROG_ID.to_string(), "Applications\\TavryneCode.exe".into()]
         .into_iter()
         .chain(["*", "Directory", "Directory\\Background"].map(|k| format!("{k}\\shell\\{MENU_KEY}")))
     {
@@ -283,12 +283,12 @@ mod tests {
 
     #[test]
     fn commands_quote_the_exe_and_the_path() {
-        let e = entries(r"C:\Users\A B\.fluxcode\app\FluxCode.exe");
-        let open = e.iter().find(|(k, n, _)| k == "FluxCode.File\\shell\\open\\command" && n.is_none()).unwrap();
-        assert_eq!(open.2, r#""C:\Users\A B\.fluxcode\app\FluxCode.exe" "%1""#);
-        let bg = e.iter().find(|(k, _, _)| k == "Directory\\Background\\shell\\FluxCode\\command").unwrap();
+        let e = entries(r"C:\Users\A B\.tavrynecode\app\TavryneCode.exe");
+        let open = e.iter().find(|(k, n, _)| k == "TavryneCode.File\\shell\\open\\command" && n.is_none()).unwrap();
+        assert_eq!(open.2, r#""C:\Users\A B\.tavrynecode\app\TavryneCode.exe" "%1""#);
+        let bg = e.iter().find(|(k, _, _)| k == "Directory\\Background\\shell\\Tavryne Code\\command").unwrap();
         assert!(bg.2.ends_with(r#" "%V""#));
-        assert!(e.iter().any(|(k, n, d)| k == "*\\shell\\FluxCode" && n.is_none() && d == "Open with FluxCode"));
+        assert!(e.iter().any(|(k, n, d)| k == "*\\shell\\Tavryne Code" && n.is_none() && d == "Open with Tavryne Code"));
     }
 
     #[test]

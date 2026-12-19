@@ -106,7 +106,7 @@ impl<'a> Iterator for FlatStringsIter<'a> {
 impl<'a> ExactSizeIterator for FlatStringsIter<'a> {}
 
 /// Critically damped harmonic oscillator (`zeta = 1`, `c = 2*sqrt(k)`) + Newton cooling
-/// cadence estimator (`T(t) = T_env + (T_0 - T_env) * exp(-lambda * t)`) for FluxCode's own process.
+/// cadence estimator (`T(t) = T_env + (T_0 - T_env) * exp(-lambda * t)`) for Tavryne Code's own process.
 pub struct MemoryGovernor {
     last_blur_at: Option<Instant>,
     ema_gap_secs: f64,

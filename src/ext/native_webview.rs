@@ -464,7 +464,7 @@ mod win {
 
     fn ensure_host_window_class() -> Vec<u16> {
         static REGISTERED: OnceLock<bool> = OnceLock::new();
-        let cls = wide("FluxCodeExtWebviewHost");
+        let cls = wide("Tavryne CodeExtWebviewHost");
         REGISTERED.get_or_init(|| crate::wintitle::register_child_host_class(cls.as_ptr()));
         cls
     }

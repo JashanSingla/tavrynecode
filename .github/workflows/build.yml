@@ -1,6 +1,6 @@
-# Builds FluxCode for Windows, Linux and macOS. On main, every push becomes a versioned
+# Builds Tavryne Code for Windows, Linux and macOS. On main, every push becomes a versioned
 # release (for example v0.0.1-pre.1, auto-incremented per push for pre-releases);
-# installed copies of FluxCode find it on their own. Pull requests only build and test.
+# installed copies of Tavryne Code find it on their own. Pull requests only build and test.
 
 name: Build
 
@@ -19,7 +19,7 @@ concurrency:
 permissions:
   contents: read
 
-# Pull requests check that FluxCode builds, passes its tests, installs and starts, with
+# Pull requests check that Tavryne Code builds, passes its tests, installs and starts, with
 # the quick debug build (it shares its compiled crates with the tests, so everything is
 # compiled once). Only main makes the optimized build people download: its whole-program
 # link is what takes the time, and it only pays off for a release.
@@ -63,7 +63,7 @@ jobs:
     needs: stamp
     runs-on: windows-latest
     env:
-      FLUXCODE_BUILD: ${{ needs.stamp.outputs.build }}
+      TAVRYNECODE_BUILD: ${{ needs.stamp.outputs.build }}
     steps:
       # Full history and tags: build.rs names the build each release came in.
       - uses: actions/checkout@v4
@@ -76,15 +76,15 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          if ($env:FAST -eq 'true') { cargo build; $bin = 'target/debug/fluxcode.exe' } else { cargo build --release; $bin = 'target/release/fluxcode.exe' }
-          Copy-Item $bin target/fluxcode.exe
-          "{0:N1} MB  fluxcode.exe" -f ((Get-Item target/fluxcode.exe).Length / 1MB)
+          if ($env:FAST -eq 'true') { cargo build; $bin = 'target/debug/tavrynecode.exe' } else { cargo build --release; $bin = 'target/release/tavrynecode.exe' }
+          Copy-Item $bin target/tavrynecode.exe
+          "{0:N1} MB  tavrynecode.exe" -f ((Get-Item target/tavrynecode.exe).Length / 1MB)
       - name: Pack
         shell: pwsh
         run: |
-          $name = "FluxCode-$env:FLUXCODE_BUILD-windows-x64"
+          $name = "Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64"
           New-Item -ItemType Directory "dist/$name" | Out-Null
-          Copy-Item target/fluxcode.exe "dist/$name/FluxCode.exe"
+          Copy-Item target/tavrynecode.exe "dist/$name/TavryneCode.exe"
           Copy-Item packaging/windows/install.ps1, packaging/windows/Install.cmd, packaging/windows/README.txt "dist/$name"
           # Plain Deflate (what the built-in updater reads), from 7-Zip's best encoder:
           # smaller than Compress-Archive's, readable by every unzip.
@@ -96,7 +96,7 @@ jobs:
             Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
           }
           # The update file: the exe alone, xz (installed copies update from it).
-          python packaging/xz.py target/fluxcode.exe "dist/FluxCode-$env:FLUXCODE_BUILD-windows-x64.update.xz"
+          python packaging/xz.py target/tavrynecode.exe "dist/Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64.update.xz"
           if ($LASTEXITCODE) { throw "xz failed" }
           Get-ChildItem dist/*.zip, dist/*.xz | ForEach-Object { "{0:N2} MB  {1}" -f ($_.Length / 1MB), $_.Name }
       # One .exe that installs for the user (packaging/windows/installer.nsi). The ZIP
@@ -106,9 +106,9 @@ jobs:
         run: |
           $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $mk)) { choco install nsis -y --no-progress | Out-Null }
-          $exe = (Resolve-Path target/fluxcode.exe).Path
-          $out = Join-Path (Resolve-Path dist).Path "FluxCode-$env:FLUXCODE_BUILD-windows-x64-setup.exe"
-          & $mk /V2 "/DBUILD=$env:FLUXCODE_BUILD" "/DEXE=$exe" "/DOUT=$out" packaging/windows/installer.nsi
+          $exe = (Resolve-Path target/tavrynecode.exe).Path
+          $out = Join-Path (Resolve-Path dist).Path "Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64-setup.exe"
+          & $mk /V2 "/DBUILD=$env:TAVRYNECODE_BUILD" "/DEXE=$exe" "/DOUT=$out" packaging/windows/installer.nsi
           if ($LASTEXITCODE) { throw "makensis failed" }
           "{0:N2} MB  {1}" -f ((Get-Item $out).Length / 1MB), (Split-Path $out -Leaf)
       # Install, start, uninstall on the runner: the installer is only published if it works.
@@ -117,26 +117,26 @@ jobs:
         run: |
           $setup = (Get-ChildItem dist/*-setup.exe).FullName
           Start-Process $setup -ArgumentList "/S" -Wait
-          $app = "$env:USERPROFILE\.fluxcode\app"
-          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\FluxCode.lnk"
-          foreach ($f in "$app\FluxCode.exe", "$app\Uninstall.exe", $lnk) { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
-          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FluxCode"
+          $app = "$env:USERPROFILE\.tavrynecode\app"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Tavryne Code.lnk"
+          foreach ($f in "$app\TavryneCode.exe", "$app\Uninstall.exe", $lnk) { if (-not (Test-Path $f)) { throw "missing after install: $f" } }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Tavryne Code"
           $ver = (Get-ItemProperty $key).DisplayVersion
-          if ($ver -ne $env:FLUXCODE_BUILD) { throw "Settings > Apps would show $ver" }
-          # "Open with FluxCode" (on by default): the right-click entry and a file type.
-          $menu = "HKCU:\Software\Classes\*\shell\FluxCode\command"
-          if (-not (Test-Path -LiteralPath $menu)) { throw "no Open with FluxCode entry after install" }
-          if ((Get-Item "HKCU:\Software\Classes\.ts\OpenWithProgids").GetValueNames() -notcontains "FluxCode.File") { throw ".ts has no FluxCode in Open with" }
+          if ($ver -ne $env:TAVRYNECODE_BUILD) { throw "Settings > Apps would show $ver" }
+          # "Open with Tavryne Code" (on by default): the right-click entry and a file type.
+          $menu = "HKCU:\Software\Classes\*\shell\Tavryne Code\command"
+          if (-not (Test-Path -LiteralPath $menu)) { throw "no Open with Tavryne Code entry after install" }
+          if ((Get-Item "HKCU:\Software\Classes\.ts\OpenWithProgids").GetValueNames() -notcontains "TavryneCode.File") { throw ".ts has no Tavryne Code in Open with" }
           # The installed exe runs: a command-line mode that writes a file and exits.
           $md = Join-Path $env:RUNNER_TEMP "readme.md"
-          Start-Process "$app\FluxCode.exe" -ArgumentList "--flux-to-md", "README.flux", "`"$md`"" -Wait
-          if (-not (Test-Path $md)) { throw "the installed FluxCode.exe did not run" }
+          Start-Process "$app\TavryneCode.exe" -ArgumentList "--flux-to-md", "README.flux", "`"$md`"" -Wait
+          if (-not (Test-Path $md)) { throw "the installed TavryneCode.exe did not run" }
           Start-Process "$app\Uninstall.exe" -ArgumentList "/S" -Wait
-          for ($i = 0; $i -lt 30 -and (Test-Path "$app\FluxCode.exe"); $i++) { Start-Sleep 1 }
-          if (Test-Path "$app\FluxCode.exe") { throw "uninstall left FluxCode.exe" }
+          for ($i = 0; $i -lt 30 -and (Test-Path "$app\TavryneCode.exe"); $i++) { Start-Sleep 1 }
+          if (Test-Path "$app\TavryneCode.exe") { throw "uninstall left TavryneCode.exe" }
           if (Test-Path $lnk) { throw "uninstall left the Start Menu shortcut" }
           if (Test-Path $key) { throw "uninstall left the Settings > Apps entry" }
-          if (Test-Path -LiteralPath $menu) { throw "uninstall left the Open with FluxCode entry" }
+          if (Test-Path -LiteralPath $menu) { throw "uninstall left the Open with Tavryne Code entry" }
           "installer: install, run and uninstall all worked"
       - uses: actions/upload-artifact@v4
         if: env.FAST != 'true'
@@ -153,7 +153,7 @@ jobs:
     # The oldest supported runner, so the binary runs on glibc 2.35 and newer.
     runs-on: ubuntu-22.04
     env:
-      FLUXCODE_BUILD: ${{ needs.stamp.outputs.build }}
+      TAVRYNECODE_BUILD: ${{ needs.stamp.outputs.build }}
     steps:
       # Full history and tags: build.rs names the build each release came in.
       - uses: actions/checkout@v4
@@ -166,23 +166,23 @@ jobs:
         with:
           shared-key: ${{ env.FAST == 'true' && 'dev' || 'release' }}
       - name: Test
-        run: cargo test --bin fluxcode
+        run: cargo test --bin tavrynecode
       - name: Build
         run: |
-          if [ "$FAST" = true ]; then cargo build; bin=target/debug/fluxcode; else cargo build --release; bin=target/release/fluxcode; fi
-          cp "$bin" target/fluxcode-bin
-          ls -lh target/fluxcode-bin
+          if [ "$FAST" = true ]; then cargo build; bin=target/debug/tavrynecode; else cargo build --release; bin=target/release/tavrynecode; fi
+          cp "$bin" target/tavrynecode-bin
+          ls -lh target/tavrynecode-bin
       - name: Pack
         run: |
-          name="FluxCode-$FLUXCODE_BUILD-linux-x64"
+          name="Tavryne Code-$TAVRYNECODE_BUILD-linux-x64"
           mkdir -p "dist/$name"
-          install -m 755 target/fluxcode-bin "dist/$name/fluxcode"
+          install -m 755 target/tavrynecode-bin "dist/$name/tavrynecode"
           install -m 755 packaging/linux/install.sh "dist/$name/install.sh"
-          install -m 644 packaging/linux/fluxcode.desktop packaging/linux/README.txt "dist/$name/"
-          install -m 644 assets/icon.png "dist/$name/fluxcode.png"
+          install -m 644 packaging/linux/tavrynecode.desktop packaging/linux/README.txt "dist/$name/"
+          install -m 644 assets/icon.png "dist/$name/tavrynecode.png"
           # gzip at its strongest (the updater runs `tar -xzf`, any level reads the same).
           tar -cf - -C dist "$name" | gzip -9n > "dist/$name.tar.gz"
-          python3 packaging/xz.py target/fluxcode-bin "dist/$name.update.xz"
+          python3 packaging/xz.py target/tavrynecode-bin "dist/$name.update.xz"
           ls -lh dist/*.tar.gz dist/*.xz
       - uses: actions/upload-artifact@v4
         if: env.FAST != 'true'
@@ -199,7 +199,7 @@ jobs:
     # one universal binary.
     runs-on: macos-latest
     env:
-      FLUXCODE_BUILD: ${{ needs.stamp.outputs.build }}
+      TAVRYNECODE_BUILD: ${{ needs.stamp.outputs.build }}
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
       # Full history and tags: build.rs names the build each release came in.
@@ -213,41 +213,41 @@ jobs:
         with:
           shared-key: ${{ env.FAST == 'true' && 'dev-macos' || 'release-macos' }}
       - name: Test
-        run: cargo test --bin fluxcode
+        run: cargo test --bin tavrynecode
       # A pull request packs the Apple silicon debug build only (the runner's own);
       # main joins both optimized halves into one universal binary.
       - name: Build
         run: |
           if [ "$FAST" = true ]; then
             cargo build
-            cp target/debug/fluxcode target/fluxcode-universal
+            cp target/debug/tavrynecode target/tavrynecode-universal
           else
             cargo build --release --target aarch64-apple-darwin
             cargo build --release --target x86_64-apple-darwin
-            lipo -create -output target/fluxcode-universal \
-              target/aarch64-apple-darwin/release/fluxcode target/x86_64-apple-darwin/release/fluxcode
+            lipo -create -output target/tavrynecode-universal \
+              target/aarch64-apple-darwin/release/tavrynecode target/x86_64-apple-darwin/release/tavrynecode
           fi
-          lipo -info target/fluxcode-universal
-          ls -lh target/fluxcode-universal
+          lipo -info target/tavrynecode-universal
+          ls -lh target/tavrynecode-universal
       - name: Pack
         run: |
-          sh packaging/macos/bundle.sh "$FLUXCODE_BUILD" target/fluxcode-universal dist
-          python3 packaging/xz.py target/fluxcode-universal "dist/FluxCode-$FLUXCODE_BUILD-macos-universal.update.xz"
+          sh packaging/macos/bundle.sh "$TAVRYNECODE_BUILD" target/tavrynecode-universal dist
+          python3 packaging/xz.py target/tavrynecode-universal "dist/Tavryne Code-$TAVRYNECODE_BUILD-macos-universal.update.xz"
           ls -lh dist
       # Open the packed app like a user would, and keep a screenshot of its window.
       - name: Test the app
         run: |
           mkdir -p "$RUNNER_TEMP/app" shots
           tar -xzf dist/*-macos-universal.tar.gz -C "$RUNNER_TEMP/app"
-          app=$(ls -d "$RUNNER_TEMP"/app/*/FluxCode.app)
+          app=$(ls -d "$RUNNER_TEMP"/app/*/Tavryne Code.app)
           codesign --verify --verbose=2 "$app"
-          "$app/Contents/MacOS/fluxcode" --flux-to-md README.flux "$RUNNER_TEMP/readme.md"
+          "$app/Contents/MacOS/tavrynecode" --flux-to-md README.flux "$RUNNER_TEMP/readme.md"
           test -s "$RUNNER_TEMP/readme.md"
           open -n "$app"
           sleep 15
-          pgrep -x fluxcode >/dev/null || { echo "FluxCode quit right after it opened"; exit 1; }
+          pgrep -x tavrynecode >/dev/null || { echo "Tavryne Code quit right after it opened"; exit 1; }
           screencapture -x shots/macos.png || true
-          pkill -x fluxcode || true
+          pkill -x tavrynecode || true
           echo "app: opened and still running after 15 s"
       - uses: actions/upload-artifact@v4
         if: env.FAST != 'true'
@@ -305,9 +305,9 @@ jobs:
           mac=$(cd dist && ls *macos-universal.dmg 2>/dev/null || true)
           {
             if [ "$PRERELEASE" = "true" ]; then
-              echo "Pre-release of FluxCode, made from \`${GITHUB_SHA::7}\`."
+              echo "Pre-release of Tavryne Code, made from \`${GITHUB_SHA::7}\`."
             else
-              echo "Release of FluxCode, made from \`${GITHUB_SHA::7}\`."
+              echo "Release of Tavryne Code, made from \`${GITHUB_SHA::7}\`."
             fi
             echo
             echo "## What changed"
@@ -326,12 +326,12 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| Windows 10/11, x64 | \`$setup\` | Run it (no admin needed) |"
             if [ -n "$mac" ]; then
-              echo "| macOS 11+, Apple silicon and Intel | \`$mac\` | Open it, drag FluxCode to Applications; the first open asks once (Privacy & Security > Open Anyway) |"
+              echo "| macOS 11+, Apple silicon and Intel | \`$mac\` | Open it, drag Tavryne Code to Applications; the first open asks once (Privacy & Security > Open Anyway) |"
             fi
             echo "| Linux, x64 (glibc 2.35+) | \`$lin\` | Extract, run \`./install.sh\` |"
-            echo "| Windows, portable | \`$win\` | Extract; \`FluxCode.exe\` runs from the folder, \`Install.cmd\` installs it |"
+            echo "| Windows, portable | \`$win\` | Extract; \`TavryneCode.exe\` runs from the folder, \`Install.cmd\` installs it |"
             echo
-            echo "Already installed? FluxCode offers this release in the bottom-right corner and updates itself."
+            echo "Already installed? Tavryne Code offers this release in the bottom-right corner and updates itself."
             if [ -z "$mac" ]; then
               echo
               echo "No macOS files this time: GitHub had no macOS runner free for this build. The next build brings them back."
@@ -356,26 +356,26 @@ jobs:
           for f in dist/*.update.xz; do
             [ -f "$f" ] || continue
             base=$(basename "$f")
-            suffix="${base#FluxCode-${BUILD}-}"
-            cp "$f" "bridge/FluxCode-${BRIDGE_TAG}-${suffix}"
+            suffix="${base#Tavryne Code-${BUILD}-}"
+            cp "$f" "bridge/Tavryne Code-${BRIDGE_TAG}-${suffix}"
           done
           if [ -n "$(ls -A bridge 2>/dev/null)" ]; then
             cat > bridge-notes.md <<EOF
-          - Upgrade legacy BuildDev directly to **FluxCode ${BUILD}** (pre-release).
-          - After restarting, FluxCode switches automatically to the versioned pre-release channel.
+          - Upgrade legacy BuildDev directly to **Tavryne Code ${BUILD}** (pre-release).
+          - After restarting, Tavryne Code switches automatically to the versioned pre-release channel.
 
           Full release notes: [${BUILD}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${BUILD}).
           EOF
             if gh release view "$BRIDGE_TAG" >/dev/null 2>&1; then
               gh release edit "$BRIDGE_TAG" \
-                --title "Upgrade ${BRIDGE_TAG} to FluxCode ${BUILD}" \
+                --title "Upgrade ${BRIDGE_TAG} to Tavryne Code ${BUILD}" \
                 --notes-file bridge-notes.md \
                 --prerelease
               gh release upload "$BRIDGE_TAG" bridge/* --clobber
             else
               gh release create "$BRIDGE_TAG" bridge/* \
                 --target "$BRIDGE_TARGET" \
-                --title "Upgrade ${BRIDGE_TAG} to FluxCode ${BUILD}" \
+                --title "Upgrade ${BRIDGE_TAG} to Tavryne Code ${BUILD}" \
                 --notes-file bridge-notes.md \
                 --prerelease
             fi
@@ -385,13 +385,13 @@ jobs:
           if [ "$PRERELEASE" = "true" ]; then
             gh release create "$BUILD" dist/* \
               --target "$GITHUB_SHA" \
-              --title "FluxCode $BUILD" \
+              --title "Tavryne Code $BUILD" \
               --notes-file notes.md \
               --prerelease
           else
             gh release create "$BUILD" dist/* \
               --target "$GITHUB_SHA" \
-              --title "FluxCode $BUILD" \
+              --title "Tavryne Code $BUILD" \
               --notes-file notes.md \
               --latest
           fi

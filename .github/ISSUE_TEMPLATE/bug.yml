@@ -1,11 +1,11 @@
 name: Bug report
-description: Something in FluxCode does not work as it should.
+description: Something in Tavryne Code does not work as it should.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        A bot checks every new issue for earlier reports of the same problem and for the build you use. Searching the [existing issues](https://github.com/MuaraAI/FluxCode/issues?q=is%3Aissue) first saves you the wait.
+        A bot checks every new issue for earlier reports of the same problem and for the build you use. Searching the [existing issues](https://github.com/JashanSingla/tavrynecode/issues?q=is%3Aissue) first saves you the wait.
   - type: textarea
     id: what
     attributes:
@@ -27,7 +27,7 @@ body:
     id: build
     attributes:
       label: Version
-      description: Help > About FluxCode copies it to the clipboard.
+      description: Help > About Tavryne Code copies it to the clipboard.
       placeholder: v0.0.1-pre.1
     validations:
       required: true

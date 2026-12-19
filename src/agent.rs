@@ -1997,7 +1997,7 @@ impl Workbench {
                     json!({
                         "protocolVersion": 1,
                         "clientCapabilities": { "fs": { "readTextFile": true, "writeTextFile": true }, "terminal": false, "elicitation": { "form": {}, "url": {} } },
-                        "clientInfo": { "name": "FluxCode", "version": crate::update::BUILD }
+                        "clientInfo": { "name": "Tavryne Code", "version": crate::update::BUILD }
                     }),
                 );
                 if ok {
@@ -3771,7 +3771,7 @@ impl Workbench {
                 respond(self, result);
             }
             ("fs/write_text_file", Some(_)) if self.settings.access() == "read" => {
-                respond(self, Err(crate::i18n::tr("FluxCode is in read-only mode: files can't be changed. Describe the change instead.").into()));
+                respond(self, Err(crate::i18n::tr("Tavryne Code is in read-only mode: files can't be changed. Describe the change instead.").into()));
             }
             ("fs/write_text_file", Some(raw_p)) => {
                 let p = if raw_p.is_absolute() {
@@ -4136,7 +4136,7 @@ impl Workbench {
         crate::acp::rescan();
         if crate::acp::locate(&id).is_some() {
             self.agent_use(&id, window, cx);
-            self.status = crate::trf!("{name} is already on this PC: FluxCode uses that copy."; name => crate::acp::display_name(&id)).into();
+            self.status = crate::trf!("{name} is already on this PC: Tavryne Code uses that copy."; name => crate::acp::display_name(&id)).into();
             return;
         }
         if id == "commandcode" {
@@ -5753,7 +5753,7 @@ impl Workbench {
                     }
                 }
                 "err" => {
-                    let mut t = String::from("The most recent error in FluxCode (the user is probably asking about it):\n");
+                    let mut t = String::from("The most recent error in Tavryne Code (the user is probably asking about it):\n");
                     for p in &self.problems {
                         t.push_str(&format!(
                             "- {} at {}:{}\n",
@@ -5866,20 +5866,20 @@ impl Workbench {
         }
         if self.settings.access() == "read" {
             blocks.push(json!({ "type": "text", "text":
-                "FluxCode is in read-only mode for this message: read files and explain, but do not edit files or run commands \
+                "Tavryne Code is in read-only mode for this message: read files and explain, but do not edit files or run commands \
                  that change anything. If a change is needed, describe it or show it as a code block." }));
         }
         if !self.agent.hinted {
             self.agent.hinted = true;
             let lang = match crate::i18n::code() {
-                "en" => "FluxCode's interface is in English. ".to_string(),
-                _ => format!("FluxCode's interface is in {0}: when the user's language is unclear, answer in {0}. ", crate::i18n::name()),
+                "en" => "Tavryne Code's interface is in English. ".to_string(),
+                _ => format!("Tavryne Code's interface is in {0}: when the user's language is unclear, answer in {0}. ", crate::i18n::name()),
             };
             let text = concat!(
-                "FluxCode note: answer in the language the user writes in. ",
+                "Tavryne Code note: answer in the language the user writes in. ",
                 "When starting a local backend or dev server (php artisan serve, npm run dev, ",
                 "vite, uvicorn, etc.), use the `start_local_server` tool from ",
-                "`fluxcode-local` (or `IsDaemon: true` if unavailable) so it keeps running ",
+                "`tavrynecode-local` (or `IsDaemon: true` if unavailable) so it keeps running ",
                 "persistently across turns instead of blocking or stopping.",
             );
             blocks.push(json!({ "type": "text", "text": format!("{lang}{text}") }));
@@ -6373,7 +6373,7 @@ impl Workbench {
                             .text_color(c(theme::FG_DIM))
                             .bg(c(theme::BG_ELEVATED))
                             .child(if cmd.builtin {
-                                "FluxCode".to_string()
+                                "Tavryne Code".to_string()
                             } else {
                                 name.to_string()
                             }),
@@ -7877,8 +7877,8 @@ impl Workbench {
                 },
                 crate::docs::Kind::Office => {
                     match crate::docs::office_text(p) {
-                        Ok(text) => out.push(json!({ "type": "text", "text": format!("Text of the attached file {name} (read by FluxCode; layout and images are not included):\n```\n{text}\n```") })),
-                        Err(e) => out.push(json!({ "type": "text", "text": format!("FluxCode couldn't read the text of {name}: {e}.") })),
+                        Ok(text) => out.push(json!({ "type": "text", "text": format!("Text of the attached file {name} (read by Tavryne Code; layout and images are not included):\n```\n{text}\n```") })),
+                        Err(e) => out.push(json!({ "type": "text", "text": format!("Tavryne Code couldn't read the text of {name}: {e}.") })),
                     }
                     out.push(link);
                 }
@@ -8380,7 +8380,7 @@ impl Workbench {
                                         ImageFormat::Bmp => "bmp",
                                         _ => "png",
                                     };
-                                    let dir = std::env::temp_dir().join("fluxcode-paste");
+                                    let dir = std::env::temp_dir().join("tavrynecode-paste");
                                     let _ = std::fs::create_dir_all(&dir);
                                     let p = dir.join(format!("pasted-{}.{ext}", now_ms()));
                                     if std::fs::write(&p, &img.bytes).is_ok() {
@@ -9081,7 +9081,7 @@ impl Workbench {
         let note = if any {
             tr("Download it, or pick an agent you have in the menu above.")
         } else {
-            tr("Every agent here speaks the Agent Client Protocol. FluxCode downloads it into its own folder and starts it only while you use it.")
+            tr("Every agent here speaks the Agent Client Protocol. Tavryne Code downloads it into its own folder and starts it only while you use it.")
         };
         let list = v_flex()
             .w_full()
@@ -9142,7 +9142,7 @@ impl Workbench {
                         .text_center()
                         .text_color(c(theme::ACCENT_TEXT))
                         .child(crate::trf!(
-                            "{env} isn't installed on this PC yet. FluxCode will install it safely when you download.";
+                            "{env} isn't installed on this PC yet. Tavryne Code will install it safely when you download.";
                             env => rt.name()
                         )),
                 )
@@ -9691,7 +9691,7 @@ mod tests {
 
     #[test]
     fn opens_the_highest_priority_opencode_project_config() {
-        let root = std::env::temp_dir().join(format!("fluxcode-config-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-config-{}", std::process::id()));
         let child = root.join("packages").join("app");
         let local_settings = child.join(".opencode");
         std::fs::create_dir_all(&local_settings).unwrap();

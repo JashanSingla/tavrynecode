@@ -2,7 +2,7 @@
 use super::{arg, args, cells, flow, text, Align, Block, Doc, Kind};
 
 pub fn banner(input: &str, output: &str) -> String {
-    format!("<!-- Made from {input} by FluxCode (fluxcode --flux-to-md {input} {output}). Edit {input}, not this file. -->")
+    format!("<!-- Made from {input} by Tavryne Code (tavrynecode --flux-to-md {input} {output}). Edit {input}, not this file. -->")
 }
 
 pub fn to_markdown(doc: &Doc, src: &str, lang: &str, banner: Option<&str>) -> String {
@@ -297,7 +297,7 @@ pub fn cli(args: &[String]) -> i32 {
         }
     }
     let (Some(input), Some(output)) = (files.first(), files.get(1)) else {
-        eprintln!("usage: fluxcode --flux-to-md IN.flux OUT.md [--lang en|id] [--check]");
+        eprintln!("usage: tavrynecode --flux-to-md IN.flux OUT.md [--lang en|id] [--check]");
         return 2;
     };
     let src = match std::fs::read_to_string(input) {
@@ -313,7 +313,7 @@ pub fn cli(args: &[String]) -> i32 {
         if have == md {
             return 0;
         }
-        eprintln!("{output} is out of date: run fluxcode --flux-to-md {input} {output}{}", if lang == "en" { String::new() } else { format!(" --lang {lang}") });
+        eprintln!("{output} is out of date: run tavrynecode --flux-to-md {input} {output}{}", if lang == "en" { String::new() } else { format!(" --lang {lang}") });
         return 1;
     }
     match std::fs::write(output, md) {

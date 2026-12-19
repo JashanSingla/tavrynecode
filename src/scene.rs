@@ -90,7 +90,7 @@ impl Render for Shell {
         style.size.height = Some(relative(1.).into());
         static SCENE_ONLY: OnceLock<bool> = OnceLock::new();
         let only = *SCENE_ONLY
-            .get_or_init(|| std::env::var_os("FLUXCODE_SCENE_ONLY").is_some_and(|v| v == "1"));
+            .get_or_init(|| std::env::var_os("TAVRYNECODE_SCENE_ONLY").is_some_and(|v| v == "1"));
         let vp = window.viewport_size();
         let scene = if vp.width > px(1.) && vp.height > px(1.)
             && (only || crate::theme::has_scene_backdrop())

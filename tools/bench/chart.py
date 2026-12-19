@@ -119,7 +119,7 @@ def panel(x, y, w, metric, apps, t, subject):
     return "\n".join(parts), gy + row_h * len(values)
 
 
-def svg(data, theme, subject="FluxCode"):
+def svg(data, theme, subject="Tavryne Code"):
     t = THEMES[theme]
     apps = data["apps"]
     width, col_w, gap = 900, 430, 40
@@ -143,7 +143,7 @@ def svg(data, theme, subject="FluxCode"):
         out.append(f'<text x="8" y="{y + k * 17}" font-size="11.5" fill="{t["muted"]}">{esc(line)}</text>')
     h = y + len(foot) * 17
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{h}" viewBox="0 0 {width} {h}" font-family="{FONT}">\n'
-            f'<title>FluxCode, Zed and VS Code: start-up, memory, CPU, processes and size</title>\n'
+            f'<title>Tavryne Code, Zed and VS Code: start-up, memory, CPU, processes and size</title>\n'
             + "\n".join(out) + "\n</svg>\n")
 
 

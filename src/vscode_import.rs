@@ -44,7 +44,7 @@ fn put<T>(slot: &mut T, val: Option<T>, n: &mut usize) {
     }
 }
 
-/// Copies only the keys FluxCode has a setting for and returns how many were taken.
+/// Copies only the keys Tavryne Code has a setting for and returns how many were taken.
 fn apply(s: &mut Settings, v: &Value) -> usize {
     let num = |k: &str| v.get(k).and_then(Value::as_f64).filter(|x| x.is_finite());
     let flag = |k: &str| v.get(k).and_then(Value::as_bool);
@@ -183,7 +183,7 @@ impl Workbench {
         self.apply_settings(w, cx);
         self.apply_appearance(w, cx);
         self.status = if n == 0 {
-            crate::trf!("{name} has no settings that FluxCode can use."; name => name)
+            crate::trf!("{name} has no settings that Tavryne Code can use."; name => name)
         } else {
             crate::trf!("Settings imported from {name}: {n}."; name => name, n => n)
         }
@@ -209,7 +209,7 @@ mod tests {
             "editor.minimap.enabled": false,
             "telemetry.telemetryLevel": "off",
             "workbench.sideBar.location": "right",
-            "workbench.colorTheme": "FluxSky",
+            "workbench.colorTheme": "TavryneSky",
             "workbench.iconTheme": "material-icon-theme",
             "[python]": { "editor.tabSize": 4 },
             /* block comment */
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(s.editor_line_height, 2.0);
         assert_eq!(s.tab_size, 2);
         assert!(s.word_wrap && !s.auto_save && s.line_numbers && s.sidebar_right);
-        assert_eq!(s.theme, "flux-sky");
+        assert_eq!(s.theme, "tavryne-sky");
         assert_eq!(s.icon_theme, crate::ext::vsx_icons::MATERIAL_ID);
         assert_eq!(s.cursor_padding, 12);
     }

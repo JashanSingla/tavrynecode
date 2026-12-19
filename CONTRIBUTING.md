@@ -1,6 +1,6 @@
 # Contributing
 
-FluxCode is open source under the [GNU GPL v3.0 or later](LICENSE): you may use,
+Tavryne Code is open source under the [GNU GPL v3.0 or later](LICENSE): you may use,
 study, fork, change and share it, as long as what you distribute stays under the
 same license. Issues and pull requests are open to everyone.
 
@@ -10,9 +10,9 @@ you find a security problem, report it privately as described in the
 
 ## Issues
 
-[Open an issue](https://github.com/MuaraAI/FluxCode/issues/new/choose) for a bug or an
+[Open an issue](https://github.com/JashanSingla/tavrynecode/issues/new/choose) for a bug or an
 idea. The forms ask for what is needed to act on it. For bugs, that includes the build
-ID: Help > About FluxCode copies it.
+ID: Help > About Tavryne Code copies it.
 
 A bot checks each new issue within a minute. It lists earlier issues that look like the
 same problem (open, or closed as fixed) and tells you when a newer build exists. It
@@ -28,8 +28,8 @@ only comments and labels; people decide what happens next.
 3. **Build and test locally** (see [Build from source](README.md#build-from-source)):
 
    ```sh
-   cargo test --bin fluxcode
-   cargo clippy --bin fluxcode -- -W clippy::all
+   cargo test --bin tavrynecode
+   cargo clippy --bin tavrynecode -- -W clippy::all
    cargo fmt -- <the files you changed>
    ```
 
@@ -106,7 +106,7 @@ RustSec advisory database. An advisory that `main` does not already have fails t
 ### 3. Build (`Build`)
 
 [`build.yml`](.github/workflows/build.yml) builds Windows, Linux and macOS, runs the
-unit tests, installs, starts and uninstalls FluxCode on the runners.
+unit tests, installs, starts and uninstalls Tavryne Code on the runners.
 
 ## What makes a pull request easy to merge
 
@@ -116,8 +116,8 @@ unit tests, installs, starts and uninstalls FluxCode on the runners.
 - Tests for what you fix or add, next to the code (`#[cfg(test)]`).
 - User-visible text in English and Indonesian ([`src/i18n_id.rs`](src/i18n_id.rs)).
 - The README is made from [`README.flux`](README.flux): edit that, then run
-  `fluxcode --flux-to-md README.flux README.md --lang en` and
-  `fluxcode --flux-to-md README.flux README.id.md --lang id`.
+  `tavrynecode --flux-to-md README.flux README.md --lang en` and
+  `tavrynecode --flux-to-md README.flux README.id.md --lang id`.
 - Add what changed to the top of [CHANGELOG.md](CHANGELOG.md) when it matters to users.
 - Commit messages say what changed and why, in plain words.
 

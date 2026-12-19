@@ -22,7 +22,7 @@ jobs:
             const { owner, repo } = context.repo;
             const issue = context.payload.issue;
             const STOP = new Set(('the and for with from that this when not does doesnt dont cant cannot into have has '
-              + 'are was were but its you your fluxcode issue bug problem error after before while then than '
+              + 'are was were but its you your tavrynecode issue bug problem error after before while then than '
               + 'yang dan di ke dari ini itu tidak ga gak bisa ada saat jadi kalo kalau dengan untuk tolong').split(' '));
             const words = (s) => new Set((s || '').toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => w.length > 2 && !STOP.has(w)) ?? []);
 
@@ -84,7 +84,7 @@ jobs:
               lines.push('', 'If one of them is the same problem, add what is different there and close this one.');
               labels.push('possible-duplicate');
               if (top.some(({ other }) => other.state_reason === 'completed')) {
-                lines.push('One of them is marked fixed: update FluxCode first (Help > Check for Updates) and check whether it still happens.');
+                lines.push('One of them is marked fixed: update Tavryne Code first (Help > Check for Updates) and check whether it still happens.');
                 labels.push('maybe-fixed');
               }
             } else {
@@ -92,7 +92,7 @@ jobs:
             }
             if (top.length) lines.push('');
             if (!build) {
-              lines.push('- Version: not given. Please add the version from Help > About FluxCode (it looks like `v0.0.1-pre.1`).');
+              lines.push('- Version: not given. Please add the version from Help > About Tavryne Code (it looks like `v0.0.1-pre.1`).');
               labels.push('needs-info');
             } else if (newest && cmpTag(build, newest) < 0) {
               lines.push(`- Version: ${build}. A newer release, ${newest}, is out. Please check whether it still happens there.`);

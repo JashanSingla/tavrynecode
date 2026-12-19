@@ -13,15 +13,15 @@ Open this folder	Buka folder ini
 Open {path}	Buka {path}
 WSL	WSL
 Read WSL folders through a helper in the distro	Baca folder WSL lewat helper di dalam distro
-Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is FluxCode itself, built for Linux, taken from this build's release and installed once in ~/.fluxcode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	Lebih cepat: helper membaca disk distro sendiri, bukan share 9p Windows. Helper-nya adalah FluxCode sendiri, dibangun untuk Linux, diambil dari rilis build ini dan dipasang sekali di ~/.fluxcode/helper. Mati: folder dibaca lewat \\\\wsl.localhost, yang tetap jalan tapi lebih lambat.
+Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is Tavryne Code itself, built for Linux, taken from this build's release and installed once in ~/.tavrynecode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	Lebih cepat: helper membaca disk distro sendiri, bukan share 9p Windows. Helper-nya adalah Tavryne Code sendiri, dibangun untuk Linux, diambil dari rilis build ini dan dipasang sekali di ~/.tavrynecode/helper. Mati: folder dibaca lewat \\\\wsl.localhost, yang tetap jalan tapi lebih lambat.
 WSL is only available on Windows.	WSL hanya tersedia di Windows.
 Windows	Windows
-How FluxCode shows up in Windows Explorer.	Cara FluxCode muncul di Windows Explorer.
-Open with FluxCode	Buka dengan FluxCode
-Adds "Open with FluxCode" to the right-click menu of files and folders, and FluxCode to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in FluxCode on a double-click. For the rest, Windows asks you: pick FluxCode once in Open with, tick Always, or set it in Default apps. A file opened this way joins the FluxCode window that is already open.	Menambahkan "Open with FluxCode" ke menu klik kanan file dan folder, dan FluxCode ke Open with untuk file kode dan teks (.js, .ts, .json, .html, .css, .py, dan lainnya). Jenis file yang belum punya aplikasi langsung terbuka di FluxCode saat diklik ganda. Untuk yang lain, Windows yang menentukan: pilih FluxCode sekali di Open with lalu centang Always, atau atur di Default apps. File yang dibuka begini masuk ke jendela FluxCode yang sudah terbuka.
+How Tavryne Code shows up in Windows Explorer.	Cara Tavryne Code muncul di Windows Explorer.
+Open with Tavryne Code	Buka dengan Tavryne Code
+Adds "Open with Tavryne Code" to the right-click menu of files and folders, and Tavryne Code to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in Tavryne Code on a double-click. For the rest, Windows asks you: pick Tavryne Code once in Open with, tick Always, or set it in Default apps. A file opened this way joins the Tavryne Code window that is already open.	Menambahkan "Open with Tavryne Code" ke menu klik kanan file dan folder, dan Tavryne Code ke Open with untuk file kode dan teks (.js, .ts, .json, .html, .css, .py, dan lainnya). Jenis file yang belum punya aplikasi langsung terbuka di Tavryne Code saat diklik ganda. Untuk yang lain, Windows yang menentukan: pilih Tavryne Code sekali di Open with lalu centang Always, atau atur di Default apps. File yang dibuka begini masuk ke jendela Tavryne Code yang sudah terbuka.
 Default apps…	Aplikasi default…
-FluxCode is in Explorer's right-click menu and in Open with	FluxCode sudah ada di menu klik kanan Explorer dan di Open with
-Removed FluxCode from Explorer's right-click menu and Open with	FluxCode dihapus dari menu klik kanan Explorer dan Open with
+Tavryne Code is in Explorer's right-click menu and in Open with	Tavryne Code sudah ada di menu klik kanan Explorer dan di Open with
+Removed Tavryne Code from Explorer's right-click menu and Open with	Tavryne Code dihapus dari menu klik kanan Explorer dan Open with
 Could not change the Explorer entries: {0}	Gagal mengubah entri Explorer: {0}
 Couldn't reach {name}.	Tidak bisa menghubungi {name}.
 New File...	File Baru...
@@ -50,8 +50,8 @@ Stop	Hentikan
 Live Preview	Live Preview
 Toggle Terminal	Tampilkan/Sembunyikan Terminal
 Next Color Theme	Tema Warna Berikutnya
-About FluxCode	Tentang FluxCode
-FluxCode	FluxCode
+About Tavryne Code	Tentang Tavryne Code
+Tavryne Code	Tavryne Code
 Search files in {f}	Cari file di {f}
 Go to File (Ctrl+P)	Cari file (Ctrl+P)
 EXPLORER	EXPLORER
@@ -150,7 +150,7 @@ Open a folder or an HTML file to preview it	Buka folder atau file HTML untuk mel
 Preview server failed: {e}	Server preview gagal: {e}
 WebView2 is not available: {e}	WebView2 tidak tersedia: {e}
 HTML preview runs a WebView	Pratinjau HTML menjalankan WebView
-This preview opens a WebView (WebView2), not FluxCode's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	Pratinjau ini membuka WebView (WebView2), bukan UI Rust native FluxCode. Halaman berjalan di tampilan web sistem, jadi bukan bagian dari editor native.
+This preview opens a WebView (WebView2), not Tavryne Code's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	Pratinjau ini membuka WebView (WebView2), bukan UI Rust native Tavryne Code. Halaman berjalan di tampilan web sistem, jadi bukan bagian dari editor native.
 Do not show again	Jangan tampilkan lagi
 Continue	Lanjutkan
 Live Preview: {url} (reloads on save)	Live Preview: {url} (muat ulang tiap disimpan)
@@ -201,7 +201,7 @@ A picture of your own behind the panels. Stays on your PC. Current: {0}	Gambar p
 Background visibility	Kejelasan gambar latar
 Strong: the picture shows clearly. Over very bright pictures, dim text (line numbers, hints) can drop below comfortable contrast.	Kuat: gambarnya terlihat jelas. Di gambar yang sangat terang, teks redup (nomor baris, petunjuk) bisa jadi kurang kontras.
 How much of the picture shows through the panels. The code side of the editor always gets less of it than the right edge.	Seberapa jelas gambar terlihat di balik panel. Area kode di editor selalu lebih samar daripada tepi kanannya.
-{0} is not an image FluxCode can show (PNG, JPEG, WebP, GIF or BMP).	{0} bukan gambar yang bisa ditampilkan FluxCode (PNG, JPEG, WebP, GIF atau BMP).
+{0} is not an image Tavryne Code can show (PNG, JPEG, WebP, GIF or BMP).	{0} bukan gambar yang bisa ditampilkan Tavryne Code (PNG, JPEG, WebP, GIF atau BMP).
 {0} was not found. Choose another image or remove it.	{0} tidak ditemukan. Pilih gambar lain atau hapus.
 Background image set	Gambar latar dipasang
 Background image removed	Gambar latar dihapus
@@ -230,7 +230,7 @@ Agent panel on the right	Panel agent di kanan
 Agent panel	Panel agent
 Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.	Taruh chat agent di samping editor, bukan di sidebar. Tombol panah di header-nya juga bisa.
 GitHub	GitHub
-Sign in so gh, git and OpenCode inside FluxCode can use your account (GH_TOKEN).	Masuk supaya gh, git dan OpenCode di FluxCode bisa memakai akunmu (GH_TOKEN).
+Sign in so gh, git and OpenCode inside Tavryne Code can use your account (GH_TOKEN).	Masuk supaya gh, git dan OpenCode di Tavryne Code bisa memakai akunmu (GH_TOKEN).
 Stored in {0}	Tersimpan di {0}
 Signed in to GitHub	Sudah masuk ke GitHub
 Sign out	Keluar
@@ -263,29 +263,29 @@ Remove from the queue	Hapus dari antrean
 Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	Lampirkan file: gambar, PDF, Word, Excel, PowerPoint, kode… (atau seret / tempel)
 Mention a file in the project	Sebut file di project
 Stop the answer	Hentikan jawaban
-FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	FluxCode open source dengan lisensi GPL-3.0 (pre-release). Siap dipakai harian, dengan pembaruan rutin di GitHub.
-A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.	Proyek MuaraAI. Copyright (C) 2026 MuaraAI dan kontributor.
+Tavryne Code is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	Tavryne Code open source dengan lisensi GPL-3.0 (pre-release). Siap dipakai harian, dengan pembaruan rutin di GitHub.
+A Jashan Singla project. Copyright (C) 2026 Jashan Singla and contributors.	Proyek Jashan Singla. Copyright (C) 2026 Jashan Singla dan kontributor.
 Open the repository	Buka repository
 Report a problem	Laporkan masalah
 What changed	Yang berubah
 Check for Updates	Cek Pembaruan
-FluxCode {0} (copied)	FluxCode {0} (sudah disalin)
-FluxCode {0} · Click to view changelog	FluxCode {0} · Klik untuk lihat changelog
+Tavryne Code {0} (copied)	Tavryne Code {0} (sudah disalin)
+Tavryne Code {0} · Click to view changelog	Tavryne Code {0} · Klik untuk lihat changelog
 Show all releases	Tampilkan semua rilis
 Updates	Pembaruan
 Check for new builds	Cek build baru
-FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	FluxCode menanyakan daftar rilis ke github.com saat dibuka dan tiap 6 jam. Tidak ada data tentang kamu, PC ini, atau file-mu yang dikirim. Ini {0}.
+Tavryne Code asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	Tavryne Code menanyakan daftar rilis ke github.com saat dibuka dan tiap 6 jam. Tidak ada data tentang kamu, PC ini, atau file-mu yang dikirim. Ini {0}.
 Check now	Cek sekarang
 Checking for a new build…	Mencari build baru…
 {0} is available	{0} sudah tersedia
 You have the newest build ({0})	Ini build terbaru ({0})
 Could not check for updates: {0}	Gagal mengecek pembaruan: {0}
-Installed, but FluxCode could not restart ({0}). Open it again.	Sudah terpasang, tapi FluxCode gagal dibuka ulang ({0}). Buka lagi secara manual.
+Installed, but Tavryne Code could not restart ({0}). Open it again.	Sudah terpasang, tapi Tavryne Code gagal dibuka ulang ({0}). Buka lagi secara manual.
 Installing…	Memasang…
 The update did not finish	Pembaruan belum selesai
 Later	Nanti
 {0} of {1} MB	{0} dari {1} MB
-FluxCode restarts on its own in a moment. Your open files and folders come back.	FluxCode akan dibuka ulang sebentar lagi. File dan folder yang terbuka akan kembali.
+Tavryne Code restarts on its own in a moment. Your open files and folders come back.	Tavryne Code akan dibuka ulang sebentar lagi. File dan folder yang terbuka akan kembali.
 Try again	Coba lagi
 Update and restart	Perbarui dan buka ulang
 What's new	Yang baru
@@ -332,7 +332,7 @@ Read only: reads and explains	Hanya baca: membaca dan menjelaskan
 Read & write: edits files, commands ask	Baca & tulis: edit file, perintah tanya dulu
 Full access: nothing asks	Akses penuh: tidak ada yang ditanya
 Refused (read only): {0}	Ditolak (hanya baca): {0}
-FluxCode is in read-only mode: files can't be changed. Describe the change instead.	FluxCode sedang mode hanya baca: file tidak bisa diubah. Jelaskan perubahannya saja.
+Tavryne Code is in read-only mode: files can't be changed. Describe the change instead.	Tavryne Code sedang mode hanya baca: file tidak bisa diubah. Jelaskan perubahannya saja.
 Allow once	Izinkan sekali
 Always allow	Selalu izinkan
 Reject	Tolak
@@ -340,7 +340,7 @@ Always reject	Selalu tolak
 1 file changed by the agent	1 file diubah agent
 {n} files changed by the agent	{n} file diubah agent
 Mura, not installed	Mura, belum terpasang
-Mura isn't installed on this PC (FluxCode looks on PATH and in ~/.local/bin). Build it from github.com/MuaraAI/Mura-Harness, or pick another agent in the menu above.	Mura belum terpasang di PC ini (FluxCode mencarinya di PATH dan ~/.local/bin). Build dari github.com/MuaraAI/Mura-Harness, atau pilih agent lain di menu atas.
+Mura isn't installed on this PC (Tavryne Code looks on PATH and in ~/.local/bin). Build it from github.com/JashanSingla/Mura-Harness, or pick another agent in the menu above.	Mura belum terpasang di PC ini (Tavryne Code mencarinya di PATH dan ~/.local/bin). Build dari github.com/JashanSingla/Mura-Harness, atau pilih agent lain di menu atas.
 Queue it (Enter): sent when the answer ends · Shift+Enter new line	Antrekan (Enter): dikirim setelah jawaban selesai · Shift+Enter baris baru
 Send (Enter) · Shift+Enter new line	Kirim (Enter) · Shift+Enter baris baru
 Open the file	Buka file-nya
@@ -351,7 +351,7 @@ Incoming	Masuk
 Allow joining over the internet	Izinkan bergabung lewat internet
 Code together in real time, from your own PC.	Ngoding bareng secara langsung, dari PC kamu sendiri.
 Edits go straight between your PC and each guest, encrypted with the invite code. No account or server needed.	Editan langsung lewat antara PC kamu dan tiap tamu, dienkripsi dengan kode undangan. Tanpa akun atau server.
-Every way in that opened is in the code; a guest's FluxCode tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow FluxCode through the firewall.	Setiap jalan masuk yang terbuka ada di kode; FluxCode tamu mencoba semuanya dan memakai yang pertama menjawab. Relay hanya meneruskan data yang dienkripsi dengan rahasia kode. Kalau ada yang tidak bisa terhubung, izinkan FluxCode lewat firewall.
+Every way in that opened is in the code; a guest's Tavryne Code tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow Tavryne Code through the firewall.	Setiap jalan masuk yang terbuka ada di kode; Tavryne Code tamu mencoba semuanya dan memakai yang pertama menjawab. Relay hanya meneruskan data yang dienkripsi dengan rahasia kode. Kalau ada yang tidak bisa terhubung, izinkan Tavryne Code lewat firewall.
 From the internet	Dari internet
 Guests can join from anywhere.	Tamu bisa bergabung dari mana saja.
 Host this folder	Bagikan folder ini
@@ -374,7 +374,7 @@ You appear as {name}.	Kamu tampil sebagai {name}.
 Finished	Selesai
 Stopped	Dihentikan
 Nothing has run yet. Press F5 to run the open file, or pick a task under Run.	Belum ada yang dijalankan. Tekan F5 untuk menjalankan file yang terbuka, atau pilih tugas di Run.
-Built into FluxCode	Bawaan FluxCode
+Built into Tavryne Code	Bawaan Tavryne Code
 Installed from a file	Dipasang dari file
 By {who}	Oleh {who}
 Their tasks are in the Run view too (Ctrl+Shift+D).	Tugasnya juga ada di tampilan Run (Ctrl+Shift+D).
@@ -448,7 +448,7 @@ Show fewer	Tampilkan lebih sedikit
 The agent asks your plan for extra usage, so you can keep working after a limit. Your admin may approve it, or it may be turned off for your organization.	Agent meminta tambahan pemakaian ke paketmu, supaya kamu tetap bisa bekerja setelah kena limit. Admin bisa menyetujuinya, atau fitur ini mungkin dimatikan untuk organisasimu.
 The agent didn't report any limits.	Agent tidak melaporkan limit apa pun.
 The search failed	Pencarian gagal
-Turn the agent on to read your limits: it knows them, FluxCode doesn't.	Nyalakan agent untuk membaca limitmu: agent yang tahu, FluxCode tidak.
+Turn the agent on to read your limits: it knows them, Tavryne Code doesn't.	Nyalakan agent untuk membaca limitmu: agent yang tahu, Tavryne Code tidak.
 Usage	Pemakaian
 Usage: limits, context and cost	Pemakaian: limit, konteks dan biaya
 What this chat holds now. A new chat (/new) starts it empty.	Isi chat ini sekarang. Chat baru (/new) mulai dari kosong.
@@ -476,12 +476,12 @@ Color theme (Ctrl+K Ctrl+T for the next one)	Tema warna (Ctrl+K Ctrl+T untuk tem
 Couldn't install it: {e}	Gagal memasang: {e}
 Deploy to Minecraft	Deploy ke Minecraft
 Deploy to the test server	Deploy ke server uji
-Done by FluxCode itself	Dikerjakan FluxCode sendiri
+Done by Tavryne Code itself	Dikerjakan Tavryne Code sendiri
 Download page	Halaman unduhan
 EXTENSIONS	EKSTENSI
 Extensions	Ekstensi
 F5 runs the active file (Python, Node, PowerShell, batch, Rust via cargo). Output appears in the Output panel. Projects get their build, test and deploy buttons above from their extension (Ctrl+Shift+X).	F5 menjalankan file aktif (Python, Node, PowerShell, batch, Rust lewat cargo). Hasilnya muncul di panel Output. Proyek mendapat tombol build, test dan deploy di atas dari ekstensinya (Ctrl+Shift+X).
-FluxCompile runs it with {what}	FluxCompile menjalankannya dengan {what}
+TavryneCompile runs it with {what}	TavryneCompile menjalankannya dengan {what}
 For {name}	Untuk {name}
 Goes into {dir}	Dibuat di {dir}
 In this folder	Di folder ini
@@ -570,10 +570,10 @@ This extension has no README.	Ekstensi ini tidak punya README.
 It declares {list}.	Isinya: {list}.
 It declares no themes, languages or snippets.	Tidak ada tema, bahasa, atau snippet di dalamnya.
 Install it to see what it declares (themes, languages, snippets).	Pasang dulu untuk melihat isinya (tema, bahasa, snippet).
-VS Code's JavaScript extension host isn't available in FluxCode, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	Extension host JavaScript milik VS Code tidak ada di FluxCode, jadi kode yang berjalan di dalam VS Code (command, debugger, language server yang dinyalakan ekstensi) tidak berjalan di sini.
+VS Code's JavaScript extension host isn't available in Tavryne Code, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	Extension host JavaScript milik VS Code tidak ada di Tavryne Code, jadi kode yang berjalan di dalam VS Code (command, debugger, language server yang dinyalakan ekstensi) tidak berjalan di sini.
 Grammars, snippets and icon themes aren't applied yet.	Grammar, snippet, dan tema ikon belum dipakai.
 Its color themes are in the theme menu; click one to use it:	Tema warnanya ada di menu tema; klik salah satu untuk memakainya:
-Nothing it declares is applied: FluxCode applies color themes and the file types of languages.	Belum ada isinya yang dipakai: FluxCode memakai tema warna dan jenis file dari bahasa.
+Nothing it declares is applied: Tavryne Code applies color themes and the file types of languages.	Belum ada isinya yang dipakai: Tavryne Code memakai tema warna dan jenis file dari bahasa.
 Files open as {list}.	File dibuka sebagai {list}.
 Couldn't read: {list}	Tidak bisa dibaca: {list}
 VS Code theme from {ext}	Tema VS Code dari {ext}
@@ -593,7 +593,7 @@ snippets	snippet
 {n} keybindings	{n} shortcut
 1 debugger	1 debugger
 {n} debuggers	{n} debugger
-The extension's name or version has characters FluxCode won't use in a folder name.	Nama atau versi ekstensinya berisi karakter yang tidak dipakai FluxCode untuk nama folder.
+The extension's name or version has characters Tavryne Code won't use in a folder name.	Nama atau versi ekstensinya berisi karakter yang tidak dipakai Tavryne Code untuk nama folder.
 The Marketplace lists no package for it.	Marketplace tidak mencantumkan paketnya.
 The package unpacks to more than 1 GB.	Isi paketnya lebih dari 1 GB.
 The package has no extension/package.json.	Paketnya tidak punya extension/package.json.
@@ -638,7 +638,7 @@ How long the model thinks before it answers. More thinking is slower and more ca
 Model	Model
 Free (OpenCode Zen)	Gratis (OpenCode Zen)
 Agent mode	Mode agent
-In FluxCode	Di FluxCode
+In Tavryne Code	Di Tavryne Code
 Turn off after 10 idle minutes to free memory	Matikan setelah 10 menit nganggur supaya memori lega
 Open OpenCode's config file	Buka file config OpenCode
 Edit this message	Edit pesan ini
@@ -694,7 +694,7 @@ Installing {name}	Memasang {name}
 {name} isn't installed yet. Download it from the agent menu above, or pick another agent.	{name} belum terpasang. Unduh dari menu agent di atas, atau pilih agent lain.
 Pick an agent to start	Pilih agent untuk mulai
 Download it, or pick an agent you have in the menu above.	Unduh dulu, atau pilih agent yang sudah ada lewat menu di atas.
-Every agent here speaks the Agent Client Protocol. FluxCode downloads it into its own folder and starts it only while you use it.	Semua agent di sini memakai Agent Client Protocol. FluxCode mengunduhnya ke foldernya sendiri dan hanya menjalankannya saat kamu pakai.
+Every agent here speaks the Agent Client Protocol. Tavryne Code downloads it into its own folder and starts it only while you use it.	Semua agent di sini memakai Agent Client Protocol. Tavryne Code mengunduhnya ke foldernya sendiri dan hanya menjalankannya saat kamu pakai.
 Edit files	Edit file
 The menu above lists every agent in the ACP registry.	Menu di atas memuat semua agent di registry ACP.
 Reads files and answers. Changes nothing.	Membaca file dan menjawab. Tidak mengubah apa pun.
@@ -735,7 +735,7 @@ Full changelog on GitHub	Changelog lengkap di GitHub
 Go to Line	Ke Baris
 Go to line {l}, column {col}.	Ke baris {l}, kolom {col}.
 Go to line {l}.	Ke baris {l}.
-Help: About FluxCode	Bantuan: Tentang FluxCode
+Help: About Tavryne Code	Bantuan: Tentang Tavryne Code
 Help: Check for Updates	Bantuan: Cek Update
 Help: What's New	Bantuan: Yang Baru
 Insert Line Above	Sisipkan Baris di Atas
@@ -803,7 +803,7 @@ View: Toggle Word Wrap	Tampilan: Word Wrap
 View: Zoom In (editor font)	Tampilan: Perbesar (font editor)
 View: Zoom Out (editor font)	Tampilan: Perkecil (font editor)
 What's New	Yang Baru
-What's new in FluxCode	Yang baru di FluxCode
+What's new in Tavryne Code	Yang baru di Tavryne Code
 Word wrap off	Word wrap mati
 Word wrap on	Word wrap nyala
 Agent instructions (soul files)	Instruksi agent (file soul)
@@ -895,7 +895,7 @@ Opening ways in from the internet. The code updates as each one opens.	Membuka j
 Through your router, our relay, or a public one if ours is down. Only encrypted bytes pass through. No VPN, no server of your own.	Lewat router-mu, relay kami, atau relay publik kalau relay kami mati. Hanya data terenkripsi yang lewat. Tanpa VPN, tanpa server sendiri.
 People	Orang
 Public IPv6	IPv6 publik
-Relay (MuaraAI)	Relay MuaraAI
+Relay (Jashan Singla)	Relay Jashan Singla
 Relay (public)	Relay publik
 Router port (UPnP)	Port router (UPnP)
 Same network	Jaringan yang sama
@@ -903,7 +903,7 @@ Share {folder}. Your PC is the server: guests connect straight to it, encrypted.
 Shared files	File yang dibagikan
 Straight to the host over the internet, encrypted.	Langsung ke host lewat internet, terenkripsi.
 Straight to the host over your network, encrypted.	Langsung ke host lewat jaringanmu, terenkripsi.
-The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow FluxCode through the firewall.	Relay hanya meneruskan data yang terenkripsi dengan rahasia di kode undangan. Kalau ada yang tidak bisa tersambung langsung, izinkan FluxCode di firewall.
+The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow Tavryne Code through the firewall.	Relay hanya meneruskan data yang terenkripsi dengan rahasia di kode undangan. Kalau ada yang tidak bisa tersambung langsung, izinkan Tavryne Code di firewall.
 The router did not answer (UPnP is off in its settings, or it has none).	Router tidak menjawab (UPnP mati di pengaturannya, atau router tidak punya UPnP).
 The router offers no port forwarding over UPnP.	Router tidak menyediakan penerusan port lewat UPnP.
 The router opened the port but did not give its public address.	Router membuka port, tapi tidak memberi tahu alamat publiknya.
@@ -912,7 +912,7 @@ The router refused to open port {port} (another device may use it).	Router menol
 The router's UPnP description could not be read.	Deskripsi UPnP router tidak bisa dibaca.
 This PC has a public IPv6 address, but the session could not listen on it.	PC ini punya alamat IPv6 publik, tapi sesi tidak bisa mendengarkan di alamat itu.
 This session is full.	Sesi ini sudah penuh.
-Through the MuaraAI relay, encrypted end to end: the relay can't read it.	Lewat relay MuaraAI, terenkripsi ujung ke ujung: relay tidak bisa membacanya.
+Through the Jashan Singla relay, encrypted end to end: the relay can't read it.	Lewat relay Jashan Singla, terenkripsi ujung ke ujung: relay tidak bisa membacanya.
 Through the public relay, encrypted end to end: the relay can't read it.	Lewat relay publik, terenkripsi ujung ke ujung: relay tidak bisa membacanya.
 Too many requests, slow down.	Terlalu banyak permintaan, pelan-pelan.
 Ways in	Jalur masuk
@@ -945,7 +945,7 @@ Code together in real time. Your PC is the server: no account, no VPN, no server
 Connected · {host}'s {folder}	Tersambung · {folder} milik {host}
 Connection	Koneksi
 End session	Akhiri sesi
-Every way in that opened is in the code. A guest's FluxCode tries them all at once and keeps the first that answers.	Semua jalur yang terbuka ada di dalam kode. FluxCode tamu mencoba semuanya sekaligus dan memakai yang pertama menjawab.
+Every way in that opened is in the code. A guest's Tavryne Code tries them all at once and keeps the first that answers.	Semua jalur yang terbuka ada di dalam kode. Tavryne Code tamu mencoba semuanya sekaligus dan memakai yang pertama menjawab.
 Files on this PC	File di PC ini
 Invite code	Kode undangan
 Live share	Live share
@@ -1037,7 +1037,7 @@ Without full access	Tanpa akses penuh
 Used again when you switch full access off.	Dipakai lagi saat akses penuh dimatikan.
 Reads always go through. Choose whether edits ask too.	Membaca selalu boleh. Pilih apakah edit juga perlu ditanya.
 Tell me when it waits	Beri tahu saat agent menunggu
-The request shows in the chat and the taskbar button flashes while FluxCode is in the background.	Permintaannya muncul di chat dan tombol taskbar berkedip saat FluxCode di belakang.
+The request shows in the chat and the taskbar button flashes while Tavryne Code is in the background.	Permintaannya muncul di chat dan tombol taskbar berkedip saat Tavryne Code di belakang.
 The agent's own rules still come first: what its config denies stays denied, even with full access, and what it allows never reaches you.	Aturan agent sendiri tetap didahulukan: yang ditolak config-nya tetap ditolak, walau akses penuh, dan yang diizinkannya tidak akan sampai ke kamu.
 Stop when idle	Berhenti saat diam
 Turns the agent off after 10 quiet minutes to free memory. Your next message starts it again in the same chat.	Mematikan agent setelah 10 menit tanpa aktivitas untuk melegakan memori. Pesan berikutnya menyalakannya lagi di chat yang sama.
@@ -1047,7 +1047,7 @@ Switch agent	Ganti agent
 Program	Program
 OpenCode's config	Config OpenCode
 Providers, models and agents of your own.	Provider, model, dan agent buatanmu sendiri.
-Deletes the program FluxCode downloaded. Your chats stay.	Menghapus program yang diunduh FluxCode. Chat-mu tetap ada.
+Deletes the program Tavryne Code downloaded. Your chats stay.	Menghapus program yang diunduh Tavryne Code. Chat-mu tetap ada.
 Remove…	Hapus…
 Browser for agents	Browser untuk agent
 Copy the selection (Ctrl+C)	Salin yang diblok (Ctrl+C)
@@ -1111,8 +1111,8 @@ Theme, language, interface size, and the picture behind the panels.	Tema, bahasa
 Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	Font, pembungkus baris, nomor baris, dan saran Copilot yang ditampilkan editor saat kamu mengetik.
 Read folders inside a WSL distro through a helper, instead of the slow Windows share.	Membaca folder di dalam distro WSL lewat helper, bukan lewat share Windows yang lambat.
 What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	Apa yang boleh dilakukan agent, di mana panelnya berlabuh, serta sign-in GitHub dan Copilot.
-Check for new pre-release builds and whether FluxCode looks for them.	Memeriksa rilis pre-release baru dan apakah FluxCode mencarinya.
-What FluxCode is, where its code lives, and how to report a problem.	Apa itu FluxCode, di mana kodenya, dan cara melaporkan masalah.
+Check for new pre-release builds and whether Tavryne Code looks for them.	Memeriksa rilis pre-release baru dan apakah Tavryne Code mencarinya.
+What Tavryne Code is, where its code lives, and how to report a problem.	Apa itu Tavryne Code, di mana kodenya, dan cara melaporkan masalah.
 Agent instructions	Instruksi agent
 Move to Left Side Bar	Pindah ke Side Bar Kiri
 Move to Right Side Bar	Pindah ke Side Bar Kanan
@@ -1241,7 +1241,7 @@ Not available	Belum tersedia
 Restarting in a moment; your files come back.	Memulai ulang sebentar lagi; file-filemu kembali.
 Restart to update	Mulai ulang untuk update
 Restart	Mulai ulang
-Install the update and restart FluxCode; your open files come back.	Pasang update lalu mulai ulang FluxCode; file yang terbuka kembali lagi.
+Install the update and restart Tavryne Code; your open files come back.	Pasang update lalu mulai ulang Tavryne Code; file yang terbuka kembali lagi.
 Screenshot	Tangkapan layar
 {n} screenshots	{n} tangkapan layar
 Show the preview	Tampilkan pratinjau
@@ -1249,7 +1249,7 @@ Hide the preview	Sembunyikan pratinjau
 Full screen	Layar penuh
 Open in a tab	Buka di tab
 Copy the file path	Salin path file
-{name} is already on this PC: FluxCode uses that copy.	{name} sudah ada di PC ini: FluxCode memakai salinan itu.
+{name} is already on this PC: Tavryne Code uses that copy.	{name} sudah ada di PC ini: Tavryne Code memakai salinan itu.
 {cli} found · adds its ACP bridge	{cli} ditemukan · tinggal tambah jembatan ACP-nya
 Clouds	Awan
 Dusk sky and clouds, peach accent	Langit senja dan awan, aksen persik
@@ -1270,15 +1270,15 @@ Update all ({0})	Perbarui semua ({0})
 Hide (the update goes on)	Sembunyikan (pembaruan tetap jalan)
 The next chat uses the new version.	Chat berikutnya memakai versi baru.
 Agent updates	Pembaruan agen
-Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while FluxCode is in front (much less behind other windows). Turning it on checks what your PC can take.	Mati secara default: scene diam dan tidak membebani apa pun saat kamu bekerja. Kalau dinyalakan, scene bergerak 24 kali per detik, memakai sekitar 10 sampai 15% dari satu core CPU saat FluxCode di depan (jauh lebih sedikit saat di belakang jendela lain). Saat dinyalakan, FluxCode mengecek apakah PC kamu sanggup.
-Checking what your PC can take: watching FluxCode's CPU use for a few seconds…	Mengecek apakah PC kamu sanggup: memantau pemakaian CPU FluxCode selama beberapa detik…
+Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while Tavryne Code is in front (much less behind other windows). Turning it on checks what your PC can take.	Mati secara default: scene diam dan tidak membebani apa pun saat kamu bekerja. Kalau dinyalakan, scene bergerak 24 kali per detik, memakai sekitar 10 sampai 15% dari satu core CPU saat Tavryne Code di depan (jauh lebih sedikit saat di belakang jendela lain). Saat dinyalakan, Tavryne Code mengecek apakah PC kamu sanggup.
+Checking what your PC can take: watching Tavryne Code's CPU use for a few seconds…	Mengecek apakah PC kamu sanggup: memantau pemakaian CPU Tavryne Code selama beberapa detik…
 Turn it off	Matikan
 {cores} cores, {ram} RAM	{cores} core, RAM {ram}
-Couldn't measure it here. With {spec}, it may be heavy: leave it off if FluxCode feels slow.	Tidak bisa diukur di sini. Dengan {spec}, mungkin berat: matikan saja kalau FluxCode terasa lambat.
+Couldn't measure it here. With {spec}, it may be heavy: leave it off if Tavryne Code feels slow.	Tidak bisa diukur di sini. Dengan {spec}, mungkin berat: matikan saja kalau Tavryne Code terasa lambat.
 Couldn't measure it here, but {spec} should take it.	Tidak bisa diukur di sini, tapi {spec} seharusnya sanggup.
 {pct}% of one core ({whole}% of the whole CPU, {spec})	{pct}% dari satu core ({whole}% dari seluruh CPU, {spec})
 Your PC takes it easily: {used}.	PC kamu sanggup dengan santai: {used}.
-It runs fine here: {used}. It is the heaviest thing FluxCode does while you type.	Lancar di PC ini: {used}. Ini hal paling berat yang dikerjakan FluxCode saat kamu mengetik.
+It runs fine here: {used}. It is the heaviest thing Tavryne Code does while you type.	Lancar di PC ini: {used}. Ini hal paling berat yang dikerjakan Tavryne Code saat kamu mengetik.
 Heavy for this PC: {used}. Leave it off unless you want the motion.	Berat untuk PC ini: {used}. Sebaiknya dimatikan kecuali kamu memang mau gerakannya.
 You are on battery: it drains a little faster while the scene moves.	Kamu sedang pakai baterai: baterai lebih cepat habis selama scene bergerak.
 Unmatched {b}	{b} tanpa pasangan
@@ -1321,10 +1321,10 @@ Restored unsaved edits from your last session	Editan yang belum disimpan dari se
 Preferences: Import Settings from VS Code	Preferensi: Impor Pengaturan dari VS Code
 Import	Impor
 Settings from VS Code	Pengaturan dari VS Code
-Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Menyalin font, ukuran tab, wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium di komputer ini, mana yang terakhir kamu simpan. Pengaturan yang tidak ada di FluxCode dilewati.
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings Tavryne Code does not have are left out.	Menyalin font, ukuran tab, wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium di komputer ini, mana yang terakhir kamu simpan. Pengaturan yang tidak ada di Tavryne Code dilewati.
 No VS Code, Cursor or VSCodium settings found on this computer.	Pengaturan VS Code, Cursor, atau VSCodium tidak ditemukan di komputer ini.
 Could not read {path}.	Tidak bisa membaca {path}.
-{name} has no settings that FluxCode can use.	{name} tidak punya pengaturan yang bisa dipakai FluxCode.
+{name} has no settings that Tavryne Code can use.	{name} tidak punya pengaturan yang bisa dipakai Tavryne Code.
 Settings imported from {name}: {n}.	Pengaturan diimpor dari {name}: {n}.
 Config file	File konfigurasi
 Edit the agent's saved configuration without editing source text.	Ubah konfigurasi agent lewat form.
@@ -1374,13 +1374,13 @@ Run command…	Jalankan perintah…
 Running… (Ctrl+C to stop)	Berjalan… (Ctrl+C berhenti)
 No output yet. Press F5 to run.	Belum ada output. Tekan F5 untuk run.
 exit {c}	keluar {c}
-FluxCode already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	FluxCode sudah otomatis mendinginkan RAM dan CPU agent saat diam tanpa memutus sambungannya. Nyalakan ini hanya jika kamu juga ingin proses agent dihentikan setelah 10 menit tanpa aktivitas.
+Tavryne Code already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	Tavryne Code sudah otomatis mendinginkan RAM dan CPU agent saat diam tanpa memutus sambungannya. Nyalakan ini hanya jika kamu juga ingin proses agent dihentikan setelah 10 menit tanpa aktivitas.
 Sidebar on the right	Sidebar di kanan
 Place the primary sidebar on the right side of the window.	Tempatkan sidebar utama di sisi kanan jendela.
 Grammars and snippets aren't applied yet.	Grammar dan snippet belum dipakai.
 Its file icon themes are ready; click one to use it:	Tema ikon filenya sudah siap; klik salah satu untuk memakainya:
 Use built-in	Pakai bawaan
-Nothing it declares is applied: FluxCode applies color themes, file icon themes and the file types of languages.	Belum ada isinya yang dipakai: FluxCode memakai tema warna, tema ikon file, dan jenis file dari bahasa.
+Nothing it declares is applied: Tavryne Code applies color themes, file icon themes and the file types of languages.	Belum ada isinya yang dipakai: Tavryne Code memakai tema warna, tema ikon file, dan jenis file dari bahasa.
 Added to file icon themes: {list}. Pick one below or from the theme menu in the status bar.	Ditambahkan ke tema ikon file: {list}. Pilih di bawah atau dari menu tema di bilah status.
 Checking environment	Memeriksa environment komputer
 Installing runtime	Memasang runtime
@@ -1389,7 +1389,7 @@ Setting up runtime	Menyiapkan runtime
 Verifying {name} (SHA-256)	Memverifikasi {name} (SHA-256)
 Setting up {name}	Menyiapkan {name}
 {name} isn't installed on this PC. Installing it safely...	{name} belum terpasang di komputer ini. Memasang dengan aman...
-{env} isn't installed on this PC yet. FluxCode will install it safely when you download.	{env} belum terpasang di komputer ini. FluxCode akan memasangnya dengan aman saat kamu unduh.
+{env} isn't installed on this PC yet. Tavryne Code will install it safely when you download.	{env} belum terpasang di komputer ini. Tavryne Code akan memasangnya dengan aman saat kamu unduh.
 Working on your request…	Sedang mengerjakan permintaanmu…
 Message the agent…	Kirim pesan ke agen…
 What should we build in {workspace}?	Mau bikin apa di {workspace}?
@@ -1416,9 +1416,9 @@ No messages match	Tidak ada pesan yang cocok
 Previous message match	Hasil pencarian pesan sebelumnya
 Next message match	Hasil pencarian pesan berikutnya
 Close chat search	Tutup pencarian chat
-FluxCode already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	FluxCode sudah otomatis memangkas RAM dan CPU saat diam sambil menjaga agent tetap aktif. Nyalakan ini hanya jika ingin agent dimatikan penuh setelah 10 menit tanpa aktivitas.
+Tavryne Code already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	Tavryne Code sudah otomatis memangkas RAM dan CPU saat diam sambil menjaga agent tetap aktif. Nyalakan ini hanya jika ingin agent dimatikan penuh setelah 10 menit tanpa aktivitas.
 remaining	tersisa
-Off by default: the scene stands still and costs nothing while you work. On, it moves smoothly at up to 60 frames per second (pauses in the background and respects Windows Reduce Motion). Turning it on checks what your PC can take.	Mati secara default: scene diam dan tidak membebani apa pun saat kamu bekerja. Kalau dinyalakan, scene bergerak mulus hingga 60 frame per detik (otomatis jeda di latar belakang dan mengikuti Reduce Motion Windows). Saat dinyalakan, FluxCode mengecek kemampuan PC kamu.
+Off by default: the scene stands still and costs nothing while you work. On, it moves smoothly at up to 60 frames per second (pauses in the background and respects Windows Reduce Motion). Turning it on checks what your PC can take.	Mati secara default: scene diam dan tidak membebani apa pun saat kamu bekerja. Kalau dinyalakan, scene bergerak mulus hingga 60 frame per detik (otomatis jeda di latar belakang dan mengikuti Reduce Motion Windows). Saat dinyalakan, Tavryne Code mengecek kemampuan PC kamu.
 Zoom out (Ctrl+-, Ctrl+scroll)	Perkecil tampilan (Ctrl+-, Ctrl+scroll)
 Reset zoom to 100% (Ctrl+0)	Kembalikan zoom ke 100% (Ctrl+0)
 Zoom in (Ctrl+=, Ctrl+scroll)	Perbesar tampilan (Ctrl+=, Ctrl+scroll)
@@ -1590,13 +1590,13 @@ Move down	Turunkan
 Edit in input	Edit di kotak pesan
 Queue first (Ctrl+Enter): runs after the current turn	Dahulukan antrean (Ctrl+Enter): jalan setelah giliran ini selesai
 Queue (Enter) · Queue first (Ctrl+Enter)	Antrekan (Enter) · Dahulukan antrean (Ctrl+Enter)
-FluxCode - AI Agent running (click to open)	FluxCode - AI Agent berjalan (klik untuk buka)
-FluxCode AI Agent	AI Agent FluxCode
-Still running in background. Click the tray icon or reopen FluxCode to return.	Masih berjalan di latar belakang. Klik ikon tray atau buka lagi FluxCode untuk kembali.
-Open FluxCode	Buka FluxCode
+Tavryne Code - AI Agent running (click to open)	Tavryne Code - AI Agent berjalan (klik untuk buka)
+Tavryne Code AI Agent	AI Agent Tavryne Code
+Still running in background. Click the tray icon or reopen Tavryne Code to return.	Masih berjalan di latar belakang. Klik ikon tray atau buka lagi Tavryne Code untuk kembali.
+Open Tavryne Code	Buka Tavryne Code
 Stop AI Agent & Exit	Hentikan AI Agent & Keluar
-FluxCode - AI Agent finished (click to open)	FluxCode - AI Agent selesai (klik untuk buka)
-AI Agent finished its task. Click the tray icon or reopen FluxCode to view the result.	AI Agent selesai mengerjakan tugasnya. Klik ikon tray atau buka lagi FluxCode untuk melihat hasilnya.
+Tavryne Code - AI Agent finished (click to open)	Tavryne Code - AI Agent selesai (klik untuk buka)
+AI Agent finished its task. Click the tray icon or reopen Tavryne Code to view the result.	AI Agent selesai mengerjakan tugasnya. Klik ikon tray atau buka lagi Tavryne Code untuk melihat hasilnya.
 1 row	1 baris
 {n} rows	{n} baris
 Copy table as Markdown	Salin tabel sebagai Markdown
@@ -1644,7 +1644,7 @@ Java file has no main method	File Java tidak punya metode main
 Dart file has no main()	File Dart tidak punya main()
 Zig file has no pub fn main()	File Zig tidak punya pub fn main()
 Embedded engine Lua script cannot run standalone	Skrip Lua mesin game tidak bisa dijalankan mandiri
-FluxCode (Built-in)	FluxCode (Bawaan)
+Tavryne Code (Built-in)	Tavryne Code (Bawaan)
 Built-in file and folder icons	Ikon file dan folder bawaan
 File icon theme	Tema ikon file
 File icon theme: {name}	Tema ikon file: {name}
@@ -1809,13 +1809,13 @@ Open in Side Bar	Buka di Side Bar
 Reset to Material Icon Theme	Kembalikan ke Material Icon Theme
 It declares no themes, languages or extension views.	Ekstensi ini tidak mendeklarasikan tema, bahasa, atau tampilan.
 Install it to see what it declares (themes, languages, views, commands).	Pasang untuk melihat apa yang dideklarasikan (tema, bahasa, tampilan, perintah).
-Sidebar views, commands, and webviews run lazily on FluxCode's Node.js extension host.	Tampilan sidebar, perintah, dan webview dijalankan malas pada host ekstensi Node.js FluxCode.
+Sidebar views, commands, and webviews run lazily on Tavryne Code's Node.js extension host.	Tampilan sidebar, perintah, dan webview dijalankan malas pada host ekstensi Node.js Tavryne Code.
 Install Node.js to activate extension code (views, commands, webviews).	Pasang Node.js untuk mengaktifkan kode ekstensi (tampilan, perintah, webview).
 Active now: {list}.	Aktif sekarang: {list}.
 Node.js is required to run VS Code extension code (nodejs.org).	Node.js diperlukan untuk menjalankan kode ekstensi VS Code (nodejs.org).
 Extension view unavailable.	Tampilan ekstensi tidak tersedia.
 More Actions	Tindakan Lainnya
-Interactive extension panel is ready via FluxCode's local bridge.	Panel ekstensi interaktif siap melalui jembatan lokal FluxCode.
+Interactive extension panel is ready via Tavryne Code's local bridge.	Panel ekstensi interaktif siap melalui jembatan lokal Tavryne Code.
 Starting interactive extension UI...	Memulai antarmuka ekstensi interaktif...
 Open Interactive Panel	Buka Panel Interaktif
 Open in Browser	Buka di Browser
@@ -1875,7 +1875,7 @@ Update Manifest	Perbarui Manifest
 Add or update this module in your Behavior Pack manifest.json	Tambahkan atau perbarui modul ini di manifest.json Behavior Pack
 Types ready	Tipe siap
 Get Types	Ambil Tipe
-Download autocomplete definitions into FluxCode's global cache	Unduh definisi autocomplete ke cache global FluxCode
+Download autocomplete definitions into Tavryne Code's global cache	Unduh definisi autocomplete ke cache global Tavryne Code
 Core entities, blocks, worlds, events & system ticks.	Entitas inti, blok, world, event, dan system tick.
 Popup menus and dialog forms (ActionForm, ModalForm, MessageForm).	Menu popup dan form dialog (ActionForm, ModalForm, MessageForm).
 Automated test suites and simulated players for GameTest.	Rangkaian tes otomatis dan pemain simulasi untuk GameTest.
@@ -2119,8 +2119,8 @@ Graph	Grafik
 SQLite header truncated · {size} · showing the bytes	Header SQLite terpotong · {size} · menampilkan byte mentah
 SQLite database · {size} · unreadable page size, showing the bytes	Database SQLite · {size} · ukuran halaman tidak terbaca, menampilkan byte mentah
 Settings...	Pengaturan...
-Hide FluxCode	Sembunyikan FluxCode
-Quit FluxCode	Keluar dari FluxCode
+Hide Tavryne Code	Sembunyikan Tavryne Code
+Quit Tavryne Code	Keluar dari Tavryne Code
 Auto Save	Simpan Otomatis
 Quick Open...	Buka Cepat...
 WizTree	WizTree

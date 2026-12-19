@@ -5,15 +5,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>FluxCode</string>
+	<string>Tavryne Code</string>
 	<key>CFBundleName</key>
-	<string>FluxCode</string>
+	<string>Tavryne Code</string>
 	<key>CFBundleExecutable</key>
-	<string>fluxcode</string>
+	<string>tavrynecode</string>
 	<key>CFBundleIconFile</key>
-	<string>FluxCode</string>
+	<string>Tavryne Code</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.muaraai.fluxcode</string>
+	<string>com.jashansingla.tavrynecode</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundlePackageType</key>
@@ -22,7 +22,7 @@
 	<string>@SHORT@</string>
 	<key>CFBundleVersion</key>
 	<string>@LONG@</string>
-	<key>FluxCodeBuild</key>
+	<key>TavryneCodeBuild</key>
 	<string>@BUILD@</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
@@ -33,7 +33,7 @@
 	<key>NSSupportsAutomaticGraphicsSwitching</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright (C) 2026 MuaraAI and contributors. GPL-3.0-or-later</string>
+	<string>Copyright (C) 2026 Jashan Singla and contributors. GPL-3.0-or-later</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

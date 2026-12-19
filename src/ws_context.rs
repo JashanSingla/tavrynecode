@@ -324,7 +324,7 @@ pub struct Inputs<'a> {
 
 pub fn overview(i: &Inputs) -> String {
     let mut s = String::from(
-        "Workspace overview from FluxCode, the editor the user is working in. Use it to understand what they mean; \
+        "Workspace overview from Tavryne Code, the editor the user is working in. Use it to understand what they mean; \
          read files with your tools when you need the details.\n",
     );
     for (n, root) in i.roots.iter().enumerate() {
@@ -421,7 +421,7 @@ pub fn git_signature(g: Option<&RepoStatus>) -> u64 {
 
 pub fn git_delta(g: &RepoStatus) -> String {
     let branch = g.branch.as_deref().unwrap_or("(detached)");
-    let mut line = format!("[FluxCode context delta] Git status on {branch}");
+    let mut line = format!("[Tavryne Code context delta] Git status on {branch}");
     if let Some(up) = &g.upstream {
         let _ = write!(line, " ({} ahead, {} behind {up})", g.ahead, g.behind);
     }

@@ -1017,7 +1017,7 @@ impl Workbench {
             limits = limits.child(div().text_xs().text_color(c(theme::FG_DIM)).child(if busy {
                 tr("Reading your limits from the agent…")
             } else if self.agent.session.is_none() {
-                tr("Turn the agent on to read your limits: it knows them, FluxCode doesn't.")
+                tr("Turn the agent on to read your limits: it knows them, Tavryne Code doesn't.")
             } else {
                 tr("The agent didn't report any limits.")
             }));

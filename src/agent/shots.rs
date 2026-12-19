@@ -643,7 +643,7 @@ mod tests {
         assert!(collect(&serde_json::json!({"type": "image", "data": "not base64!"})).is_empty());
 
         let tmp =
-            std::env::temp_dir().join(format!("fluxcode-shot-vid-{}.mp4", std::process::id()));
+            std::env::temp_dir().join(format!("tavrynecode-shot-vid-{}.mp4", std::process::id()));
         std::fs::write(&tmp, b"ftypisom0000").unwrap();
         let vid_tool = serde_json::json!({
             "files": [tmp.display().to_string()]

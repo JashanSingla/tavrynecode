@@ -1206,7 +1206,7 @@ impl Workbench {
             .is_some_and(|i| i.has_code || applied.has_main)
         {
             if super::host::ExtHost::node_available() {
-                Some(tr("Sidebar views, commands, and webviews run lazily on FluxCode's Node.js extension host."))
+                Some(tr("Sidebar views, commands, and webviews run lazily on Tavryne Code's Node.js extension host."))
             } else {
                 Some(tr(
                     "Install Node.js to activate extension code (views, commands, webviews).",

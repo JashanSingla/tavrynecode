@@ -207,7 +207,7 @@ pub struct Page {
 }
 
 pub fn fetch(tag: &str) -> Result<String, String> {
-    let url = format!("https://raw.githubusercontent.com/MuaraAI/FluxCode/{tag}/changelog.flux");
+    let url = format!("https://raw.githubusercontent.com/JashanSingla/tavrynecode/{tag}/changelog.flux");
     let out = crate::proc::command(if cfg!(windows) { "curl.exe" } else { "curl" })
         .args([
             "-s",
@@ -217,7 +217,7 @@ pub fn fetch(tag: &str) -> Result<String, String> {
             "--max-time",
             "15",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             &url,
         ])
         .output()
@@ -331,7 +331,7 @@ impl Workbench {
         let now = crate::update::BUILD;
         let title = match &page.update {
             Some(_) => tr("What the new build changes"),
-            None => tr("What's new in FluxCode"),
+            None => tr("What's new in Tavryne Code"),
         };
         let pair = |label: SharedString, build: String, strong: bool| {
             h_flex()
@@ -784,7 +784,7 @@ mod tests {
         let rel = crate::update::Release {
             tag: "v0.0.1-pre.2".into(),
             notes: "## What changed\n\n- Fixed changelog\n\n## Download\n\n| A | B |".into(),
-            page: "https://github.com/MuaraAI/FluxCode/releases/tag/v0.0.1-pre.2".into(),
+            page: "https://github.com/JashanSingla/tavrynecode/releases/tag/v0.0.1-pre.2".into(),
             url: "https://example.com/a.xz".into(),
             size: 10,
             sha256: None,

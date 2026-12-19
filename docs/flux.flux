@@ -1,8 +1,8 @@
 // docs/flux.flux: the Flux document format, written in Flux.
 //
 // Two files are made from it, one per language:
-//   fluxcode --flux-to-md docs/flux.flux docs/flux.md    --lang en
-//   fluxcode --flux-to-md docs/flux.flux docs/flux.id.md --lang id
+//   tavrynecode --flux-to-md docs/flux.flux docs/flux.md    --lang en
+//   tavrynecode --flux-to-md docs/flux.flux docs/flux.id.md --lang id
 //
 // Every section is written twice, `@en` then `@id`. Blocks with no tag show in both
 // languages: code samples and images.
@@ -12,14 +12,14 @@
 
 @en
 A `.flux` file is a text document: everything Markdown writes, plus blocks for what
-Markdown hands to HTML or doesn't have at all. FluxCode opens it drawn, and turns it into
-GitHub Markdown when it has to be read on GitHub (FluxCode's own `README.md` is made
+Markdown hands to HTML or doesn't have at all. Tavryne Code opens it drawn, and turns it into
+GitHub Markdown when it has to be read on GitHub (Tavryne Code's own `README.md` is made
 from `README.flux` this way).
 @id
 File `.flux` adalah dokumen teks: semua yang ditulis Markdown, ditambah blok untuk hal
-yang diserahkan Markdown ke HTML atau memang tidak ada padanannya. FluxCode membukanya
+yang diserahkan Markdown ke HTML atau memang tidak ada padanannya. Tavryne Code membukanya
 dalam bentuk tergambar, dan mengubahnya jadi Markdown GitHub saat harus dibaca di GitHub
-(`README.md` milik FluxCode sendiri dibuat dari `README.flux` dengan cara ini).
+(`README.md` milik Tavryne Code sendiri dibuat dari `README.flux` dengan cara ini).
 
 @all
 @toc
@@ -38,8 +38,8 @@ for people and for AI models alike. Flux gives each of those a one-line directiv
 | Tables | pipe tables | pipe tables, or `@table` with alignment and column widths |
 | Image width, alignment, dark-theme version | HTML | `@image ... width= align= dark=` |
 | Images side by side | HTML | `@gallery` |
-| Video | a link | `@video` with a poster; FluxCode plays it in the system's player |
-| Flowcharts | Mermaid on GitHub only | `@flow`, drawn by FluxCode; Mermaid on GitHub |
+| Video | a link | `@video` with a poster; Tavryne Code plays it in the system's player |
+| Flowcharts | Mermaid on GitHub only | `@flow`, drawn by Tavryne Code; Mermaid on GitHub |
 | Callouts | GitHub's `> [!NOTE]` | `@note`, `@tip`, `@warn`, `@danger` |
 | Collapsible sections | HTML `<details>` | `@details` |
 | Columns | no | `@columns` ... `@col` ... `@end` |
@@ -61,8 +61,8 @@ manusia maupun model AI. Flux memberi masing-masing hal itu satu direktif sebari
 | Tabel | tabel pipa | tabel pipa, atau `@table` dengan perataan dan lebar kolom |
 | Lebar gambar, perataan, versi tema gelap | HTML | `@image ... width= align= dark=` |
 | Gambar berdampingan | HTML | `@gallery` |
-| Video | sebuah tautan | `@video` dengan poster; FluxCode memutarnya di player sistem |
-| Flowchart | Mermaid hanya di GitHub | `@flow`, digambar FluxCode; Mermaid di GitHub |
+| Video | sebuah tautan | `@video` dengan poster; Tavryne Code memutarnya di player sistem |
+| Flowchart | Mermaid hanya di GitHub | `@flow`, digambar Tavryne Code; Mermaid di GitHub |
 | Callout | `> [!NOTE]` milik GitHub | `@note`, `@tip`, `@warn`, `@danger` |
 | Bagian yang bisa dilipat | HTML `<details>` | `@details` |
 | Kolom | tidak ada | `@columns` ... `@col` ... `@end` |
@@ -86,7 +86,7 @@ manusia maupun model AI. Flux memberi masing-masing hal itu satu direktif sebari
 - **No second copy.** The editor behind **Source** is filled the first time Source is
   shown, so a document over 2 MB opens without an editor holding its text too.
 
-Measured with `cargo test --release --bin fluxcode million_lines -- --ignored --nocapture`
+Measured with `cargo test --release --bin tavrynecode million_lines -- --ignored --nocapture`
 on an AMD Ryzen 5 7535HS, for a document of 1,300,003 lines (31.8 MB: headings, lists, a
 200,000-row table, paragraphs):
 
@@ -111,7 +111,7 @@ on an AMD Ryzen 5 7535HS, for a document of 1,300,003 lines (31.8 MB: headings, 
 - **Tanpa salinan kedua.** Editor di balik **Source** baru diisi saat Source pertama kali
   ditampilkan, jadi dokumen di atas 2 MB terbuka tanpa editor ikut menyimpan teksnya.
 
-Diukur dengan `cargo test --release --bin fluxcode million_lines -- --ignored --nocapture`
+Diukur dengan `cargo test --release --bin tavrynecode million_lines -- --ignored --nocapture`
 di AMD Ryzen 5 7535HS, untuk dokumen 1.300.003 baris (31,8 MB: heading, daftar, tabel
 200.000 baris, paragraf):
 
@@ -123,7 +123,7 @@ di AMD Ryzen 5 7535HS, untuk dokumen 1.300.003 baris (31,8 MB: heading, daftar, 
 | Bold, tautan, dan tombol untuk satu layar (40 blok) | 0,04 ms | |
 
 @en
-Opened in FluxCode (release build, fresh profile, three runs each):
+Opened in Tavryne Code (release build, fresh profile, three runs each):
 
 | Document | Window on screen | Task Manager, 9 s after launch | Memory reserved |
 | --- | ---: | ---: | ---: |
@@ -138,7 +138,7 @@ document holds the whole text again. "Memory reserved" is what the process has c
 (Windows' private bytes); Task Manager shows the part of it in RAM.
 @end
 @id
-Dibuka di FluxCode (build release, profil baru, tiga kali pengukuran):
+Dibuka di Tavryne Code (build release, profil baru, tiga kali pengukuran):
 
 | Dokumen | Jendela tampil | Task Manager, 9 detik setelah start | Memori direservasi |
 | --- | ---: | ---: | ---: |
@@ -181,7 +181,7 @@ A blank line ends it.
 
 @en
 Inline: **bold** `**bold**`, *italic* `*italic*`, `code` with backquotes, ~~struck~~
-`~~struck~~`, ==highlighted== `==highlighted==`, [a link](https://github.com/MuaraAI/FluxCode)
+`~~struck~~`, ==highlighted== `==highlighted==`, [a link](https://github.com/JashanSingla/tavrynecode)
 `[a link](url)` (a bare `https://...` is a link too), a key {kbd Ctrl+Shift+P}
 `{kbd Ctrl+Shift+P}`, a badge {badge New} `{badge New}` and {color=#5fd38d colored text}
 `{color=#5fd38d colored text}`. A backslash keeps a character as it is: `\*`.
@@ -189,7 +189,7 @@ Inline: **bold** `**bold**`, *italic* `*italic*`, `code` with backquotes, ~~stru
 Lines starting with `//` are comments: they never show.
 @id
 Sebaris: **bold** `**bold**`, *miring* `*miring*`, `kode` dengan backtick, ~~coret~~
-`~~coret~~`, ==sorot== `==sorot==`, [tautan](https://github.com/MuaraAI/FluxCode)
+`~~coret~~`, ==sorot== `==sorot==`, [tautan](https://github.com/JashanSingla/tavrynecode)
 `[tautan](url)` (`https://...` telanjang juga jadi tautan), tombol {kbd Ctrl+Shift+P}
 `{kbd Ctrl+Shift+P}`, badge {badge New} `{badge New}`, dan {color=#5fd38d teks berwarna}
 `{color=#5fd38d teks berwarna}`. Backslash menjaga karakter tetap apa adanya: `\*`.
@@ -208,7 +208,7 @@ Tabel pipa bekerja seperti di GitHub; baris di bawah header menentukan perataann
 ```flux
 | Editor | Start | Memory |
 | :--- | ---: | :---: |
-| FluxCode | 0.22 s | 1.4 MB |
+| Tavryne Code | 0.22 s | 1.4 MB |
 ```
 
 @en
@@ -219,14 +219,14 @@ Tabel pipa bekerja seperti di GitHub; baris di bawah header menentukan perataann
 ```flux
 @table align=l,r,r widths=3,1,1
 Editor | Start | Memory
-FluxCode | 0.22 s | 1.4 MB
+Tavryne Code | 0.22 s | 1.4 MB
 Zed | 0.82 s | 66 MB
 @end
 ```
 
 @table align=l,r,r widths=3,1,1
 Editor | Start | Memory
-FluxCode | 0.22 s | 1.4 MB
+Tavryne Code | 0.22 s | 1.4 MB
 Zed | 0.82 s | 66 MB
 VS Code | 0.29 s | 929 MB
 @end
@@ -234,11 +234,11 @@ VS Code | 0.29 s | 929 MB
 @en
 `align=` takes `l`, `c` or `r` per column, `widths=` relative widths, and
 `header=none` makes the first row an ordinary one. A table can have any number of rows:
-FluxCode draws only those on screen.
+Tavryne Code draws only those on screen.
 @id
 `align=` menerima `l`, `c`, atau `r` per kolom, `widths=` lebar relatif, dan `header=none`
 membuat baris pertama jadi baris biasa. Tabel boleh punya baris sebanyak apa pun:
-FluxCode hanya menggambar yang ada di layar.
+Tavryne Code hanya menggambar yang ada di layar.
 
 @en
 ## Images, GIFs and video
@@ -246,7 +246,7 @@ FluxCode hanya menggambar yang ada di layar.
 ## Gambar, GIF, dan video
 
 ```flux
-@image assets/icon.png width=96 alt="The FluxCode icon"
+@image assets/icon.png width=96 alt="The Tavryne Code icon"
 @image chart-light.svg dark=chart-dark.svg width=100% alt="A chart"
 @image demo.gif width=60% caption="A GIF plays as it is" link=demo.gif
 @video intro.mp4 poster=intro.png alt="A one-minute tour"
@@ -257,10 +257,10 @@ FluxCode hanya menggambar yang ada di layar.
 - `dark=` is shown instead when the theme is dark (on GitHub too, through `<picture>`).
 - `link=` is what a click opens; `caption=` goes under it, and `caption-id=` is the
   Indonesian one where it differs.
-- A GIF plays in FluxCode as it is. Images from the web aren't fetched: the document
+- A GIF plays in Tavryne Code as it is. Images from the web aren't fetched: the document
   stays offline, and shows a link instead.
 - `@video` shows the poster with a play button; a click plays the video in the system's
-  player (FluxCode has no video decoder, which keeps it at 16 MB). On GitHub it is the
+  player (Tavryne Code has no video decoder, which keeps it at 16 MB). On GitHub it is the
   poster linked to the video.
 @id
 - `width=` dalam piksel atau sebagai bagian halaman (`60%`); `align=right` membuatnya
@@ -269,13 +269,13 @@ FluxCode hanya menggambar yang ada di layar.
   `<picture>`).
 - `link=` adalah yang terbuka saat diklik; `caption=` tampil di bawahnya, dan
   `caption-id=` versi Bahasa Indonesianya kalau berbeda.
-- GIF diputar di FluxCode apa adanya. Gambar dari web tidak diambil: dokumen tetap
+- GIF diputar di Tavryne Code apa adanya. Gambar dari web tidak diambil: dokumen tetap
   offline, dan menampilkan tautan sebagai gantinya.
 - `@video` menampilkan poster dengan tombol putar; satu klik memutarnya di player sistem
-  (FluxCode tidak punya dekoder video, itulah yang menjaganya tetap 16 MB). Di GitHub
+  (Tavryne Code tidak punya dekoder video, itulah yang menjaganya tetap 16 MB). Di GitHub
   bentuknya poster yang menautkan ke videonya.
 
-@image ../assets/icon.png width=96 alt="The FluxCode icon: a square meander, one ivory hook and one ochre hook locked together, on a near-black tile."
+@image ../assets/icon.png width=96 alt="The Tavryne Code icon: a square meander, one ivory hook and one ochre hook locked together, on a near-black tile."
 
 @en
 Two or more images side by side:
@@ -296,9 +296,9 @@ Dua gambar atau lebih berdampingan:
 
 ```flux
 @flow down
-src([README.flux]) -> read[FluxCode reads it]
+src([README.flux]) -> read[Tavryne Code reads it]
 read -> view{Where?}
-view -in FluxCode-> draw[Drawn, only what is on screen]
+view -in Tavryne Code-> draw[Drawn, only what is on screen]
 view -on GitHub-> md[README.md, flowcharts as Mermaid]
 md ..> src
 style src fill=#3a2f22 text=#f2e6d0 border=#d0a070
@@ -306,9 +306,9 @@ style src fill=#3a2f22 text=#f2e6d0 border=#d0a070
 ```
 
 @flow down
-src([README.flux]) -> read[FluxCode reads it]
+src([README.flux]) -> read[Tavryne Code reads it]
 read -> view{Where?}
-view -in FluxCode-> draw[Drawn, only what is on screen]
+view -in Tavryne Code-> draw[Drawn, only what is on screen]
 view -on GitHub-> md[README.md, flowcharts as Mermaid]
 md ..> src
 style src fill=#3a2f22 text=#f2e6d0 border=#d0a070
@@ -321,7 +321,7 @@ style src fill=#3a2f22 text=#f2e6d0 border=#d0a070
   `a -> b -> c`.
 - `style id fill=#hex text=#hex border=#hex` colors one node.
 - `@flow right` lays it out from left to right instead of top to bottom.
-- FluxCode lays it out by itself in layers, and edges that go back up (loops) run along
+- Tavryne Code lays it out by itself in layers, and edges that go back up (loops) run along
   the side. On GitHub it becomes a Mermaid flowchart, which GitHub draws.
 @id
 - Simpul: `id[Kotak]`, `id(Bulat)`, `id([Pil])`, `id{Keputusan}`, `id((Lingkaran))`.
@@ -330,7 +330,7 @@ style src fill=#3a2f22 text=#f2e6d0 border=#d0a070
   `a -> b -> c`.
 - `style id fill=#hex text=#hex border=#hex` mewarnai satu simpul.
 - `@flow right` menatanya dari kiri ke kanan alih-alih dari atas ke bawah.
-- FluxCode menatanya sendiri per lapis, dan sisi yang naik kembali (loop) lewat di sisi.
+- Tavryne Code menatanya sendiri per lapis, dan sisi yang naik kembali (loop) lewat di sisi.
   Di GitHub bentuknya jadi flowchart Mermaid, yang digambar GitHub.
 
 @en
@@ -392,34 +392,34 @@ Di GitHub, yang tidak punya kolom, keduanya tampil berurutan.
 @en
 ## Languages
 
-One file can hold the same text in several languages. FluxCode shows the sections for
+One file can hold the same text in several languages. Tavryne Code shows the sections for
 its interface language (Settings > Language); `@all` goes back to text for everyone.
 
 ```flux
 @en
-FluxCode starts in 0.22 s.
+Tavryne Code starts in 0.22 s.
 @id
-FluxCode terbuka dalam 0,22 detik.
+Tavryne Code terbuka dalam 0,22 detik.
 @all
 ```
 
-`changelog.flux`, the release notes FluxCode shows after an update, uses this with
+`changelog.flux`, the release notes Tavryne Code shows after an update, uses this with
 `@release DATE` and `@title en: ...` / `@title id: ...`.
 @id
 ## Bahasa
 
-Satu file bisa memuat teks yang sama dalam beberapa bahasa. FluxCode menampilkan bagian
+Satu file bisa memuat teks yang sama dalam beberapa bahasa. Tavryne Code menampilkan bagian
 sesuai bahasa antarmukanya (Settings > Language); `@all` kembali ke teks untuk semua.
 
 ```flux
 @en
-FluxCode starts in 0.22 s.
+Tavryne Code starts in 0.22 s.
 @id
-FluxCode terbuka dalam 0,22 detik.
+Tavryne Code terbuka dalam 0,22 detik.
 @all
 ```
 
-`changelog.flux`, catatan rilis yang ditampilkan FluxCode setelah update, memakai ini
+`changelog.flux`, catatan rilis yang ditampilkan Tavryne Code setelah update, memakai ini
 bersama `@release DATE` dan `@title en: ...` / `@title id: ...`.
 
 @en
@@ -431,7 +431,7 @@ bersama `@release DATE` dan `@title en: ...` / `@title id: ...`.
 
 `accent` colors links, list bullets and the title's underline; `width` is the text
 column in pixels; `size` the text size; `font` the typeface. Anything not set follows
-the FluxCode theme.
+the Tavryne Code theme.
 @id
 ## Tampilan halaman
 
@@ -441,7 +441,7 @@ the FluxCode theme.
 
 `accent` mewarnai tautan, butir daftar, dan garis bawah judul; `width` lebar kolom teks
 dalam piksel; `size` ukuran teks; `font` jenis hurufnya. Yang tidak disetel mengikuti tema
-FluxCode.
+Tavryne Code.
 
 @en
 ## On GitHub
@@ -450,12 +450,12 @@ GitHub only draws a few formats as documents (Markdown, reStructuredText, AsciiD
 and some older ones). A Flux README therefore comes with the `README.md` made from it:
 
 ```text
-fluxcode --flux-to-md README.flux README.md
-fluxcode --flux-to-md README.flux README.md --check
+tavrynecode --flux-to-md README.flux README.md
+tavrynecode --flux-to-md README.flux README.md --check
 ```
 
-The second line changes nothing and fails when `README.md` is out of date; FluxCode's
-tests run the same check, so the two can't drift apart. In FluxCode, **Save as Markdown**
+The second line changes nothing and fails when `README.md` is out of date; Tavryne Code's
+tests run the same check, so the two can't drift apart. In Tavryne Code, **Save as Markdown**
 above a Flux document does the same for the file you have open.
 @id
 ## Di GitHub
@@ -465,21 +465,21 @@ AsciiDoc, Org, dan beberapa yang lebih lama). Karena itu README Flux selalu dise
 `README.md` hasil turunannya:
 
 ```text
-fluxcode --flux-to-md README.flux README.md
-fluxcode --flux-to-md README.flux README.md --check
+tavrynecode --flux-to-md README.flux README.md
+tavrynecode --flux-to-md README.flux README.md --check
 ```
 
-Baris kedua tidak mengubah apa pun dan gagal kalau `README.md` sudah usang; test FluxCode
-menjalankan pemeriksaan yang sama, jadi keduanya tidak bisa melenceng. Di FluxCode,
+Baris kedua tidak mengubah apa pun dan gagal kalau `README.md` sudah usang; test Tavryne Code
+menjalankan pemeriksaan yang sama, jadi keduanya tidak bisa melenceng. Di Tavryne Code,
 **Save as Markdown** di atas dokumen Flux melakukan hal yang sama untuk file yang sedang
 terbuka.
 
 @en
-Add `--lang id` to write the Indonesian sections instead (FluxCode's own README ships as
+Add `--lang id` to write the Indonesian sections instead (Tavryne Code's own README ships as
 `README.md` and `README.id.md`). English is the default, because that is what a first-time
 reader on GitHub needs.
 @id
-Tambahkan `--lang id` untuk menulis bagian Indonesianya saja (README FluxCode sendiri
+Tambahkan `--lang id` untuk menulis bagian Indonesianya saja (README Flux sendiri
 tersedia sebagai `README.md` dan `README.id.md`). Bahasa Inggris adalah bawaannya, karena
 itu yang dibutuhkan pembaca pertama kali di GitHub.
 

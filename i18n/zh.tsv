@@ -13,15 +13,15 @@ Open this folder	打开此文件夹
 Open {path}	打开 {path}
 WSL	WSL
 Read WSL folders through a helper in the distro	通过发行版内的辅助程序读取 WSL 文件夹
-Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is FluxCode itself, built for Linux, taken from this build's release and installed once in ~/.fluxcode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	更快：辅助程序直接读取发行版自己的磁盘，而不是 Windows 的 9p 共享。它就是为 Linux 构建的 FluxCode 本身，取自本次构建的发布版本，只需安装一次到 ~/.fluxcode/helper。关闭：通过 \\\\wsl.localhost 读取文件夹，能用但更慢。
+Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is Tavryne Code itself, built for Linux, taken from this build's release and installed once in ~/.tavrynecode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	更快：辅助程序直接读取发行版自己的磁盘，而不是 Windows 的 9p 共享。它就是为 Linux 构建的 Tavryne Code 本身，取自本次构建的发布版本，只需安装一次到 ~/.tavrynecode/helper。关闭：通过 \\\\wsl.localhost 读取文件夹，能用但更慢。
 WSL is only available on Windows.	WSL 仅在 Windows 上可用。
 Windows	Windows
-How FluxCode shows up in Windows Explorer.	FluxCode 在 Windows 资源管理器中的显示方式。
-Open with FluxCode	用 FluxCode 打开
-Adds "Open with FluxCode" to the right-click menu of files and folders, and FluxCode to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in FluxCode on a double-click. For the rest, Windows asks you: pick FluxCode once in Open with, tick Always, or set it in Default apps. A file opened this way joins the FluxCode window that is already open.	将“用 FluxCode 打开”添加到文件和文件夹的右键菜单，并将 FluxCode 添加到代码和文本文件（.js、.ts、.json、.html、.css、.py 等）的“打开方式”中。尚无关联应用的类型的文件双击时会用 FluxCode 打开。其余文件由 Windows 询问你：在“打开方式”中选择一次 FluxCode 并勾选“始终”，或在“默认应用”中设置。这样打开的文件会加入已打开的 FluxCode 窗口。
+How Tavryne Code shows up in Windows Explorer.	Tavryne Code 在 Windows 资源管理器中的显示方式。
+Open with Tavryne Code	用 Tavryne Code 打开
+Adds "Open with Tavryne Code" to the right-click menu of files and folders, and Tavryne Code to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in Tavryne Code on a double-click. For the rest, Windows asks you: pick Tavryne Code once in Open with, tick Always, or set it in Default apps. A file opened this way joins the Tavryne Code window that is already open.	将“用 Tavryne Code 打开”添加到文件和文件夹的右键菜单，并将 Tavryne Code 添加到代码和文本文件（.js、.ts、.json、.html、.css、.py 等）的“打开方式”中。尚无关联应用的类型的文件双击时会用 Tavryne Code 打开。其余文件由 Windows 询问你：在“打开方式”中选择一次 Tavryne Code 并勾选“始终”，或在“默认应用”中设置。这样打开的文件会加入已打开的 Tavryne Code 窗口。
 Default apps…	默认应用…
-FluxCode is in Explorer's right-click menu and in Open with	FluxCode 已出现在资源管理器的右键菜单和“打开方式”中
-Removed FluxCode from Explorer's right-click menu and Open with	已从资源管理器的右键菜单和“打开方式”中移除 FluxCode
+Tavryne Code is in Explorer's right-click menu and in Open with	Tavryne Code 已出现在资源管理器的右键菜单和“打开方式”中
+Removed Tavryne Code from Explorer's right-click menu and Open with	已从资源管理器的右键菜单和“打开方式”中移除 Tavryne Code
 Could not change the Explorer entries: {0}	无法更改资源管理器条目：{0}
 Couldn't reach {name}.	无法连接 {name}。
 New File...	新建文件...
@@ -50,8 +50,8 @@ Stop	停止
 Live Preview	实时预览
 Toggle Terminal	切换终端
 Next Color Theme	下一个颜色主题
-About FluxCode	关于 FluxCode
-FluxCode	FluxCode
+About Tavryne Code	关于 Tavryne Code
+Tavryne Code	Tavryne Code
 Search files in {f}	在 {f} 中搜索文件
 Go to File (Ctrl+P)	转到文件 (Ctrl+P)
 EXPLORER	资源管理器
@@ -150,7 +150,7 @@ Open a folder or an HTML file to preview it	打开文件夹或 HTML 文件以预
 Preview server failed: {e}	预览服务器失败：{e}
 WebView2 is not available: {e}	WebView2 不可用：{e}
 HTML preview runs a WebView	HTML 预览使用 WebView
-This preview opens a WebView (WebView2), not FluxCode's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	此预览会打开 WebView (WebView2)，而不是 FluxCode 的原生 Rust 界面。页面在系统的网页视图中运行，因此不属于原生编辑器。
+This preview opens a WebView (WebView2), not Tavryne Code's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	此预览会打开 WebView (WebView2)，而不是 Tavryne Code 的原生 Rust 界面。页面在系统的网页视图中运行，因此不属于原生编辑器。
 Do not show again	不再显示
 Continue	继续
 Live Preview: {url} (reloads on save)	实时预览：{url}（保存时重新加载）
@@ -201,7 +201,7 @@ A picture of your own behind the panels. Stays on your PC. Current: {0}	面板�
 Background visibility	背景可见度
 Strong: the picture shows clearly. Over very bright pictures, dim text (line numbers, hints) can drop below comfortable contrast.	强：图片清晰可见。在非常亮的图片上，较暗的文字（行号、提示）可能对比度不足。
 How much of the picture shows through the panels. The code side of the editor always gets less of it than the right edge.	图片透过面板显示的程度。编辑器代码区域的显示程度始终低于右侧边缘。
-{0} is not an image FluxCode can show (PNG, JPEG, WebP, GIF or BMP).	{0} 不是 FluxCode 能显示的图片（PNG、JPEG、WebP、GIF 或 BMP）。
+{0} is not an image Tavryne Code can show (PNG, JPEG, WebP, GIF or BMP).	{0} 不是 Tavryne Code 能显示的图片（PNG、JPEG、WebP、GIF 或 BMP）。
 {0} was not found. Choose another image or remove it.	未找到 {0}。请选择其他图片或将其移除。
 Background image set	背景图片已设置
 Background image removed	背景图片已移除
@@ -230,7 +230,7 @@ Agent panel on the right	智能体面板放在右侧
 Agent panel	智能体面板
 Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.	将智能体聊天停靠在编辑器旁边，而不是侧边栏中。其标题栏中的箭头按钮也有同样作用。
 GitHub	GitHub
-Sign in so gh, git and OpenCode inside FluxCode can use your account (GH_TOKEN).	登录，让 FluxCode 内的 gh、git 和 OpenCode 可以使用你的账号（GH_TOKEN）。
+Sign in so gh, git and OpenCode inside Tavryne Code can use your account (GH_TOKEN).	登录，让 Tavryne Code 内的 gh、git 和 OpenCode 可以使用你的账号（GH_TOKEN）。
 Stored in {0}	存储在 {0}
 Signed in to GitHub	已登录 GitHub
 Sign out	退出登录
@@ -263,29 +263,29 @@ Remove from the queue	从队列中移除
 Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	附加文件：图片、PDF、Word、Excel、PowerPoint、代码…（或拖入 / 粘贴）
 Mention a file in the project	提及项目中的文件
 Stop the answer	停止回答
-FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	FluxCode 基于 GPL-3.0 许可证开源（预发布版）。已可用于日常使用，并会在 GitHub 上定期更新。
-A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.	MuaraAI 项目。版权所有 (C) 2026 MuaraAI 及贡献者。
+Tavryne Code is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	Tavryne Code 基于 GPL-3.0 许可证开源（预发布版）。已可用于日常使用，并会在 GitHub 上定期更新。
+A Jashan Singla project. Copyright (C) 2026 Jashan Singla and contributors.	Jashan Singla 项目。版权所有 (C) 2026 Jashan Singla 及贡献者。
 Open the repository	打开仓库
 Report a problem	报告问题
 What changed	更新内容
 Check for Updates	检查更新
-FluxCode {0} (copied)	FluxCode {0}（已复制）
-FluxCode {0} · Click to view changelog	FluxCode {0} · 点击查看更新日志
+Tavryne Code {0} (copied)	Tavryne Code {0}（已复制）
+Tavryne Code {0} · Click to view changelog	Tavryne Code {0} · 点击查看更新日志
 Show all releases	显示所有版本
 Updates	更新
 Check for new builds	检查新构建
-FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	FluxCode 在启动时以及之后每 6 小时向 github.com 询问版本列表。不会发送任何关于你、这台电脑或你的文件的信息。当前版本为 {0}。
+Tavryne Code asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	Tavryne Code 在启动时以及之后每 6 小时向 github.com 询问版本列表。不会发送任何关于你、这台电脑或你的文件的信息。当前版本为 {0}。
 Check now	立即检查
 Checking for a new build…	正在检查新构建…
 {0} is available	{0} 已可用
 You have the newest build ({0})	你已使用最新构建（{0}）
 Could not check for updates: {0}	无法检查更新：{0}
-Installed, but FluxCode could not restart ({0}). Open it again.	已安装，但 FluxCode 无法重新启动（{0}）。请手动再次打开。
+Installed, but Tavryne Code could not restart ({0}). Open it again.	已安装，但 Tavryne Code 无法重新启动（{0}）。请手动再次打开。
 Installing…	正在安装…
 The update did not finish	更新未完成
 Later	稍后
 {0} of {1} MB	{0} / {1} MB
-FluxCode restarts on its own in a moment. Your open files and folders come back.	FluxCode 稍后会自动重启。已打开的文件和文件夹会恢复。
+Tavryne Code restarts on its own in a moment. Your open files and folders come back.	Tavryne Code 稍后会自动重启。已打开的文件和文件夹会恢复。
 Try again	重试
 Update and restart	更新并重启
 What's new	新功能
@@ -332,7 +332,7 @@ Read only: reads and explains	只读：读取并解释
 Read & write: edits files, commands ask	读写：编辑文件，命令需询问
 Full access: nothing asks	完全访问：不询问任何操作
 Refused (read only): {0}	已拒绝（只读）：{0}
-FluxCode is in read-only mode: files can't be changed. Describe the change instead.	FluxCode 处于只读模式：无法更改文件。请改为描述你想要的更改。
+Tavryne Code is in read-only mode: files can't be changed. Describe the change instead.	Tavryne Code 处于只读模式：无法更改文件。请改为描述你想要的更改。
 Allow once	允许一次
 Always allow	始终允许
 Reject	拒绝
@@ -340,7 +340,7 @@ Always reject	始终拒绝
 1 file changed by the agent	智能体更改了 1 个文件
 {n} files changed by the agent	智能体更改了 {n} 个文件
 Mura, not installed	Mura 未安装
-Mura isn't installed on this PC (FluxCode looks on PATH and in ~/.local/bin). Build it from github.com/MuaraAI/Mura-Harness, or pick another agent in the menu above.	此电脑未安装 Mura（FluxCode 会在 PATH 和 ~/.local/bin 中查找）。请从 github.com/MuaraAI/Mura-Harness 构建，或在上述菜单中选择其他智能体。
+Mura isn't installed on this PC (Tavryne Code looks on PATH and in ~/.local/bin). Build it from github.com/JashanSingla/Mura-Harness, or pick another agent in the menu above.	此电脑未安装 Mura（Tavryne Code 会在 PATH 和 ~/.local/bin 中查找）。请从 github.com/JashanSingla/Mura-Harness 构建，或在上述菜单中选择其他智能体。
 Queue it (Enter): sent when the answer ends · Shift+Enter new line	加入队列 (Enter)：回答结束后发送 · Shift+Enter 换行
 Send (Enter) · Shift+Enter new line	发送 (Enter) · Shift+Enter 换行
 Open the file	打开文件
@@ -351,7 +351,7 @@ Incoming	传入
 Allow joining over the internet	允许通过互联网加入
 Code together in real time, from your own PC.	直接从你自己的电脑实时协作编写代码。
 Edits go straight between your PC and each guest, encrypted with the invite code. No account or server needed.	编辑内容在你的电脑和每位访客之间直接传输，并使用邀请码加密。无需账号或服务器。
-Every way in that opened is in the code; a guest's FluxCode tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow FluxCode through the firewall.	每个已打开的入口都包含在邀请码中；访客的 FluxCode 会逐个尝试，并采用第一个成功响应的入口。中继只转发使用邀请码密钥加密的字节。如果有人无法连接，请在防火墙中允许 FluxCode。
+Every way in that opened is in the code; a guest's Tavryne Code tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow Tavryne Code through the firewall.	每个已打开的入口都包含在邀请码中；访客的 Tavryne Code 会逐个尝试，并采用第一个成功响应的入口。中继只转发使用邀请码密钥加密的字节。如果有人无法连接，请在防火墙中允许 Tavryne Code。
 From the internet	来自互联网
 Guests can join from anywhere.	访客可以从任何地方加入。
 Host this folder	托管此文件夹
@@ -374,7 +374,7 @@ You appear as {name}.	你显示为 {name}。
 Finished	已完成
 Stopped	已停止
 Nothing has run yet. Press F5 to run the open file, or pick a task under Run.	还没有运行任何内容。按 F5 运行当前文件，或在“运行”下选择任务。
-Built into FluxCode	FluxCode 内置
+Built into Tavryne Code	Tavryne Code 内置
 Installed from a file	从文件安装
 By {who}	作者：{who}
 Their tasks are in the Run view too (Ctrl+Shift+D).	它们的任务也会显示在“运行”视图中 (Ctrl+Shift+D)。
@@ -448,7 +448,7 @@ Show fewer	显示更少
 The agent asks your plan for extra usage, so you can keep working after a limit. Your admin may approve it, or it may be turned off for your organization.	智能体会向你的套餐申请额外用量，让你在达到限额后继续工作。管理员可以批准，或者该组织可能已关闭此功能。
 The agent didn't report any limits.	智能体没有报告任何限额。
 The search failed	搜索失败
-Turn the agent on to read your limits: it knows them, FluxCode doesn't.	开启智能体以读取你的限额：只有它知道限额，FluxCode 不知道。
+Turn the agent on to read your limits: it knows them, Tavryne Code doesn't.	开启智能体以读取你的限额：只有它知道限额，Tavryne Code 不知道。
 Usage	用量
 Usage: limits, context and cost	用量：限额、上下文和费用
 What this chat holds now. A new chat (/new) starts it empty.	此聊天当前包含的内容。新建聊天 (/new) 会从空上下文开始。
@@ -476,12 +476,12 @@ Color theme (Ctrl+K Ctrl+T for the next one)	颜色主题（Ctrl+K Ctrl+T 切换
 Couldn't install it: {e}	无法安装：{e}
 Deploy to Minecraft	部署到 Minecraft
 Deploy to the test server	部署到测试服务器
-Done by FluxCode itself	由 FluxCode 自身完成
+Done by Tavryne Code itself	由 Tavryne Code 自身完成
 Download page	下载页面
 EXTENSIONS	扩展
 Extensions	扩展
 F5 runs the active file (Python, Node, PowerShell, batch, Rust via cargo). Output appears in the Output panel. Projects get their build, test and deploy buttons above from their extension (Ctrl+Shift+X).	F5 运行当前文件（Python、Node、PowerShell、批处理、通过 cargo 的 Rust）。输出显示在“输出”面板中。项目会从扩展获得上方的构建、测试和部署按钮 (Ctrl+Shift+X)。
-FluxCompile runs it with {what}	FluxCompile 使用 {what} 运行
+TavryneCompile runs it with {what}	TavryneCompile 使用 {what} 运行
 For {name}	适用于 {name}
 Goes into {dir}	生成到 {dir}
 In this folder	在此文件夹中
@@ -570,10 +570,10 @@ This extension has no README.	此扩展没有 README。
 It declares {list}.	它声明了：{list}。
 It declares no themes, languages or snippets.	它没有声明任何主题、语言或代码片段。
 Install it to see what it declares (themes, languages, snippets).	安装后即可查看它声明的主题、语言和代码片段。
-VS Code's JavaScript extension host isn't available in FluxCode, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	FluxCode 不提供 VS Code 的 JavaScript 扩展宿主，因此需要运行在 VS Code 内部的代码（命令、调试器、由扩展启动的语言服务器）不会在此运行。
+VS Code's JavaScript extension host isn't available in Tavryne Code, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	Tavryne Code 不提供 VS Code 的 JavaScript 扩展宿主，因此需要运行在 VS Code 内部的代码（命令、调试器、由扩展启动的语言服务器）不会在此运行。
 Grammars, snippets and icon themes aren't applied yet.	语法规则、代码片段和图标主题尚未应用。
 Its color themes are in the theme menu; click one to use it:	它的颜色主题在主题菜单中；点击即可使用：
-Nothing it declares is applied: FluxCode applies color themes and the file types of languages.	它声明的任何内容都不会被应用：FluxCode 会应用颜色主题和语言的文件类型。
+Nothing it declares is applied: Tavryne Code applies color themes and the file types of languages.	它声明的任何内容都不会被应用：Tavryne Code 会应用颜色主题和语言的文件类型。
 Files open as {list}.	文件会作为 {list} 打开。
 Couldn't read: {list}	无法读取：{list}
 VS Code theme from {ext}	来自 {ext} 的 VS Code 主题
@@ -593,7 +593,7 @@ snippets	代码片段
 {n} keybindings	{n} 个快捷键
 1 debugger	1 个调试器
 {n} debuggers	{n} 个调试器
-The extension's name or version has characters FluxCode won't use in a folder name.	此扩展的名称或版本包含 FluxCode 无法用于文件夹名称的字符。
+The extension's name or version has characters Tavryne Code won't use in a folder name.	此扩展的名称或版本包含 Tavryne Code 无法用于文件夹名称的字符。
 The Marketplace lists no package for it.	扩展市场中没有它的包。
 The package unpacks to more than 1 GB.	此包解压后超过 1 GB。
 The package has no extension/package.json.	此包没有 extension/package.json。
@@ -638,7 +638,7 @@ How long the model thinks before it answers. More thinking is slower and more ca
 Model	模型
 Free (OpenCode Zen)	免费（OpenCode Zen）
 Agent mode	智能体模式
-In FluxCode	在 FluxCode 内
+In Tavryne Code	在 Tavryne Code 内
 Turn off after 10 idle minutes to free memory	空闲 10 分钟后关闭以释放内存
 Open OpenCode's config file	打开 OpenCode 配置文件
 Edit this message	编辑此消息
@@ -694,7 +694,7 @@ Installing {name}	正在安装 {name}
 {name} isn't installed yet. Download it from the agent menu above, or pick another agent.	{name} 尚未安装。请从上面的智能体菜单下载，或选择其他智能体。
 Pick an agent to start	选择一个智能体来开始
 Download it, or pick an agent you have in the menu above.	请下载一个，或从上面的菜单选择已有的智能体。
-Every agent here speaks the Agent Client Protocol. FluxCode downloads it into its own folder and starts it only while you use it.	这里的每个智能体都使用 Agent Client Protocol。FluxCode 会将其下载到自己的文件夹中，并且只在你使用时启动它。
+Every agent here speaks the Agent Client Protocol. Tavryne Code downloads it into its own folder and starts it only while you use it.	这里的每个智能体都使用 Agent Client Protocol。Tavryne Code 会将其下载到自己的文件夹中，并且只在你使用时启动它。
 Edit files	编辑文件
 The menu above lists every agent in the ACP registry.	上面的菜单列出了 ACP 注册表中的所有智能体。
 Reads files and answers. Changes nothing.	读取文件并回答，不做任何更改。
@@ -735,7 +735,7 @@ Full changelog on GitHub	GitHub 上的完整更新日志
 Go to Line	转到行
 Go to line {l}, column {col}.	转到第 {l} 行，第 {col} 列。
 Go to line {l}.	转到第 {l} 行。
-Help: About FluxCode	帮助：关于 FluxCode
+Help: About Tavryne Code	帮助：关于 Tavryne Code
 Help: Check for Updates	帮助：检查更新
 Help: What's New	帮助：新功能
 Insert Line Above	在上方插入行
@@ -803,7 +803,7 @@ View: Toggle Word Wrap	查看：切换自动换行
 View: Zoom In (editor font)	查看：放大（编辑器字体）
 View: Zoom Out (editor font)	查看：缩小（编辑器字体）
 What's New	新功能
-What's new in FluxCode	FluxCode 新功能
+What's new in Tavryne Code	Tavryne Code 新功能
 Word wrap off	自动换行已关闭
 Word wrap on	自动换行已开启
 Agent instructions (soul files)	智能体指令（soul 文件）
@@ -895,7 +895,7 @@ Opening ways in from the internet. The code updates as each one opens.	正在打
 Through your router, our relay, or a public one if ours is down. Only encrypted bytes pass through. No VPN, no server of your own.	通过你的路由器、我们的中继；如果我们的中继不可用，则使用公共中继。只传输加密字节。无需 VPN，也无需自建服务器。
 People	成员
 Public IPv6	公网 IPv6
-Relay (MuaraAI)	中继 (MuaraAI)
+Relay (Jashan Singla)	中继 (Jashan Singla)
 Relay (public)	中继（公共）
 Router port (UPnP)	路由器端口 (UPnP)
 Same network	同一网络
@@ -903,7 +903,7 @@ Share {folder}. Your PC is the server: guests connect straight to it, encrypted.
 Shared files	共享文件
 Straight to the host over the internet, encrypted.	通过互联网直接连接主机，加密传输。
 Straight to the host over your network, encrypted.	通过你的网络直接连接主机，加密传输。
-The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow FluxCode through the firewall.	中继只转发使用邀请码密钥加密的字节。如果有人无法直接连接你，请在防火墙中允许 FluxCode。
+The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow Tavryne Code through the firewall.	中继只转发使用邀请码密钥加密的字节。如果有人无法直接连接你，请在防火墙中允许 Tavryne Code。
 The router did not answer (UPnP is off in its settings, or it has none).	路由器没有响应（UPnP 在其设置中已关闭，或者不支持）。
 The router offers no port forwarding over UPnP.	路由器不支持通过 UPnP 进行端口转发。
 The router opened the port but did not give its public address.	路由器已打开端口，但没有提供其公网地址。
@@ -912,7 +912,7 @@ The router refused to open port {port} (another device may use it).	路由器拒
 The router's UPnP description could not be read.	无法读取路由器的 UPnP 描述。
 This PC has a public IPv6 address, but the session could not listen on it.	这台电脑有公网 IPv6 地址，但会话无法在其上监听。
 This session is full.	此会话已满。
-Through the MuaraAI relay, encrypted end to end: the relay can't read it.	通过 MuaraAI 中继，端到端加密：中继无法读取内容。
+Through the Jashan Singla relay, encrypted end to end: the relay can't read it.	通过 Jashan Singla 中继，端到端加密：中继无法读取内容。
 Through the public relay, encrypted end to end: the relay can't read it.	通过公共中继，端到端加密：中继无法读取内容。
 Too many requests, slow down.	请求过多，请稍后再试。
 Ways in	入口
@@ -945,7 +945,7 @@ Code together in real time. Your PC is the server: no account, no VPN, no server
 Connected · {host}'s {folder}	已连接 · {host} 的 {folder}
 Connection	连接
 End session	结束会话
-Every way in that opened is in the code. A guest's FluxCode tries them all at once and keeps the first that answers.	每个已打开的入口都包含在邀请码中。访客的 FluxCode 会同时尝试所有入口，并采用第一个响应的入口。
+Every way in that opened is in the code. A guest's Tavryne Code tries them all at once and keeps the first that answers.	每个已打开的入口都包含在邀请码中。访客的 Tavryne Code 会同时尝试所有入口，并采用第一个响应的入口。
 Files on this PC	此电脑上的文件
 Invite code	邀请码
 Live share	实时共享
@@ -1037,7 +1037,7 @@ Without full access	不使用完全访问时
 Used again when you switch full access off.	关闭完全访问后会再次使用。
 Reads always go through. Choose whether edits ask too.	读取始终允许。选择编辑是否也需要询问。
 Tell me when it waits	等待时提醒我
-The request shows in the chat and the taskbar button flashes while FluxCode is in the background.	请求会显示在聊天中，并且 FluxCode 在后台时任务栏按钮会闪烁。
+The request shows in the chat and the taskbar button flashes while Tavryne Code is in the background.	请求会显示在聊天中，并且 Tavryne Code 在后台时任务栏按钮会闪烁。
 The agent's own rules still come first: what its config denies stays denied, even with full access, and what it allows never reaches you.	智能体自身的规则仍然优先：其配置禁止的操作即使开启完全访问也仍被禁止，其配置允许的操作永远不会询问你。
 Stop when idle	空闲时停止
 Turns the agent off after 10 quiet minutes to free memory. Your next message starts it again in the same chat.	空闲 10 分钟后关闭智能体以释放内存。你的下一条消息会在同一聊天中重新启动它。
@@ -1047,7 +1047,7 @@ Switch agent	切换智能体
 Program	程序
 OpenCode's config	OpenCode 配置
 Providers, models and agents of your own.	你自己的提供商、模型和智能体。
-Deletes the program FluxCode downloaded. Your chats stay.	删除 FluxCode 下载的程序。你的聊天会保留。
+Deletes the program Tavryne Code downloaded. Your chats stay.	删除 Tavryne Code 下载的程序。你的聊天会保留。
 Remove…	移除…
 Browser for agents	智能体专用浏览器
 Copy the selection (Ctrl+C)	复制选区 (Ctrl+C)
@@ -1111,8 +1111,8 @@ Theme, language, interface size, and the picture behind the panels.	主题、语
 Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	字体、自动换行、行号，以及编辑器在输入时显示的 Copilot 建议。
 Read folders inside a WSL distro through a helper, instead of the slow Windows share.	通过辅助程序读取 WSL 发行版内的文件夹，而不是使用缓慢的 Windows 共享。
 What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	智能体可以做什么、如何停靠，以及 GitHub 和 Copilot 登录。
-Check for new pre-release builds and whether FluxCode looks for them.	检查新的预发布构建，以及 FluxCode 是否查找它们。
-What FluxCode is, where its code lives, and how to report a problem.	FluxCode 是什么、代码在哪里，以及如何报告问题。
+Check for new pre-release builds and whether Tavryne Code looks for them.	检查新的预发布构建，以及 Tavryne Code 是否查找它们。
+What Tavryne Code is, where its code lives, and how to report a problem.	Tavryne Code 是什么、代码在哪里，以及如何报告问题。
 Agent instructions	智能体指令
 Move to Left Side Bar	移到左侧边栏
 Move to Right Side Bar	移到右侧边栏
@@ -1241,7 +1241,7 @@ Not available	不可用
 Restarting in a moment; your files come back.	稍后重启；你的文件会恢复。
 Restart to update	重启以更新
 Restart	重启
-Install the update and restart FluxCode; your open files come back.	安装更新并重启 FluxCode；已打开的文件会恢复。
+Install the update and restart Tavryne Code; your open files come back.	安装更新并重启 Tavryne Code；已打开的文件会恢复。
 Screenshot	截图
 {n} screenshots	{n} 张截图
 Show the preview	显示预览
@@ -1249,7 +1249,7 @@ Hide the preview	隐藏预览
 Full screen	全屏
 Open in a tab	在标签页中打开
 Copy the file path	复制文件路径
-{name} is already on this PC: FluxCode uses that copy.	{name} 已在此电脑上：FluxCode 会使用那个副本。
+{name} is already on this PC: Tavryne Code uses that copy.	{name} 已在此电脑上：Tavryne Code 会使用那个副本。
 {cli} found · adds its ACP bridge	已找到 {cli} · 会添加其 ACP 桥接
 Clouds	云
 Dusk sky and clouds, peach accent	黄昏天空与云朵，桃色点缀
@@ -1270,15 +1270,15 @@ Update all ({0})	全部更新 ({0})
 Hide (the update goes on)	隐藏（更新会继续）
 The next chat uses the new version.	下一个聊天会使用新版本。
 Agent updates	智能体更新
-Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while FluxCode is in front (much less behind other windows). Turning it on checks what your PC can take.	默认关闭：场景静止，工作时不会消耗资源。开启后会以每秒 24 帧运动，FluxCode 在前台时约占用一个 CPU 核心的 10% 到 15%（在其他窗口后面时少得多）。开启时还会检查你的电脑能否承受。
-Checking what your PC can take: watching FluxCode's CPU use for a few seconds…	正在检查你的电脑能否承受：观察 FluxCode 的 CPU 使用情况几秒钟…
+Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while Tavryne Code is in front (much less behind other windows). Turning it on checks what your PC can take.	默认关闭：场景静止，工作时不会消耗资源。开启后会以每秒 24 帧运动，Tavryne Code 在前台时约占用一个 CPU 核心的 10% 到 15%（在其他窗口后面时少得多）。开启时还会检查你的电脑能否承受。
+Checking what your PC can take: watching Tavryne Code's CPU use for a few seconds…	正在检查你的电脑能否承受：观察 Tavryne Code 的 CPU 使用情况几秒钟…
 Turn it off	关闭
 {cores} cores, {ram} RAM	{cores} 核，{ram} 内存
-Couldn't measure it here. With {spec}, it may be heavy: leave it off if FluxCode feels slow.	无法在此测量。以 {spec} 的配置，可能会较重：如果 FluxCode 变慢，请保持关闭。
+Couldn't measure it here. With {spec}, it may be heavy: leave it off if Tavryne Code feels slow.	无法在此测量。以 {spec} 的配置，可能会较重：如果 Tavryne Code 变慢，请保持关闭。
 Couldn't measure it here, but {spec} should take it.	无法在此测量，但 {spec} 应该能承受。
 {pct}% of one core ({whole}% of the whole CPU, {spec})	单个核心的 {pct}%（整个 CPU 的 {whole}%，{spec}）
 Your PC takes it easily: {used}.	你的电脑轻松应对：{used}。
-It runs fine here: {used}. It is the heaviest thing FluxCode does while you type.	在此运行流畅：{used}。这是 FluxCode 在你输入时执行的最耗资源的操作。
+It runs fine here: {used}. It is the heaviest thing Tavryne Code does while you type.	在此运行流畅：{used}。这是 Tavryne Code 在你输入时执行的最耗资源的操作。
 Heavy for this PC: {used}. Leave it off unless you want the motion.	对此电脑来说较重：{used}。除非你想要动态效果，否则请保持关闭。
 You are on battery: it drains a little faster while the scene moves.	你正在使用电池：场景运动时耗电会稍快一些。
 Unmatched {b}	未匹配的 {b}
@@ -1321,10 +1321,10 @@ Restored unsaved edits from your last session	已恢复上次会话中未保存�
 Preferences: Import Settings from VS Code	首选项：从 VS Code 导入设置
 Import	导入
 Settings from VS Code	来自 VS Code 的设置
-Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	从此电脑上的 VS Code、Cursor 或 VSCodium 中复制字体、制表符宽度、自动换行、行号、自动保存、布局和颜色主题，以你最后保存的那个为准。FluxCode 没有的设置会被跳过。
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings Tavryne Code does not have are left out.	从此电脑上的 VS Code、Cursor 或 VSCodium 中复制字体、制表符宽度、自动换行、行号、自动保存、布局和颜色主题，以你最后保存的那个为准。Tavryne Code 没有的设置会被跳过。
 No VS Code, Cursor or VSCodium settings found on this computer.	此电脑上未找到 VS Code、Cursor 或 VSCodium 的设置。
 Could not read {path}.	无法读取 {path}。
-{name} has no settings that FluxCode can use.	{name} 没有 FluxCode 可用的设置。
+{name} has no settings that Tavryne Code can use.	{name} 没有 Tavryne Code 可用的设置。
 Settings imported from {name}: {n}.	已从 {name} 导入 {n} 项设置。
 Config file	配置文件
 Edit the agent's saved configuration without editing source text.	通过表单修改智能体保存的配置，无需编辑源文本。
@@ -1374,13 +1374,13 @@ Run command…	运行命令…
 Running… (Ctrl+C to stop)	正在运行…（Ctrl+C 停止）
 No output yet. Press F5 to run.	还没有输出。按 F5 运行。
 exit {c}	退出 {c}
-FluxCode already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	FluxCode 已会自动降低空闲智能体的内存和 CPU 占用，而不会断开连接。仅当你还希望在空闲 10 分钟后彻底停止智能体进程时才开启此项。
+Tavryne Code already cools idle agent RAM and CPU automatically without disconnecting it. Turn this on only if you also want the agent process stopped after 10 quiet minutes.	Tavryne Code 已会自动降低空闲智能体的内存和 CPU 占用，而不会断开连接。仅当你还希望在空闲 10 分钟后彻底停止智能体进程时才开启此项。
 Sidebar on the right	侧边栏放在右侧
 Place the primary sidebar on the right side of the window.	将主侧边栏放在窗口右侧。
 Grammars and snippets aren't applied yet.	语法规则和代码片段尚未应用。
 Its file icon themes are ready; click one to use it:	它的文件图标主题已就绪；点击即可使用：
 Use built-in	使用内置
-Nothing it declares is applied: FluxCode applies color themes, file icon themes and the file types of languages.	它声明的任何其他内容都不会被应用：FluxCode 会应用颜色主题、文件图标主题和语言的文件类型。
+Nothing it declares is applied: Tavryne Code applies color themes, file icon themes and the file types of languages.	它声明的任何其他内容都不会被应用：Tavryne Code 会应用颜色主题、文件图标主题和语言的文件类型。
 Added to file icon themes: {list}. Pick one below or from the theme menu in the status bar.	已添加到文件图标主题：{list}。请在下方或状态栏的图标主题菜单中选择。
 Checking environment	正在检查环境
 Installing runtime	正在安装运行时
@@ -1389,7 +1389,7 @@ Setting up runtime	正在设置运行时
 Verifying {name} (SHA-256)	正在验证 {name}（SHA-256）
 Setting up {name}	正在设置 {name}
 {name} isn't installed on this PC. Installing it safely...	此电脑未安装 {name}。正在安全地安装...
-{env} isn't installed on this PC yet. FluxCode will install it safely when you download.	此电脑尚未安装 {env}。下载时 FluxCode 会安全地安装它。
+{env} isn't installed on this PC yet. Tavryne Code will install it safely when you download.	此电脑尚未安装 {env}。下载时 Tavryne Code 会安全地安装它。
 Working on your request…	正在处理你的请求…
 Message the agent…	给智能体发送消息…
 What should we build in {workspace}?	要在 {workspace} 中构建什么？
@@ -1416,7 +1416,7 @@ No messages match	没有匹配的消息
 Previous message match	上一个匹配消息
 Next message match	下一个匹配消息
 Close chat search	关闭聊天搜索
-FluxCode already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	FluxCode 已会自动缩减空闲时的内存和 CPU 占用，同时保持智能体在线。仅当你希望在空闲 10 分钟后彻底停止它时才开启此项。
+Tavryne Code already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.	Tavryne Code 已会自动缩减空闲时的内存和 CPU 占用，同时保持智能体在线。仅当你希望在空闲 10 分钟后彻底停止它时才开启此项。
 remaining	剩余
 Off by default: the scene stands still and costs nothing while you work. On, it moves smoothly at up to 60 frames per second (pauses in the background and respects Windows Reduce Motion). Turning it on checks what your PC can take.	默认关闭：场景静止，工作时不会消耗资源。开启后会以最高每秒 60 帧流畅运动（在后台暂停，并遵循 Windows 的“减少动态效果”设置）。开启时还会检查你的电脑能否承受。
 Zoom out (Ctrl+-, Ctrl+scroll)	缩小（Ctrl+-，Ctrl+滚轮）
@@ -1590,13 +1590,13 @@ Move down	下移
 Edit in input	在输入框中编辑
 Queue first (Ctrl+Enter): runs after the current turn	优先排队 (Ctrl+Enter)：在当前轮结束后运行
 Queue (Enter) · Queue first (Ctrl+Enter)	加入队列 (Enter) · 优先加入队列 (Ctrl+Enter)
-FluxCode - AI Agent running (click to open)	FluxCode - AI 智能体运行中（点击打开）
-FluxCode AI Agent	FluxCode AI 智能体
-Still running in background. Click the tray icon or reopen FluxCode to return.	仍在后台运行。点击托盘图标或重新打开 FluxCode 即可返回。
-Open FluxCode	打开 FluxCode
+Tavryne Code - AI Agent running (click to open)	Tavryne Code - AI 智能体运行中（点击打开）
+Tavryne Code AI Agent	Tavryne Code AI 智能体
+Still running in background. Click the tray icon or reopen Tavryne Code to return.	仍在后台运行。点击托盘图标或重新打开 Tavryne Code 即可返回。
+Open Tavryne Code	打开 Tavryne Code
 Stop AI Agent & Exit	停止 AI 智能体并退出
-FluxCode - AI Agent finished (click to open)	FluxCode - AI 智能体已完成（点击打开）
-AI Agent finished its task. Click the tray icon or reopen FluxCode to view the result.	AI 智能体已完成任务。点击托盘图标或重新打开 FluxCode 查看结果。
+Tavryne Code - AI Agent finished (click to open)	Tavryne Code - AI 智能体已完成（点击打开）
+AI Agent finished its task. Click the tray icon or reopen Tavryne Code to view the result.	AI 智能体已完成任务。点击托盘图标或重新打开 Tavryne Code 查看结果。
 1 row	1 行
 {n} rows	{n} 行
 Copy table as Markdown	将表格复制为 Markdown
@@ -1644,7 +1644,7 @@ Java file has no main method	Java 文件没有 main 方法
 Dart file has no main()	Dart 文件没有 main()
 Zig file has no pub fn main()	Zig 文件没有 pub fn main()
 Embedded engine Lua script cannot run standalone	嵌入式引擎 Lua 脚本不能单独运行
-FluxCode (Built-in)	FluxCode（内置）
+Tavryne Code (Built-in)	Tavryne Code（内置）
 Built-in file and folder icons	内置文件和文件夹图标
 File icon theme	文件图标主题
 File icon theme: {name}	文件图标主题：{name}
@@ -1809,13 +1809,13 @@ Open in Side Bar	在侧边栏中打开
 Reset to Material Icon Theme	重置为 Material Icon Theme
 It declares no themes, languages or extension views.	它没有声明任何主题、语言或扩展视图。
 Install it to see what it declares (themes, languages, views, commands).	安装后即可查看它声明的主题、语言、视图和命令。
-Sidebar views, commands, and webviews run lazily on FluxCode's Node.js extension host.	侧边栏视图、命令和 WebView 会按需在 FluxCode 的 Node.js 扩展宿主中运行。
+Sidebar views, commands, and webviews run lazily on Tavryne Code's Node.js extension host.	侧边栏视图、命令和 WebView 会按需在 Tavryne Code 的 Node.js 扩展宿主中运行。
 Install Node.js to activate extension code (views, commands, webviews).	安装 Node.js 以激活扩展代码（视图、命令、WebView）。
 Active now: {list}.	当前启用：{list}。
 Node.js is required to run VS Code extension code (nodejs.org).	运行 VS Code 扩展代码需要 Node.js (nodejs.org)。
 Extension view unavailable.	扩展视图不可用。
 More Actions	更多操作
-Interactive extension panel is ready via FluxCode's local bridge.	交互式扩展面板已通过 FluxCode 的本地桥接就绪。
+Interactive extension panel is ready via Tavryne Code's local bridge.	交互式扩展面板已通过 Tavryne Code 的本地桥接就绪。
 Starting interactive extension UI...	正在启动交互式扩展界面...
 Open Interactive Panel	打开交互面板
 Open in Browser	在浏览器中打开
@@ -1875,7 +1875,7 @@ Update Manifest	更新清单
 Add or update this module in your Behavior Pack manifest.json	将此模块添加或更新到行为包的 manifest.json 中
 Types ready	类型已就绪
 Get Types	获取类型
-Download autocomplete definitions into FluxCode's global cache	将自动补全定义下载到 FluxCode 的全局缓存
+Download autocomplete definitions into Tavryne Code's global cache	将自动补全定义下载到 Tavryne Code 的全局缓存
 Core entities, blocks, worlds, events & system ticks.	核心实体、方块、世界、事件和系统 tick。
 Popup menus and dialog forms (ActionForm, ModalForm, MessageForm).	弹出菜单和对话框表单（ActionForm、ModalForm、MessageForm）。
 Automated test suites and simulated players for GameTest.	用于 GameTest 的自动化测试套件和模拟玩家。
@@ -2119,8 +2119,8 @@ Graph	提交图
 SQLite header truncated · {size} · showing the bytes	SQLite 文件头被截断 · {size} · 改为显示原始字节
 SQLite database · {size} · unreadable page size, showing the bytes	SQLite 数据库 · {size} · 无法读取页大小，改为显示原始字节
 Settings...	设置...
-Hide FluxCode	隐藏 FluxCode
-Quit FluxCode	退出 FluxCode
+Hide Tavryne Code	隐藏 Tavryne Code
+Quit Tavryne Code	退出 Tavryne Code
 Auto Save	自动保存
 Quick Open...	快速打开...
 WizTree	WizTree

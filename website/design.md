@@ -1,4 +1,4 @@
-# Desain website FluxCode
+# Desain website Tavryne Code
 
 Spesifikasi `index.html`. Satu berkas HTML tanpa build step, gambar di `img/`.
 
@@ -10,13 +10,13 @@ yang dibaca live dari sumbernya, satu warna aksen.
 ## Prinsip
 
 - **Bukti, bukan klaim.** Setiap angka punya sumber: benchmark dari `tools/bench/` (waktu
-  jendela FluxCode dari `tools/bench/manual.json`), angka repositori dan kontributor dari
+  jendela Tavryne Code dari `tools/bench/manual.json`), angka repositori dan kontributor dari
   GitHub API saat halaman dibuka. Kalau sumbernya tidak ada, angkanya tidak ditampilkan.
-- **Produk asli, bukan mockup.** Visual utama adalah tangkapan layar FluxCode dari
+- **Produk asli, bukan mockup.** Visual utama adalah tangkapan layar Tavryne Code dari
   `assets/screenshots/`, dikonversi ke WebP di `img/` (1600 px dan 800 px).
 - **Unduh langsung.** Tombol unduh adalah `<a href download>` ke berkas rilis, jadi tetap
   bekerja tanpa JavaScript. Skrip hanya mengganti tautan ke build terbaru.
-- **Jujur soal kekurangan.** Tabel perbandingan menulis yang belum dimiliki FluxCode
+- **Jujur soal kekurangan.** Tabel perbandingan menulis yang belum dimiliki Tavryne Code
   (debugger, language server, kematangan).
 
 ## Warna
@@ -28,11 +28,11 @@ yang dibaca live dari sumbernya, satu warna aksen.
 | `--line`, `--line-strong` | `#24242a`, `#34343c` | Garis pemisah dan border |
 | `--ink` | `#f2f0ea` | Teks utama |
 | `--muted`, `--faint` | `#a3a09a`, `#8a877f` | Teks pendukung (kontras di atas 4,5:1 pada `--bg`) |
-| `--yellow` | `#f0d55b` | Satu-satunya aksen: tombol utama, angka FluxCode, tab aktif |
+| `--yellow` | `#f0d55b` | Satu-satunya aksen: tombol utama, angka Tavryne Code, tab aktif |
 | `--clay`, `--ivory` | `#b98a5e`, `#ebe4d6` | Dari logo meander: kait judul bagian, kode inline |
 
 Batang pembanding (Zed, VS Code) abu-abu netral, bukan warna merek mereka, supaya kuning
-hanya menandai FluxCode.
+hanya menandai Tavryne Code.
 
 ## Tipografi
 
@@ -70,7 +70,7 @@ hanya menandai FluxCode.
    Go to File, Tema, Bahasa Indonesia), bisa dipakai dengan panah kiri dan kanan.
 4. Benchmark: empat angka utama, lima grafik batang, cara mengukur di `<details>`.
 5. Fitur: panel agen sebagai fitur utama, sepuluh fitur lain dalam dua kolom.
-6. Perbandingan FluxCode, Zed, VS Code.
+6. Perbandingan Tavryne Code, Zed, VS Code.
 7. Unduh: empat baris (Windows, Windows portable, macOS, Linux); baris sistem pengunjung
    ditandai dan tombolnya kuning.
 8. Dibangun terbuka: statistik repo, commit terbaru di `main`, kontributor.
@@ -120,7 +120,7 @@ terakhir. Tingginya mengikuti panel commit di sebelahnya.
 
 - Bawaan bahasa Inggris: teks di HTML adalah versi Inggris, jadi halaman tetap utuh tanpa
   JavaScript.
-- Tombol EN / ID di header. Pilihan disimpan di `localStorage` (`fluxcode-lang`), dan
+- Tombol EN / ID di header. Pilihan disimpan di `localStorage` (`tavrynecode-lang`), dan
   `?lang=id` atau `?lang=en` di URL mengalahkannya.
 - Elemen statis memakai `data-i18n` (teks), `data-i18n-html` (teks dengan markup milik kita
   sendiri), dan `data-i18n-attr="atribut:kunci"`. Terjemahan Indonesia ada di objek `ID`;
@@ -133,7 +133,7 @@ terakhir. Tingginya mengikuti panel commit di sebelahnya.
 Skrip memanggil empat endpoint GitHub: repo, releases (semua halaman), commits, dan
 contributors.
 
-- Data terakhir disimpan di `localStorage` (`fluxcode-site-v2`) dan langsung ditampilkan
+- Data terakhir disimpan di `localStorage` (`tavrynecode-site-v2`) dan langsung ditampilkan
   saat halaman dibuka berikutnya, lalu diperbarui.
 - `fetch` memakai `cache: "no-cache"`, jadi browser memvalidasi ulang dengan ETag; jawaban
   304 dari GitHub tidak memakan batas 60 permintaan per jam.

@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn serves_injects_and_reloads() {
-        let dir = std::env::temp_dir().join("fluxcode-gpui-preview-test");
+        let dir = std::env::temp_dir().join("tavrynecode-gpui-preview-test");
         let _ = std::fs::create_dir_all(&dir);
         std::fs::write(dir.join("index.html"), "<html><body>hi</body></html>").unwrap();
         let server = PreviewServer::start(&dir).unwrap();

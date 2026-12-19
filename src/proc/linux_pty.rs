@@ -43,7 +43,7 @@ pub(super) fn attach(cmd: &mut Command, exited: Arc<AtomicBool>) -> io::Result<(
         .stderr(slave);
     // SAFETY: the child only issues session/tty syscalls after fork. Stdio
     // is installed before pre_exec. /dev/tty now refers to this tab, not the
-    // terminal that launched FluxCode, even for programs that redirect stdin.
+    // terminal that launched Tavryne Code, even for programs that redirect stdin.
     unsafe {
         cmd.pre_exec(|| {
             if libc::setsid() < 0 || libc::ioctl(libc::STDIN_FILENO, libc::TIOCSCTTY, 0) < 0 {

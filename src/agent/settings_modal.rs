@@ -763,7 +763,7 @@ impl Workbench {
                 .when(full, |d| d.opacity(0.6)),
             )
             .child(divider())
-            .child(row(tr("Tell me when it waits").into(), Some(tr("The request shows in the chat and the taskbar button flashes while FluxCode is in the background.").into()), notify.into_any_element(), false))
+            .child(row(tr("Tell me when it waits").into(), Some(tr("The request shows in the chat and the taskbar button flashes while Tavryne Code is in the background.").into()), notify.into_any_element(), false))
             .child(div().pt_3().text_xs().text_color(c(theme::FG_DIM)).child(tr("The agent's own rules still come first: what its config denies stays denied, even with full access, and what it allows never reaches you.")))
             .into_any_element()
     }
@@ -851,7 +851,7 @@ impl Workbench {
                 compact,
             ))
             .child(divider())
-            .child(row(tr("Stop when idle").into(), Some(tr("FluxCode already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.").into()), idle.into_any_element(), false))
+            .child(row(tr("Stop when idle").into(), Some(tr("Tavryne Code already trims idle RAM and CPU automatically while keeping the agent live. Turn this on only if you want it fully stopped after 10 quiet minutes.").into()), idle.into_any_element(), false))
             .child(divider())
             .child(row(
                 tr("Saved chats").into(),
@@ -1334,7 +1334,7 @@ impl Workbench {
             let id2 = id.clone();
             col = col.child(divider()).child(row(
                 crate::trf!("Remove {name}"; name => name).into(),
-                Some(tr("Deletes the program FluxCode downloaded. Your chats stay.").into()),
+                Some(tr("Deletes the program Tavryne Code downloaded. Your chats stay.").into()),
                 Button::new("ag-set-remove")
                     .label(tr("Remove…"))
                     .small()

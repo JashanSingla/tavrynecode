@@ -14,7 +14,7 @@ Second line.
 
 @table align=l,r
 Name | Size
-FluxCode | 16 MB
+Tavryne Code | 16 MB
 Zed | 261 MB
 @end
 
@@ -160,13 +160,13 @@ fn markdown_for_github() {
     let d = parse(SAMPLE);
     let m = md::to_markdown(&d, SAMPLE, "en", None);
     assert!(m.starts_with("# Flux\n\nIntro **bold** and *it*.\nSecond line.\n\n## Install\n\n- one\n  - nested\n- [x] done\n3. three\n"), "{m}");
-    assert!(m.contains("| Name | Size |\n| --- | ---: |\n| FluxCode | 16 MB |\n| Zed | 261 MB |"));
+    assert!(m.contains("| Name | Size |\n| --- | ---: |\n| Tavryne Code | 16 MB |\n| Zed | 261 MB |"));
     assert!(m.contains("> [!NOTE]\n> **Heads up**\n> Inside a **note**."));
     assert!(m.contains("```mermaid\nflowchart TD"));
     assert!(m.contains("<img src=\"shot.png\" width=\"480\" alt=\"The app\">"));
     assert!(m.contains("English only.") && !m.contains("Hanya Indonesia.") && m.contains("Both."));
     assert_eq!(md::inline_md("{kbd Ctrl+P} ==hi=="), "<kbd>Ctrl+P</kbd> **hi**");
-    assert_eq!(md::slug("FluxCode, Zed and VS Code"), "fluxcode-zed-and-vs-code");
+    assert_eq!(md::slug("Tavryne Code, Zed and VS Code"), "tavrynecode-zed-and-vs-code");
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn markdown_made_from_flux_is_up_to_date() {
         let src = std::fs::read_to_string(root.join(flux)).unwrap_or_else(|e| panic!("{flux}: {e}"));
         let want = md::to_markdown(&parse(&src), &src, lang, Some(&md::banner(flux, md_file)));
         let have = std::fs::read_to_string(root.join(md_file)).unwrap_or_default().replace("\r\n", "\n");
-        assert!(have == want, "{md_file} is out of date: run `fluxcode --flux-to-md {flux} {md_file} --lang {lang}`");
+        assert!(have == want, "{md_file} is out of date: run `tavrynecode --flux-to-md {flux} {md_file} --lang {lang}`");
     }
 }
 
