@@ -366,8 +366,8 @@ impl Copilot {
                 "window": {"showMessage": {}, "showDocument": {"support": true}}
             },
             "initializationOptions": {
-                "editorInfo": {"name": "FluxCode", "version": crate::update::BUILD},
-                "editorPluginInfo": {"name": "GitHub Copilot for FluxCode", "version": crate::update::BUILD}
+                "editorInfo": {"name": "Tavryne Code", "version": crate::update::BUILD},
+                "editorPluginInfo": {"name": "GitHub Copilot for Tavryne Code", "version": crate::update::BUILD}
             }
         });
         let result = self.request("initialize", Some(params), INITIALIZE_TIMEOUT);
@@ -589,7 +589,7 @@ pub(crate) fn npm_install_error(stderr: &str, exit: &str) -> String {
 }
 
 fn find_server() -> Result<Command, String> {
-    if let Ok(p) = std::env::var("FLUXCODE_COPILOT_SERVER") {
+    if let Ok(p) = std::env::var("TAVRYNECODE_COPILOT_SERVER") {
         let p = PathBuf::from(p);
         let mut c = if p.extension().is_some_and(|e| e == "js") {
             let mut c = crate::proc::command("node");
@@ -598,7 +598,7 @@ fn find_server() -> Result<Command, String> {
         } else {
             crate::proc::command(
                 p.to_str()
-                    .ok_or("FLUXCODE_COPILOT_SERVER is not a valid path".to_string())?,
+                    .ok_or("TAVRYNECODE_COPILOT_SERVER is not a valid path".to_string())?,
             )
         };
         c.arg("--stdio");
@@ -1228,7 +1228,7 @@ mod tests {
     #[ignore]
     fn live_server_answers_initialize() {
         let copilot = Copilot::new(true);
-        let folder = std::env::temp_dir().join("fluxcode-copilot-test");
+        let folder = std::env::temp_dir().join("tavrynecode-copilot-test");
         let _ = std::fs::create_dir_all(&folder);
         let path = folder.join("hello.js");
         std::fs::write(&path, "console.").unwrap();

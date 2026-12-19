@@ -3,7 +3,7 @@
 rustfmt, and a few patterns that make code harder to keep. Only the added lines count,
 so old code that predates these checks does not fail anyone's pull request.
 
-  cargo clippy --bin fluxcode --message-format=json -- -W clippy::all ... > clippy.json
+  cargo clippy --bin tavrynecode --message-format=json -- -W clippy::all ... > clippy.json
   python3 pr_quality.py --repo DIR --base SHA --clippy clippy.json --config pr-check.json --out quality.json
 """
 import argparse

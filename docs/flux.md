@@ -1,10 +1,10 @@
-<!-- Made from docs/flux.flux by FluxCode (fluxcode --flux-to-md docs/flux.flux docs/flux.md). Edit docs/flux.flux, not this file. -->
+<!-- Made from docs/flux.flux by Tavryne Code (tavrynecode --flux-to-md docs/flux.flux docs/flux.md). Edit docs/flux.flux, not this file. -->
 
 # Flux documents
 
 A `.flux` file is a text document: everything Markdown writes, plus blocks for what
-Markdown hands to HTML or doesn't have at all. FluxCode opens it drawn, and turns it into
-GitHub Markdown when it has to be read on GitHub (FluxCode's own `README.md` is made
+Markdown hands to HTML or doesn't have at all. Tavryne Code opens it drawn, and turns it into
+GitHub Markdown when it has to be read on GitHub (Tavryne Code's own `README.md` is made
 from `README.flux` this way).
 
 - [Why another format](#why-another-format)
@@ -31,8 +31,8 @@ for people and for AI models alike. Flux gives each of those a one-line directiv
 | Tables | pipe tables | pipe tables, or `@table` with alignment and column widths |
 | Image width, alignment, dark-theme version | HTML | `@image ... width= align= dark=` |
 | Images side by side | HTML | `@gallery` |
-| Video | a link | `@video` with a poster; FluxCode plays it in the system's player |
-| Flowcharts | Mermaid on GitHub only | `@flow`, drawn by FluxCode; Mermaid on GitHub |
+| Video | a link | `@video` with a poster; Tavryne Code plays it in the system's player |
+| Flowcharts | Mermaid on GitHub only | `@flow`, drawn by Tavryne Code; Mermaid on GitHub |
 | Callouts | GitHub's `> [!NOTE]` | `@note`, `@tip`, `@warn`, `@danger` |
 | Collapsible sections | HTML `<details>` | `@details` |
 | Columns | no | `@columns` ... `@col` ... `@end` |
@@ -55,7 +55,7 @@ for people and for AI models alike. Flux gives each of those a one-line directiv
 - **No second copy.** The editor behind **Source** is filled the first time Source is
   shown, so a document over 2 MB opens without an editor holding its text too.
 
-Measured with `cargo test --release --bin fluxcode million_lines -- --ignored --nocapture`
+Measured with `cargo test --release --bin tavrynecode million_lines -- --ignored --nocapture`
 on an AMD Ryzen 5 7535HS, for a document of 1,300,003 lines (31.8 MB: headings, lists, a
 200,000-row table, paragraphs):
 
@@ -66,7 +66,7 @@ on an AMD Ryzen 5 7535HS, for a document of 1,300,003 lines (31.8 MB: headings, 
 | ... and its text packed | 102 ms in all, off screen | 31.8 MB of text kept in 2.3 MB |
 | Bold, links and keys for one screen (40 blocks) | 0.04 ms | |
 
-Opened in FluxCode (release build, fresh profile, three runs each):
+Opened in Tavryne Code (release build, fresh profile, three runs each):
 
 | Document | Window on screen | Task Manager, 9 s after launch | Memory reserved |
 | --- | ---: | ---: | ---: |
@@ -86,7 +86,7 @@ Opened in FluxCode (release build, fresh profile, three runs each):
 Paragraphs, headings and lists are written as in Markdown.
 
 Inline: **bold** `**bold**`, *italic* `*italic*`, `code` with backquotes, ~~struck~~
-`~~struck~~`, **highlighted** `==highlighted==`, [a link](https://github.com/MuaraAI/FluxCode)
+`~~struck~~`, **highlighted** `==highlighted==`, [a link](https://github.com/JashanSingla/tavrynecode)
 `[a link](url)` (a bare `https://...` is a link too), a key <kbd>Ctrl+Shift+P</kbd>
 `{kbd Ctrl+Shift+P}`, a badge `New` `{badge New}` and colored text
 `{color=#5fd38d colored text}`. A backslash keeps a character as it is: `\*`.
@@ -101,7 +101,7 @@ A pipe table works as on GitHub; the line under the header sets the alignment.
 
 `align=` takes `l`, `c` or `r` per column, `widths=` relative widths, and
 `header=none` makes the first row an ordinary one. A table can have any number of rows:
-FluxCode draws only those on screen.
+Tavryne Code draws only those on screen.
 
 ## Images, GIFs and video
 
@@ -109,10 +109,10 @@ FluxCode draws only those on screen.
 - `dark=` is shown instead when the theme is dark (on GitHub too, through `<picture>`).
 - `link=` is what a click opens; `caption=` goes under it, and `caption-id=` is the
   Indonesian one where it differs.
-- A GIF plays in FluxCode as it is. Images from the web aren't fetched: the document
+- A GIF plays in Tavryne Code as it is. Images from the web aren't fetched: the document
   stays offline, and shows a link instead.
 - `@video` shows the poster with a play button; a click plays the video in the system's
-  player (FluxCode has no video decoder, which keeps it at 16 MB). On GitHub it is the
+  player (Tavryne Code has no video decoder, which keeps it at 16 MB). On GitHub it is the
   poster linked to the video.
 
 Two or more images side by side:
@@ -125,7 +125,7 @@ Two or more images side by side:
   `a -> b -> c`.
 - `style id fill=#hex text=#hex border=#hex` colors one node.
 - `@flow right` lays it out from left to right instead of top to bottom.
-- FluxCode lays it out by itself in layers, and edges that go back up (loops) run along
+- Tavryne Code lays it out by itself in layers, and edges that go back up (loops) run along
   the side. On GitHub it becomes a Mermaid flowchart, which GitHub draws.
 
 ## Callouts, details and columns
@@ -149,18 +149,18 @@ On GitHub, which has no columns, they come one after the other.
 
 ## Languages
 
-One file can hold the same text in several languages. FluxCode shows the sections for
+One file can hold the same text in several languages. Tavryne Code shows the sections for
 its interface language (Settings > Language); `@all` goes back to text for everyone.
 
 ```flux
 @en
-FluxCode starts in 0.22 s.
+Tavryne Code starts in 0.22 s.
 @id
-FluxCode terbuka dalam 0,22 detik.
+Tavryne Code terbuka dalam 0,22 detik.
 @all
 ```
 
-`changelog.flux`, the release notes FluxCode shows after an update, uses this with
+`changelog.flux`, the release notes Tavryne Code shows after an update, uses this with
 `@release DATE` and `@title en: ...` / `@title id: ...`.
 
 ## The page's look
@@ -171,7 +171,7 @@ FluxCode terbuka dalam 0,22 detik.
 
 `accent` colors links, list bullets and the title's underline; `width` is the text
 column in pixels; `size` the text size; `font` the typeface. Anything not set follows
-the FluxCode theme.
+the Tavryne Code theme.
 
 ## On GitHub
 
@@ -179,15 +179,15 @@ GitHub only draws a few formats as documents (Markdown, reStructuredText, AsciiD
 and some older ones). A Flux README therefore comes with the `README.md` made from it:
 
 ```text
-fluxcode --flux-to-md README.flux README.md
-fluxcode --flux-to-md README.flux README.md --check
+tavrynecode --flux-to-md README.flux README.md
+tavrynecode --flux-to-md README.flux README.md --check
 ```
 
-The second line changes nothing and fails when `README.md` is out of date; FluxCode's
-tests run the same check, so the two can't drift apart. In FluxCode, **Save as Markdown**
+The second line changes nothing and fails when `README.md` is out of date; Tavryne Code's
+tests run the same check, so the two can't drift apart. In Tavryne Code, **Save as Markdown**
 above a Flux document does the same for the file you have open.
 
-Add `--lang id` to write the Indonesian sections instead (FluxCode's own README ships as
+Add `--lang id` to write the Indonesian sections instead (Tavryne Code's own README ships as
 `README.md` and `README.id.md`). English is the default, because that is what a first-time
 reader on GitHub needs.
 

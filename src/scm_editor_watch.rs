@@ -349,8 +349,8 @@ mod tests {
     fn normalizes_windows_verbatim_and_parent_paths() {
         assert_eq!(
             relative_path(
-                Path::new(r"\\?\d:\APP\FluxCode\src\main.rs"),
-                Path::new("D:/APP/FluxCode/work/../")
+                Path::new(r"\\?\d:\APP\Tavryne Code\src\main.rs"),
+                Path::new("D:/APP/Tavryne Code/work/../")
             ),
             Some(PathBuf::from(r"src\main.rs"))
         );

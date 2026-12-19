@@ -1,8 +1,8 @@
-# FluxCode Agent Rules
+# Tavryne Code Agent Rules
 
-You are working on **FluxCode**, a lightweight native code editor in Rust (`gpui-kit`, single process, ~50 ms startup, ~1.4 MB idle RAM, zero telemetry).
+You are working on **Tavryne Code**, a lightweight native code editor in Rust (`gpui-kit`, single process, ~50 ms startup, ~1.4 MB idle RAM, zero telemetry).
 
-For full architecture and contributor runbooks, load `.agents/skills/fluxcode-dev/SKILL.md`.
+For full architecture and contributor runbooks, load `.agents/skills/tavrynecode-dev/SKILL.md`.
 
 ## Project Architecture & Constraints
 
@@ -10,8 +10,8 @@ For full architecture and contributor runbooks, load `.agents/skills/fluxcode-de
 - **UI & Theme Tokens**: All colors go through `theme::c(theme::Tok)` in `src/theme.rs` (`FG`, `FG_STRONG`, `FG_MUTED`, `ACCENT`, `BG_EDITOR`, `BG_SIDE`, `BORDER`, etc.). Never hardcode hex colors for UI chrome. Use shared primitives in `src/ui.rs` (`action_button`, `tool_button`, `meander`). Keep UI chrome still (hover/active states and theme fades only; no bounce or entrance animations).
 - **Localization (`i18n`)**: Wrap user-facing strings in `tr("...")` or `trf!("...")` (`src/i18n.rs`) and always add the matching everyday-developer Indonesian translation in `src/i18n_id.rs`.
 - **AI Agent Panel**: `src/agent.rs`, `src/agent/`, `src/acp.rs`, `src/copilot.rs`, `src/ws_context.rs`.
-- **Docs**: `README.md` and `README.id.md` are compiled from `README.flux` (`fluxcode --flux-to-md`). Edit `README.flux`, never the generated Markdown files directly.
-- **Verification**: Run `cargo test --bin fluxcode`, `cargo clippy --bin fluxcode -- -W clippy::all`, and `cargo fmt -- <changed_files>` before finishing code changes. Never leave `dbg!`, `println!`, `todo!`, or new unapproved dependencies in `Cargo.toml`.
+- **Docs**: `README.md` and `README.id.md` are compiled from `README.flux` (`tavrynecode --flux-to-md`). Edit `README.flux`, never the generated Markdown files directly.
+- **Verification**: Run `cargo test --bin tavrynecode`, `cargo clippy --bin tavrynecode -- -W clippy::all`, and `cargo fmt -- <changed_files>` before finishing code changes. Never leave `dbg!`, `println!`, `todo!`, or new unapproved dependencies in `Cargo.toml`.
 
 <!-- antislop:start -->
 ## antislop
@@ -42,6 +42,6 @@ The best code is the code never written. Solve the whole problem with the least 
 
 Always load and follow `.agents/skills/github-repo-pr/SKILL.md` paired with
 `.agents/skills/antislop/SKILL.md` and `.agents/skills/antislop-copywriting/SKILL.md`
-whenever generating git commit messages, PR titles, or PR descriptions in FluxCode.
+whenever generating git commit messages, PR titles, or PR descriptions in Tavryne Code.
 Keep them human, direct, lowercase-friendly, zero em dashes, real observed evidence only,
 and free of boilerplate headings, checklists, or AI buzzwords.

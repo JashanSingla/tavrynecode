@@ -221,7 +221,7 @@ fn read_config(path: &Path) -> std::io::Result<String> {
 fn save_config(path: &Path, before: &str, text: &str) -> Result<(), &'static str> {
     static SEQ: AtomicU64 = AtomicU64::new(0);
     let tmp = path.with_file_name(format!(
-        ".fluxcode-config-{}-{}",
+        ".tavrynecode-config-{}-{}",
         std::process::id(),
         SEQ.fetch_add(1, Ordering::Relaxed)
     ));
@@ -830,7 +830,7 @@ mod tests {
 
     #[test]
     fn saving_replaces_only_the_expected_version() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-form-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-form-save-{}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         let path = dir.join("opencode.jsonc");
         let original = "{\r\n  // keep this\r\n  \"model\": \"old\"\r\n}\r\n";

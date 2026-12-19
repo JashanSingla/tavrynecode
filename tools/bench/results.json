@@ -6,10 +6,10 @@
                     "ram_gb":  15,
                     "os":  "Microsoft Windows 11 Home Single Language 26100"
                 },
-    "method":  "Fresh empty profile per run, telemetry and update checks off, no extensions, no folder open. window_ms: launch to first visible window. VS Code window_ms was corrected to 3,000 ms in every run: the first-visible-window detection fired on the empty window shell, before the workbench had loaded, so the figure is the time until the workbench is usable (about 3 s). memory_mb / commit_mb: 9 s after launch, summed over all processes. cpu_pct: idle CPU from 9 s to 39 s, % of one core. disk_mb: install folder (FluxCode: its one program file).",
+    "method":  "Fresh empty profile per run, telemetry and update checks off, no extensions, no folder open. window_ms: launch to first visible window. VS Code window_ms was corrected to 3,000 ms in every run: the first-visible-window detection fired on the empty window shell, before the workbench had loaded, so the figure is the time until the workbench is usable (about 3 s). memory_mb / commit_mb: 9 s after launch, summed over all processes. cpu_pct: idle CPU from 9 s to 39 s, % of one core. disk_mb: install folder (Tavryne Code: its one program file).",
     "apps":  [
                  {
-                     "name":  "FluxCode",
+                     "name":  "Tavryne Code",
                      "version":  "BuildDev-2026-11-10-04-41-34",
                      "disk_mb":  15.7,
                      "runs":  [

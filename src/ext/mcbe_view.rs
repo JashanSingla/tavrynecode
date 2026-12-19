@@ -2090,7 +2090,7 @@ impl Workbench {
                                     .ghost()
                                     .loading(busy)
                                     .tooltip(tr(
-                                        "Download autocomplete definitions into FluxCode's global cache",
+                                        "Download autocomplete definitions into Tavryne Code's global cache",
                                     ))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.mcbe_hydrate_pkg(pkg_name, npm_v_click.clone(), cx)

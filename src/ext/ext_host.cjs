@@ -1057,11 +1057,11 @@ const vscodeApi = {
   },
 
   env: {
-    appName: 'FluxCode',
+    appName: 'Tavryne Code',
     appRoot: process.cwd(),
     appHost: 'desktop',
     remoteName: undefined,
-    uriScheme: 'fluxcode',
+    uriScheme: 'tavrynecode',
     language: 'en',
     logLevel: Enum.LogLevel.Info,
     onDidChangeLogLevel: new EventEmitter().event,

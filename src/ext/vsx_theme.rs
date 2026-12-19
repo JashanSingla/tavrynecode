@@ -822,7 +822,7 @@ mod tests {
 
     #[test]
     fn includes_merge_base_first() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-vsx-theme-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-vsx-theme-{}", std::process::id()));
         let themes = dir.join("themes");
         std::fs::create_dir_all(&themes).unwrap();
         std::fs::write(

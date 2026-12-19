@@ -1234,8 +1234,8 @@ mod tests {
                     vscode.workspace.registerNotebookSerializer('modern.nb', {})
                 );
                 const enabled = vscode.workspace.getConfiguration('modern').get('enabled');
-                const greeting = vscode.l10n.t('Hello {who}', { who: 'FluxCode' });
-                if (enabled === true && greeting === 'Hello FluxCode') {
+                const greeting = vscode.l10n.t('Hello {who}', { who: 'Tavryne Code' });
+                if (enabled === true && greeting === 'Hello Tavryne Code') {
                     vscode.window.showInformationMessage('Modern APIs OK');
                 }
             };

@@ -1842,7 +1842,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "fluxcode"
+name = "tavrynecode"
 version = "0.0.1-pre.1"
 dependencies = [
  "anyhow",

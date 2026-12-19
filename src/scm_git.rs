@@ -1379,7 +1379,7 @@ mod tests {
         fn new() -> Self {
             let seq = NEXT_TEST_REPO.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let path = std::env::temp_dir().join(format!(
-                "fluxcode-scm-{}-{}-{}",
+                "tavrynecode-scm-{}-{}-{}",
                 std::process::id(),
                 seq,
                 std::time::SystemTime::now()
@@ -1391,8 +1391,8 @@ mod tests {
             let repo = Self(path);
             assert!(snapshot(&repo.0, false, None).unwrap().repo.is_none());
             repo.git(&["init", "-b", "main", "--template="]);
-            repo.git(&["config", "user.name", "FluxCode Test"]);
-            repo.git(&["config", "user.email", "fluxcode@example.invalid"]);
+            repo.git(&["config", "user.name", "Tavryne Code Test"]);
+            repo.git(&["config", "user.email", "tavrynecode@example.invalid"]);
             repo.git(&["config", "commit.gpgsign", "false"]);
             repo
         }

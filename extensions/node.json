@@ -2,7 +2,7 @@
   "id": "node",
   "name": "Node.js",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Web",
   "icon": "braces",
   "summary": "Every script in package.json as a task in the Run view, run with npm, pnpm, yarn or bun as the lock file says.",
@@ -17,5 +17,5 @@
   "needs": [
     { "cmd": "node", "label": "Node.js", "winget": "OpenJS.NodeJS.LTS", "url": "https://nodejs.org/" }
   ],
-  "agent": "Node project: scripts in package.json; use the package manager its lock file belongs to. FluxCode runs long-running scripts (dev servers, watchers) in its Terminal."
+  "agent": "Node project: scripts in package.json; use the package manager its lock file belongs to. Tavryne Code runs long-running scripts (dev servers, watchers) in its Terminal."
 }

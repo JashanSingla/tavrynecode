@@ -60,7 +60,7 @@ fn verify(token: &str) -> Result<(String, String), String> {
         .map_err(|e| format!("curl could not start ({e}). It ships with Windows 10 1803+ and most Linux distributions."))?;
     {
         let stdin = child.stdin.as_mut().ok_or("no stdin")?;
-        let cfg = format!("header = \"Authorization: Bearer {token}\"\nheader = \"User-Agent: FluxCode\"\nheader = \"Accept: application/vnd.github+json\"\n");
+        let cfg = format!("header = \"Authorization: Bearer {token}\"\nheader = \"User-Agent: Tavryne Code\"\nheader = \"Accept: application/vnd.github+json\"\n");
         stdin.write_all(cfg.as_bytes()).map_err(|e| e.to_string())?;
     }
     let out = child.wait_with_output().map_err(|e| e.to_string())?;

@@ -2,7 +2,7 @@
   "id": "go",
   "name": "Go",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Systems",
   "icon": "cpu",
   "summary": "Build, run, test and vet Go modules.",

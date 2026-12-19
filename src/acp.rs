@@ -307,19 +307,19 @@ impl Launch {
 }
 
 pub fn agents_dir() -> PathBuf {
-    fluxcode_home().join("agents")
+    tavrynecode_home().join("agents")
 }
 
 pub fn runtime_dir() -> PathBuf {
-    fluxcode_home().join("runtime")
+    tavrynecode_home().join("runtime")
 }
 
-fn fluxcode_home() -> PathBuf {
+fn tavrynecode_home() -> PathBuf {
     std::env::var_os("USERPROFILE")
         .or_else(|| std::env::var_os("HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
-        .join(".fluxcode")
+        .join(".tavrynecode")
 }
 
 fn launch_file(id: &str) -> PathBuf {
@@ -1103,7 +1103,7 @@ pub fn refresh_registry() -> Result<(), String> {
             "--max-time",
             "20",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             REGISTRY_URL,
         ])
         .output()
@@ -1229,7 +1229,7 @@ pub fn fetch_icons() {
             "--max-filesize",
             "65536",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             "--parallel",
             "--parallel-max",
             "8",
@@ -1481,7 +1481,7 @@ fn fetch_text(url: &str) -> Result<String, String> {
             "--max-time",
             "25",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             url,
         ])
         .output()
@@ -1855,7 +1855,7 @@ fn remote_size(url: &str) -> u64 {
             "--max-time",
             "15",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             url,
         ])
         .output()
@@ -1890,7 +1890,7 @@ fn download(url: &str, to: &Path, t: &Tracker) -> Result<(), String> {
             "--max-time",
             "1800",
             "-H",
-            "User-Agent: FluxCode",
+            "User-Agent: Tavryne Code",
             "-o",
         ])
         .arg(to)
@@ -2112,7 +2112,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn npm_shims_lead_to_their_native_program() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-shim-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-shim-{}", std::process::id()));
         let bin = dir
             .join("node_modules")
             .join("@opencode")
@@ -2285,7 +2285,7 @@ mod install_errors {
 
     fn scratch(name: &str) -> PathBuf {
         let d =
-            std::env::temp_dir().join(format!("fluxcode-acp-test-{}-{name}", std::process::id()));
+            std::env::temp_dir().join(format!("tavrynecode-acp-test-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -2470,7 +2470,7 @@ mod install_errors {
         assert_eq!(k.name, "Google Antigravity");
         assert!(instruction_files("antigravity-acp").contains(&Place::Home(".gemini/GEMINI.md")));
 
-        let root = std::env::temp_dir().join(format!("fluxcode-agy-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-agy-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let agy_dir = root.join("agy").join("bin");
         let zed_dir = root

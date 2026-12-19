@@ -2278,7 +2278,7 @@ impl crate::workbench::Workbench {
             .ink_export_path()
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "fluxcode-annotated.png".into());
+            .unwrap_or_else(|| "tavrynecode-annotated.png".into());
 
         let toggle_btn = h_flex()
             .id("tb-draw-toggle")
@@ -2461,9 +2461,9 @@ impl crate::workbench::Workbench {
         if let Some(p) = self.active_doc_path() {
             annotated_png_path(&p)
         } else if let Some(root) = &self.root {
-            root.join("fluxcode-annotated.png")
+            root.join("tavrynecode-annotated.png")
         } else {
-            PathBuf::from("fluxcode-annotated.png")
+            PathBuf::from("tavrynecode-annotated.png")
         }
     }
 
@@ -2977,18 +2977,18 @@ mod tests {
     #[test]
     fn format_bare_links_rewrites_auto_links_and_keeps_custom_labels() {
         let mut parsed = super::super::inline(
-            "See https://github.com/MuaraAI/FluxCode/pull/138 and **bold** and [Keep me](https://example.com).",
+            "See https://github.com/JashanSingla/tavrynecode/pull/138 and **bold** and [Keep me](https://example.com).",
         );
         super::format_bare_links(&mut parsed);
-        assert!(parsed.text.contains("FluxCode#138"));
+        assert!(parsed.text.contains("Tavryne Code#138"));
         assert!(!parsed
             .text
-            .contains("https://github.com/MuaraAI/FluxCode/pull/138"));
+            .contains("https://github.com/JashanSingla/tavrynecode/pull/138"));
         assert!(parsed.text.contains("Keep me"));
-        assert_eq!(&parsed.text[parsed.links[0].0.clone()], "FluxCode#138");
+        assert_eq!(&parsed.text[parsed.links[0].0.clone()], "Tavryne Code#138");
         assert_eq!(
             parsed.links[0].1,
-            "https://github.com/MuaraAI/FluxCode/pull/138"
+            "https://github.com/JashanSingla/tavrynecode/pull/138"
         );
         assert_eq!(&parsed.text[parsed.links[1].0.clone()], "Keep me");
         assert!(parsed

@@ -1,12 +1,12 @@
 # Third-party notices
 
-FluxCode builds on the following components. Each is used under its own license,
-which the FluxCode license (GPL-3.0-or-later) does not change. All of them are
+Tavryne Code builds on the following components. Each is used under its own license,
+which the Tavryne Code license (GPL-3.0-or-later) does not change. All of them are
 compatible with the GPL v3.
 
 | Component | License | Used for |
 | --- | --- | --- |
-| [GPUI](https://gpui.rs) (from the Zed repository) and [GPUI Fast](https://github.com/longbridge/gpui-fast) | Apache-2.0 | UI framework, GPU rendering; `vendor/gpui-fast-windows` is a modified copy of its Windows renderer (changes listed in its FLUXCODE.md) |
+| [GPUI](https://gpui.rs) (from the Zed repository) and [GPUI Fast](https://github.com/longbridge/gpui-fast) | Apache-2.0 | UI framework, GPU rendering; `vendor/gpui-fast-windows` is a modified copy of its Windows renderer (changes listed in its TAVRYNECODE.md) |
 | [GPUI Kit](https://github.com/longbridge/gpui-kit) (`gpui-kit`, `gpui-component`, `gpui-base`) | Apache-2.0 | Widgets and the code editor |
 | [Lucide](https://lucide.dev) icons (through `gpui-kit-assets`) | ISC | Icons |
 | [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme) | MIT | Default file and folder icons |

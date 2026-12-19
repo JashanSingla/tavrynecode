@@ -886,10 +886,10 @@ impl Procs {
             cmd.env("CARGO_TERM_COLOR", "never");
         }
         if isolated {
-            cmd.env("FLUXCODE_AGENT_ENV", "1")
-                .env("FLUXCODE_HOST_PID", std::process::id().to_string());
+            cmd.env("TAVRYNECODE_AGENT_ENV", "1")
+                .env("TAVRYNECODE_HOST_PID", std::process::id().to_string());
             if let Some(tag) = agent_tag {
-                cmd.env("FLUXCODE_AGENT_ID", tag);
+                cmd.env("TAVRYNECODE_AGENT_ID", tag);
             }
         }
         let exited = Arc::new(AtomicBool::new(false));

@@ -65,7 +65,7 @@ pub fn guidance(packs: &[String], level: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "Response style (FluxCode token saver; keep following it until told otherwise):\n{}\n- Code, commands, file paths and error text always stay exact and complete.",
+        "Response style (Tavryne Code token saver; keep following it until told otherwise):\n{}\n- Code, commands, file paths and error text always stay exact and complete.",
         lines.join("\n")
     ))
 }
@@ -122,7 +122,7 @@ impl Workbench {
         }
         st.sent = Some((session, key));
         st.turns = 0;
-        Some(guidance(&self.settings.saver_packs, &self.settings.saver_level).unwrap_or_else(|| "Response style: the earlier FluxCode token saver rules no longer apply. Answer normally.".into()))
+        Some(guidance(&self.settings.saver_packs, &self.settings.saver_level).unwrap_or_else(|| "Response style: the earlier Tavryne Code token saver rules no longer apply. Answer normally.".into()))
     }
 
     fn saver_set(&mut self, pack: &str, on: bool, cx: &mut Context<Self>) {

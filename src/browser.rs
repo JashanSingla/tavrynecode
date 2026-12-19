@@ -71,7 +71,7 @@ fn tools_dir() -> PathBuf {
 }
 
 pub fn profile_dir() -> PathBuf {
-    crate::acp::agents_dir().parent().map(|p| p.join("browser-profile")).unwrap_or_else(|| std::env::temp_dir().join("fluxcode-browser"))
+    crate::acp::agents_dir().parent().map(|p| p.join("browser-profile")).unwrap_or_else(|| std::env::temp_dir().join("tavrynecode-browser"))
 }
 
 fn package_dir() -> PathBuf {

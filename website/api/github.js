@@ -8,14 +8,14 @@
 // dozen calls an hour in total. A GITHUB_TOKEN environment variable, when the project
 // has one, raises GitHub's limit further; the site works without it.
 
-const REPO = "MuaraAI/FluxCode";
+const REPO = "JashanSingla/tavrynecode";
 const API = "https://api.github.com/repos/" + REPO;
 
 // The last good answer of this function instance, sent again if GitHub fails.
 let last = null;
 
 async function get(path) {
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": "fluxcode-website" };
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "tavrynecode-website" };
   if (process.env.GITHUB_TOKEN) headers.Authorization = "Bearer " + process.env.GITHUB_TOKEN;
   const res = await fetch(API + path, { headers });
   if (!res.ok) throw new Error(path + ": HTTP " + res.status);

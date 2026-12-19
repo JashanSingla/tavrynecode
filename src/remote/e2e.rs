@@ -15,7 +15,7 @@ struct Helper {
 
 impl Helper {
     fn start() -> Option<Self> {
-        let bin = std::env::var("FLUXCODE_HELPER_BIN").ok()?;
+        let bin = std::env::var("TAVRYNECODE_HELPER_BIN").ok()?;
         let mut child = Command::new(bin)
             .arg("--remote-server")
             .stdin(Stdio::piped())
@@ -55,13 +55,13 @@ impl Drop for Helper {
 }
 
 #[test]
-#[ignore = "needs FLUXCODE_HELPER_BIN pointing at a built fluxcode: FLUXCODE_HELPER_BIN=target/debug/fluxcode cargo test --bin fluxcode -- --ignored"]
+#[ignore = "needs TAVRYNECODE_HELPER_BIN pointing at a built tavrynecode: TAVRYNECODE_HELPER_BIN=target/debug/tavrynecode cargo test --bin tavrynecode -- --ignored"]
 fn a_helper_answers_over_a_pipe() {
     let Some(mut h) = Helper::start() else {
-        eprintln!("FLUXCODE_HELPER_BIN not set; skipping");
+        eprintln!("TAVRYNECODE_HELPER_BIN not set; skipping");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("fluxcode-e2e-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tavrynecode-e2e-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("sub")).unwrap();
     std::fs::write(dir.join("a.txt"), b"needle in a haystack\n").unwrap();
@@ -122,13 +122,13 @@ fn a_helper_answers_over_a_pipe() {
 }
 
 #[test]
-#[ignore = "needs FLUXCODE_HELPER_BIN pointing at a built fluxcode: FLUXCODE_HELPER_BIN=target/debug/fluxcode cargo test --bin fluxcode -- --ignored"]
+#[ignore = "needs TAVRYNECODE_HELPER_BIN pointing at a built tavrynecode: TAVRYNECODE_HELPER_BIN=target/debug/tavrynecode cargo test --bin tavrynecode -- --ignored"]
 fn a_commit_message_reaches_git_through_the_helper() {
     let Some(mut h) = Helper::start() else {
-        eprintln!("FLUXCODE_HELPER_BIN not set; skipping");
+        eprintln!("TAVRYNECODE_HELPER_BIN not set; skipping");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("fluxcode-e2e-git-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("tavrynecode-e2e-git-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let root = dir.to_str().unwrap().to_string();

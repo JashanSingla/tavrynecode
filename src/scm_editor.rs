@@ -955,7 +955,7 @@ mod tests {
     #[test]
     fn staged_content_is_the_baseline_and_untracked_starts_empty() {
         let dir = std::env::temp_dir().join(format!(
-            "fluxcode-scm-editor-{}-{}",
+            "tavrynecode-scm-editor-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -1025,7 +1025,7 @@ mod tests {
     #[test]
     fn symlink_entries_are_rejected_for_gutter_diff() {
         let dir = std::env::temp_dir().join(format!(
-            "fluxcode-scm-symlink-{}-{}",
+            "tavrynecode-scm-symlink-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

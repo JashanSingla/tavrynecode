@@ -1252,7 +1252,7 @@ pub fn open_file_in_os(path: &Path) {
     }
 }
 
-/// Returns ACP `mcpServers` entries for Flow multi-account routing (`fluxcode-gflow`)
+/// Returns ACP `mcpServers` entries for Flow multi-account routing (`tavrynecode-gflow`)
 /// and, when `gflow` CLI is installed and not already configured by the agent, the native
 /// `gflow mcp run` server so agents have the full Flow image/video toolset.
 pub fn mcp_server_entries(enabled: bool, agent_already_has_gflow: bool) -> Vec<Value> {
@@ -1269,7 +1269,7 @@ pub fn mcp_server_entries(enabled: bool, agent_already_has_gflow: bool) -> Vec<V
     let mut entries = Vec::new();
     if let Some(exe) = crate::update::launch_exe() {
         entries.push(json!({
-            "name": "fluxcode-gflow",
+            "name": "tavrynecode-gflow",
             "command": exe,
             "args": ["--gflow-mcp"],
             "env": env.clone()
@@ -1709,7 +1709,7 @@ pub fn handle_mcp_request(msg: &Value, home: &Path) -> Option<Value> {
                 "result": {
                     "protocolVersion": ver,
                     "capabilities": { "tools": { "listChanged": false } },
-                    "serverInfo": { "name": "fluxcode-gflow", "version": crate::update::BUILD },
+                    "serverInfo": { "name": "tavrynecode-gflow", "version": crate::update::BUILD },
                     "instructions": "Use gflow_accounts_select to choose a ready isolated Flow profile according to sticky, auto_rotate, or highest_credits mode."
                 }
             })
@@ -1747,7 +1747,7 @@ pub fn handle_mcp_request(msg: &Value, home: &Path) -> Option<Value> {
     Some(reply)
 }
 
-/// Entrypoint for `fluxcode --gflow-mcp` stdio JSON-RPC server.
+/// Entrypoint for `tavrynecode --gflow-mcp` stdio JSON-RPC server.
 pub fn mcp_cli() -> i32 {
     let home = gflow_home();
     let stdin = std::io::stdin();
@@ -1797,7 +1797,7 @@ mod tests {
 
     #[test]
     fn discovers_profiles_and_reads_chrome_preferences_email() {
-        let root = std::env::temp_dir().join(format!("fluxcode-gflow-disc-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-gflow-disc-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         mk_profile(&root, "akun1", Some("user1@gmail.com"), "chrome");
         mk_profile(&root, "akun2", Some("user2@gmail.com"), "chrome");
@@ -1815,7 +1815,7 @@ mod tests {
 
     #[test]
     fn routing_modes_sticky_auto_rotate_highest_credits_and_cooldowns() {
-        let root = std::env::temp_dir().join(format!("fluxcode-gflow-rot-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-gflow-rot-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         mk_profile(&root, "akun1", Some("a@gmail.com"), "chrome");
         mk_profile(&root, "akun2", Some("b@gmail.com"), "chrome");
@@ -1917,7 +1917,7 @@ mod tests {
 
     #[test]
     fn mcp_jsonrpc_handles_initialize_list_and_status() {
-        let root = std::env::temp_dir().join(format!("fluxcode-gflow-mcp-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-gflow-mcp-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         mk_profile(&root, "akun1", Some("x@gmail.com"), "chrome");
 
@@ -1926,7 +1926,7 @@ mod tests {
             &root,
         )
         .unwrap();
-        assert_eq!(init["result"]["serverInfo"]["name"], "fluxcode-gflow");
+        assert_eq!(init["result"]["serverInfo"]["name"], "tavrynecode-gflow");
         assert!(handle_mcp_request(
             &json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }),
             &root

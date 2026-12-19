@@ -1,20 +1,20 @@
 ---
-name: fluxcode-dev
+name: tavrynecode-dev
 description: >-
-  FluxCode architecture, GPUI UI rules, localization (i18n), and PR verification workflow.
-  Use when contributing to, building, modifying, or reviewing FluxCode Rust source code,
+  Tavryne Code architecture, GPUI UI rules, localization (i18n), and PR verification workflow.
+  Use when contributing to, building, modifying, or reviewing Tavryne Code Rust source code,
   UI panels, themes, translations, or agent integrations.
 ---
 
-# FluxCode Contributor Skill
+# Tavryne Code Contributor Skill
 
-FluxCode is a lightweight, single-process native code editor written in Rust using `gpui-kit` (GPUI Fast retained mode), with an integrated AI agent panel, terminal, Source Control, and `.flux` document engine.
+Tavryne Code is a lightweight, single-process native code editor written in Rust using `gpui-kit` (GPUI Fast retained mode), with an integrated AI agent panel, terminal, Source Control, and `.flux` document engine.
 
 ## 1. Core Architecture (`src/`)
 
 - `main.rs`, `boot.rs`, `instance.rs`: Single-instance startup, CLI arguments (`--flux-to-md`), and window creation.
 - `workbench.rs`: Main editor state, tabs, splits, command palette, and keybindings.
-- `theme.rs`, `ui.rs`, `scene.rs`, `scene_art.rs`: Theme tokens (`theme::c(Tok)`), palettes (`FluxDark`, `FluxCream`, `FluxMono`, `FluxRed`, `FluxMuara`, `FluxSky`), and shared GPUI components (`action_button`, `tool_button`, `meander`).
+- `theme.rs`, `ui.rs`, `scene.rs`, `scene_art.rs`: Theme tokens (`theme::c(Tok)`), palettes (`TavryneDark`, `TavryneCream`, `TavryneMono`, `TavryneRed`, `TavryneBlue`, `TavryneSky`), and shared GPUI components (`action_button`, `tool_button`, `meander`).
 - `agent.rs`, `agent/`: AI agent panel, sessions, tool rendering, token saver, and ACP/OpenCode/Copilot integration (`acp.rs`, `copilot.rs`, `agent_ctx.rs`, `agent_ask.rs`).
 - `explorer.rs`, `files.rs`, `search.rs`, `viewer.rs`: File tree, file icons (`fluxicon.rs`), syntax highlighting (`syntect`), and read-only binary/archive/office viewers.
 - `scm.rs`, `scm_incoming.rs`, `diff.rs`, `diff_view.rs`: Built-in Git source control and diff views.
@@ -30,19 +30,19 @@ FluxCode is a lightweight, single-process native code editor written in Rust usi
 3. **Bilingual UI Text**: Every new user-visible string wrapped in `tr("English text")` or `trf!("...")` MUST have its everyday-developer Indonesian entry added in `src/i18n_id.rs` (keep standard English developer terms like `commit`, `push`, `branch`, `terminal`, `workspace`).
 4. **Zero Bloat & Dependencies**:
    - Do not add crates to `Cargo.toml` without explicit approval (CI warns at +1 crate and fails above budgets).
-   - No background polling loops when idle; FluxCode sits at ~1.4 MB idle RAM and ~0.05% idle CPU.
+   - No background polling loops when idle; Tavryne Code sits at ~1.4 MB idle RAM and ~0.05% idle CPU.
    - No telemetry.
 5. **Documentation (`README.flux`)**: `README.md` and `README.id.md` are generated from `README.flux`. Edit `README.flux`, then regenerate with:
-   - `fluxcode --flux-to-md README.flux README.md --lang en`
-   - `fluxcode --flux-to-md README.flux README.id.md --lang id`
+   - `tavrynecode --flux-to-md README.flux README.md --lang en`
+   - `tavrynecode --flux-to-md README.flux README.id.md --lang id`
 
 ## 3. Pre-PR Verification Checklist
 
 Run these commands before finishing any code change:
 
 ```sh
-cargo test --bin fluxcode
-cargo clippy --bin fluxcode -- -W clippy::all
+cargo test --bin tavrynecode
+cargo clippy --bin tavrynecode -- -W clippy::all
 cargo fmt -- <changed_files>
 ```
 

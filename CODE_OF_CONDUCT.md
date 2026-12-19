@@ -1,6 +1,6 @@
 # Code of Conduct
 
-FluxCode is built in the open, by people from different places and with
+Tavryne Code is built in the open, by people from different places and with
 different levels of experience. Everyone who takes part in it, in issues,
 pull requests, discussions, or anywhere else the project is represented,
 follows this code.
@@ -61,8 +61,8 @@ appointed representative at an online or offline event.
 ## Enforcement
 
 If you see behavior that breaks this code, tell a maintainer on GitHub:
-[@MyKineID](https://github.com/MyKineID) or
-[@Curzyori](https://github.com/Curzyori). If the report is about one of them,
+[@JashanSingla](https://github.com/JashanSingla) or
+[@JashanSingla](https://github.com/JashanSingla). If the report is about one of them,
 tell the other one. Include a link to where it happened and what happened.
 Maintainers will keep the report private while they look into it and will not
 share who reported it without permission.

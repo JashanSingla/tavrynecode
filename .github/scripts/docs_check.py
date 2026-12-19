@@ -3,7 +3,7 @@
 
 Checks `src/foo.rs`, `src/foo.rs:12`, `src/foo.rs:12-30` in backticks and relative
 Markdown link targets. A backtick path counts only when its first folder is a top-level
-entry of the repo, so `~/.fluxcode/...`, `session/new` or `<root>/.venv` are skipped.
+entry of the repo, so `~/.tavrynecode/...`, `session/new` or `<root>/.venv` are skipped.
 
   python3 docs_check.py --repo DIR
 """

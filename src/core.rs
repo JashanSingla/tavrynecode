@@ -57,7 +57,7 @@ pub fn encode_text(text: &str, crlf: bool) -> std::borrow::Cow<'_, str> {
 
 pub fn write_bytes(path: &Path, data: &[u8]) -> Result<(), String> {
     let tmp = path.with_file_name(format!(
-        ".{}.fluxcode-tmp",
+        ".{}.tavrynecode-tmp",
         path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
     ));
     fs::write(&tmp, data).map_err(|e| e.to_string())?;
@@ -383,7 +383,7 @@ mod tests {
 
     #[test]
     fn crlf_round_trip() {
-        let dir = std::env::temp_dir().join("fluxcode-gpui-core-test");
+        let dir = std::env::temp_dir().join("tavrynecode-gpui-core-test");
         let _ = fs::create_dir_all(&dir);
         let p = dir.join("crlf.txt");
         fs::write(&p, b"a\r\nb\r\n").unwrap();
@@ -396,7 +396,7 @@ mod tests {
 
     #[test]
     fn search_file_handles_case_whole_word_crlf_unicode_and_binary() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-search-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-search-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let p = dir.join("sample.txt");

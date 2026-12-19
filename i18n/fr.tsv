@@ -13,15 +13,15 @@ Open this folder	Ouvrir ce dossier
 Open {path}	Ouvrir {path}
 WSL	WSL
 Read WSL folders through a helper in the distro	Lire les dossiers WSL via un utilitaire dans la distribution
-Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is FluxCode itself, built for Linux, taken from this build's release and installed once in ~/.fluxcode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	Plus rapide : l'utilitaire lit directement le disque de la distribution au lieu du partage 9p de Windows. C'est FluxCode lui-même, compilé pour Linux, récupéré depuis la release de ce build et installé une seule fois dans ~/.fluxcode/helper. Désactivé : les dossiers sont lus via \\\\wsl.localhost, ce qui fonctionne mais plus lentement.
+Faster: the helper reads the distro's own disk instead of Windows' 9p share. It is Tavryne Code itself, built for Linux, taken from this build's release and installed once in ~/.tavrynecode/helper. Off: folders are read through \\\\wsl.localhost, which works but is slower.	Plus rapide : l'utilitaire lit directement le disque de la distribution au lieu du partage 9p de Windows. C'est Tavryne Code lui-même, compilé pour Linux, récupéré depuis la release de ce build et installé une seule fois dans ~/.tavrynecode/helper. Désactivé : les dossiers sont lus via \\\\wsl.localhost, ce qui fonctionne mais plus lentement.
 WSL is only available on Windows.	WSL n'est disponible que sous Windows.
 Windows	Windows
-How FluxCode shows up in Windows Explorer.	Comment FluxCode apparaît dans l'Explorateur Windows.
-Open with FluxCode	Ouvrir avec FluxCode
-Adds "Open with FluxCode" to the right-click menu of files and folders, and FluxCode to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in FluxCode on a double-click. For the rest, Windows asks you: pick FluxCode once in Open with, tick Always, or set it in Default apps. A file opened this way joins the FluxCode window that is already open.	Ajoute « Open with FluxCode » au menu contextuel des fichiers et dossiers, et FluxCode à « Ouvrir avec » pour les fichiers de code et de texte (.js, .ts, .json, .html, .css, .py, etc.). Les types qu'aucune application n'ouvre encore s'ouvrent dans FluxCode par double-clic. Pour les autres, Windows vous demande : choisissez une fois FluxCode dans « Ouvrir avec » et cochez « Toujours », ou définissez-le dans Applications par défaut. Un fichier ouvert ainsi rejoint la fenêtre FluxCode déjà ouverte.
+How Tavryne Code shows up in Windows Explorer.	Comment Tavryne Code apparaît dans l'Explorateur Windows.
+Open with Tavryne Code	Ouvrir avec Tavryne Code
+Adds "Open with Tavryne Code" to the right-click menu of files and folders, and Tavryne Code to Open with for code and text files (.js, .ts, .json, .html, .css, .py and more). Types no app opens yet open in Tavryne Code on a double-click. For the rest, Windows asks you: pick Tavryne Code once in Open with, tick Always, or set it in Default apps. A file opened this way joins the Tavryne Code window that is already open.	Ajoute « Open with Tavryne Code » au menu contextuel des fichiers et dossiers, et Tavryne Code à « Ouvrir avec » pour les fichiers de code et de texte (.js, .ts, .json, .html, .css, .py, etc.). Les types qu'aucune application n'ouvre encore s'ouvrent dans Tavryne Code par double-clic. Pour les autres, Windows vous demande : choisissez une fois Tavryne Code dans « Ouvrir avec » et cochez « Toujours », ou définissez-le dans Applications par défaut. Un fichier ouvert ainsi rejoint la fenêtre Tavryne Code déjà ouverte.
 Default apps…	Applications par défaut…
-FluxCode is in Explorer's right-click menu and in Open with	FluxCode figure dans le menu contextuel de l'Explorateur et dans « Ouvrir avec »
-Removed FluxCode from Explorer's right-click menu and Open with	FluxCode a été retiré du menu contextuel de l'Explorateur et de « Ouvrir avec »
+Tavryne Code is in Explorer's right-click menu and in Open with	Tavryne Code figure dans le menu contextuel de l'Explorateur et dans « Ouvrir avec »
+Removed Tavryne Code from Explorer's right-click menu and Open with	Tavryne Code a été retiré du menu contextuel de l'Explorateur et de « Ouvrir avec »
 Could not change the Explorer entries: {0}	Impossible de modifier les entrées de l'Explorateur : {0}
 Couldn't reach {name}.	Impossible de joindre {name}.
 New File...	Nouveau fichier...
@@ -50,8 +50,8 @@ Stop	Arrêter
 Live Preview	Aperçu en direct
 Toggle Terminal	Afficher/masquer le terminal
 Next Color Theme	Thème de couleur suivant
-About FluxCode	À propos de FluxCode
-FluxCode	FluxCode
+About Tavryne Code	À propos de Tavryne Code
+Tavryne Code	Tavryne Code
 Search files in {f}	Rechercher des fichiers dans {f}
 Go to File (Ctrl+P)	Atteindre le fichier (Ctrl+P)
 EXPLORER	EXPLORATEUR
@@ -136,8 +136,8 @@ For example:  dir  lists the files here,  cd folder  goes into a folder,  py app
 No folder named '{arg}' here.	Aucun dossier nommé '{arg}' ici.
 {0}   … {more} more	{0}   … {more} de plus
 Open a file to run it	Ouvrez un fichier pour l'exécuter
-Don't know how to run {0}	FluxCode ne sait pas exécuter {0}
-Don't know how to run {0} in WSL	FluxCode ne sait pas exécuter {0} dans WSL
+Don't know how to run {0}	Tavryne Code ne sait pas exécuter {0}
+Don't know how to run {0} in WSL	Tavryne Code ne sait pas exécuter {0} dans WSL
 A worktree inside a WSL folder isn't supported yet.	Un worktree dans un dossier WSL n'est pas encore pris en charge.
 Couldn't start '{program}': {e}	Impossible de lancer '{program}' : {e}
 Failed (exit code {c})	Échec (code de sortie {c})
@@ -150,7 +150,7 @@ Open a folder or an HTML file to preview it	Ouvrez un dossier ou un fichier HTML
 Preview server failed: {e}	Échec du serveur d'aperçu : {e}
 WebView2 is not available: {e}	WebView2 n'est pas disponible : {e}
 HTML preview runs a WebView	L'aperçu HTML utilise une WebView
-This preview opens a WebView (WebView2), not FluxCode's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	Cet aperçu ouvre une WebView (WebView2), et non l'interface Rust native de FluxCode. La page s'exécute dans la vue web du système : elle ne fait donc pas partie de l'éditeur natif.
+This preview opens a WebView (WebView2), not Tavryne Code's native Rust UI. The page runs in the system's web view, so it is not part of the native editor.	Cet aperçu ouvre une WebView (WebView2), et non l'interface Rust native de Tavryne Code. La page s'exécute dans la vue web du système : elle ne fait donc pas partie de l'éditeur natif.
 Do not show again	Ne plus afficher
 Continue	Continuer
 Live Preview: {url} (reloads on save)	Aperçu en direct : {url} (rechargé à chaque enregistrement)
@@ -201,7 +201,7 @@ A picture of your own behind the panels. Stays on your PC. Current: {0}	Une imag
 Background visibility	Visibilité de l'arrière-plan
 Strong: the picture shows clearly. Over very bright pictures, dim text (line numbers, hints) can drop below comfortable contrast.	Forte : l'image est bien visible. Sur des images très claires, le texte atténué (numéros de ligne, indications) peut manquer de contraste.
 How much of the picture shows through the panels. The code side of the editor always gets less of it than the right edge.	Dans quelle mesure l'image transparaît à travers les panneaux. La zone de code de l'éditeur en laisse toujours moins voir que le bord droit.
-{0} is not an image FluxCode can show (PNG, JPEG, WebP, GIF or BMP).	{0} n'est pas une image que FluxCode peut afficher (PNG, JPEG, WebP, GIF ou BMP).
+{0} is not an image Tavryne Code can show (PNG, JPEG, WebP, GIF or BMP).	{0} n'est pas une image que Tavryne Code peut afficher (PNG, JPEG, WebP, GIF ou BMP).
 {0} was not found. Choose another image or remove it.	{0} est introuvable. Choisissez une autre image ou supprimez-la.
 Background image set	Image d'arrière-plan définie
 Background image removed	Image d'arrière-plan supprimée
@@ -230,7 +230,7 @@ Agent panel on the right	Panneau de l'agent à droite
 Agent panel	Panneau de l'agent
 Dock the agent chat beside the editor instead of in the side bar. The arrow button in its header does the same.	Ancrer la conversation avec l'agent à côté de l'éditeur plutôt que dans la barre latérale. Le bouton flèche de son en-tête fait de même.
 GitHub	GitHub
-Sign in so gh, git and OpenCode inside FluxCode can use your account (GH_TOKEN).	Connectez-vous pour que gh, git et OpenCode dans FluxCode puissent utiliser votre compte (GH_TOKEN).
+Sign in so gh, git and OpenCode inside Tavryne Code can use your account (GH_TOKEN).	Connectez-vous pour que gh, git et OpenCode dans Tavryne Code puissent utiliser votre compte (GH_TOKEN).
 Stored in {0}	Stocké dans {0}
 Signed in to GitHub	Connecté à GitHub
 Sign out	Se déconnecter
@@ -263,29 +263,29 @@ Remove from the queue	Retirer de la file d'attente
 Attach files: images, PDF, Word, Excel, PowerPoint, code… (or drop / paste them)	Joindre des fichiers : images, PDF, Word, Excel, PowerPoint, code… (ou déposez-les / collez-les)
 Mention a file in the project	Mentionner un fichier du projet
 Stop the answer	Arrêter la réponse
-FluxCode is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	FluxCode est open source sous licence GPL-3.0 (pré-version). Prêt pour un usage quotidien, avec des mises à jour régulières sur GitHub.
-A MuaraAI project. Copyright (C) 2026 MuaraAI and contributors.	Un projet MuaraAI. Copyright (C) 2026 MuaraAI et ses contributeurs.
+Tavryne Code is open source under the GPL-3.0 license (pre-release). Ready for daily use, with regular updates on GitHub.	Tavryne Code est open source sous licence GPL-3.0 (pré-version). Prêt pour un usage quotidien, avec des mises à jour régulières sur GitHub.
+A Jashan Singla project. Copyright (C) 2026 Jashan Singla and contributors.	Un projet Jashan Singla. Copyright (C) 2026 Jashan Singla et ses contributeurs.
 Open the repository	Ouvrir le dépôt
 Report a problem	Signaler un problème
 What changed	Ce qui a changé
 Check for Updates	Rechercher les mises à jour
-FluxCode {0} (copied)	FluxCode {0} (copié)
-FluxCode {0} · Click to view changelog	FluxCode {0} · Cliquer pour voir le journal des modifications
+Tavryne Code {0} (copied)	Tavryne Code {0} (copié)
+Tavryne Code {0} · Click to view changelog	Tavryne Code {0} · Cliquer pour voir le journal des modifications
 Show all releases	Afficher toutes les versions
 Updates	Mises à jour
 Check for new builds	Rechercher de nouveaux builds
-FluxCode asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	FluxCode demande à github.com la liste de ses releases au démarrage, puis toutes les 6 heures. Aucune information sur vous, ce PC ou vos fichiers n'est envoyée. Version actuelle : {0}.
+Tavryne Code asks github.com for its list of releases at start and every 6 hours. Nothing about you, this PC or your files is sent. This is {0}.	Tavryne Code demande à github.com la liste de ses releases au démarrage, puis toutes les 6 heures. Aucune information sur vous, ce PC ou vos fichiers n'est envoyée. Version actuelle : {0}.
 Check now	Vérifier maintenant
 Checking for a new build…	Recherche d'un nouveau build…
 {0} is available	{0} est disponible
 You have the newest build ({0})	Vous avez le build le plus récent ({0})
 Could not check for updates: {0}	Impossible de rechercher les mises à jour : {0}
-Installed, but FluxCode could not restart ({0}). Open it again.	Installé, mais FluxCode n'a pas pu redémarrer ({0}). Rouvrez-le.
+Installed, but Tavryne Code could not restart ({0}). Open it again.	Installé, mais Tavryne Code n'a pas pu redémarrer ({0}). Rouvrez-le.
 Installing…	Installation…
 The update did not finish	La mise à jour n'a pas abouti
 Later	Plus tard
 {0} of {1} MB	{0} sur {1} MB
-FluxCode restarts on its own in a moment. Your open files and folders come back.	FluxCode va redémarrer de lui-même dans un instant. Vos fichiers et dossiers ouverts seront restaurés.
+Tavryne Code restarts on its own in a moment. Your open files and folders come back.	Tavryne Code va redémarrer de lui-même dans un instant. Vos fichiers et dossiers ouverts seront restaurés.
 Try again	Réessayer
 Update and restart	Mettre à jour et redémarrer
 What's new	Nouveautés
@@ -332,7 +332,7 @@ Read only: reads and explains	Lecture seule : lit et explique
 Read & write: edits files, commands ask	Lecture et écriture : modifie les fichiers, demande pour les commandes
 Full access: nothing asks	Accès complet : rien n'est demandé
 Refused (read only): {0}	Refusé (lecture seule) : {0}
-FluxCode is in read-only mode: files can't be changed. Describe the change instead.	FluxCode est en mode lecture seule : les fichiers ne peuvent pas être modifiés. Décrivez plutôt la modification.
+Tavryne Code is in read-only mode: files can't be changed. Describe the change instead.	Tavryne Code est en mode lecture seule : les fichiers ne peuvent pas être modifiés. Décrivez plutôt la modification.
 Allow once	Autoriser une fois
 Always allow	Toujours autoriser
 Reject	Refuser
@@ -340,7 +340,7 @@ Always reject	Toujours refuser
 1 file changed by the agent	1 fichier modifié par l'agent
 {n} files changed by the agent	{n} fichiers modifiés par l'agent
 Mura, not installed	Mura, non installé
-Mura isn't installed on this PC (FluxCode looks on PATH and in ~/.local/bin). Build it from github.com/MuaraAI/Mura-Harness, or pick another agent in the menu above.	Mura n'est pas installé sur ce PC (FluxCode le cherche dans le PATH et dans ~/.local/bin). Compilez-le depuis github.com/MuaraAI/Mura-Harness, ou choisissez un autre agent dans le menu ci-dessus.
+Mura isn't installed on this PC (Tavryne Code looks on PATH and in ~/.local/bin). Build it from github.com/JashanSingla/Mura-Harness, or pick another agent in the menu above.	Mura n'est pas installé sur ce PC (Tavryne Code le cherche dans le PATH et dans ~/.local/bin). Compilez-le depuis github.com/JashanSingla/Mura-Harness, ou choisissez un autre agent dans le menu ci-dessus.
 Queue it (Enter): sent when the answer ends · Shift+Enter new line	Mettre en file d'attente (Enter) : envoyé à la fin de la réponse · Shift+Enter nouvelle ligne
 Send (Enter) · Shift+Enter new line	Envoyer (Enter) · Shift+Enter nouvelle ligne
 Open the file	Ouvrir le fichier
@@ -351,7 +351,7 @@ Incoming	Entrant
 Allow joining over the internet	Autoriser à rejoindre via Internet
 Code together in real time, from your own PC.	Codez ensemble en temps réel, depuis votre propre PC.
 Edits go straight between your PC and each guest, encrypted with the invite code. No account or server needed.	Les modifications transitent directement entre votre PC et chaque invité, chiffrées avec le code d'invitation. Aucun compte ni serveur nécessaire.
-Every way in that opened is in the code; a guest's FluxCode tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow FluxCode through the firewall.	Chaque voie d'accès ouverte figure dans le code ; le FluxCode d'un invité les essaie toutes et garde la première qui répond. Le relais ne fait passer que des octets chiffrés avec le secret du code. Si quelqu'un n'arrive pas à se connecter, autorisez FluxCode dans le pare-feu.
+Every way in that opened is in the code; a guest's Tavryne Code tries them all and keeps the first that answers. The relay only passes bytes encrypted with the code's secret. If someone can't connect, allow Tavryne Code through the firewall.	Chaque voie d'accès ouverte figure dans le code ; le Tavryne Code d'un invité les essaie toutes et garde la première qui répond. Le relais ne fait passer que des octets chiffrés avec le secret du code. Si quelqu'un n'arrive pas à se connecter, autorisez Tavryne Code dans le pare-feu.
 From the internet	Depuis Internet
 Guests can join from anywhere.	Les invités peuvent rejoindre de n'importe où.
 Host this folder	Héberger ce dossier
@@ -374,7 +374,7 @@ You appear as {name}.	Vous apparaissez en tant que {name}.
 Finished	Terminé
 Stopped	Arrêté
 Nothing has run yet. Press F5 to run the open file, or pick a task under Run.	Rien n'a encore été exécuté. Appuyez sur F5 pour exécuter le fichier ouvert, ou choisissez une tâche sous Exécuter.
-Built into FluxCode	Intégré à FluxCode
+Built into Tavryne Code	Intégré à Tavryne Code
 Installed from a file	Installé depuis un fichier
 By {who}	Par {who}
 Their tasks are in the Run view too (Ctrl+Shift+D).	Ses tâches figurent aussi dans la vue Exécuter (Ctrl+Shift+D).
@@ -448,7 +448,7 @@ Show fewer	Afficher moins
 The agent asks your plan for extra usage, so you can keep working after a limit. Your admin may approve it, or it may be turned off for your organization.	L'agent demande à votre forfait une utilisation supplémentaire, pour que vous puissiez continuer après une limite. Votre administrateur peut l'approuver, ou cette option peut être désactivée pour votre organisation.
 The agent didn't report any limits.	L'agent n'a signalé aucune limite.
 The search failed	La recherche a échoué
-Turn the agent on to read your limits: it knows them, FluxCode doesn't.	Activez l'agent pour lire vos limites : c'est lui qui les connaît, pas FluxCode.
+Turn the agent on to read your limits: it knows them, Tavryne Code doesn't.	Activez l'agent pour lire vos limites : c'est lui qui les connaît, pas Tavryne Code.
 Usage	Utilisation
 Usage: limits, context and cost	Utilisation : limites, contexte et coût
 What this chat holds now. A new chat (/new) starts it empty.	Ce que contient cette conversation actuellement. Une nouvelle conversation (/new) repart de zéro.
@@ -476,12 +476,12 @@ Color theme (Ctrl+K Ctrl+T for the next one)	Thème de couleur (Ctrl+K Ctrl+T po
 Couldn't install it: {e}	Impossible de l'installer : {e}
 Deploy to Minecraft	Déployer dans Minecraft
 Deploy to the test server	Déployer sur le serveur de test
-Done by FluxCode itself	Effectué par FluxCode lui-même
+Done by Tavryne Code itself	Effectué par Tavryne Code lui-même
 Download page	Page de téléchargement
 EXTENSIONS	EXTENSIONS
 Extensions	Extensions
 F5 runs the active file (Python, Node, PowerShell, batch, Rust via cargo). Output appears in the Output panel. Projects get their build, test and deploy buttons above from their extension (Ctrl+Shift+X).	F5 exécute le fichier actif (Python, Node, PowerShell, batch, Rust via cargo). Le résultat s'affiche dans le panneau Sortie. Les projets obtiennent leurs boutons de build, de test et de déploiement ci-dessus grâce à leur extension (Ctrl+Shift+X).
-FluxCompile runs it with {what}	FluxCompile l'exécute avec {what}
+TavryneCompile runs it with {what}	TavryneCompile l'exécute avec {what}
 For {name}	Pour {name}
 Goes into {dir}	Créé dans {dir}
 In this folder	Dans ce dossier
@@ -570,10 +570,10 @@ This extension has no README.	Cette extension n'a pas de README.
 It declares {list}.	Elle déclare : {list}.
 It declares no themes, languages or snippets.	Elle ne déclare aucun thème, langage ni extrait de code.
 Install it to see what it declares (themes, languages, snippets).	Installez-la pour voir ce qu'elle déclare (thèmes, langages, extraits de code).
-VS Code's JavaScript extension host isn't available in FluxCode, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	L'hôte d'extensions JavaScript de VS Code n'est pas disponible dans FluxCode : le code qui s'exécute dans VS Code (commandes, débogueurs, serveurs de langage lancés par l'extension) ne s'exécute pas ici.
+VS Code's JavaScript extension host isn't available in Tavryne Code, so code that runs inside VS Code (commands, debuggers, language servers started by the extension) doesn't run here.	L'hôte d'extensions JavaScript de VS Code n'est pas disponible dans Tavryne Code : le code qui s'exécute dans VS Code (commandes, débogueurs, serveurs de langage lancés par l'extension) ne s'exécute pas ici.
 Grammars, snippets and icon themes aren't applied yet.	Les grammaires, extraits de code et thèmes d'icônes ne sont pas encore appliqués.
 Its color themes are in the theme menu; click one to use it:	Ses thèmes de couleur sont dans le menu des thèmes ; cliquez sur l'un d'eux pour l'utiliser :
-Nothing it declares is applied: FluxCode applies color themes and the file types of languages.	Rien de ce qu'elle déclare n'est appliqué : FluxCode applique les thèmes de couleur et les types de fichiers des langages.
+Nothing it declares is applied: Tavryne Code applies color themes and the file types of languages.	Rien de ce qu'elle déclare n'est appliqué : Tavryne Code applique les thèmes de couleur et les types de fichiers des langages.
 Files open as {list}.	Les fichiers s'ouvrent en tant que {list}.
 Couldn't read: {list}	Lecture impossible : {list}
 VS Code theme from {ext}	Thème VS Code de {ext}
@@ -593,7 +593,7 @@ snippets	extraits de code
 {n} keybindings	{n} raccourcis clavier
 1 debugger	1 débogueur
 {n} debuggers	{n} débogueurs
-The extension's name or version has characters FluxCode won't use in a folder name.	Le nom ou la version de l'extension contient des caractères que FluxCode n'utilise pas dans un nom de dossier.
+The extension's name or version has characters Tavryne Code won't use in a folder name.	Le nom ou la version de l'extension contient des caractères que Tavryne Code n'utilise pas dans un nom de dossier.
 The Marketplace lists no package for it.	Le Marketplace ne propose aucun paquet pour elle.
 The package unpacks to more than 1 GB.	Le paquet décompressé dépasse 1 GB.
 The package has no extension/package.json.	Le paquet ne contient pas de extension/package.json.
@@ -638,7 +638,7 @@ How long the model thinks before it answers. More thinking is slower and more ca
 Model	Modèle
 Free (OpenCode Zen)	Gratuit (OpenCode Zen)
 Agent mode	Mode de l'agent
-In FluxCode	Dans FluxCode
+In Tavryne Code	Dans Tavryne Code
 Turn off after 10 idle minutes to free memory	Arrêter après 10 minutes d'inactivité pour libérer de la mémoire
 Open OpenCode's config file	Ouvrir le fichier de configuration d'OpenCode
 Edit this message	Modifier ce message
@@ -694,7 +694,7 @@ Installing {name}	Installation de {name}
 {name} isn't installed yet. Download it from the agent menu above, or pick another agent.	{name} n'est pas encore installé. Téléchargez-le depuis le menu des agents ci-dessus, ou choisissez un autre agent.
 Pick an agent to start	Choisissez un agent pour commencer
 Download it, or pick an agent you have in the menu above.	Téléchargez-le, ou choisissez un agent déjà installé dans le menu ci-dessus.
-Every agent here speaks the Agent Client Protocol. FluxCode downloads it into its own folder and starts it only while you use it.	Tous les agents ici utilisent l'Agent Client Protocol. FluxCode les télécharge dans son propre dossier et ne les lance que pendant que vous les utilisez.
+Every agent here speaks the Agent Client Protocol. Tavryne Code downloads it into its own folder and starts it only while you use it.	Tous les agents ici utilisent l'Agent Client Protocol. Tavryne Code les télécharge dans son propre dossier et ne les lance que pendant que vous les utilisez.
 Edit files	Modifier les fichiers
 The menu above lists every agent in the ACP registry.	Le menu ci-dessus liste tous les agents du registre ACP.
 Reads files and answers. Changes nothing.	Lit les fichiers et répond. Ne modifie rien.
@@ -735,7 +735,7 @@ Full changelog on GitHub	Journal des modifications complet sur GitHub
 Go to Line	Atteindre la ligne
 Go to line {l}, column {col}.	Atteindre la ligne {l}, colonne {col}.
 Go to line {l}.	Atteindre la ligne {l}.
-Help: About FluxCode	Aide : À propos de FluxCode
+Help: About Tavryne Code	Aide : À propos de Tavryne Code
 Help: Check for Updates	Aide : Rechercher les mises à jour
 Help: What's New	Aide : Nouveautés
 Insert Line Above	Insérer une ligne au-dessus
@@ -803,7 +803,7 @@ View: Toggle Word Wrap	Affichage : Activer/désactiver le retour à la ligne
 View: Zoom In (editor font)	Affichage : Zoom avant (police de l'éditeur)
 View: Zoom Out (editor font)	Affichage : Zoom arrière (police de l'éditeur)
 What's New	Nouveautés
-What's new in FluxCode	Nouveautés de FluxCode
+What's new in Tavryne Code	Nouveautés de Tavryne Code
 Word wrap off	Retour à la ligne désactivé
 Word wrap on	Retour à la ligne activé
 Agent instructions (soul files)	Instructions de l'agent (fichiers soul)
@@ -895,7 +895,7 @@ Opening ways in from the internet. The code updates as each one opens.	Ouverture
 Through your router, our relay, or a public one if ours is down. Only encrypted bytes pass through. No VPN, no server of your own.	Via votre routeur, notre relais, ou un relais public si le nôtre est indisponible. Seuls des octets chiffrés transitent. Ni VPN, ni serveur à vous.
 People	Participants
 Public IPv6	IPv6 public
-Relay (MuaraAI)	Relais (MuaraAI)
+Relay (Jashan Singla)	Relais (Jashan Singla)
 Relay (public)	Relais (public)
 Router port (UPnP)	Port du routeur (UPnP)
 Same network	Même réseau
@@ -903,7 +903,7 @@ Share {folder}. Your PC is the server: guests connect straight to it, encrypted.
 Shared files	Fichiers partagés
 Straight to the host over the internet, encrypted.	Directement vers l'hôte via Internet, chiffré.
 Straight to the host over your network, encrypted.	Directement vers l'hôte via votre réseau, chiffré.
-The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow FluxCode through the firewall.	Le relais ne fait passer que des octets chiffrés avec le secret du code d'invitation. Si quelqu'un ne peut pas se connecter directement à vous, autorisez FluxCode dans le pare-feu.
+The relay only passes bytes encrypted with the invite code's secret. If someone can't connect straight to you, allow Tavryne Code through the firewall.	Le relais ne fait passer que des octets chiffrés avec le secret du code d'invitation. Si quelqu'un ne peut pas se connecter directement à vous, autorisez Tavryne Code dans le pare-feu.
 The router did not answer (UPnP is off in its settings, or it has none).	Le routeur n'a pas répondu (UPnP est désactivé dans ses paramètres, ou il n'en dispose pas).
 The router offers no port forwarding over UPnP.	Le routeur ne propose pas de redirection de port via UPnP.
 The router opened the port but did not give its public address.	Le routeur a ouvert le port mais n'a pas fourni son adresse publique.
@@ -912,7 +912,7 @@ The router refused to open port {port} (another device may use it).	Le routeur a
 The router's UPnP description could not be read.	Impossible de lire la description UPnP du routeur.
 This PC has a public IPv6 address, but the session could not listen on it.	Ce PC a une adresse IPv6 publique, mais la session n'a pas pu écouter dessus.
 This session is full.	Cette session est complète.
-Through the MuaraAI relay, encrypted end to end: the relay can't read it.	Via le relais MuaraAI, chiffré de bout en bout : le relais ne peut pas le lire.
+Through the Jashan Singla relay, encrypted end to end: the relay can't read it.	Via le relais Jashan Singla, chiffré de bout en bout : le relais ne peut pas le lire.
 Through the public relay, encrypted end to end: the relay can't read it.	Via le relais public, chiffré de bout en bout : le relais ne peut pas le lire.
 Too many requests, slow down.	Trop de requêtes, ralentissez.
 Ways in	Voies d'accès
@@ -945,7 +945,7 @@ Code together in real time. Your PC is the server: no account, no VPN, no server
 Connected · {host}'s {folder}	Connecté · {folder} de {host}
 Connection	Connexion
 End session	Terminer la session
-Every way in that opened is in the code. A guest's FluxCode tries them all at once and keeps the first that answers.	Chaque voie d'accès ouverte figure dans le code. Le FluxCode d'un invité les essaie toutes en même temps et garde la première qui répond.
+Every way in that opened is in the code. A guest's Tavryne Code tries them all at once and keeps the first that answers.	Chaque voie d'accès ouverte figure dans le code. Le Tavryne Code d'un invité les essaie toutes en même temps et garde la première qui répond.
 Files on this PC	Fichiers sur ce PC
 Invite code	Code d'invitation
 Live share	Partage en direct
@@ -1037,7 +1037,7 @@ Without full access	Sans accès complet
 Used again when you switch full access off.	Réutilisé quand vous désactivez l'accès complet.
 Reads always go through. Choose whether edits ask too.	Les lectures sont toujours autorisées. Choisissez si les modifications demandent aussi.
 Tell me when it waits	Me prévenir quand il attend
-The request shows in the chat and the taskbar button flashes while FluxCode is in the background.	La demande s'affiche dans la conversation et le bouton de la barre des tâches clignote quand FluxCode est en arrière-plan.
+The request shows in the chat and the taskbar button flashes while Tavryne Code is in the background.	La demande s'affiche dans la conversation et le bouton de la barre des tâches clignote quand Tavryne Code est en arrière-plan.
 The agent's own rules still come first: what its config denies stays denied, even with full access, and what it allows never reaches you.	Les règles propres de l'agent restent prioritaires : ce que sa configuration refuse reste refusé, même avec l'accès complet, et ce qu'elle autorise ne vous est jamais demandé.
 Stop when idle	Arrêter en cas d'inactivité
 Turns the agent off after 10 quiet minutes to free memory. Your next message starts it again in the same chat.	Désactive l'agent après 10 minutes d'inactivité pour libérer de la mémoire. Votre prochain message le relance dans la même conversation.
@@ -1047,7 +1047,7 @@ Switch agent	Changer d'agent
 Program	Programme
 OpenCode's config	Configuration d'OpenCode
 Providers, models and agents of your own.	Vos propres fournisseurs, modèles et agents.
-Deletes the program FluxCode downloaded. Your chats stay.	Supprime le programme téléchargé par FluxCode. Vos conversations sont conservées.
+Deletes the program Tavryne Code downloaded. Your chats stay.	Supprime le programme téléchargé par Tavryne Code. Vos conversations sont conservées.
 Remove…	Supprimer…
 Browser for agents	Navigateur pour les agents
 Copy the selection (Ctrl+C)	Copier la sélection (Ctrl+C)
@@ -1111,8 +1111,8 @@ Theme, language, interface size, and the picture behind the panels.	Thème, lang
 Font, wrapping, line numbers, and the Copilot suggestions the editor shows as you type.	Police, retour à la ligne, numéros de ligne et suggestions Copilot affichées pendant la saisie.
 Read folders inside a WSL distro through a helper, instead of the slow Windows share.	Lire les dossiers d'une distribution WSL via un utilitaire, au lieu du partage Windows, plus lent.
 What the agent may do, how it docks, and the GitHub and Copilot sign-ins.	Ce que l'agent peut faire, où il s'ancre, et les connexions GitHub et Copilot.
-Check for new pre-release builds and whether FluxCode looks for them.	Rechercher de nouvelles pré-versions et choisir si FluxCode les recherche.
-What FluxCode is, where its code lives, and how to report a problem.	Ce qu'est FluxCode, où se trouve son code et comment signaler un problème.
+Check for new pre-release builds and whether Tavryne Code looks for them.	Rechercher de nouvelles pré-versions et choisir si Tavryne Code les recherche.
+What Tavryne Code is, where its code lives, and how to report a problem.	Ce qu'est Tavryne Code, où se trouve son code et comment signaler un problème.
 Agent instructions	Instructions de l'agent
 Move to Left Side Bar	Déplacer vers la barre latérale gauche
 Move to Right Side Bar	Déplacer vers la barre latérale droite
@@ -1241,7 +1241,7 @@ Not available	Non disponible
 Restarting in a moment; your files come back.	Redémarrage dans un instant ; vos fichiers seront restaurés.
 Restart to update	Redémarrer pour mettre à jour
 Restart	Redémarrer
-Install the update and restart FluxCode; your open files come back.	Installer la mise à jour et redémarrer FluxCode ; vos fichiers ouverts sont rouverts.
+Install the update and restart Tavryne Code; your open files come back.	Installer la mise à jour et redémarrer Tavryne Code ; vos fichiers ouverts sont rouverts.
 Screenshot	Capture d'écran
 {n} screenshots	{n} captures d'écran
 Show the preview	Afficher l'aperçu
@@ -1249,7 +1249,7 @@ Hide the preview	Masquer l'aperçu
 Full screen	Plein écran
 Open in a tab	Ouvrir dans un onglet
 Copy the file path	Copier le chemin du fichier
-{name} is already on this PC: FluxCode uses that copy.	{name} est déjà sur ce PC : FluxCode utilise cette copie.
+{name} is already on this PC: Tavryne Code uses that copy.	{name} est déjà sur ce PC : Tavryne Code utilise cette copie.
 {cli} found · adds its ACP bridge	{cli} trouvé · ajoute son pont ACP
 Clouds	Nuages
 Dusk sky and clouds, peach accent	Ciel du soir et nuages, accent pêche
@@ -1270,15 +1270,15 @@ Update all ({0})	Tout mettre à jour ({0})
 Hide (the update goes on)	Masquer (la mise à jour continue)
 The next chat uses the new version.	La prochaine conversation utilise la nouvelle version.
 Agent updates	Mises à jour des agents
-Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while FluxCode is in front (much less behind other windows). Turning it on checks what your PC can take.	Désactivé par défaut : la scène reste immobile et ne coûte rien pendant que vous travaillez. Activée, elle bouge 24 fois par seconde, ce qui prend environ 10 à 15 % d'un cœur du processeur quand FluxCode est au premier plan (bien moins derrière d'autres fenêtres). L'activer vérifie ce que votre PC peut supporter.
-Checking what your PC can take: watching FluxCode's CPU use for a few seconds…	Vérification de ce que votre PC peut supporter : mesure de l'utilisation du processeur par FluxCode pendant quelques secondes…
+Off by default: the scene stands still and costs nothing while you work. On, it moves 24 times a second, which takes about 10 to 15% of one CPU core while Tavryne Code is in front (much less behind other windows). Turning it on checks what your PC can take.	Désactivé par défaut : la scène reste immobile et ne coûte rien pendant que vous travaillez. Activée, elle bouge 24 fois par seconde, ce qui prend environ 10 à 15 % d'un cœur du processeur quand Tavryne Code est au premier plan (bien moins derrière d'autres fenêtres). L'activer vérifie ce que votre PC peut supporter.
+Checking what your PC can take: watching Tavryne Code's CPU use for a few seconds…	Vérification de ce que votre PC peut supporter : mesure de l'utilisation du processeur par Tavryne Code pendant quelques secondes…
 Turn it off	Désactiver
 {cores} cores, {ram} RAM	{cores} cœurs, {ram} de RAM
-Couldn't measure it here. With {spec}, it may be heavy: leave it off if FluxCode feels slow.	Impossible de le mesurer ici. Avec {spec}, cela peut être lourd : désactivez-le si FluxCode semble lent.
+Couldn't measure it here. With {spec}, it may be heavy: leave it off if Tavryne Code feels slow.	Impossible de le mesurer ici. Avec {spec}, cela peut être lourd : désactivez-le si Tavryne Code semble lent.
 Couldn't measure it here, but {spec} should take it.	Impossible de le mesurer ici, mais {spec} devrait suffire.
 {pct}% of one core ({whole}% of the whole CPU, {spec})	{pct} % d'un cœur ({whole} % de tout le processeur, {spec})
 Your PC takes it easily: {used}.	Votre PC le supporte sans peine : {used}.
-It runs fine here: {used}. It is the heaviest thing FluxCode does while you type.	Cela fonctionne bien ici : {used}. C'est ce que FluxCode fait de plus lourd pendant que vous tapez.
+It runs fine here: {used}. It is the heaviest thing Tavryne Code does while you type.	Cela fonctionne bien ici : {used}. C'est ce que Tavryne Code fait de plus lourd pendant que vous tapez.
 Heavy for this PC: {used}. Leave it off unless you want the motion.	Lourd pour ce PC : {used}. Laissez-le désactivé sauf si vous tenez au mouvement.
 You are on battery: it drains a little faster while the scene moves.	Vous êtes sur batterie : elle se vide un peu plus vite pendant que la scène bouge.
 Unmatched {b}	{b} sans correspondance
@@ -1321,8 +1321,8 @@ Restored unsaved edits from your last session	Modifications non enregistrées de
 Preferences: Import Settings from VS Code	Préférences : importer les paramètres de VS Code
 Import	Importer
 Settings from VS Code	Paramètres de VS Code
-Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings FluxCode does not have are left out.	Copie la police, la taille des tabulations, le retour à la ligne, les numéros de ligne, l'enregistrement automatique, la disposition et le thème de couleurs depuis VS Code, Cursor ou VSCodium sur cet ordinateur, celui que vous avez enregistré en dernier. Les paramètres que FluxCode n'a pas sont ignorés.
+Copies font, tab size, wrapping, line numbers, auto save, layout and the color theme from VS Code, Cursor or VSCodium on this computer, whichever you saved last. Settings Tavryne Code does not have are left out.	Copie la police, la taille des tabulations, le retour à la ligne, les numéros de ligne, l'enregistrement automatique, la disposition et le thème de couleurs depuis VS Code, Cursor ou VSCodium sur cet ordinateur, celui que vous avez enregistré en dernier. Les paramètres que Tavryne Code n'a pas sont ignorés.
 No VS Code, Cursor or VSCodium settings found on this computer.	Aucun paramètre VS Code, Cursor ou VSCodium trouvé sur cet ordinateur.
 Could not read {path}.	Impossible de lire {path}.
-{name} has no settings that FluxCode can use.	{name} n'a aucun paramètre utilisable par FluxCode.
+{name} has no settings that Tavryne Code can use.	{name} n'a aucun paramètre utilisable par Tavryne Code.
 Settings imported from {name}: {n}.	Paramètres importés depuis {name} : {n}.

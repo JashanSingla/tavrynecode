@@ -941,7 +941,7 @@ impl Workbench {
                                     .text_xs()
                                     .text_color(c(theme::FG_MUTED))
                                     .child(if info.has_html {
-                                        tr("Interactive extension panel is ready via FluxCode's local bridge.")
+                                        tr("Interactive extension panel is ready via Tavryne Code's local bridge.")
                                     } else {
                                         tr("Starting interactive extension UI...")
                                     }),

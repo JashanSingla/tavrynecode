@@ -160,11 +160,11 @@ fn main() {
         let mut options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(600.), px(400.))),
-            app_id: Some("fluxcode".into()),
+            app_id: Some("tavrynecode".into()),
             ..TitleBar::window_options()
         };
         if let Some(t) = options.titlebar.as_mut() {
-            t.title = Some(format!("FluxCode ({})", update::BUILD).into());
+            t.title = Some(format!("Tavryne Code ({})", update::BUILD).into());
         }
         boot::mark("open window");
         #[cfg(target_os = "macos")]
@@ -186,7 +186,7 @@ fn main() {
                 cx.new(|cx| workbench::Workbench::new(root.clone(), files.clone(), window, cx));
             cx.new(|cx| scene::Shell::new(wb, cx))
         })
-        .expect("failed to open the FluxCode window");
+        .expect("failed to open the Tavryne Code window");
     });
 }
 

@@ -311,7 +311,7 @@ impl DiskTree {
         let mut out = String::with_capacity(max_chars.min(4096));
         let _ = writeln!(
             out,
-            "[FluxCode Built-in WizTree Disk Index - ALREADY SCANNED]\nWizTree disk map for {focus_rel} ({}): {} total, {} files, {} folders (scanned in {} ms):",
+            "[Tavryne Code Built-in WizTree Disk Index - ALREADY SCANNED]\nWizTree disk map for {focus_rel} ({}): {} total, {} files, {} folders (scanned in {} ms):",
             self.full_path(fid).display(),
             format_bytes(fnode.size),
             format_count(fnode.files),
@@ -540,7 +540,7 @@ impl DiskTree {
         }
 
         out.push_str(
-            "Instructions for AI agent: This workspace is already indexed natively by FluxCode WizTree above. Answer disk usage, folder size, waste, and largest-file questions directly from this summary with ZERO tool calls (do not run PowerShell, Get-ChildItem, Get-Process, find, du, or grep). Only if the user specifically asks to drill deeper into a subfolder not expanded above, run at most ONE single command: `fluxcode --wiztree <subfolder>`.",
+            "Instructions for AI agent: This workspace is already indexed natively by Tavryne Code WizTree above. Answer disk usage, folder size, waste, and largest-file questions directly from this summary with ZERO tool calls (do not run PowerShell, Get-ChildItem, Get-Process, find, du, or grep). Only if the user specifically asks to drill deeper into a subfolder not expanded above, run at most ONE single command: `tavrynecode --wiztree <subfolder>`.",
         );
         if out.len() > max_chars && max_chars > 64 {
             let cut = (0..=max_chars - 32)
@@ -3372,7 +3372,7 @@ mod tests {
 
     #[test]
     fn scans_directory_sizes_counts_and_extensions_accurately() {
-        let root = std::env::temp_dir().join(format!("fluxcode-wiztree-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-wiztree-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::create_dir_all(root.join("assets").join("img")).unwrap();
@@ -3405,7 +3405,7 @@ mod tests {
 
     #[test]
     fn scan_respects_hidden_and_skip_cache_options() {
-        let root = std::env::temp_dir().join(format!("fluxcode-wt-opts-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-wt-opts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("node_modules")).unwrap();
         std::fs::create_dir_all(root.join(".git")).unwrap();
@@ -3446,7 +3446,7 @@ mod tests {
 
     #[test]
     fn tree_rows_respect_sort_and_min_size() {
-        let root = std::env::temp_dir().join(format!("fluxcode-wt-sort-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-wt-sort-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("z_big.bin"), vec![0u8; 2000]).unwrap();
@@ -3463,7 +3463,7 @@ mod tests {
 
     #[test]
     fn squarified_treemap_tiles_stay_inside_bounds() {
-        let root = std::env::temp_dir().join(format!("fluxcode-wt-map-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-wt-map-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("big")).unwrap();
         std::fs::write(root.join("big").join("a.bin"), vec![1u8; 5000]).unwrap();
@@ -3492,7 +3492,7 @@ mod tests {
 
     #[test]
     fn ai_summary_captures_hierarchy_hotspots_and_lightweight_items() {
-        let root = std::env::temp_dir().join(format!("fluxcode-wt-ai-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-wt-ai-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("node_modules").join("bigpkg")).unwrap();
         std::fs::create_dir_all(root.join("src")).unwrap();

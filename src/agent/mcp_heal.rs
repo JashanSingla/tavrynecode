@@ -240,7 +240,7 @@ pub fn probe_loopback_port(port: u16) -> (bool, bool) {
     (v4_ok, v6_ok)
 }
 
-/// Validates a FluxCode-injected ACP `mcpServers` entry before sending it in `session/new`.
+/// Validates a Tavryne Code-injected ACP `mcpServers` entry before sending it in `session/new`.
 pub fn validate_injected_server(entry: &Value) -> bool {
     let Some(obj) = entry.as_object() else {
         return false;
@@ -786,7 +786,7 @@ mod tests {
     #[test]
     fn preflight_quarantines_offline_local_mcp_and_restores_when_online() {
         let dir = std::env::temp_dir().join(format!(
-            "fluxcode_mcp_heal_{}_{}",
+            "tavrynecode_mcp_heal_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -838,7 +838,7 @@ mod tests {
     #[test]
     fn runtime_repair_rewrites_ipv4_when_listening_or_quarantines_when_dead() {
         let dir = std::env::temp_dir().join(format!(
-            "fluxcode_mcp_rt_{}_{}",
+            "tavrynecode_mcp_rt_{}_{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -882,7 +882,7 @@ mod tests {
         let v2: Value = serde_json::from_str(&std::fs::read_to_string(&cfg).unwrap()).unwrap();
         assert!(v2["mcpServers"].get("blockbench").is_none());
 
-        // Injected FluxCode server gets disabled cleanly without editing config files.
+        // Injected Tavryne Code server gets disabled cleanly without editing config files.
         let inj_err = McpInitError {
             server: "browser".into(),
             ipv6_refused_port: None,

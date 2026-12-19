@@ -2372,7 +2372,7 @@ fn fetch_youtube_thumbnail(video_id: &str) -> Option<PathBuf> {
     if !is_yt_id(video_id) {
         return None;
     }
-    let dir = std::env::temp_dir().join("fluxcode-link-thumbs");
+    let dir = std::env::temp_dir().join("tavrynecode-link-thumbs");
     let path = dir.join(format!("{video_id}.jpg"));
     if path.is_file() {
         return Some(path);
@@ -2491,7 +2491,7 @@ fn curl_get_bounded(url: &str, max_bytes: u64, headers: &[(&str, &str)]) -> Opti
         "--max-time",
         "5",
         "-H",
-        "User-Agent: FluxCode/1.0",
+        "User-Agent: Tavryne Code/1.0",
     ]);
     for (k, v) in headers {
         cmd.arg("-H").arg(format!("{k}: {v}"));
@@ -2644,29 +2644,29 @@ mod tests {
         assert_eq!(c.kind, LinkKind::YouTubeShort);
         assert_eq!(c.label, "YouTube Shorts · abcdefghijk");
 
-        let d = parse_link("https://www.youtube.com/@MuaraAI");
+        let d = parse_link("https://www.youtube.com/@Jashan Singla");
         assert_eq!(d.kind, LinkKind::YouTubeChannel);
-        assert_eq!(d.label, "YouTube · @MuaraAI");
+        assert_eq!(d.label, "YouTube · @Jashan Singla");
     }
 
     #[test]
     fn parses_github_and_registries_and_docs_and_any_site() {
-        let pr = parse_link("https://github.com/MuaraAI/FluxCode/pull/138");
+        let pr = parse_link("https://github.com/JashanSingla/tavrynecode/pull/138");
         assert_eq!(pr.kind, LinkKind::GitPullRequest);
-        assert_eq!(pr.label, "FluxCode#138");
+        assert_eq!(pr.label, "Tavryne Code#138");
         assert_eq!(
             pr.github_api.as_deref(),
-            Some("https://api.github.com/repos/MuaraAI/FluxCode/issues/138")
+            Some("https://api.github.com/repos/JashanSingla/tavrynecode/issues/138")
         );
 
-        let issue = parse_link("https://github.com/MuaraAI/FluxCode/issues/42");
+        let issue = parse_link("https://github.com/JashanSingla/tavrynecode/issues/42");
         assert_eq!(issue.kind, LinkKind::GitIssue);
-        assert_eq!(issue.label, "FluxCode#42");
+        assert_eq!(issue.label, "Tavryne Code#42");
 
         let file =
-            parse_link("https://github.com/MuaraAI/FluxCode/blob/main/src/diff_view.rs#L120");
+            parse_link("https://github.com/JashanSingla/tavrynecode/blob/main/src/diff_view.rs#L120");
         assert_eq!(file.kind, LinkKind::GitFile);
-        assert_eq!(file.label, "FluxCode/diff_view.rs:120");
+        assert_eq!(file.label, "Tavryne Code/diff_view.rs:120");
 
         let krate = parse_link("https://crates.io/crates/gpui-component");
         assert_eq!(krate.kind, LinkKind::Package);
@@ -2687,7 +2687,7 @@ mod tests {
 
     #[test]
     fn extracts_urls_respecting_code_blocks_and_punctuation() {
-        let text = "Cek https://github.com/MuaraAI/FluxCode/pull/138, dan video (https://youtu.be/dQw4w9WgXcQ).";
+        let text = "Cek https://github.com/JashanSingla/tavrynecode/pull/138, dan video (https://youtu.be/dQw4w9WgXcQ).";
         let parts = split_text_links(text);
         let links: Vec<_> = parts
             .iter()
@@ -2699,7 +2699,7 @@ mod tests {
         assert_eq!(
             links,
             vec![
-                "https://github.com/MuaraAI/FluxCode/pull/138",
+                "https://github.com/JashanSingla/tavrynecode/pull/138",
                 "https://youtu.be/dQw4w9WgXcQ"
             ]
         );
@@ -2735,18 +2735,18 @@ mod tests {
     #[test]
     fn parses_html_meta_and_blocks_private_ssrf_hosts() {
         let html = r#"<!doctype html><html><head>
-            <meta property="og:title" content="FluxCode &amp; Fast Diffs">
+            <meta property="og:title" content="Tavryne Code &amp; Fast Diffs">
             <meta name="description" content="Built for &#39;low-spec&#39; laptops.">
-            <meta property="og:site_name" content="MuaraAI">
+            <meta property="og:site_name" content="Jashan Singla">
             <title>Fallback</title>
         </head></html>"#;
         let meta = parse_html_meta(html);
-        assert_eq!(meta.title.as_deref(), Some("FluxCode & Fast Diffs"));
+        assert_eq!(meta.title.as_deref(), Some("Tavryne Code & Fast Diffs"));
         assert_eq!(
             meta.description.as_deref(),
             Some("Built for 'low-spec' laptops.")
         );
-        assert_eq!(meta.site_name.as_deref(), Some("MuaraAI"));
+        assert_eq!(meta.site_name.as_deref(), Some("Jashan Singla"));
 
         assert!(!is_safe_public_url("http://127.0.0.1:8080/secret"));
         assert!(!is_safe_public_url("http://192.168.1.1/admin"));

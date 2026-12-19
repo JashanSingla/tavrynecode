@@ -90,7 +90,7 @@ jobs:
             const cfg = JSON.parse(fs.readFileSync('.github/pr-check.json', 'utf8'));
             const r = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/scan.json`, 'utf8'));
             const scan = fs.readFileSync(`${process.env.RUNNER_TEMP}/scan.md`, 'utf8');
-            const marker = '<!-- fluxcode-pr-guard -->';
+            const marker = '<!-- tavrynecode-pr-guard -->';
             const outsider = process.env.OUTSIDER === 'true';
             const lines = [marker];
             if (outsider) {

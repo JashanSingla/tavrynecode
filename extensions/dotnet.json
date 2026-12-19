@@ -2,7 +2,7 @@
   "id": "dotnet",
   "name": ".NET",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "C#",
   "icon": "hexagon",
   "summary": "Build, run and test C# and F# projects and solutions with the dotnet CLI.",

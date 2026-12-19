@@ -25,7 +25,7 @@ fn send(op: Op) {
     let tx = TX.get_or_init(|| {
         let (tx, rx) = mpsc::channel::<Op>();
         let _ = std::thread::Builder::new()
-            .name("fluxcode-backups".into())
+            .name("tavrynecode-backups".into())
             .spawn(move || {
                 let dir = backups_dir();
                 for op in rx {
@@ -168,7 +168,7 @@ mod tests {
         write_in(&dir, &draft("/p/a.rs", "first"));
         write_in(&dir, &draft("/p/a.rs", "second, ünïcode\r\n"));
         fs::write(dir.join("broken.json"), "{not json").unwrap();
-        fs::write(dir.join(".x.json.fluxcode-tmp"), "{}").unwrap();
+        fs::write(dir.join(".x.json.tavrynecode-tmp"), "{}").unwrap();
         let loaded = load_in(&dir);
         assert_eq!(
             loaded,

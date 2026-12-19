@@ -2,7 +2,7 @@
   "id": "paper",
   "name": "Paper Plugins",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Minecraft",
   "icon": "pickaxe",
   "summary": "Build Paper plugins for Minecraft Java, copy them into your test server and start it, all from the Run view.",

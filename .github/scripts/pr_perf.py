@@ -6,7 +6,7 @@ a slow or busy runner slows both alike and the comparison stays fair. Measured:
 
   size_bytes    the executable's size
   <workload>    median wall time (ms) and peak memory (KB) of a headless run:
-                startup     `fluxcode --flux-to-md` on a missing file (start and exit)
+                startup     `tavrynecode --flux-to-md` on a missing file (start and exit)
                 readme      README.flux to Markdown, both languages
                 large       a ~3 MB Flux document to Markdown
   crates        packages in Cargo.lock

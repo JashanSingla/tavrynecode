@@ -1,6 +1,6 @@
-# FluxCode security review, 2026-11-14
+# Tavryne Code security review, 2026-11-14
 
-- Repo: MuaraAI/FluxCode
+- Repo: JashanSingla/tavrynecode
 - Reviewed commit: `11d95f3` on `main` (merge of PR #53, Copilot inline completions)
 - Date: 14 November 2026
 - Method: manual code review, read only. Eight reviewers worked in parallel, one per area: credentials and secrets, file system safety, network and remote, input parsing and rendering, agent and AI command execution, editor core bugs and robustness, extensions and supply chain, UI and state bugs with security impact. No code was changed for this review and no fixes are included in this report. Every finding below cites a file and line the reviewer actually read. Findings reported by more than one reviewer were merged into one entry and the duplicate is noted.
@@ -15,7 +15,7 @@ Findings are grouped by severity. Each finding has a title, a location (file and
 - Medium: code execution or data loss that needs an extra step, a compromised third party, or a crafted file, or a missing control that makes a High finding easier.
 - Low: a real defect with limited impact, a hardening gap, or a process gap in CI and dependencies.
 
-The single most important pattern in this review: FluxCode has no workspace trust model. Opening a folder runs `git` in it, runs the folder's own Python binary, prefers the folder's own build wrappers, turns `package.json` scripts into Run buttons, and reads the folder's instruction files into the agent, all without asking. A second pattern: the agent's permission checks trust the agent itself (it labels its own tool kind, it supplies its own file paths, and its file tools bypass the permission dialog entirely). Fix those two patterns first and most of the High findings shrink with them.
+The single most important pattern in this review: Tavryne Code has no workspace trust model. Opening a folder runs `git` in it, runs the folder's own Python binary, prefers the folder's own build wrappers, turns `package.json` scripts into Run buttons, and reads the folder's instruction files into the agent, all without asking. A second pattern: the agent's permission checks trust the agent itself (it labels its own tool kind, it supplies its own file paths, and its file tools bypass the permission dialog entirely). Fix those two patterns first and most of the High findings shrink with them.
 
 ## Critical
 
@@ -23,7 +23,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 
 - Location: `src/agent.rs:1458-1505`
 - Evidence: `agent_on_request` handles `("fs/write_text_file", Some(p))` by calling `core::write_text(&p, &content, crlf)` directly. The only gate is an arm above it that refuses when `self.settings.access() == "read"`. The path `p` comes verbatim from `params.get("path")` via `PathBuf::from`, with no canonicalisation and no check that it sits under the workspace root or the agent working directory, and no per-file prompt. `fs/read_text_file` in the same block is likewise unchecked. A second reviewer found the same gap independently (`src/agent.rs:1393`, `src/agent.rs:1459-1510`, `src/settings.rs:217-221`): the default access level is `"write"`, which auto-allows both reads and writes, so no permission prompt appears at all by default.
-- Impact: a compromised, prompt-injected, or malicious agent can read or overwrite any file the user can access (for example `~/.ssh/id_ed25519`, files in `~/.fluxcode`, tokens, or files outside the project) without the user ever seeing a permission card. This defeats the `session/request_permission` gate that governs the agent's own edit and execute tools.
+- Impact: a compromised, prompt-injected, or malicious agent can read or overwrite any file the user can access (for example `~/.ssh/id_ed25519`, files in `~/.tavrynecode`, tokens, or files outside the project) without the user ever seeing a permission card. This defeats the `session/request_permission` gate that governs the agent's own edit and execute tools.
 - Suggested fix: canonicalise every agent file-tool path and require it to stay under the workspace root or the agent worktree, and prompt for any path outside it. Treat `fs/read_text_file` and `fs/write_text_file` with the same permission flow as the agent's own edit tools.
 
 ## High
@@ -38,7 +38,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 ### GitHub token stored in plaintext and injected into every child process
 
 - Location: `src/github.rs:29-37, 44-49`; `src/settings.rs:21-27, 38-42`; `src/agent.rs:921`; `src/panel.rs:248`; `src/scm.rs:318`; `src/ext/view.rs:377, 425`
-- Evidence: `save()` does a plain `fs::write` of the account JSON to `<config>/FluxCode-GPUI/github.json`, with no `set_permissions` call anywhere, so the token sits unencrypted on disk and readable under a typical Linux umask. `apply_env()` then adds `GH_TOKEN` and `GITHUB_TOKEN` to every command FluxCode spawns: the agent CLI, the integrated terminal, git and `gh` commands, F5 Run, and extension tasks (including `npm run <script>` built from the workspace's own `package.json`). Four reviewers confirmed parts of this finding. The token handling is otherwise careful: `verify()` passes the token to curl through `--config -` on stdin, never on the command line, and the token input is masked in the UI.
+- Evidence: `save()` does a plain `fs::write` of the account JSON to `<config>/TavryneCode-GPUI/github.json`, with no `set_permissions` call anywhere, so the token sits unencrypted on disk and readable under a typical Linux umask. `apply_env()` then adds `GH_TOKEN` and `GITHUB_TOKEN` to every command Tavryne Code spawns: the agent CLI, the integrated terminal, git and `gh` commands, F5 Run, and extension tasks (including `npm run <script>` built from the workspace's own `package.json`). Four reviewers confirmed parts of this finding. The token handling is otherwise careful: `verify()` passes the token to curl through `--config -` on stdin, never on the command line, and the token input is masked in the UI.
 - Impact: any other local user or process can read the token from disk, and any script, extension task, or agent-invoked command can read it from its own environment and exfiltrate it. The token's power is whatever scopes the user's personal access token carries.
 - Suggested fix: store the token in the OS credential store (Keychain, Credential Manager, or libsecret) and stop passing it to the terminal and the agent process. Pass it only to the specific `git` and `gh` commands that need it, or not at all when the system credential helper already provides it.
 
@@ -66,15 +66,15 @@ The single most important pattern in this review: FluxCode has no workspace trus
 ### Extension manifest is arbitrary shell code execution with no permission model, sandbox, or install warning
 
 - Location: `src/ext/mod.rs:49-63, 197-206`; `src/ext/view.rs:251-258, 727-730`; `src/proc.rs:35-48`
-- Evidence: `TaskDef` has only `run: String` ("The command line, run in the project folder"). `ext_run` passes it to `shell_command`, which runs `sh -c <line>` (or `cmd.exe /c` on Windows) through `Procs::spawn` with the user's full privileges and the working directory set to the project folder. `install_file` only checks `parse()` (id alphanumeric, name non-empty) and copies the file verbatim to `~/.fluxcode/extensions/<id>/extension.json`. No signature, hash, publisher, version, or capability check exists anywhere (no `permission`, `sandbox`, or `capabilit*` string in `src/ext/`). The Install button calls `ext_install` directly, which appends the id to `settings.extensions` and saves, with no confirmation dialog or warning that tasks run shell commands. A second reviewer confirmed the same gap (`src/ext/mod.rs:158-189, 197-205`, `src/ext/view.rs:376`).
+- Evidence: `TaskDef` has only `run: String` ("The command line, run in the project folder"). `ext_run` passes it to `shell_command`, which runs `sh -c <line>` (or `cmd.exe /c` on Windows) through `Procs::spawn` with the user's full privileges and the working directory set to the project folder. `install_file` only checks `parse()` (id alphanumeric, name non-empty) and copies the file verbatim to `~/.tavrynecode/extensions/<id>/extension.json`. No signature, hash, publisher, version, or capability check exists anywhere (no `permission`, `sandbox`, or `capabilit*` string in `src/ext/`). The Install button calls `ext_install` directly, which appends the id to `settings.extensions` and saves, with no confirmation dialog or warning that tasks run shell commands. A second reviewer confirmed the same gap (`src/ext/mod.rs:158-189, 197-205`, `src/ext/view.rs:376`).
 - Impact: anyone who gets a user to install one `extension.json` (file pick, download, or shared file) gets full user-privilege code execution the first time the user clicks any of its tasks, and the extension page shows the command but never warns that it is unsandboxed.
 - Suggested fix: show the exact command a task will run before the first run of an extension, and warn at install time that extension tasks run shell commands with full privileges. Longer term, add a capability list to the manifest so a task that only needs to run a fixed tool cannot run an arbitrary shell line.
 
 ### CI bakes the relay secret into builds that run pull-request code
 
 - Location: `.github/workflows/build.yml:47` (Windows job), `.github/workflows/build.yml:134` (Linux job)
-- Evidence: both jobs set `FLUXCODE_RELAY_SECRET: ${{ secrets.FLUXCODE_RELAY_SECRET }}` at job level while the workflow triggers on `pull_request` and the job runs `cargo build` on the PR checkout. The file's own comment admits it: "A PR from a branch in this repo does get the secret: keep untrusted code off same-repo branches or rotate after." A PR's `build.rs` or build script runs with that secret in its environment and can exfiltrate it. Related: the same secret is compiled into every release binary through `option_env!("FLUXCODE_RELAY_SECRET")` (`src/collab/reach.rs:43`), so anyone with the binary can extract it with `strings` and use the MuaraAI relay for their own tunnels.
-- Impact: any contributor (or compromised account) who can open a same-repo-branch PR can steal the relay secret, which is baked into release binaries for the MuaraAI relay. The secret must be rotated.
+- Evidence: both jobs set `TAVRYNECODE_RELAY_SECRET: ${{ secrets.TAVRYNECODE_RELAY_SECRET }}` at job level while the workflow triggers on `pull_request` and the job runs `cargo build` on the PR checkout. The file's own comment admits it: "A PR from a branch in this repo does get the secret: keep untrusted code off same-repo branches or rotate after." A PR's `build.rs` or build script runs with that secret in its environment and can exfiltrate it. Related: the same secret is compiled into every release binary through `option_env!("TAVRYNECODE_RELAY_SECRET")` (`src/collab/reach.rs:43`), so anyone with the binary can extract it with `strings` and use the Jashan Singla relay for their own tunnels.
+- Impact: any contributor (or compromised account) who can open a same-repo-branch PR can steal the relay secret, which is baked into release binaries for the Jashan Singla relay. The secret must be rotated.
 - Suggested fix: remove the secret from the PR build jobs entirely and pass it only to the release job, after rotating the current secret. Longer term, do not bake the relay secret into the binary; fetch a short-lived credential at runtime instead.
 
 ### Project-supplied wrapper and venv executables are preferred over system tools and run unsandboxed
@@ -110,7 +110,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 - Location: `src/agent.rs:1409-1430`
 - Evidence: in `session/request_permission`, `kind` is taken from `params.pointer("/toolCall/kind")`, which the agent supplies. Then `reads = matches!(kind, "read"|"search"|"fetch"|"think")` and `writes = matches!(kind, "edit"|"delete"|"move")` decide auto-approval, and the code auto-selects the first option whose kind starts with `allow` or `reject` and responds without showing UI. The displayed `title` and `detail` are also agent-supplied (`/toolCall/title`, `/toolCall/rawInput/command`, and similar).
 - Impact: an agent that labels an `execute` tool call as `read` or `edit` gets it auto-approved under the default, read, and write levels, and can mislabel a destructive command as benign in the one dialog the user does see.
-- Suggested fix: derive the tool kind on the FluxCode side from the method name, never from the agent-supplied `kind` field, and always show the exact command in the permission dialog.
+- Suggested fix: derive the tool kind on the Tavryne Code side from the method name, never from the agent-supplied `kind` field, and always show the exact command in the permission dialog.
 
 ### Default access level is "write": file edits and deletes are auto-approved on a fresh install
 
@@ -123,14 +123,14 @@ The single most important pattern in this review: FluxCode has no workspace trus
 
 - Location: `src/agent.rs:919-930`
 - Evidence: `agent_start` builds the agent command, adds flag args and env, then `self.procs.spawn(cmd, Some(self.agent_cwd().as_path()))`. A grep over `src/*.rs` and `src/agent/*.rs` finds no sandbox, seccomp, chroot, bubblewrap, Landlock, or allowlist mechanism (the only "sandbox" hit is an unrelated JSON-schema completion list in `src/complete.rs:343`). The git worktree (`src/agent/worktree.rs:3-15`) is explicitly only a separate checkout, not isolation.
-- Impact: any agent the user picks (16 third-party CLIs) runs with the user's full filesystem, network, and credential access. A prompt-injected agent's shell, file, and network tools are limited only by the agent's own permission behaviour, not by FluxCode.
+- Impact: any agent the user picks (16 third-party CLIs) runs with the user's full filesystem, network, and credential access. A prompt-injected agent's shell, file, and network tools are limited only by the agent's own permission behaviour, not by Tavryne Code.
 - Suggested fix: run the agent with the least privilege the platform allows (for example a read-only view of the home directory outside the workspace), and at minimum never hand it the GitHub token or the browser profile (see the findings below).
 
 ### Agent binary is executed from PATH or an unverified `launch.json` with no hash, signature, or ownership check
 
 - Location: `src/acp.rs:200-230, 326-345`; `src/agent.rs:449-466`
-- Evidence: `find()` first reads `~/.fluxcode/agents/<id>/launch.json` and deserialises `Launch { cmd, args, env }`, then falls back to `which(exe)` (first PATH folder wins) for the names in `KNOWN`. `Launch::command()` executes `cmd` with those args and env. `find_mura` and `find_opencode` accept any `p.is_file()` candidate on PATH or in `~/.local/bin`, `~/.cargo/bin`, and similar. No hash, signature, or writability or ownership check exists anywhere in this path.
-- Impact: anything that can plant a file earlier on PATH, in `~/.local/bin`, or in `~/.fluxcode/agents/<id>/launch.json` (for example a malicious repo script, another installer, or a prompt-injected agent writing that file through the `fs/write_text_file` hole above) gets executed as the user the next time the agent starts.
+- Evidence: `find()` first reads `~/.tavrynecode/agents/<id>/launch.json` and deserialises `Launch { cmd, args, env }`, then falls back to `which(exe)` (first PATH folder wins) for the names in `KNOWN`. `Launch::command()` executes `cmd` with those args and env. `find_mura` and `find_opencode` accept any `p.is_file()` candidate on PATH or in `~/.local/bin`, `~/.cargo/bin`, and similar. No hash, signature, or writability or ownership check exists anywhere in this path.
+- Impact: anything that can plant a file earlier on PATH, in `~/.local/bin`, or in `~/.tavrynecode/agents/<id>/launch.json` (for example a malicious repo script, another installer, or a prompt-injected agent writing that file through the `fs/write_text_file` hole above) gets executed as the user the next time the agent starts.
 - Suggested fix: pin the agent binary by hash at install time and verify it before launch, and warn when a `launch.json` overrides the installed binary.
 
 ### Registry agent install trusts the registry for code execution: checksum optional, npm install scripts run
@@ -166,7 +166,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 ### Agent worktrees duplicate `.env` files inside the repo and merge commits with `git add -A`
 
 - Location: `src/agent/worktree.rs:109-116, 118-135`
-- Evidence: `create()` copies every top-level file whose name starts with `.env` into `<repo>/.fluxcode/worktrees/<stamp>/`. `merge()` runs `git add -A` then commits on the agent branch and merges into the user's checkout. The only thing keeping the worktree out of git is an entry appended to local `.git/info/exclude`, which is not shared and not a gitignore rule. A second reviewer confirmed the `.env` copy.
+- Evidence: `create()` copies every top-level file whose name starts with `.env` into `<repo>/.tavrynecode/worktrees/<stamp>/`. `merge()` runs `git add -A` then commits on the agent branch and merges into the user's checkout. The only thing keeping the worktree out of git is an entry appended to local `.git/info/exclude`, which is not shared and not a gitignore rule. A second reviewer confirmed the `.env` copy.
 - Impact: project secrets are duplicated into a second location inside the repository, visible to the agent and anything it runs. When `.env` is not gitignored, or the agent writes a new secret file that is not ignored, `git add -A` commits it onto the merged branch.
 - Suggested fix: do not copy `.env*` files into the worktree, and never merge with `git add -A`. Stage only the files the agent actually changed.
 
@@ -181,7 +181,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 
 - Location: `src/acp.rs:912-915, 943-975, 764-782`
 - Evidence: `rel_path` filters only empty components and `"."` (`rel.split(['/', '\\']).filter(|p| !p.is_empty() && *p != ".")`), so `..` segments pass through. `install_into` (Binary method) builds `exe = rel_path(dir, rel)` from the registry entry's `cmd`, checks only `exe.is_file()`, runs `chmod 755` on it on Unix, and returns it as the `Launch` command to execute. The same helper is used for the `bin` path from an npm package's `package.json`. `unpack()` runs system `tar -xvf <archive> -C <dir>` with no `--no-absolute-filenames`, strip, or symlink and traversal check, so safety depends on whichever tar happens to be installed. Three reviewers confirmed parts of this finding.
-- Impact: a malicious or compromised registry entry (or npm package `bin` field) with `cmd` such as `../../...` can point the launched agent binary at an arbitrary existing executable outside `~/.fluxcode/agents/<id>`, which the editor then runs. A malicious archive can write outside the install directory.
+- Impact: a malicious or compromised registry entry (or npm package `bin` field) with `cmd` such as `../../...` can point the launched agent binary at an arbitrary existing executable outside `~/.tavrynecode/agents/<id>`, which the editor then runs. A malicious archive can write outside the install directory.
 - Suggested fix: reject `..` components in `rel_path`, and validate tar entries (no absolute paths, no `..`, no symlinks escaping the directory) before extracting.
 
 ### Delete is permanent on macOS and Linux despite the UI promising the Recycle Bin
@@ -286,29 +286,29 @@ The single most important pattern in this review: FluxCode has no workspace trus
 
 - Location: `src/acp.rs:68-84`
 - Evidence: `instruction_files(id)` maps each agent to project files it reads as standing instructions, for example `mura => [Project("MURA.md"), Project("AGENTS.md")]`, `claude-acp => [Home(".claude/CLAUDE.md"), Project("CLAUDE.md")]`, and the default `Project("AGENTS.md")`.
-- Impact: opening an untrusted repository and starting the agent lets repo-controlled instruction files steer the agent before the user types anything. FluxCode shows no warning that project files are being treated as instructions.
+- Impact: opening an untrusted repository and starting the agent lets repo-controlled instruction files steer the agent before the user types anything. Tavryne Code shows no warning that project files are being treated as instructions.
 - Suggested fix: show the user which instruction files were loaded from the project and ask before following project-supplied instructions in an untrusted folder.
 
 ### Copilot sign-in forwards a server-supplied command name and arguments to `workspace/executeCommand` unchecked
 
 - Location: `src/copilot.rs:460-492`
 - Evidence: `sign_in` reads `result.get("command")` from the language server's `signIn` response, takes its `command` string and `arguments` verbatim, and when `!command.is_empty()` sends them back through `workspace/executeCommand`. No allowlist (for example only the GitHub device-flow command) is applied.
-- Impact: a compromised or malicious Copilot language server can make FluxCode ask it to run an arbitrary server-side command. Impact is bounded by what the server itself will execute, but FluxCode adds no check.
+- Impact: a compromised or malicious Copilot language server can make Tavryne Code ask it to run an arbitrary server-side command. Impact is bounded by what the server itself will execute, but Tavryne Code adds no check.
 - Suggested fix: allowlist the one device-flow command and refuse any other command the server returns.
 
-### Copilot server can make FluxCode open an arbitrary URI through `window/showDocument`
+### Copilot server can make Tavryne Code open an arbitrary URI through `window/showDocument`
 
 - Location: `src/copilot.rs:579-588, 658-670`
-- Evidence: on `window/showDocument`, FluxCode takes the server-supplied `uri` string and passes it to `open_url_native()`, which runs `cmd /c start`, `open`, or `xdg-open` with no scheme or allowlist check. Two reviewers confirmed this independently.
+- Evidence: on `window/showDocument`, Tavryne Code takes the server-supplied `uri` string and passes it to `open_url_native()`, which runs `cmd /c start`, `open`, or `xdg-open` with no scheme or allowlist check. Two reviewers confirmed this independently.
 - Impact: a compromised or malicious local Copilot language server could open `file://` paths or phishing URLs on the user's machine. Narrow: it requires the server binary (a user-installed npm package) to be malicious.
 - Suggested fix: allow only `https://` URIs from the server, and ask before opening anything else.
 
 ### Copilot server discovery trusts PATH and an environment variable with no verification
 
 - Location: `src/copilot.rs:521-575`
-- Evidence: `find_server` honours `FLUXCODE_COPILOT_SERVER` (any path, or a `.js` file run through `node`), then `copilot-language-server[.exe|.cmd]` found by `find_on_path` (`is_file()` only), then `node <npm root>/@github/copilot-language-server/dist/language-server.js`. No hash or signature check.
-- Impact: a planted binary earlier on PATH, or a set `FLUXCODE_COPILOT_SERVER`, runs as the Copilot server and receives the full text of every file the user edits (document sync in `copilot.inline`).
-- Suggested fix: verify the server binary against the installed npm package hash, and warn when `FLUXCODE_COPILOT_SERVER` overrides the default.
+- Evidence: `find_server` honours `TAVRYNECODE_COPILOT_SERVER` (any path, or a `.js` file run through `node`), then `copilot-language-server[.exe|.cmd]` found by `find_on_path` (`is_file()` only), then `node <npm root>/@github/copilot-language-server/dist/language-server.js`. No hash or signature check.
+- Impact: a planted binary earlier on PATH, or a set `TAVRYNECODE_COPILOT_SERVER`, runs as the Copilot server and receives the full text of every file the user edits (document sync in `copilot.inline`).
+- Suggested fix: verify the server binary against the installed npm package hash, and warn when `TAVRYNECODE_COPILOT_SERVER` overrides the default.
 
 ### Agent-driven browser (MCP) is on by default and shares the user's browser profile directory
 
@@ -364,7 +364,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 ### Atomic save uses a predictable sibling temp name and `fs::write` follows symlinks
 
 - Location: `src/core.rs:48-56`; `src/remote/server.rs:175-184`
-- Evidence: `write_text` and `write_file` write to `.{name}.fluxcode-tmp` next to the target, then rename over it. When that temp path is a pre-planted symlink, `fs::write` follows it and truncates and writes the link target. The rename itself replaces a symlinked target file rather than writing through it, so only the temp path is the hole.
+- Evidence: `write_text` and `write_file` write to `.{name}.tavrynecode-tmp` next to the target, then rename over it. When that temp path is a pre-planted symlink, `fs::write` follows it and truncates and writes the link target. The rename itself replaces a symlinked target file rather than writing through it, so only the temp path is the hole.
 - Impact: a local actor with write access to the directory can redirect a save to an arbitrary file. This needs a pre-planted symlink and directory write access, so it is Low.
 - Suggested fix: create the temp file with `OpenOptions::create_new(true)` and refuse when it already exists, and use a random suffix.
 
@@ -379,7 +379,7 @@ The single most important pattern in this review: FluxCode has no workspace trus
 
 - Location: `Cargo.lock:588-589` (bincode 1.3.3), `Cargo.lock:5587-5588` (paste 1.0.15), `Cargo.lock:6771-6772` (rustls-pemfile 2.2.0)
 - Evidence: read from rustsec.org on 2026-11-14: RUSTSEC-2025-0141 (bincode, unmaintained, "no patched versions"), RUSTSEC-2024-0436 (paste, unmaintained, "no patched versions"), RUSTSEC-2025-0134 (rustls-pemfile, unmaintained, "no patched versions", repo archived August 2025, migrate to `rustls-pki-types` PemObject). All are transitive (through the gpui-kit, syntect, and reqwest stack), not direct deps in `Cargo.toml`.
-- Impact: these crates will never receive security fixes. A future vulnerability in any of them stays unpatched in FluxCode until the dependency chain is replaced.
+- Impact: these crates will never receive security fixes. A future vulnerability in any of them stays unpatched in Tavryne Code until the dependency chain is replaced.
 - Suggested fix: track the replacement of these crates through their parent dependencies, and record the known advisories in a `deny.toml` ignore list with a removal date so they stay visible.
 
 ### PR dependency check only reports new advisories, so pre-existing ones on main never fail a PR
@@ -476,10 +476,10 @@ These areas were read and no finding was filed for them. They are listed so the 
 - Git invocations use argv, never a shell, and file arguments go after `--` (`src/scm.rs:663-691`). WSL `wsl.exe` invocations use `--exec` with positional parameters (`src/remote/wsl.rs`), and the env values spliced into single quotes are constants only (`src/scm.rs:297-300`, `src/scm_incoming.rs:49-52`).
 - WSL helper: stdio pipes only, no network listener, off by default (`src/remote/client.rs:282-293`). The release tarball SHA-256 is verified before install, and the protocol frame cap is 512 MB (`src/remote/proto.rs:160-167`).
 - GitHub token verification: the token is sent to curl through `--config -` on stdin, never on the command line, and a token with whitespace or quotes is rejected (`src/github.rs:60-78`).
-- Copilot authentication: FluxCode never touches a Copilot token or API key. Sign-in is the server's device flow (`src/copilot.rs:456-490`), credentials live in the server process, and no secret appears in process args, env, or logs.
+- Copilot authentication: Tavryne Code never touches a Copilot token or API key. Sign-in is the server's device flow (`src/copilot.rs:456-490`), credentials live in the server process, and no secret appears in process args, env, or logs.
 - Secrets in logs, status bar, and crash output: a grep over `src/` found no token, key, or password printed to logs, status, or UI. The only `eprintln!` of agent output is inside `#[cfg(test)]` live tests (`src/acp.rs:1202, 1212`).
 - Collab sharing explicitly refuses `.env`, `.env.*`, and `.envrc` (`src/collab/share.rs:73`).
-- No settings are ever loaded from the workspace. `Settings::load` and `load_json` read only `%APPDATA%/FluxCode-GPUI/settings.json` (`src/settings.rs:21-36, 187-213`). No `.fluxcode` settings, `tasks.json`, or `launch.json` in a workspace folder is read or executed.
+- No settings are ever loaded from the workspace. `Settings::load` and `load_json` read only `%APPDATA%/TavryneCode-GPUI/settings.json` (`src/settings.rs:21-36, 187-213`). No `.tavrynecode` settings, `tasks.json`, or `launch.json` in a workspace folder is read or executed.
 - Extension tasks run only on an explicit user click (`ext_run`, `src/ext/view.rs:355`). Extensions install only from the user-picked file or the built-in catalog.
 - The agent process is not started on folder open (`AgentState::new`, `src/agent.rs:467`), Copilot starts lazily on the next suggestion request (`src/copilot.rs:156-160`), and the terminal is not auto-started on folder open.
 - There is no extension runtime or code loading beyond manifests: manifests are JSON data only, and no `dlopen`, WASM, or JS execution path for extensions was found (`src/ext/mod.rs:1-14`). Native steps (`paper.deploy`, `bedrock.pack`, and similar) are a fixed dispatch in `src/ext/view.rs` (`ext_native`); unknown names error out.
@@ -503,7 +503,7 @@ These areas were read and no finding was filed for them. They are listed so the 
 ## Recommended next fixes, in order
 
 1. Verify self-update downloads by published checksum before executing them, and publish the checksum with every release.
-2. Contain the agent: scope its file tools to the workspace, prompt for paths outside it, derive tool kinds on the FluxCode side, and change the default access level so writes ask first.
+2. Contain the agent: scope its file tools to the workspace, prompt for paths outside it, derive tool kinds on the Tavryne Code side, and change the default access level so writes ask first.
 3. Add a workspace trust prompt. Until a folder is trusted, do not run its `git` config, its Python binary, its build wrappers, its `package.json` scripts, or its agent instruction files.
 4. Store the GitHub token in the OS credential store and stop passing it to the terminal, the agent, and extension tasks.
 5. Lock down Live Preview: serve only preview file types, resolve symlinks, add a per-preview token, and stop the server when the preview closes.
@@ -521,5 +521,5 @@ These areas were read and no finding was filed for them. They are listed so the 
 - A full `cargo audit` or `cargo deny` run. The dependency findings rest on the RustSec pages read on 2026-11-14.
 - `gpui-component` internals. Undo and redo live in the dependency's `EditorState`, so history growth or caps could not be verified here. In-editor Find is the dependency's built-in Search action, and whether its cursor positions are always char-boundary aligned could not be verified in the time available.
 - macOS and Windows-only code paths, which were read but not executed on Linux.
-- The MuaraAI relay server itself. Only the client side and the CI handling of its secret were reviewed.
+- The Jashan Singla relay server itself. Only the client side and the CI handling of its secret were reviewed.
 - Whether the WSL helper save hang reproduces on a live WSL setup. The code path was read and the end-to-end test confirms the frame mismatch; the hang itself was not reproduced by running the editor.

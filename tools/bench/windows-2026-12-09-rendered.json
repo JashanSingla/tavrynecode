@@ -2,21 +2,21 @@
   "date": "2026-12-09",
   "started_at": "2026-12-09T20:25:16.6160826+07:00",
   "launch_order": [
-    "FluxCode",
+    "Tavryne Code",
     "Zed",
     "VS Code",
     "Zed",
     "VS Code",
-    "FluxCode",
+    "Tavryne Code",
     "VS Code",
-    "FluxCode",
+    "Tavryne Code",
     "Zed",
-    "FluxCode",
-    "Zed",
-    "VS Code",
+    "Tavryne Code",
     "Zed",
     "VS Code",
-    "FluxCode"
+    "Zed",
+    "VS Code",
+    "Tavryne Code"
   ],
   "machine": {
     "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics",
@@ -28,7 +28,7 @@
   "method": "Fresh profiles with no user extensions. The generated plain-text fixture is pretrusted in test profiles. Launch order rotates by round. Windows Graphics Capture reads only the editor window. A monotonic timer measures process launch to the first capture showing two patterns from the file, with consecutive matches spanning at least 100 ms. Windows manages the cache.",
   "apps": [
     {
-      "name": "FluxCode",
+      "name": "Tavryne Code",
       "version": "v0.0.1-pre.6",
       "build_commit": "a3a10604a7b89b6afa7cd1a4b7c3cdba4c3ef0b5",
       "sha256": "d91c7432ddcdf44018f0c870e219759c902b31f4caee4af4bafa18031a051b87",

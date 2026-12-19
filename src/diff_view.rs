@@ -400,7 +400,7 @@ impl Workbench {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_else(|| "changes".into());
         let rel = self.rel_display(&path.to_string_lossy()).replace('\\', "/");
-        let virtual_key = PathBuf::from(format!("fluxcode-{kind}-diff://{rel}"));
+        let virtual_key = PathBuf::from(format!("tavrynecode-{kind}-diff://{rel}"));
         let badge = badge.to_string();
         let (prev_mode, prev_context) = self
             .docs

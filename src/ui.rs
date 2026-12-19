@@ -839,7 +839,7 @@ mod tests {
     }
 }
 
-/// Closed-form liquid physics and Plateau-Rayleigh capillary coalescence kernels across FluxCode UI.
+/// Closed-form liquid physics and Plateau-Rayleigh capillary coalescence kernels across Tavryne Code UI.
 pub mod liquid {
     use gpui_kit::{
         canvas, div, prelude::FluentBuilder, px, Animation, AnimationExt as _, AnyElement, App,

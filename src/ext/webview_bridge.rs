@@ -668,7 +668,7 @@ fn render_document(
     let sanitized = rewrite_csp(raw_html, &origin);
     let injected = format!(
         concat!(
-            "<style id=\"fluxcode-vscode-theme\">\n{theme_css}\n</style>\n",
+            "<style id=\"tavrynecode-vscode-theme\">\n{theme_css}\n</style>\n",
             "<script>\n",
             "(function() {{\n",
             "  var HANDLE = {h_json};\n",
@@ -710,7 +710,7 @@ fn render_document(
             "    }};\n",
             "    if (document.body) apply(); else document.addEventListener('DOMContentLoaded', apply, {{ once: true }});\n",
             "  }}\n",
-            "  var initStyle = document.getElementById('fluxcode-vscode-theme');\n",
+            "  var initStyle = document.getElementById('tavrynecode-vscode-theme');\n",
             "  applyThemeBody(initStyle ? initStyle.textContent : '');\n",
             "  try {{\n",
             "    var eu = '/events/' + encodeURIComponent(HANDLE)",
@@ -731,7 +731,7 @@ fn render_document(
             "    es.addEventListener('flux-theme', function(ev) {{\n",
             "      try {{\n",
             "        var css = JSON.parse(ev.data);\n",
-            "        var st = document.getElementById('fluxcode-vscode-theme');\n",
+            "        var st = document.getElementById('tavrynecode-vscode-theme');\n",
             "        if (st) st.textContent = css;\n",
             "        applyThemeBody(css);\n",
             "      }} catch (e) {{}}\n",

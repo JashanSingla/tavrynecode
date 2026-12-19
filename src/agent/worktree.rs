@@ -156,7 +156,7 @@ pub fn normalize_tier(raw: &str) -> Option<String> {
 }
 
 fn read_profile_meta_file(dir: &Path) -> ProfileMetaFile {
-    std::fs::read(dir.join(".fluxcode-profile.json"))
+    std::fs::read(dir.join(".tavrynecode-profile.json"))
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
@@ -327,7 +327,7 @@ pub fn resolve_antigravity_email_blocking(base_home: &Path, meta_dir: &Path) -> 
 }
 
 pub fn detect_antigravity_email(base_home: &Path) -> Option<String> {
-    let meta_path = base_home.join(".fluxcode-profile.json");
+    let meta_path = base_home.join(".tavrynecode-profile.json");
     if let Ok(raw) = std::fs::read_to_string(&meta_path) {
         if let Ok(meta) = serde_json::from_str::<ProfileMetaFile>(&raw) {
             if let Some(email) = meta.email.and_then(|e| valid_email(&e)) {
@@ -423,9 +423,9 @@ pub fn save_profile_meta_sig(
     let gem = dir.join(".gemini");
     if gem.is_dir() {
         let _ = std::fs::create_dir_all(gem.join("antigravity-cli"));
-        let _ = std::fs::write(gem.join(".fluxcode-account-ready"), b"1");
+        let _ = std::fs::write(gem.join(".tavrynecode-account-ready"), b"1");
     }
-    let meta_path = dir.join(".fluxcode-profile.json");
+    let meta_path = dir.join(".tavrynecode-profile.json");
     let mut prev = read_profile_meta_file(dir);
     if let Some(e) = email.and_then(valid_email) {
         prev.email = Some(e);
@@ -445,7 +445,7 @@ pub fn save_profile_meta_sig(
 }
 
 pub fn clear_profile_meta_email(dir: &Path) {
-    let meta_path = dir.join(".fluxcode-profile.json");
+    let meta_path = dir.join(".tavrynecode-profile.json");
     if !meta_path.is_file() {
         return;
     }
@@ -465,17 +465,17 @@ pub fn save_profile_api_key_for(dir: &Path, key: &str, auth_method: &str) -> Res
     }
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     crate::gflow::harden_profile_acl(dir);
-    std::fs::write(dir.join(".fluxcode-apikey"), trimmed).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join(".tavrynecode-apikey"), trimmed).map_err(|e| e.to_string())?;
     save_profile_meta(dir, None, None, Some(auth_method));
     Ok(())
 }
 
 pub fn clear_profile_api_key(dir: &Path) {
-    let _ = std::fs::remove_file(dir.join(".fluxcode-apikey"));
+    let _ = std::fs::remove_file(dir.join(".tavrynecode-apikey"));
 }
 
 pub fn load_profile_api_key(dir: &Path) -> Option<String> {
-    let raw = std::fs::read_to_string(dir.join(".fluxcode-apikey")).ok()?;
+    let raw = std::fs::read_to_string(dir.join(".tavrynecode-apikey")).ok()?;
     let trimmed = raw.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
@@ -720,8 +720,8 @@ fn antigravity_credentials_present(home: &Path, profile: &Path) -> bool {
         || gem.join("oauth_creds.json").is_file()
         || gem.join("google_accounts.json").is_file()
         || gem.join("credentials.json").is_file()
-        || gem.join(".fluxcode-account-ready").is_file()
-        || profile.join(".fluxcode-apikey").is_file()
+        || gem.join(".tavrynecode-account-ready").is_file()
+        || profile.join(".tavrynecode-apikey").is_file()
 }
 
 pub fn signed_in(a: &Account) -> bool {
@@ -837,8 +837,8 @@ fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
 fn create(repo: &Path) -> Result<Worktree, String> {
     let top = PathBuf::from(git(repo, &["rev-parse", "--show-toplevel"])?);
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let branch = format!("fluxcode/agent-{stamp}");
-    let path = top.join(".fluxcode").join("worktrees").join(&stamp);
+    let branch = format!("tavrynecode/agent-{stamp}");
+    let path = top.join(".tavrynecode").join("worktrees").join(&stamp);
     if let Ok(common) = git(&top, &["rev-parse", "--git-common-dir"]) {
         let common = if Path::new(&common).is_absolute() {
             PathBuf::from(common)
@@ -847,12 +847,12 @@ fn create(repo: &Path) -> Result<Worktree, String> {
         };
         let exclude = common.join("info").join("exclude");
         let old = std::fs::read_to_string(&exclude).unwrap_or_default();
-        if !old.lines().any(|l| l.trim() == "/.fluxcode/") {
+        if !old.lines().any(|l| l.trim() == "/.tavrynecode/") {
             let _ = std::fs::create_dir_all(exclude.parent().unwrap_or(&common));
             let _ = std::fs::write(
                 &exclude,
                 format!(
-                    "{old}{}/.fluxcode/\n",
+                    "{old}{}/.tavrynecode/\n",
                     if old.is_empty() || old.ends_with('\n') {
                         ""
                     } else {
@@ -884,7 +884,7 @@ fn merge(w: &Worktree, title: &str) -> Result<String, String> {
     git(wt, &["add", "-A"])?;
     if !git(wt, &["status", "--porcelain"])?.is_empty() {
         let msg = format!(
-            "FluxCode agent: {}",
+            "Tavryne Code agent: {}",
             if title.is_empty() { "changes" } else { title }
         );
         git(wt, &["commit", "-m", &msg])?;
@@ -1202,7 +1202,7 @@ impl Workbench {
             .map(PathBuf::from)
             .unwrap_or_default();
         let dir = base
-            .join("FluxCode")
+            .join("Tavryne Code")
             .join("accounts")
             .join(format!("{f}-{n}"));
         let _ = std::fs::create_dir_all(&dir);
@@ -1443,7 +1443,7 @@ fn open_login(a: &Account) {
                 None => "echo Isolated Antigravity dir ready && echo Run: agy acp --login".into(),
             };
             let line = format!(
-                "/c start \"FluxCode Antigravity sign-in\" cmd /k \"{env_str} && {cmd_tail}\""
+                "/c start \"Tavryne Code Antigravity sign-in\" cmd /k \"{env_str} && {cmd_tail}\""
             );
             let _ = Command::new("cmd").raw_arg(line).spawn();
         }
@@ -1480,7 +1480,7 @@ fn open_login(a: &Account) {
     {
         use std::os::windows::process::CommandExt;
         let line = format!(
-            "/c start \"FluxCode sign-in\" cmd /k \"set \"{var}={}\" && {login}\"",
+            "/c start \"Tavryne Code sign-in\" cmd /k \"set \"{var}={}\" && {login}\"",
             dir.display()
         );
         let _ = Command::new("cmd").raw_arg(line).spawn();
@@ -1510,7 +1510,7 @@ mod tests {
 
     #[test]
     fn an_account_counts_only_once_signed_in() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-acct-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-acct-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("opencode")).unwrap();
         std::fs::create_dir_all(dir.join(".gemini")).unwrap();
@@ -1602,7 +1602,7 @@ mod tests {
             extract_email_from_text("I1127 12:55:40 server_oauth.go:221] applyAuthResult: email=alice.dev@example.com, authMethod=consumer, quotaProject="),
             Some("alice.dev@example.com".into())
         );
-        let dir = std::env::temp_dir().join(format!("fluxcode-meta-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-meta-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let log_dir = dir.join(".gemini").join("antigravity-cli").join("log");
         std::fs::create_dir_all(&log_dir).unwrap();
@@ -1651,7 +1651,7 @@ mod tests {
 
     #[test]
     fn antigravity_env_and_token_signature_isolation() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-agy-iso-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-agy-iso-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let tok_dir = dir.join(".gemini").join("antigravity-acp");
         std::fs::create_dir_all(&tok_dir).unwrap();
@@ -1705,7 +1705,7 @@ mod tests {
 
     #[test]
     fn opencode_api_key_profile_lifecycle() {
-        let dir = std::env::temp_dir().join(format!("fluxcode-oc-key-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("tavrynecode-oc-key-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let acc = Account {
             name: "Work".into(),

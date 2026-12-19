@@ -2,7 +2,7 @@
   "id": "python",
   "name": "Python",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Python",
   "icon": "terminal",
   "summary": "Run the project's main file, its tests and its requirements with the project's own virtual environment.",
@@ -19,5 +19,5 @@
   "needs": [
     { "cmd": "python", "label": "Python", "winget": "Python.Python.3.13", "url": "https://www.python.org/downloads/" }
   ],
-  "agent": "Python project: FluxCode runs it with the project's virtual environment when there is one."
+  "agent": "Python project: Tavryne Code runs it with the project's virtual environment when there is one."
 }

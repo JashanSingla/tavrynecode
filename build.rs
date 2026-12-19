@@ -96,16 +96,16 @@ fn pack_material_icons() {
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=assets/icon.ico");
-    println!("cargo:rerun-if-env-changed=FLUXCODE_BUILD");
+    println!("cargo:rerun-if-env-changed=TAVRYNECODE_BUILD");
 
-    let build = match std::env::var("FLUXCODE_BUILD") {
+    let build = match std::env::var("TAVRYNECODE_BUILD") {
         Ok(b) if valid_tag(&b) => b,
         Ok(b) if !b.is_empty() => {
-            panic!("FLUXCODE_BUILD must look like v0.0.1-pre.1 or v0.1.0, got {b:?}")
+            panic!("TAVRYNECODE_BUILD must look like v0.0.1-pre.1 or v0.1.0, got {b:?}")
         }
         _ => default_version_tag(),
     };
-    println!("cargo:rustc-env=FLUXCODE_BUILD={build}");
+    println!("cargo:rustc-env=TAVRYNECODE_BUILD={build}");
     compile_zig_accel();
     release_builds(&build);
     pack_languages();
@@ -116,11 +116,11 @@ fn main() {
     }
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    std::fs::copy(manifest.join("assets/icon.ico"), out.join("fluxcode.ico")).expect("copy icon");
+    std::fs::copy(manifest.join("assets/icon.ico"), out.join("tavrynecode.ico")).expect("copy icon");
 
     let (v0, v1, v2, v3) = win_version(&build);
     let rc = format!(
-        r#"1 ICON "fluxcode.ico"
+        r#"1 ICON "tavrynecode.ico"
 1 VERSIONINFO
 FILEVERSION {v0},{v1},{v2},{v3}
 PRODUCTVERSION {v0},{v1},{v2},{v3}
@@ -129,13 +129,13 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "CompanyName", "MuaraAI"
-      VALUE "FileDescription", "FluxCode"
-      VALUE "ProductName", "FluxCode"
+      VALUE "CompanyName", "Jashan Singla"
+      VALUE "FileDescription", "Tavryne Code"
+      VALUE "ProductName", "Tavryne Code"
       VALUE "FileVersion", "{build}"
       VALUE "ProductVersion", "{build}"
-      VALUE "OriginalFilename", "FluxCode.exe"
-      VALUE "LegalCopyright", "Copyright (C) 2026 MuaraAI and contributors. GPL-3.0-or-later"
+      VALUE "OriginalFilename", "TavryneCode.exe"
+      VALUE "LegalCopyright", "Copyright (C) 2026 Jashan Singla and contributors. GPL-3.0-or-later"
     END
   END
   BLOCK "VarFileInfo"
@@ -145,7 +145,7 @@ BEGIN
 END
 "#
     );
-    let rc_path = out.join("fluxcode.rc");
+    let rc_path = out.join("tavrynecode.rc");
     std::fs::write(&rc_path, rc).expect("write rc");
     embed_resource::compile(&rc_path, embed_resource::NONE)
         .manifest_optional()
@@ -189,10 +189,10 @@ fn find_zig() -> Option<std::path::PathBuf> {
 fn compile_zig_accel() {
     println!("cargo::rustc-check-cfg=cfg(flux_zig)");
     println!("cargo:rerun-if-changed=zig/src/flux_accel.zig");
-    println!("cargo:rerun-if-env-changed=FLUXCODE_NO_ZIG");
+    println!("cargo:rerun-if-env-changed=TAVRYNECODE_NO_ZIG");
     println!("cargo:rerun-if-env-changed=ZIG");
 
-    if std::env::var("FLUXCODE_NO_ZIG").as_deref() == Ok("1") {
+    if std::env::var("TAVRYNECODE_NO_ZIG").as_deref() == Ok("1") {
         return;
     }
     let Some(zig) = find_zig() else { return };

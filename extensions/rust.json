@@ -2,7 +2,7 @@
   "id": "rust",
   "name": "Rust",
   "version": "1.0.0",
-  "publisher": "FluxCode",
+  "publisher": "Tavryne Code",
   "category": "Systems",
   "icon": "cpu",
   "summary": "Check, build, run, test and lint Cargo projects; compiler errors open the file at the line.",

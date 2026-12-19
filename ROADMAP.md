@@ -1,6 +1,6 @@
-# FluxCode Roadmap
+# Tavryne Code Roadmap
 
-FluxCode is built in the open at [MuaraAI](https://github.com/MuaraAI) by engineers with years of Rust systems experience and 6+ years of building and running production SaaS products.
+Tavryne Code is built in the open at [Jashan Singla](https://github.com/JashanSingla) by engineers with years of Rust systems experience and 6+ years of building and running production SaaS products.
 
 We do not treat a roadmap as a wishlist. Every milestone below is scoped to what we can realistically ship, benchmark, and maintain with our engineering workflow (combining hands-on Rust systems work with AI-assisted development and strict CI checks on binary size, startup latency, and memory).
 
@@ -25,7 +25,7 @@ What is already live in `main` today:
 - [x] **Read-only instant viewers** for SQLite, PDF, Word/Excel/PowerPoint, ZIP/archives, and images.
 - [x] **Interactive Markdown & `.flux` Preview** with vertical scrollbar, zoom (`50%` to `250%`), and freehand drawing annotations.
 - [x] **WSL2 native Linux helper** (`src/remote/`) for fast file reads/writes and git operations inside WSL distros.
-- [x] **Contributor AI standards** (`.agents/skills/` with `fluxcode-dev`, `antislop`, and `ponytail`).
+- [x] **Contributor AI standards** (`.agents/skills/` with `tavrynecode-dev`, `antislop`, and `ponytail`).
 
 ---
 
@@ -38,7 +38,7 @@ Closing the security and reliability items identified in our own audit (`docs/se
 - [ ] **OS credential store for tokens**: move GitHub tokens out of plaintext JSON into Windows Credential Manager, macOS Keychain, and Linux `libsecret`, and stop injecting tokens into untrusted child processes.
 - [ ] **Agent path containment & permission clarity**: canonicalize ACP `fs/read_text_file` and `fs/write_text_file` paths against the workspace root and default fresh installs to safer write-confirmation behavior.
 - [ ] **Dirty-tab close guard**: prompt before closing unsaved buffers or quitting when auto-save is turned off.
-- [ ] **Preview annotation export** ([#111](https://github.com/MuaraAI/FluxCode/issues/111)) and **configurable smooth-scroll sensitivity** ([#112](https://github.com/MuaraAI/FluxCode/issues/112)).
+- [ ] **Preview annotation export** ([#111](https://github.com/JashanSingla/tavrynecode/issues/111)) and **configurable smooth-scroll sensitivity** ([#112](https://github.com/JashanSingla/tavrynecode/issues/112)).
 
 ---
 
@@ -53,14 +53,14 @@ Adding real language intelligence while keeping idle memory and startup speed in
 
 ---
 
-## Phase 3: FluxCode for Android (2027)
+## Phase 3: Tavryne Code for Android (2027)
 
-Bringing the same native Rust + GPU codebase to Android phones, tablets, foldables, and DeX setups without bundling a WebView. Full discussion in [#117](https://github.com/MuaraAI/FluxCode/discussions/117).
+Bringing the same native Rust + GPU codebase to Android phones, tablets, foldables, and DeX setups without bundling a WebView. Full discussion in [#117](https://github.com/JashanSingla/tavrynecode/discussions/117).
 
 - [ ] **Q1 2027 - `aarch64-linux-android` build foundation**: isolate desktop-only OS calls behind clean `cfg` gates, stand up the native Vulkan rendering surface, and wire Android lifecycle & low-memory trim hooks.
 - [ ] **Q2 2027 - Touch ergonomics & Android IME**: software keyboard composition (auto-correct off in code buffers), hardware keyboard shortcuts (`Ctrl+P`, `Ctrl+L`, `Ctrl+S`), pinch-to-zoom, selection handles, and a compact coding symbol bar (`Tab`, `Esc`, `{ }`, `[ ]`, `->`). Adaptive single-pane layout on phones and multi-pane on tablets/foldables.
-- [ ] **Q3 2027 - Remote workspaces & mobile AI agent flow**: connect from Android to your desktop FluxCode or a remote Linux/SSH machine over `src/remote/` to run builds and ACP AI agents on real hardware without draining phone battery, plus local SAF/Termux file access and touch/stylus annotations in Markdown/`.flux` preview.
-- [ ] **Q4 2027 - Android Public Beta & Release**: signed `FluxCode-...-android-arm64.apk` on GitHub Releases alongside F-Droid and Play Store distribution.
+- [ ] **Q3 2027 - Remote workspaces & mobile AI agent flow**: connect from Android to your desktop Tavryne Code or a remote Linux/SSH machine over `src/remote/` to run builds and ACP AI agents on real hardware without draining phone battery, plus local SAF/Termux file access and touch/stylus annotations in Markdown/`.flux` preview.
+- [ ] **Q4 2027 - Android Public Beta & Release**: signed `Tavryne Code-...-android-arm64.apk` on GitHub Releases alongside F-Droid and Play Store distribution.
 
 ---
 
@@ -74,6 +74,6 @@ Bringing the same native Rust + GPU codebase to Android phones, tablets, foldabl
 
 ## Track Progress & Contribute
 
-- Live commits and builds: [Releases](https://github.com/MuaraAI/FluxCode/releases) and [CHANGELOG.md](CHANGELOG.md)
-- Vote on upcoming work or suggest ideas: [Discussions (#114)](https://github.com/MuaraAI/FluxCode/discussions/114)
-- Ready-to-pick tasks: [Good First Issues](https://github.com/MuaraAI/FluxCode/labels/good%20first%20issue)
+- Live commits and builds: [Releases](https://github.com/JashanSingla/tavrynecode/releases) and [CHANGELOG.md](CHANGELOG.md)
+- Vote on upcoming work or suggest ideas: [Discussions (#114)](https://github.com/JashanSingla/tavrynecode/discussions/114)
+- Ready-to-pick tasks: [Good First Issues](https://github.com/JashanSingla/tavrynecode/labels/good%20first%20issue)

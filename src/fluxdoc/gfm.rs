@@ -278,7 +278,7 @@ mod tests {
 
     #[test]
     fn html_comments_vanish() {
-        let banner = "<!-- Made from README.flux by FluxCode. Edit README.flux, not this file. -->\n# Title\n";
+        let banner = "<!-- Made from README.flux by Tavryne Code. Edit README.flux, not this file. -->\n# Title\n";
         assert_eq!(to_flux(banner), "# Title\n");
         let multi = "before <!-- open\nhidden\n--> after\n";
         assert_eq!(to_flux(multi), "before\n after\n");

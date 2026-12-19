@@ -1,6 +1,6 @@
-// changelog.flux: the release notes FluxCode shows after an update.
+// changelog.flux: the release notes Tavryne Code shows after an update.
 //
-// FluxCode compiles this file in and opens it as a page the first time a new build
+// Tavryne Code compiles this file in and opens it as a page the first time a new build
 // starts, showing every release newer than the build that ran before. The page
 // follows Settings > Language.
 //
@@ -14,93 +14,93 @@
 @title en: Chinese UI localization and a title bar fix for fullscreen on macOS
 @title id: Lokalisasi UI bahasa Mandarin dan perbaikan title bar saat fullscreen di macOS
 @en
-**Chinese UI localization**: added a Simplified Chinese (`简体中文`) interface translation for the menus, settings, panels and messages, with automatic Windows and POSIX locale detection and a `简体中文` option in Settings > Language. ([#211](https://github.com/MuaraAI/FluxCode/pull/211))
+**Chinese UI localization**: added a Simplified Chinese (`简体中文`) interface translation for the menus, settings, panels and messages, with automatic Windows and POSIX locale detection and a `简体中文` option in Settings > Language. ([#211](https://github.com/JashanSingla/tavrynecode/pull/211))
 
-**Title bar in fullscreen**: on macOS, native fullscreen no longer leaves an empty gap on the left of the title bar where the window buttons sit in a normal window. On Linux, the left padding in fullscreen is no longer doubled. ([#205](https://github.com/MuaraAI/FluxCode/pull/205))
+**Title bar in fullscreen**: on macOS, native fullscreen no longer leaves an empty gap on the left of the title bar where the window buttons sit in a normal window. On Linux, the left padding in fullscreen is no longer doubled. ([#205](https://github.com/JashanSingla/tavrynecode/pull/205))
 @id
-**Lokalisasi UI bahasa Mandarin**: menambahkan terjemahan antarmuka Mandarin Sederhana (`简体中文`) untuk menu, pengaturan, panel, dan pesan, lengkap dengan deteksi locale otomatis di Windows dan POSIX serta pilihan `简体中文` di Settings > Language. ([#211](https://github.com/MuaraAI/FluxCode/pull/211))
+**Lokalisasi UI bahasa Mandarin**: menambahkan terjemahan antarmuka Mandarin Sederhana (`简体中文`) untuk menu, pengaturan, panel, dan pesan, lengkap dengan deteksi locale otomatis di Windows dan POSIX serta pilihan `简体中文` di Settings > Language. ([#211](https://github.com/JashanSingla/tavrynecode/pull/211))
 
-**Title bar saat fullscreen**: di macOS, fullscreen bawaan tidak lagi menyisakan celah kosong di kiri title bar, tempat tombol jendela berada saat jendela biasa. Di Linux, padding kiri saat fullscreen tidak lagi dobel. ([#205](https://github.com/MuaraAI/FluxCode/pull/205))
+**Title bar saat fullscreen**: di macOS, fullscreen bawaan tidak lagi menyisakan celah kosong di kiri title bar, tempat tombol jendela berada saat jendela biasa. Di Linux, padding kiri saat fullscreen tidak lagi dobel. ([#205](https://github.com/JashanSingla/tavrynecode/pull/205))
 
 @release 2026-12-14
 @title en: Restricted Mode, hot exit, local history, checked updates, VS Code settings import, Open VSX, Nix, and Liquid glass off by default
 @title id: Mode Terbatas, hot exit, riwayat lokal, update yang dicek, impor pengaturan VS Code, Open VSX, Nix, serta Liquid glass mati secara default
 @en
-**Restricted Mode for new folders**: a folder you have not trusted before opens in Restricted Mode. FluxCode does not run Git in it (a repo's `core.fsmonitor` or hooks can run code as soon as Git looks at it), does not use its `.venv` Python, does not run its project tasks such as `npm run` scripts or `gradlew`, and does not start the agent there, because agent CLIs read the project's `AGENTS.md`, `CLAUDE.md` and config files. Click **Trust folder** in the Explorer or run `Workspace: Trust Folder`. Trusting a folder also trusts every folder inside it, and `Workspace: Stop Trusting Folder` turns it off again. Folders already in Open Recent or your last session stay trusted after this update. ([#202](https://github.com/MuaraAI/FluxCode/pull/202))
+**Restricted Mode for new folders**: a folder you have not trusted before opens in Restricted Mode. Tavryne Code does not run Git in it (a repo's `core.fsmonitor` or hooks can run code as soon as Git looks at it), does not use its `.venv` Python, does not run its project tasks such as `npm run` scripts or `gradlew`, and does not start the agent there, because agent CLIs read the project's `AGENTS.md`, `CLAUDE.md` and config files. Click **Trust folder** in the Explorer or run `Workspace: Trust Folder`. Trusting a folder also trusts every folder inside it, and `Workspace: Stop Trusting Folder` turns it off again. Folders already in Open Recent or your last session stay trusted after this update. ([#202](https://github.com/JashanSingla/tavrynecode/pull/202))
 
-**Hot exit**: unsaved tabs come back after you quit FluxCode or it crashes. Edits are backed up a second after you stop typing. On the next start each one reopens with your text, marked unsaved, even if the file changed on disk or was deleted. Save to keep the text, or use Revert File or close the tab to drop it. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
+**Hot exit**: unsaved tabs come back after you quit Tavryne Code or it crashes. Edits are backed up a second after you stop typing. On the next start each one reopens with your text, marked unsaved, even if the file changed on disk or was deleted. Save to keep the text, or use Revert File or close the tab to drop it. ([#200](https://github.com/JashanSingla/tavrynecode/pull/200))
 
-**Local history**: before a save or an agent edit overwrites a file, FluxCode keeps the previous version (up to 30 per file, files up to 1 MB). Use **File: Open Local History** to compare a version with the file on disk, or **File: Restore From Local History** to put it back. ([#201](https://github.com/MuaraAI/FluxCode/pull/201))
+**Local history**: before a save or an agent edit overwrites a file, Tavryne Code keeps the previous version (up to 30 per file, files up to 1 MB). Use **File: Open Local History** to compare a version with the file on disk, or **File: Restore From Local History** to put it back. ([#201](https://github.com/JashanSingla/tavrynecode/pull/201))
 
-**Checked updates**: before installing an update, FluxCode checks the downloaded file against the SHA-256 that GitHub lists for that release file. If they don't match, the file is deleted and nothing is installed. ([#196](https://github.com/MuaraAI/FluxCode/pull/196))
+**Checked updates**: before installing an update, Tavryne Code checks the downloaded file against the SHA-256 that GitHub lists for that release file. If they don't match, the file is deleted and nothing is installed. ([#196](https://github.com/JashanSingla/tavrynecode/pull/196))
 
-**Import settings from VS Code**: `Preferences: Import Settings from VS Code` in the command palette (or Settings > Editor > Import) copies your font, tab size, word wrap, line numbers, auto save, layout and color theme from VS Code, Cursor or VSCodium, whichever you saved last. It runs only when you ask, and settings FluxCode does not have are skipped. Extensions are not installed. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
+**Import settings from VS Code**: `Preferences: Import Settings from VS Code` in the command palette (or Settings > Editor > Import) copies your font, tab size, word wrap, line numbers, auto save, layout and color theme from VS Code, Cursor or VSCodium, whichever you saved last. It runs only when you ask, and settings Tavryne Code does not have are skipped. Extensions are not installed. ([#198](https://github.com/JashanSingla/tavrynecode/pull/198))
 
-**Open VSX**: Settings > Editor > Extension store lets the Marketplace tab search and install from Open VSX instead of the Visual Studio Marketplace. The Visual Studio Marketplace stays the default. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
+**Open VSX**: Settings > Editor > Extension store lets the Marketplace tab search and install from Open VSX instead of the Visual Studio Marketplace. The Visual Studio Marketplace stays the default. ([#197](https://github.com/JashanSingla/tavrynecode/pull/197))
 
-**Nix and AppImage on Linux**: `nix run github:MuaraAI/FluxCode` runs the prebuilt release, and `packaging/linux/appimage.sh` turns a release binary into an AppImage (releases do not ship one yet). Both run from a read-only place, so when a new build is out FluxCode offers a Download button that opens the release page instead of Restart. ([#199](https://github.com/MuaraAI/FluxCode/pull/199))
+**Nix and AppImage on Linux**: `nix run github:JashanSingla/tavrynecode` runs the prebuilt release, and `packaging/linux/appimage.sh` turns a release binary into an AppImage (releases do not ship one yet). Both run from a read-only place, so when a new build is out Tavryne Code offers a Download button that opens the release page instead of Restart. ([#199](https://github.com/JashanSingla/tavrynecode/pull/199))
 
-**Liquid glass is off by default**: new installs start with solid panels, an opaque window and a still highlight in menus, tabs and lists. Turning Liquid glass on in Settings > Appearance brings back the translucent panels and the gliding highlight together. Settings you already saved keep their value. ([#195](https://github.com/MuaraAI/FluxCode/pull/195))
+**Liquid glass is off by default**: new installs start with solid panels, an opaque window and a still highlight in menus, tabs and lists. Turning Liquid glass on in Settings > Appearance brings back the translucent panels and the gliding highlight together. Settings you already saved keep their value. ([#195](https://github.com/JashanSingla/tavrynecode/pull/195))
 
-**Source Control freeze fix**: refreshing Source Control no longer blocks the UI while it processes a workspace with a very large number of untracked files. A fully untracked folder now shows as one entry instead of listing every file inside it. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
+**Source Control freeze fix**: refreshing Source Control no longer blocks the UI while it processes a workspace with a very large number of untracked files. A fully untracked folder now shows as one entry instead of listing every file inside it. ([#190](https://github.com/JashanSingla/tavrynecode/pull/190))
 
-**Steadier theme tests**: the tests that change the theme (palette, fade and glass) no longer fail at random when they run in parallel. Nothing changes in the app itself. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
+**Steadier theme tests**: the tests that change the theme (palette, fade and glass) no longer fail at random when they run in parallel. Nothing changes in the app itself. ([#192](https://github.com/JashanSingla/tavrynecode/pull/192))
 
-**Translations**: the new Restricted Mode, local history, import, update and extension store texts are translated into French, Malay and Vietnamese. ([#203](https://github.com/MuaraAI/FluxCode/pull/203))
+**Translations**: the new Restricted Mode, local history, import, update and extension store texts are translated into French, Malay and Vietnamese. ([#203](https://github.com/JashanSingla/tavrynecode/pull/203))
 @id
-**Mode Terbatas untuk folder baru**: folder yang belum pernah kamu percayai dibuka dalam Mode Terbatas. FluxCode tidak menjalankan Git di folder itu (`core.fsmonitor` atau hook di repo bisa menjalankan kode begitu Git membacanya), tidak memakai Python dari `.venv`-nya, tidak menjalankan task proyek seperti script `npm run` atau `gradlew`, dan tidak menyalakan agent di sana, karena CLI agent membaca `AGENTS.md`, `CLAUDE.md`, dan file konfigurasi proyek. Klik **Percayai folder** di Explorer atau jalankan `Workspace: Percayai Folder`. Folder yang dipercaya ikut membuat semua folder di dalamnya dipercaya, dan `Workspace: Batal Percayai Folder` mematikannya lagi. Folder yang sudah ada di Open Recent atau sesi terakhir tetap dipercaya setelah update ini. ([#202](https://github.com/MuaraAI/FluxCode/pull/202))
+**Mode Terbatas untuk folder baru**: folder yang belum pernah kamu percayai dibuka dalam Mode Terbatas. Tavryne Code tidak menjalankan Git di folder itu (`core.fsmonitor` atau hook di repo bisa menjalankan kode begitu Git membacanya), tidak memakai Python dari `.venv`-nya, tidak menjalankan task proyek seperti script `npm run` atau `gradlew`, dan tidak menyalakan agent di sana, karena CLI agent membaca `AGENTS.md`, `CLAUDE.md`, dan file konfigurasi proyek. Klik **Percayai folder** di Explorer atau jalankan `Workspace: Percayai Folder`. Folder yang dipercaya ikut membuat semua folder di dalamnya dipercaya, dan `Workspace: Batal Percayai Folder` mematikannya lagi. Folder yang sudah ada di Open Recent atau sesi terakhir tetap dipercaya setelah update ini. ([#202](https://github.com/JashanSingla/tavrynecode/pull/202))
 
-**Hot exit**: tab yang belum disimpan muncul lagi setelah FluxCode ditutup atau crash. Editan dicadangkan satu detik setelah kamu berhenti mengetik. Saat FluxCode dibuka lagi, tiap tab kembali dengan teksmu dan tetap bertanda belum disimpan, walaupun file-nya sudah berubah di disk atau dihapus. Simpan untuk memakai teks itu, atau pakai Kembalikan File atau tutup tab-nya untuk membuangnya. ([#200](https://github.com/MuaraAI/FluxCode/pull/200))
+**Hot exit**: tab yang belum disimpan muncul lagi setelah Tavryne Code ditutup atau crash. Editan dicadangkan satu detik setelah kamu berhenti mengetik. Saat Tavryne Code dibuka lagi, tiap tab kembali dengan teksmu dan tetap bertanda belum disimpan, walaupun file-nya sudah berubah di disk atau dihapus. Simpan untuk memakai teks itu, atau pakai Kembalikan File atau tutup tab-nya untuk membuangnya. ([#200](https://github.com/JashanSingla/tavrynecode/pull/200))
 
-**Riwayat lokal**: sebelum file ditimpa saat disimpan atau diedit agen, FluxCode menyimpan versi sebelumnya (maksimal 30 per file, untuk file sampai 1 MB). Pakai **File: Buka Riwayat Lokal** untuk membandingkan versi lama dengan file di disk, atau **File: Pulihkan dari Riwayat Lokal** untuk mengembalikannya. ([#201](https://github.com/MuaraAI/FluxCode/pull/201))
+**Riwayat lokal**: sebelum file ditimpa saat disimpan atau diedit agen, Tavryne Code menyimpan versi sebelumnya (maksimal 30 per file, untuk file sampai 1 MB). Pakai **File: Buka Riwayat Lokal** untuk membandingkan versi lama dengan file di disk, atau **File: Pulihkan dari Riwayat Lokal** untuk mengembalikannya. ([#201](https://github.com/JashanSingla/tavrynecode/pull/201))
 
-**Update dicek dulu**: sebelum memasang update, FluxCode mencocokkan file unduhan dengan SHA-256 yang dicantumkan GitHub untuk file rilis itu. Kalau tidak cocok, file dihapus dan tidak ada yang dipasang. ([#196](https://github.com/MuaraAI/FluxCode/pull/196))
+**Update dicek dulu**: sebelum memasang update, Tavryne Code mencocokkan file unduhan dengan SHA-256 yang dicantumkan GitHub untuk file rilis itu. Kalau tidak cocok, file dihapus dan tidak ada yang dipasang. ([#196](https://github.com/JashanSingla/tavrynecode/pull/196))
 
-**Impor pengaturan dari VS Code**: `Preferensi: Impor Pengaturan dari VS Code` di command palette (atau Pengaturan > Editor > Impor) menyalin font, ukuran tab, word wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium, mana yang terakhir kamu simpan. Hanya jalan saat kamu minta, dan pengaturan yang tidak ada di FluxCode dilewati. Extension tidak ikut dipasang. ([#198](https://github.com/MuaraAI/FluxCode/pull/198))
+**Impor pengaturan dari VS Code**: `Preferensi: Impor Pengaturan dari VS Code` di command palette (atau Pengaturan > Editor > Impor) menyalin font, ukuran tab, word wrap, nomor baris, auto save, tata letak, dan tema warna dari VS Code, Cursor, atau VSCodium, mana yang terakhir kamu simpan. Hanya jalan saat kamu minta, dan pengaturan yang tidak ada di Tavryne Code dilewati. Extension tidak ikut dipasang. ([#198](https://github.com/JashanSingla/tavrynecode/pull/198))
 
-**Open VSX**: Settings > Editor > Toko ekstensi membuat tab Marketplace mencari dan memasang ekstensi dari Open VSX, bukan dari Visual Studio Marketplace. Visual Studio Marketplace tetap jadi bawaan. ([#197](https://github.com/MuaraAI/FluxCode/pull/197))
+**Open VSX**: Settings > Editor > Toko ekstensi membuat tab Marketplace mencari dan memasang ekstensi dari Open VSX, bukan dari Visual Studio Marketplace. Visual Studio Marketplace tetap jadi bawaan. ([#197](https://github.com/JashanSingla/tavrynecode/pull/197))
 
-**Nix dan AppImage untuk Linux**: `nix run github:MuaraAI/FluxCode` menjalankan rilis prebuilt, dan `packaging/linux/appimage.sh` mengubah binary rilis jadi AppImage (rilis belum menyertakannya). Keduanya berjalan dari lokasi read-only, jadi saat ada build baru FluxCode menampilkan tombol Unduh yang membuka halaman rilis, bukan Mulai ulang. ([#199](https://github.com/MuaraAI/FluxCode/pull/199))
+**Nix dan AppImage untuk Linux**: `nix run github:JashanSingla/tavrynecode` menjalankan rilis prebuilt, dan `packaging/linux/appimage.sh` mengubah binary rilis jadi AppImage (rilis belum menyertakannya). Keduanya berjalan dari lokasi read-only, jadi saat ada build baru Tavryne Code menampilkan tombol Unduh yang membuka halaman rilis, bukan Mulai ulang. ([#199](https://github.com/JashanSingla/tavrynecode/pull/199))
 
-**Liquid glass mati secara default**: instalasi baru mulai dengan panel solid, jendela tidak transparan, dan highlight diam di menu, tab, dan daftar. Menyalakan Liquid glass di Settings > Appearance mengembalikan panel tembus pandang dan highlight yang meluncur sekaligus. Setting yang sudah tersimpan tetap seperti sebelumnya. ([#195](https://github.com/MuaraAI/FluxCode/pull/195))
+**Liquid glass mati secara default**: instalasi baru mulai dengan panel solid, jendela tidak transparan, dan highlight diam di menu, tab, dan daftar. Menyalakan Liquid glass di Settings > Appearance mengembalikan panel tembus pandang dan highlight yang meluncur sekaligus. Setting yang sudah tersimpan tetap seperti sebelumnya. ([#195](https://github.com/JashanSingla/tavrynecode/pull/195))
 
-**Perbaikan macet Source Control**: refresh Source Control tidak lagi menahan UI saat memproses workspace dengan sangat banyak file untracked. Folder yang seluruhnya untracked kini tampil sebagai satu entri, bukan daftar semua file di dalamnya. ([#190](https://github.com/MuaraAI/FluxCode/pull/190))
+**Perbaikan macet Source Control**: refresh Source Control tidak lagi menahan UI saat memproses workspace dengan sangat banyak file untracked. Folder yang seluruhnya untracked kini tampil sebagai satu entri, bukan daftar semua file di dalamnya. ([#190](https://github.com/JashanSingla/tavrynecode/pull/190))
 
-**Test tema lebih stabil**: test yang mengubah tema (palet, transisi, dan glass) tidak lagi gagal acak saat dijalankan paralel. Tidak ada perubahan di aplikasinya. ([#192](https://github.com/MuaraAI/FluxCode/pull/192))
+**Test tema lebih stabil**: test yang mengubah tema (palet, transisi, dan glass) tidak lagi gagal acak saat dijalankan paralel. Tidak ada perubahan di aplikasinya. ([#192](https://github.com/JashanSingla/tavrynecode/pull/192))
 
-**Terjemahan**: teks baru untuk Mode Terbatas, riwayat lokal, impor, update, dan toko ekstensi sudah diterjemahkan ke bahasa Prancis, Melayu, dan Vietnam. ([#203](https://github.com/MuaraAI/FluxCode/pull/203))
+**Terjemahan**: teks baru untuk Mode Terbatas, riwayat lokal, impor, update, dan toko ekstensi sudah diterjemahkan ke bahasa Prancis, Melayu, dan Vietnam. ([#203](https://github.com/JashanSingla/tavrynecode/pull/203))
 
 @release 2026-12-09
 @title en: Vietnamese UI localization, full agent polish, and instant diff jump
 @title id: Lokalisasi UI bahasa Vietnam, perbaikan UI Full Agent, dan lompat diff instan
 @en
-**Linux terminal**: interactive terminal commands can now show password prompts and accept input without echo when the program requests it. ([#185](https://github.com/MuaraAI/FluxCode/pull/185))
+**Linux terminal**: interactive terminal commands can now show password prompts and accept input without echo when the program requests it. ([#185](https://github.com/JashanSingla/tavrynecode/pull/185))
 
 Line numbers stay readable when you scroll sideways with a wallpaper or a transparent theme. The gutter uses the editor's background color and fades into the code at its right edge.
 
-Fullscreen agent chat hides the file explorer and puts chat history on the left. The message box uses a solid background, and the Antigravity header shows the Google logo and account count. Account details are in Agent settings. If a provider goes silent after idle, FluxCode retries once and shows a reconnect error if the new session stays silent. ([#173](https://github.com/MuaraAI/FluxCode/pull/173))
+Fullscreen agent chat hides the file explorer and puts chat history on the left. The message box uses a solid background, and the Antigravity header shows the Google logo and account count. Account details are in Agent settings. If a provider goes silent after idle, Tavryne Code retries once and shows a reconnect error if the new session stays silent. ([#173](https://github.com/JashanSingla/tavrynecode/pull/173))
 
-**Vietnamese UI localization**: added a Vietnamese (`Tiếng Việt`) interface translation covering 2,184 UI strings across menus, settings, panels, and messages, with automatic Windows and POSIX locale detection and a `Tiếng Việt` option in Settings > Language ([#172](https://github.com/MuaraAI/FluxCode/pull/172)). Also synced `i18n/source.tsv` with the French and Malay packs.
+**Vietnamese UI localization**: added a Vietnamese (`Tiếng Việt`) interface translation covering 2,184 UI strings across menus, settings, panels, and messages, with automatic Windows and POSIX locale detection and a `Tiếng Việt` option in Settings > Language ([#172](https://github.com/JashanSingla/tavrynecode/pull/172)). Also synced `i18n/source.tsv` with the French and Malay packs.
 
-**Full agent polish & instant diff jump**: removed the 40-frame line-by-line edit replay loop so edits apply once and jump straight to the first changed line, moved agent diff preparation off the UI thread with automatic jump to the first hunk, unified full-agent header width checks to stop duplicate account pills and truncated agent names (`Go...`), removed the left vertical bar on active chat cards, and moved chat row hover buttons into a hover-only overlay so chat metadata gets full width ([#171](https://github.com/MuaraAI/FluxCode/pull/171)).
+**Full agent polish & instant diff jump**: removed the 40-frame line-by-line edit replay loop so edits apply once and jump straight to the first changed line, moved agent diff preparation off the UI thread with automatic jump to the first hunk, unified full-agent header width checks to stop duplicate account pills and truncated agent names (`Go...`), removed the left vertical bar on active chat cards, and moved chat row hover buttons into a hover-only overlay so chat metadata gets full width ([#171](https://github.com/JashanSingla/tavrynecode/pull/171)).
 
-**Live File Explorer**: new, renamed, and deleted files and folders appear automatically without pressing Refresh. ([#186](https://github.com/MuaraAI/FluxCode/pull/186))
+**Live File Explorer**: new, renamed, and deleted files and folders appear automatically without pressing Refresh. ([#186](https://github.com/JashanSingla/tavrynecode/pull/186))
 
-**Linux terminal prompt**: the cursor stays on the prompt line in interactive shells like `sudo su`, the stray `\` before the root prompt is gone, `ls` columns line up, and progress bars that redraw with `\r` show only their last state. ([#188](https://github.com/MuaraAI/FluxCode/pull/188))
+**Linux terminal prompt**: the cursor stays on the prompt line in interactive shells like `sudo su`, the stray `\` before the root prompt is gone, `ls` columns line up, and progress bars that redraw with `\r` show only their last state. ([#188](https://github.com/JashanSingla/tavrynecode/pull/188))
 @id
-**Terminal Linux**: perintah interaktif kini bisa menampilkan prompt kata sandi dan menerima input tanpa menampilkannya saat program meminta. ([#185](https://github.com/MuaraAI/FluxCode/pull/185))
+**Terminal Linux**: perintah interaktif kini bisa menampilkan prompt kata sandi dan menerima input tanpa menampilkannya saat program meminta. ([#185](https://github.com/JashanSingla/tavrynecode/pull/185))
 
 Nomor baris tetap terbaca saat editor digeser ke samping dengan wallpaper atau tema transparan. Latar nomor baris mengikuti warna editor dan memudar ke arah kode di sisi kanan.
 
-Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwayat chat di kiri. Kolom pesan memakai latar solid, dan header Antigravity menampilkan logo Google serta jumlah akun. Detail akun tersedia di pengaturan Agen. Jika provider diam setelah idle, FluxCode mencoba lagi sekali dan menampilkan pesan untuk menyambung ulang jika sesi baru juga diam. ([#173](https://github.com/MuaraAI/FluxCode/pull/173))
+Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwayat chat di kiri. Kolom pesan memakai latar solid, dan header Antigravity menampilkan logo Google serta jumlah akun. Detail akun tersedia di pengaturan Agen. Jika provider diam setelah idle, Tavryne Code mencoba lagi sekali dan menampilkan pesan untuk menyambung ulang jika sesi baru juga diam. ([#173](https://github.com/JashanSingla/tavrynecode/pull/173))
 
-**Lokalisasi UI bahasa Vietnam**: menambahkan terjemahan antarmuka bahasa Vietnam (`Tiếng Việt`) yang mencakup 2.184 string UI di menu, pengaturan, panel, dan pesan, lengkap dengan deteksi bahasa sistem otomatis di Windows dan POSIX serta pilihan `Tiếng Việt` di Settings > Language ([#172](https://github.com/MuaraAI/FluxCode/pull/172)). Turut menyinkronkan `i18n/source.tsv` dengan paket bahasa Prancis dan Melayu.
+**Lokalisasi UI bahasa Vietnam**: menambahkan terjemahan antarmuka bahasa Vietnam (`Tiếng Việt`) yang mencakup 2.184 string UI di menu, pengaturan, panel, dan pesan, lengkap dengan deteksi bahasa sistem otomatis di Windows dan POSIX serta pilihan `Tiếng Việt` di Settings > Language ([#172](https://github.com/JashanSingla/tavrynecode/pull/172)). Turut menyinkronkan `i18n/source.tsv` dengan paket bahasa Prancis dan Melayu.
 
-**Perbaikan UI Full Agent & lompat diff instan**: menghapus animasi replay edit 40 frame per baris agar perubahan diterapkan sekali dan langsung melompat ke baris yang berubah, memindahkan persiapan diff agent ke luar UI thread dengan lompat otomatis ke hunk pertama, menyatukan perhitungan lebar header Full Agent agar pill akun tidak muncul ganda atau memotong nama agent (`Go...`), menghapus garis vertikal di sisi kiri kartu chat aktif, dan memindahkan tombol hover chat ke overlay agar teks tidak terpotong ([#171](https://github.com/MuaraAI/FluxCode/pull/171)).
+**Perbaikan UI Full Agent & lompat diff instan**: menghapus animasi replay edit 40 frame per baris agar perubahan diterapkan sekali dan langsung melompat ke baris yang berubah, memindahkan persiapan diff agent ke luar UI thread dengan lompat otomatis ke hunk pertama, menyatukan perhitungan lebar header Full Agent agar pill akun tidak muncul ganda atau memotong nama agent (`Go...`), menghapus garis vertikal di sisi kiri kartu chat aktif, dan memindahkan tombol hover chat ke overlay agar teks tidak terpotong ([#171](https://github.com/JashanSingla/tavrynecode/pull/171)).
 
-**Penjelajah file realtime**: file dan folder yang dibuat, diganti namanya, atau dihapus langsung diperbarui tanpa menekan Refresh. ([#186](https://github.com/MuaraAI/FluxCode/pull/186))
+**Penjelajah file realtime**: file dan folder yang dibuat, diganti namanya, atau dihapus langsung diperbarui tanpa menekan Refresh. ([#186](https://github.com/JashanSingla/tavrynecode/pull/186))
 
-**Prompt terminal Linux**: kursor tetap di baris prompt pada shell interaktif seperti `sudo su`, `\` nyasar sebelum prompt root sudah hilang, kolom `ls` rata, dan progress bar yang digambar ulang dengan `\r` hanya menampilkan kondisi terakhirnya. ([#188](https://github.com/MuaraAI/FluxCode/pull/188))
+**Prompt terminal Linux**: kursor tetap di baris prompt pada shell interaktif seperti `sudo su`, `\` nyasar sebelum prompt root sudah hilang, kolom `ls` rata, dan progress bar yang digambar ulang dengan `\r` hanya menampilkan kondisi terakhirnya. ([#188](https://github.com/JashanSingla/tavrynecode/pull/188))
 
 @release 2026-12-07
 @title en: Compact assistant UI, Free Plan label, working Google Flow, Screentone wallpaper, and menubar hover fix
@@ -112,7 +112,7 @@ Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwaya
 
 **Compact assistant UI & Free Plan**: split Antigravity/OpenCode account cards into two rows so badges no longer collide with action buttons or crush emails to `...`, normalized starter/free tiers (such as `Antigravity Starter Quota`) to **Free Plan**, and gave the sidebar profile pill full width.
 
-**Working Google Flow & Screentone wallpaper**: replaced the non-working default-browser Flow slot with real `gflow auth login` (`auto`/`chrome`/`internal`) and `gflow auth status` against `flow.google.com`, fixed `gflow_run` flags and MCP server naming (`fluxcode-gflow`), and switched the wallpaper gallery to light/dark Screentone presets.
+**Working Google Flow & Screentone wallpaper**: replaced the non-working default-browser Flow slot with real `gflow auth login` (`auto`/`chrome`/`internal`) and `gflow auth status` against `flow.google.com`, fixed `gflow_run` flags and MCP server naming (`tavrynecode-gflow`), and switched the wallpaper gallery to light/dark Screentone presets.
 @id
 **Perbaikan hover menubar atas**: memperbaiki pill hover menubar yang nyangkut atau berkedip saat kursor keluar dari tombol menu (`File`/`Edit`/`Selection`) dengan memindahkan `occlude` ke container strip, mengunci tinggi strip, dan membersihkan state hover saat pointer keluar.
 
@@ -120,115 +120,115 @@ Mode chat agen layar penuh menyembunyikan penjelajah file dan menampilkan riwaya
 
 **UI assistant ringkas & Free Plan**: memecah kartu akun Antigravity/OpenCode menjadi 2 baris agar badge tidak menabrak tombol aksi atau memotong email jadi `...`, menormalisasi tier starter/free (`Antigravity Starter Quota`) menjadi **Free Plan**, serta memberi lebar penuh pada pill profil di sidebar.
 
-**Google Flow aktif penuh & wallpaper Screentone**: mengganti mode login browser default yang tidak fungsional dengan `gflow auth login` (`auto`/`chrome`/`internal`) dan `gflow auth status` asli ke `flow.google.com`, memperbaiki flag `gflow_run` serta penamaan MCP (`fluxcode-gflow`), dan mengganti galeri wallpaper ke preset Screentone terang/gelap.
+**Google Flow aktif penuh & wallpaper Screentone**: mengganti mode login browser default yang tidak fungsional dengan `gflow auth login` (`auto`/`chrome`/`internal`) dan `gflow auth status` asli ke `flow.google.com`, memperbaiki flag `gflow_run` serta penamaan MCP (`tavrynecode-gflow`), dan mengganti galeri wallpaper ke preset Screentone terang/gelap.
 
 @release 2026-12-06
 @title en: First pre-release (v0.0.1-pre.1), reliable in-app changelog, visual ACP settings, and workspace layout controls
 @title id: Pre-release pertama (v0.0.1-pre.1), changelog dalam aplikasi yang selalu tampil, form pengaturan ACP, dan kontrol tata letak workspace
 @en
-**Pre-release `v0.0.1-pre.1` & cleaner title bar**: FluxCode moves from `BuildDev-*` development snapshots to versioned pre-release builds starting at `v0.0.1-pre.1`. The static `DEV` badge in the title bar is replaced with the running release version (`v0.0.1-pre.1`), which opens the changelog when clicked. The built-in updater compares both SemVer pre-release tags (`v*`) and legacy `BuildDev-*` tags so older installs upgrade cleanly.
+**Pre-release `v0.0.1-pre.1` & cleaner title bar**: Tavryne Code moves from `BuildDev-*` development snapshots to versioned pre-release builds starting at `v0.0.1-pre.1`. The static `DEV` badge in the title bar is replaced with the running release version (`v0.0.1-pre.1`), which opens the changelog when clicked. The built-in updater compares both SemVer pre-release tags (`v*`) and legacy `BuildDev-*` tags so older installs upgrade cleanly.
 
 **Reliable changelog system**: fixed three bugs that caused What's New to open empty after an update or before downloading one. The `changelog.flux` parser no longer merges entries if an `@release` header is missing (and fixed three earlier entries from 2026-11-15), What's New now falls back to GitHub release notes before updating and embedded git commit history after updating whenever `changelog.flux` has no newer prose entry, and a **Show all releases** button lets you view the full history in one click. Pull requests touching application code now also check that `changelog.flux` is updated.
 
-**Visual ACP settings & agent reliability**: edit ACP agent settings in a visual form instead of raw JSON ([#167](https://github.com/MuaraAI/FluxCode/pull/167)), auto-heal failing MCP servers on startup and prompt retry, and fix OpenCode/ACP cold-start and idle stalls with API key authentication support.
+**Visual ACP settings & agent reliability**: edit ACP agent settings in a visual form instead of raw JSON ([#167](https://github.com/JashanSingla/tavrynecode/pull/167)), auto-heal failing MCP servers on startup and prompt retry, and fix OpenCode/ACP cold-start and idle stalls with API key authentication support.
 
-**Appearance, Git gutter, & platform polish**: added toggles for **Compact mode**, **Show activity bar**, **Show status bar**, **Show breadcrumbs**, **Show tab close button**, **Sidebar on the right**, and **Editor line height** ([#156](https://github.com/MuaraAI/FluxCode/pull/156)-[#161](https://github.com/MuaraAI/FluxCode/pull/161)). Source Control now renders an index-to-buffer gutter with inline hunk preview ([#164](https://github.com/MuaraAI/FluxCode/pull/164)) and prepares diff rows and commit graphs off the UI thread ([#163](https://github.com/MuaraAI/FluxCode/pull/163)). Also added auto-reload for externally modified clean files, VS Code-style terminal shell profiles and scrollable tabs, hardened WebView2/VS Code extension hosting, and macOS Open With, native menus, and `Cmd` shortcut sync.
+**Appearance, Git gutter, & platform polish**: added toggles for **Compact mode**, **Show activity bar**, **Show status bar**, **Show breadcrumbs**, **Show tab close button**, **Sidebar on the right**, and **Editor line height** ([#156](https://github.com/JashanSingla/tavrynecode/pull/156)-[#161](https://github.com/JashanSingla/tavrynecode/pull/161)). Source Control now renders an index-to-buffer gutter with inline hunk preview ([#164](https://github.com/JashanSingla/tavrynecode/pull/164)) and prepares diff rows and commit graphs off the UI thread ([#163](https://github.com/JashanSingla/tavrynecode/pull/163)). Also added auto-reload for externally modified clean files, VS Code-style terminal shell profiles and scrollable tabs, hardened WebView2/VS Code extension hosting, and macOS Open With, native menus, and `Cmd` shortcut sync.
 @id
-**Pre-release `v0.0.1-pre.1` & title bar lebih bersih**: FluxCode beralih dari build pengembangan `BuildDev-*` ke rilis pre-release berversi mulai dari `v0.0.1-pre.1`. Badge `DEV` di title bar dihapus dan diganti dengan versi rilis aktif (`v0.0.1-pre.1`) yang bisa diklik untuk langsung membuka changelog. Updater bawaan mendukung perbandingan tag SemVer pre-release (`v*`) maupun `BuildDev-*` lama agar instalasi lama tetap bisa naik versi dengan rapi.
+**Pre-release `v0.0.1-pre.1` & title bar lebih bersih**: Tavryne Code beralih dari build pengembangan `BuildDev-*` ke rilis pre-release berversi mulai dari `v0.0.1-pre.1`. Badge `DEV` di title bar dihapus dan diganti dengan versi rilis aktif (`v0.0.1-pre.1`) yang bisa diklik untuk langsung membuka changelog. Updater bawaan mendukung perbandingan tag SemVer pre-release (`v*`) maupun `BuildDev-*` lama agar instalasi lama tetap bisa naik versi dengan rapi.
 
 **Sistem changelog yang selalu tampil**: memperbaiki tiga bug yang membuat halaman Yang Baru kadang kosong setelah update atau saat melihat catatan update. Parser `changelog.flux` kini tidak menimpa entri bila header `@release` terlewat (serta memperbaiki tiga entri 2026-11-15 yang tergabung), halaman Yang Baru memakai fallback catatan rilis GitHub sebelum update dan daftar commit bawaan setelah update bila `changelog.flux` belum punya entri baru, serta tersedia tombol **Tampilkan semua rilis** untuk melihat seluruh riwayat dalam satu klik. Pull request yang mengubah kode aplikasi kini juga dicek agar menyertakan pembaruan `changelog.flux`.
 
-**Form pengaturan ACP visual & keandalan agent**: ubah konfigurasi agent ACP lewat form visual tanpa edit JSON mentah ([#167](https://github.com/MuaraAI/FluxCode/pull/167)), auto-heal server MCP yang gagal saat startup dan retry prompt, serta perbaikan cold-start/stagnasi OpenCode/ACP dan dukungan autentikasi API key.
+**Form pengaturan ACP visual & keandalan agent**: ubah konfigurasi agent ACP lewat form visual tanpa edit JSON mentah ([#167](https://github.com/JashanSingla/tavrynecode/pull/167)), auto-heal server MCP yang gagal saat startup dan retry prompt, serta perbaikan cold-start/stagnasi OpenCode/ACP dan dukungan autentikasi API key.
 
-**Tampilan, gutter Git, & penyempurnaan platform**: tambahan toggle **Mode ringkas**, **Tampilkan activity bar**, **Tampilkan status bar**, **Tampilkan breadcrumbs**, **Tampilkan tombol tutup tab**, **Sidebar di kanan**, serta pengaturan **Tinggi baris editor** ([#156](https://github.com/MuaraAI/FluxCode/pull/156)-[#161](https://github.com/MuaraAI/FluxCode/pull/161)). Source Control kini menampilkan gutter perubahan terhadap index beserta pratinjau hunk inline ([#164](https://github.com/MuaraAI/FluxCode/pull/164)) dan menyiapkan baris diff serta grafik commit di luar thread UI ([#163](https://github.com/MuaraAI/FluxCode/pull/163)). Turut hadir muat ulang otomatis untuk file bersih yang berubah di disk, profil shell terminal & tab yang bisa digulir, perbaikan host ekstensi WebView2/VS Code, serta Open With, menu native, dan sinkronisasi pintasan `Cmd` di macOS.
+**Tampilan, gutter Git, & penyempurnaan platform**: tambahan toggle **Mode ringkas**, **Tampilkan activity bar**, **Tampilkan status bar**, **Tampilkan breadcrumbs**, **Tampilkan tombol tutup tab**, **Sidebar di kanan**, serta pengaturan **Tinggi baris editor** ([#156](https://github.com/JashanSingla/tavrynecode/pull/156)-[#161](https://github.com/JashanSingla/tavrynecode/pull/161)). Source Control kini menampilkan gutter perubahan terhadap index beserta pratinjau hunk inline ([#164](https://github.com/JashanSingla/tavrynecode/pull/164)) dan menyiapkan baris diff serta grafik commit di luar thread UI ([#163](https://github.com/JashanSingla/tavrynecode/pull/163)). Turut hadir muat ulang otomatis untuk file bersih yang berubah di disk, profil shell terminal & tab yang bisa digulir, perbaikan host ekstensi WebView2/VS Code, serta Open With, menu native, dan sinkronisasi pintasan `Cmd` di macOS.
 
 @release 2026-11-25
 @title en: A WSL folder no longer freezes the window at startup
 @title id: Folder WSL tidak lagi membekukan jendela saat mulai
 @en
-With **Read WSL folders through a helper in the distro** on, the first launch after an update installed the helper on the window's own thread: the window stopped responding until the ~13 MB download finished, and a slow connection could keep it there for minutes. FluxCode now opens immediately, moving WSL session restore, file saves, and per-distro helper installation off the UI thread. Downloads and helper RPCs enforce timeouts (evicting wedged helpers automatically), failed installs back off per distro instead of retrying on every call, and toggling the setting warms or drops the helper without stalling the window.
+With **Read WSL folders through a helper in the distro** on, the first launch after an update installed the helper on the window's own thread: the window stopped responding until the ~13 MB download finished, and a slow connection could keep it there for minutes. Tavryne Code now opens immediately, moving WSL session restore, file saves, and per-distro helper installation off the UI thread. Downloads and helper RPCs enforce timeouts (evicting wedged helpers automatically), failed installs back off per distro instead of retrying on every call, and toggling the setting warms or drops the helper without stalling the window.
 @id
-Dengan **Baca folder WSL lewat helper di dalam distro** aktif, peluncuran pertama setelah pembaruan memasang helper di thread jendela: jendela berhenti merespons sampai unduhan ~13 MB selesai, dan koneksi lambat bisa menahannya bermenit-menit. Sekarang FluxCode langsung terbuka dengan memindahkan pemulihan sesi WSL, penyimpanan file, serta pemasangan helper per distro ke latar belakang. Unduhan dan RPC helper kini memiliki batas waktu (otomatis melepas helper yang macet), kegagalan pasang menerapkan jeda per distro, dan mengubah pengaturannya langsung menghangatkan atau melepas helper tanpa membekukan jendela.
+Dengan **Baca folder WSL lewat helper di dalam distro** aktif, peluncuran pertama setelah pembaruan memasang helper di thread jendela: jendela berhenti merespons sampai unduhan ~13 MB selesai, dan koneksi lambat bisa menahannya bermenit-menit. Sekarang Tavryne Code langsung terbuka dengan memindahkan pemulihan sesi WSL, penyimpanan file, serta pemasangan helper per distro ke latar belakang. Unduhan dan RPC helper kini memiliki batas waktu (otomatis melepas helper yang macet), kegagalan pasang menerapkan jeda per distro, dan mengubah pengaturannya langsung menghangatkan atau melepas helper tanpa membekukan jendela.
 
 @release 2026-11-25
 @title en: WizTree AI & Disk Analyzer, Smart Agent Queue, Interactive Tables, Editable Bedrock NBT, Multi-Terminal, and Native UI Precision
 @title id: WizTree AI & Penganalisis Disk, Queue Agent Cerdas, Tabel Interaktif, Edit NBT Bedrock, Multi-Terminal, dan Presisi UI Native
 @en
-**Built-in Rust WizTree & Zero-Overhead AI Disk Context**: FluxCode ships a pure-Rust **WizTree disk usage analyzer** (`Ctrl+Shift+Y` or the drive icon in the Activity Bar) with a bounded parallel flat-arena indexer, interactive squarified treemap, expandable size-sorted tree, extension breakdown, top 100 largest files, synchronized tree/treemap hover, directional view transitions, aligned columns, and an animated **WizTree Settings (`⚙`)** popover (treemap toggle, hidden files, skip build caches, sorting, minimum size filter, treemap height). WizTree feeds a single-pass compact disk map (largest/smallest folders, cache/waste hotspots, extensions, and top files) directly to AI agents via `@wiztree`, **Ask Agent**, automatic disk-intent detection, workspace context, or `fluxcode --wiztree`. Fixed prompt context extraction so `@wiztree`, `@file`, terminal output, and error blocks are always read from the actual sent message instead of the cleared composer input, letting AI agents answer disk queries in **0-1 tool calls** instead of running multi-step shell scripts.
+**Built-in Rust WizTree & Zero-Overhead AI Disk Context**: Tavryne Code ships a pure-Rust **WizTree disk usage analyzer** (`Ctrl+Shift+Y` or the drive icon in the Activity Bar) with a bounded parallel flat-arena indexer, interactive squarified treemap, expandable size-sorted tree, extension breakdown, top 100 largest files, synchronized tree/treemap hover, directional view transitions, aligned columns, and an animated **WizTree Settings (`⚙`)** popover (treemap toggle, hidden files, skip build caches, sorting, minimum size filter, treemap height). WizTree feeds a single-pass compact disk map (largest/smallest folders, cache/waste hotspots, extensions, and top files) directly to AI agents via `@wiztree`, **Ask Agent**, automatic disk-intent detection, workspace context, or `tavrynecode --wiztree`. Fixed prompt context extraction so `@wiztree`, `@file`, terminal output, and error blocks are always read from the actual sent message instead of the cleared composer input, letting AI agents answer disk queries in **0-1 tool calls** instead of running multi-step shell scripts.
 
 **Rebuilt Agent Queue, Context-Aware Force Send, & Interactive Markdown Tables**: queued prompts now execute one-by-one in strict FIFO order with a full Queue panel (**Pause / Resume**, **Clear**, and per-item **Send Now**, **Move Up / Down**, **Edit**, and **Remove**). Pressing **Ctrl+Enter** or **Now** while the agent is busy snapshots the active task's progress (original prompt, plan, tools, edited files, and partial output), interrupts cleanly, handles the urgent request first, and resumes the paused task until complete (skipping continuation when already finished). Agent replies now render Markdown tables with a **responsive, interactive native table widget**: non-wrapping right-aligned numeric/byte-size columns, generous scrollable path/text columns with automatic horizontal scroll on narrow panels, click-header smart sorting (byte sizes, percentages, numbers, and text with pinned `Total` rows), click-cell to open workspace files or copy values, and one-click **Copy Markdown** / **Copy CSV**. Fixed the startup `Invalid params: effort not found: medium` error on non-reasoning models by deferring `thought_level` until a saved model switch updates valid choices and silencing background startup option mismatches.
 
-**Isolated Background Agent Lifecycle, Live Physics/Math Resource Optimizer, & Safe Runtime Auto-Install**: every AI agent runs inside an isolated Windows process group and **Job Object** (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, created suspended before assignment plus recursive process-tree cleanup on shutdown) while keeping full access to your laptop's `PATH`, SDKs, and workspace. Closing FluxCode while an agent is actively running hides the window to the **Windows System Tray** (with status/completion alerts, `Open FluxCode`, `Stop AI Agent & Exit`, and single-instance wake on relaunch); closing once agents are stopped shuts down FluxCode and terminates every agent process tree (including Bun/OpenCode child servers) with zero zombie processes. Idle auto-disable is now **off by default**: instead of killing your agent after 10 minutes, FluxCode runs a non-destructive **Newton's Law of Cooling + critically damped harmonic oscillator** memory trimmer and Windows **EcoQoS** controller across the live Job Object (dropping idle OpenCode 2 RAM by up to ~94% with ~25 ms wake latency), pairs it with **Shannon delta context deduplication**, **Gibbs-Boltzmann water-filling** context budgeting, lean lossless OpenCode 2 runtime flags, zero-copy pipe reads, `O(N)` JSON-RPC framing, and UI event coalescing while keeping every ACP tool, search, and model feature 100% live. Agent runtime setup also fixes the Windows registry `Path` NUL-byte bug (`npm could not start`) and automatically installs **SHA-256-verified** Node.js/npm or `uv` atomically into `~/.fluxcode/runtime/`.
+**Isolated Background Agent Lifecycle, Live Physics/Math Resource Optimizer, & Safe Runtime Auto-Install**: every AI agent runs inside an isolated Windows process group and **Job Object** (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, created suspended before assignment plus recursive process-tree cleanup on shutdown) while keeping full access to your laptop's `PATH`, SDKs, and workspace. Closing Tavryne Code while an agent is actively running hides the window to the **Windows System Tray** (with status/completion alerts, `Open Tavryne Code`, `Stop AI Agent & Exit`, and single-instance wake on relaunch); closing once agents are stopped shuts down Tavryne Code and terminates every agent process tree (including Bun/OpenCode child servers) with zero zombie processes. Idle auto-disable is now **off by default**: instead of killing your agent after 10 minutes, Tavryne Code runs a non-destructive **Newton's Law of Cooling + critically damped harmonic oscillator** memory trimmer and Windows **EcoQoS** controller across the live Job Object (dropping idle OpenCode 2 RAM by up to ~94% with ~25 ms wake latency), pairs it with **Shannon delta context deduplication**, **Gibbs-Boltzmann water-filling** context budgeting, lean lossless OpenCode 2 runtime flags, zero-copy pipe reads, `O(N)` JSON-RPC framing, and UI event coalescing while keeping every ACP tool, search, and model feature 100% live. Agent runtime setup also fixes the Windows registry `Path` NUL-byte bug (`npm could not start`) and automatically installs **SHA-256-verified** Node.js/npm or `uv` atomically into `~/.tavrynecode/runtime/`.
 
 **Full Editable Minecraft Bedrock Data & Multi-Language Multi-Terminal**: binary Minecraft Bedrock files (`level.dat`, `level.dat_old` old and modern formats, `.mcstructure`, `.nbt`, plus Java NBT) now open as clean editable SNBT with live syntax diagnostics and lossless binary saving, alongside read-only **LevelDB** (`db/*.log`, `db/*.ldb` with Snappy/Zlib decompression) inspection and Bedrock pack/world context. The terminal panel now supports **multiple terminal tabs** (`+` or `Ctrl+Shift+\``) with independent working directory, output, scroll, draft command, and exit routing per tab; parses errors and stack traces across Python, JS/TS (`tsc`), Rust, Go, Java, Kotlin, C/C++, C#/.NET, Zig, PHP, Ruby, Lua, Dart, Swift, Shell, and PowerShell with one-click `file:line:col` editor jump links; and fixes the empty-prompt `Tab` directory-spam bug with inline completion cycling.
 
-**Precision Native UI, Navigation, & Editor Ergonomics**: tightened oversized rounded radii (`8-14 px` / pills) across the Agent panel and glass overlays to crisp `2-6 px` native geometry; removed the redundant assistant speaker label above `Worked`; aligned the activity timeline circles and 1 px connector rails to exact odd-pixel centers; fixed the Windows frameless window top border offset so the top of the title bar is never clipped above the screen and centered the `Run` / `Minimize` / `Maximize` / `Close` title bar icons precisely. Added **Explorer pixel-accurate hover tracking** at any scroll depth, global **Mouse Back/Forward** (`Alt+Left`/`Alt+Right` + Title Bar & WizTree `←`/`→` buttons), **Settings > Editor > Wheel scroll speed** (`50%` to `300%`, [#112](https://github.com/MuaraAI/FluxCode/issues/112)), narrow-width responsive fixes, live hover-preview theme dropdown, smooth gliding toggles, smooth Agent file chip jump, and auto-scrolling tab bar. Completely removed discontinued Live Share (`src/collab/`, `relay/`, and 4 unused crates) and Mura ACP entries.
+**Precision Native UI, Navigation, & Editor Ergonomics**: tightened oversized rounded radii (`8-14 px` / pills) across the Agent panel and glass overlays to crisp `2-6 px` native geometry; removed the redundant assistant speaker label above `Worked`; aligned the activity timeline circles and 1 px connector rails to exact odd-pixel centers; fixed the Windows frameless window top border offset so the top of the title bar is never clipped above the screen and centered the `Run` / `Minimize` / `Maximize` / `Close` title bar icons precisely. Added **Explorer pixel-accurate hover tracking** at any scroll depth, global **Mouse Back/Forward** (`Alt+Left`/`Alt+Right` + Title Bar & WizTree `←`/`→` buttons), **Settings > Editor > Wheel scroll speed** (`50%` to `300%`, [#112](https://github.com/JashanSingla/tavrynecode/issues/112)), narrow-width responsive fixes, live hover-preview theme dropdown, smooth gliding toggles, smooth Agent file chip jump, and auto-scrolling tab bar. Completely removed discontinued Live Share (`src/collab/`, `relay/`, and 4 unused crates) and Mura ACP entries.
 @id
-**WizTree Rust Bawaan & Konteks Disk AI Tanpa Beban**: FluxCode kini membawa **penganalisis penggunaan disk WizTree** berbasis Rust murni (`Ctrl+Shift+Y` atau ikon drive di Activity Bar) dengan indekser paralel flat-arena yang hemat memori, treemap interaktif, pohon folder terurut ukuran, rincian ekstensi, daftar 100 file terbesar, sinkronisasi hover pohon/treemap, transisi terarah, kolom tabel sejajar, serta popover **Pengaturan WizTree (`⚙`)** beranimasi (toggle treemap, file tersembunyi, lewati cache build, urutan, filter ukuran minimum, tinggi treemap). WizTree menyuplai peta disk ringkas satu-pass (folder terbesar/terkecil, titik boros/cache, ekstensi, dan file terbesar) langsung ke AI agent lewat `@wiztree`, **Tanya Agent**, deteksi otomatis pertanyaan disk, konteks workspace, atau `fluxcode --wiztree`. Bug pembacaan konteks saat pesan dikirim telah diperbaiki sehingga `@wiztree`, `@file`, output terminal, dan error selalu dibaca dari teks pesan yang dikirim (bukan kotak input yang sudah dikosongkan), membuat AI agent menjawab analisis disk dalam **0-1 tool call** tanpa skrip shell berulang.
+**WizTree Rust Bawaan & Konteks Disk AI Tanpa Beban**: Tavryne Code kini membawa **penganalisis penggunaan disk WizTree** berbasis Rust murni (`Ctrl+Shift+Y` atau ikon drive di Activity Bar) dengan indekser paralel flat-arena yang hemat memori, treemap interaktif, pohon folder terurut ukuran, rincian ekstensi, daftar 100 file terbesar, sinkronisasi hover pohon/treemap, transisi terarah, kolom tabel sejajar, serta popover **Pengaturan WizTree (`⚙`)** beranimasi (toggle treemap, file tersembunyi, lewati cache build, urutan, filter ukuran minimum, tinggi treemap). WizTree menyuplai peta disk ringkas satu-pass (folder terbesar/terkecil, titik boros/cache, ekstensi, dan file terbesar) langsung ke AI agent lewat `@wiztree`, **Tanya Agent**, deteksi otomatis pertanyaan disk, konteks workspace, atau `tavrynecode --wiztree`. Bug pembacaan konteks saat pesan dikirim telah diperbaiki sehingga `@wiztree`, `@file`, output terminal, dan error selalu dibaca dari teks pesan yang dikirim (bukan kotak input yang sudah dikosongkan), membuat AI agent menjawab analisis disk dalam **0-1 tool call** tanpa skrip shell berulang.
 
 **Sistem Queue Agent Baru, Force Send Ber-konteks, & Tabel Markdown Interaktif**: antrean pesan kini dijalankan satu per satu secara berurutan (FIFO) dengan panel Queue lengkap (**Jeda / Lanjut**, **Hapus semua**, serta per-item **Kirim Sekarang**, **Naikkan / Turunkan**, **Edit**, dan **Hapus**). Menekan **Ctrl+Enter** atau **Sekarang** saat agent sibuk merekam progres tugas aktif (prompt awal, plan, tool, file diubah, dan output terakhir), membatalkan giliran secara rapi, mengerjakan pesan prioritas lebih dulu, lalu otomatis melanjutkan tugas sebelumnya sampai tuntas (dan melewati kelanjutan bila sudah selesai). Balasan agent kini merender tabel Markdown dengan **widget tabel native yang responsif dan interaktif**: kolom angka/ukuran rata kanan tanpa patah baris, kolom teks/path lega dengan scroll horizontal otomatis di panel sempit, klik header untuk urutkan cerdas (ukuran byte, persen, angka, dan teks dengan baris `Total` tetap di bawah), klik sel untuk langsung buka file workspace atau salin nilai, serta tombol satu klik **Salin Markdown** dan **Salin CSV**. Error startup `Invalid params: effort not found: medium` pada model non-reasoning diperbaiki dengan menunggu opsi model baru selesai dimuat sebelum menyetel `thought_level` dan membisukan mismatch opsi otomatis saat startup.
 
-**Lifecycle Agent Terisolasi, Optimasi Fisika/Matematika Live, & Pasang Runtime Otomatis**: setiap AI agent berjalan dalam process group dan **Windows Job Object** tersendiri (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, dibuat suspended sebelum ditempel ditambah sapuan pohon proses rekursif saat keluar) sambil tetap mendeteksi `PATH`, SDK, dan workspace laptop. Menutup FluxCode saat agent masih berjalan menyembunyikan jendela ke **Windows System Tray** (dengan notifikasi status/selesai, `Buka FluxCode`, `Hentikan AI Agent & Keluar`, dan bangun otomatis saat `fluxcode.exe` dibuka ulang); menutup setelah agent berhenti langsung mematikan penuh sistem dan seluruh proses anak agent (termasuk proses Bun/OpenCode) tanpa proses zombie. Fitur auto-disable saat diam kini **mati secara bawaan**: alih-alih mematikan agent setelah 10 menit, FluxCode menjalankan pendingin memori non-destruktif berbasis **Hukum Pendinginan Newton + osilator harmonik teredam kritis** serta **Windows EcoQoS** pada Job Object yang tetap hidup (memangkas RAM diam OpenCode 2 hingga ~94% dengan waktu bangun ~25 ms), dipadukan dengan **deduplikasi konteks delta Shannon**, alokasi anggaran konteks **Gibbs-Boltzmann water-filling**, flag runtime OpenCode 2 yang ringan tanpa mengurangi fitur, pembacaan pipe zero-copy, framing JSON-RPC `O(N)`, dan penggabungan event UI agar seluruh tool, search, dan model ACP tetap 100% aktif. Pemasangan environment agent juga memperbaiki bug NUL-byte registry `Path` Windows (`npm could not start`) dan otomatis mengunduh serta memasang runtime resmi **Node.js/npm** atau **uv** berverifikasi **SHA-256** secara atomik di `~/.fluxcode/runtime/`.
+**Lifecycle Agent Terisolasi, Optimasi Fisika/Matematika Live, & Pasang Runtime Otomatis**: setiap AI agent berjalan dalam process group dan **Windows Job Object** tersendiri (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, dibuat suspended sebelum ditempel ditambah sapuan pohon proses rekursif saat keluar) sambil tetap mendeteksi `PATH`, SDK, dan workspace laptop. Menutup Tavryne Code saat agent masih berjalan menyembunyikan jendela ke **Windows System Tray** (dengan notifikasi status/selesai, `Buka Tavryne Code`, `Hentikan AI Agent & Keluar`, dan bangun otomatis saat `tavrynecode.exe` dibuka ulang); menutup setelah agent berhenti langsung mematikan penuh sistem dan seluruh proses anak agent (termasuk proses Bun/OpenCode) tanpa proses zombie. Fitur auto-disable saat diam kini **mati secara bawaan**: alih-alih mematikan agent setelah 10 menit, Tavryne Code menjalankan pendingin memori non-destruktif berbasis **Hukum Pendinginan Newton + osilator harmonik teredam kritis** serta **Windows EcoQoS** pada Job Object yang tetap hidup (memangkas RAM diam OpenCode 2 hingga ~94% dengan waktu bangun ~25 ms), dipadukan dengan **deduplikasi konteks delta Shannon**, alokasi anggaran konteks **Gibbs-Boltzmann water-filling**, flag runtime OpenCode 2 yang ringan tanpa mengurangi fitur, pembacaan pipe zero-copy, framing JSON-RPC `O(N)`, dan penggabungan event UI agar seluruh tool, search, dan model ACP tetap 100% aktif. Pemasangan environment agent juga memperbaiki bug NUL-byte registry `Path` Windows (`npm could not start`) dan otomatis mengunduh serta memasang runtime resmi **Node.js/npm** atau **uv** berverifikasi **SHA-256** secara atomik di `~/.tavrynecode/runtime/`.
 
 **Dukungan Penuh Edit Data Minecraft Bedrock & Multi-Terminal Multibahasa**: file biner Minecraft Bedrock (`level.dat`, `level.dat_old` format lama maupun baru, `.mcstructure`, `.nbt`, serta NBT Java) kini terbuka sebagai SNBT bersih yang bisa diedit dengan diagnostik langsung dan disimpan kembali ke biner secara lossless, dilengkapi viewer baca-saja **LevelDB** (`db/*.log`, `db/*.ldb` dengan dekompresi Snappy/Zlib) serta konteks dunia/pack Bedrock. Panel terminal kini mendukung **banyak tab terminal** (`+` atau `Ctrl+Shift+\``) dengan direktori kerja, output, scroll, draf perintah, dan routing exit masing-masing; memahami error dan stack trace lintas Python, JS/TS (`tsc`), Rust, Go, Java, Kotlin, C/C++, C#/.NET, Zig, PHP, Ruby, Lua, Dart, Swift, Shell, dan PowerShell dengan klik langsung ke `file:baris:kolom`; serta memperbaiki bug tombol `Tab` kosong dengan cycling kandidat inline.
 
-**Presisi UI Native, Navigasi, & Ergonomi Editor**: sudut membulat berlebihan (`8-14 px` / pill) di panel Agent dan glass overlay dirapikan menjadi geometri native tajam `2-6 px`; label pembicara agent berulang di atas `Worked` dihapus; lingkaran dan garis vertikal `1 px` timeline aktivitas diratakan persis ke tengah piksel ganjil; offset bingkai atas jendela Windows diperbaiki agar bagian atas title bar tidak pernah terpotong ke atas layar sekaligus menyejajarkan ikon `Run` / `Minimize` / `Maximize` / `Close` tepat di tengah. Ditambahkan **sorotan hover Explorer presisi** di semua posisi scroll, navigasi global **tombol samping Mouse Back/Forward** (`Alt+Left`/`Alt+Right` + tombol `←`/`→` di Title Bar & WizTree), **Pengaturan > Editor > Kecepatan gulir roda** (`50%` sampai `300%`, [#112](https://github.com/MuaraAI/FluxCode/issues/112)), perbaikan tata letak panel sempit, dropdown tema pratinjau langsung saat hover, switch meluncur halus, lompat halus dari chip file Agent, dan tab bar auto-scroll. Fitur Live Share (`src/collab/`, `relay/`, dan 4 crate tak terpakai) serta pilihan agent Mura ACP telah dihapus sepenuhnya.
+**Presisi UI Native, Navigasi, & Ergonomi Editor**: sudut membulat berlebihan (`8-14 px` / pill) di panel Agent dan glass overlay dirapikan menjadi geometri native tajam `2-6 px`; label pembicara agent berulang di atas `Worked` dihapus; lingkaran dan garis vertikal `1 px` timeline aktivitas diratakan persis ke tengah piksel ganjil; offset bingkai atas jendela Windows diperbaiki agar bagian atas title bar tidak pernah terpotong ke atas layar sekaligus menyejajarkan ikon `Run` / `Minimize` / `Maximize` / `Close` tepat di tengah. Ditambahkan **sorotan hover Explorer presisi** di semua posisi scroll, navigasi global **tombol samping Mouse Back/Forward** (`Alt+Left`/`Alt+Right` + tombol `←`/`→` di Title Bar & WizTree), **Pengaturan > Editor > Kecepatan gulir roda** (`50%` sampai `300%`, [#112](https://github.com/JashanSingla/tavrynecode/issues/112)), perbaikan tata letak panel sempit, dropdown tema pratinjau langsung saat hover, switch meluncur halus, lompat halus dari chip file Agent, dan tab bar auto-scroll. Fitur Live Share (`src/collab/`, `relay/`, dan 4 crate tak terpakai) serta pilihan agent Mura ACP telah dihapus sepenuhnya.
 
 @release 2026-11-21
 @title en: Saving in a WSL folder no longer hangs
 @title id: Menyimpan di folder WSL tidak macet lagi
 @en
-Saving a file through the WSL helper hung the editor: the helper answers a write with one JSON frame, and FluxCode waited for a second frame that a write never sends, so the save never came back and the window stopped responding instead of falling back to the shared folder. A write now reads only the answer it gets and returns. A test with a mock helper keeps it that way without needing a WSL distro.
+Saving a file through the WSL helper hung the editor: the helper answers a write with one JSON frame, and Tavryne Code waited for a second frame that a write never sends, so the save never came back and the window stopped responding instead of falling back to the shared folder. A write now reads only the answer it gets and returns. A test with a mock helper keeps it that way without needing a WSL distro.
 @id
-Menyimpan file lewat helper WSL membuat editor macet: helper menjawab penulisan dengan satu frame JSON, sementara FluxCode menunggu frame kedua yang tidak pernah dikirim untuk penulisan, jadi penyimpanan tidak pernah kembali dan jendela berhenti merespons alih-alih beralih ke folder bersama. Sekarang penulisan hanya membaca jawaban yang dikirim lalu selesai. Tes dengan helper tiruan menjaganya tetap begitu tanpa perlu distro WSL.
+Menyimpan file lewat helper WSL membuat editor macet: helper menjawab penulisan dengan satu frame JSON, sementara Tavryne Code menunggu frame kedua yang tidak pernah dikirim untuk penulisan, jadi penyimpanan tidak pernah kembali dan jendela berhenti merespons alih-alih beralih ke folder bersama. Sekarang penulisan hanya membaca jawaban yang dikirim lalu selesai. Tes dengan helper tiruan menjaganya tetap begitu tanpa perlu distro WSL.
 
 @release 2026-11-19
 @title en: Unmatched brackets underlined as you type
 @title id: Kurung tanpa pasangan digarisbawahi saat mengetik
 @en
-A bracket that has no partner now gets a red underline a moment after you stop typing, so an extra `}` or a missing `)` shows up before you run anything ([#105](https://github.com/MuaraAI/FluxCode/issues/105)). Hover it to read what is wrong: unmatched, not closed, or closing the wrong kind. It works in Python, Rust, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Go, Swift, Dart, PHP, JSON and CSS, and skips brackets inside strings and comments. FluxCode checks the brackets only, not the rest of the syntax, and adds nothing to its size for it.
+A bracket that has no partner now gets a red underline a moment after you stop typing, so an extra `}` or a missing `)` shows up before you run anything ([#105](https://github.com/JashanSingla/tavrynecode/issues/105)). Hover it to read what is wrong: unmatched, not closed, or closing the wrong kind. It works in Python, Rust, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Go, Swift, Dart, PHP, JSON and CSS, and skips brackets inside strings and comments. Tavryne Code checks the brackets only, not the rest of the syntax, and adds nothing to its size for it.
 @id
-Kurung yang tidak punya pasangan sekarang diberi garis bawah merah sesaat setelah kamu berhenti mengetik, jadi `}` yang kelebihan atau `)` yang kurang langsung kelihatan sebelum kamu menjalankan apa pun ([#105](https://github.com/MuaraAI/FluxCode/issues/105)). Arahkan kursor ke garisnya untuk membaca masalahnya: tanpa pasangan, belum ditutup, atau menutup jenis kurung yang salah. Fitur ini jalan di Python, Rust, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Go, Swift, Dart, PHP, JSON, dan CSS, dan melewati kurung di dalam string dan komentar. FluxCode hanya memeriksa kurungnya, bukan seluruh sintaks, dan ukurannya tidak bertambah karenanya.
+Kurung yang tidak punya pasangan sekarang diberi garis bawah merah sesaat setelah kamu berhenti mengetik, jadi `}` yang kelebihan atau `)` yang kurang langsung kelihatan sebelum kamu menjalankan apa pun ([#105](https://github.com/JashanSingla/tavrynecode/issues/105)). Arahkan kursor ke garisnya untuk membaca masalahnya: tanpa pasangan, belum ditutup, atau menutup jenis kurung yang salah. Fitur ini jalan di Python, Rust, JavaScript, TypeScript, C, C++, C#, Java, Kotlin, Go, Swift, Dart, PHP, JSON, dan CSS, dan melewati kurung di dalam string dan komentar. Tavryne Code hanya memeriksa kurungnya, bukan seluruh sintaks, dan ukurannya tidak bertambah karenanya.
 
 @release 2026-11-18
 @title en: Agents you already have, found
 @title id: Agent yang sudah ada, langsung ketemu
 @en
-FluxCode now finds the agents already on your PC the way Windows does: on the PATH as Windows has it right now (an agent installed while FluxCode is open shows up the next time you open the agent list) and in the folders installers use, such as npm, pnpm, bun, Scoop, WinGet and `~/.local/bin`. **OpenCode 2** installed with npm is used as it is, without a second download, and a download button for an agent that is already there just switches to it. When **Claude Code** or **Codex** is installed, the list says so: only their small ACP bridge is added. The agent list also fits a narrow panel now: the maker's name goes first, the badges shrink to a star, and nothing runs into the state or the download button.
+Tavryne Code now finds the agents already on your PC the way Windows does: on the PATH as Windows has it right now (an agent installed while Tavryne Code is open shows up the next time you open the agent list) and in the folders installers use, such as npm, pnpm, bun, Scoop, WinGet and `~/.local/bin`. **OpenCode 2** installed with npm is used as it is, without a second download, and a download button for an agent that is already there just switches to it. When **Claude Code** or **Codex** is installed, the list says so: only their small ACP bridge is added. The agent list also fits a narrow panel now: the maker's name goes first, the badges shrink to a star, and nothing runs into the state or the download button.
 @id
-FluxCode sekarang menemukan agent yang sudah ada di PC kamu seperti cara Windows mencarinya: dari PATH Windows saat itu juga (agent yang dipasang saat FluxCode terbuka muncul begitu daftar agent dibuka lagi) dan dari folder yang dipakai installer, seperti npm, pnpm, bun, Scoop, WinGet dan `~/.local/bin`. **OpenCode 2** yang dipasang lewat npm langsung dipakai, tanpa diunduh lagi, dan tombol unduh untuk agent yang ternyata sudah ada cukup beralih ke agent itu. Kalau **Claude Code** atau **Codex** sudah terpasang, daftar memberitahunya: tinggal jembatan ACP-nya yang kecil yang ditambahkan. Daftar agent juga pas di panel sempit: nama pembuat disembunyikan dulu, badge mengecil jadi bintang, dan tidak ada lagi yang menabrak status atau tombol unduh.
+Tavryne Code sekarang menemukan agent yang sudah ada di PC kamu seperti cara Windows mencarinya: dari PATH Windows saat itu juga (agent yang dipasang saat Tavryne Code terbuka muncul begitu daftar agent dibuka lagi) dan dari folder yang dipakai installer, seperti npm, pnpm, bun, Scoop, WinGet dan `~/.local/bin`. **OpenCode 2** yang dipasang lewat npm langsung dipakai, tanpa diunduh lagi, dan tombol unduh untuk agent yang ternyata sudah ada cukup beralih ke agent itu. Kalau **Claude Code** atau **Codex** sudah terpasang, daftar memberitahunya: tinggal jembatan ACP-nya yang kecil yang ditambahkan. Daftar agent juga pas di panel sempit: nama pembuat disembunyikan dulu, badge mengecil jadi bintang, dan tidak ada lagi yang menabrak status atau tombol unduh.
 
 @release 2026-11-18
-@title en: Twelve live backgrounds, and FluxSky
-@title id: Dua belas latar hidup, dan FluxSky
+@title en: Twelve live backgrounds, and TavryneSky
+@title id: Dua belas latar hidup, dan TavryneSky
 @en
-The animated backgrounds are new: **twelve scenes drawn live** instead of pixel videos. Clouds at dusk, a moonlit ocean, mountains in fog, the northern lights, a pine forest with fireflies, a lake, a beach at sunset, dunes, a city with its windows going on and off, rain, snow and a galaxy. They take their colors from your theme, so changing the theme recolors the scene at once (light themes turn it to day), they fit any window size, and nothing is downloaded or decoded. Settings > Appearance shows each one as a live preview in your theme. **Background animation is now off by default**: the scene stands still and costs no CPU. Turned on, the scene moves (about 10 to 15% of one CPU core while FluxCode is in front), and FluxCode first measures what your PC can take and tells you whether it is light, fine or heavy there. The new **FluxSky** theme (violet night with a peach accent, from the website's dusk) brings the clouds with it, and the background you had comes back when you pick another theme. Changing theme now fades smoothly from the old colors to the new ones.
+The animated backgrounds are new: **twelve scenes drawn live** instead of pixel videos. Clouds at dusk, a moonlit ocean, mountains in fog, the northern lights, a pine forest with fireflies, a lake, a beach at sunset, dunes, a city with its windows going on and off, rain, snow and a galaxy. They take their colors from your theme, so changing the theme recolors the scene at once (light themes turn it to day), they fit any window size, and nothing is downloaded or decoded. Settings > Appearance shows each one as a live preview in your theme. **Background animation is now off by default**: the scene stands still and costs no CPU. Turned on, the scene moves (about 10 to 15% of one CPU core while Tavryne Code is in front), and Tavryne Code first measures what your PC can take and tells you whether it is light, fine or heavy there. The new **TavryneSky** theme (violet night with a peach accent, from the website's dusk) brings the clouds with it, and the background you had comes back when you pick another theme. Changing theme now fades smoothly from the old colors to the new ones.
 @id
-Latar beranimasi sekarang baru: **dua belas scene yang digambar langsung**, bukan video piksel lagi. Awan senja, laut di bawah bulan, pegunungan berkabut, aurora, hutan pinus dengan kunang-kunang, danau, pantai saat matahari terbenam, bukit pasir, kota dengan jendela yang menyala dan padam, hujan, salju, dan galaksi. Warnanya diambil dari tema kamu, jadi ganti tema langsung mewarnai ulang scene-nya (tema terang mengubahnya jadi siang), pas di ukuran jendela apa pun, dan tidak ada yang diunduh atau di-decode. Pengaturan > Tampilan menampilkan masing-masing sebagai pratinjau hidup dalam tema kamu. **Animasi latar sekarang mati secara default**: scene-nya diam dan tidak memakai CPU. Kalau dinyalakan, scene bergerak (sekitar 10 sampai 15% dari satu core CPU saat FluxCode di depan), dan FluxCode lebih dulu mengukur apakah PC kamu sanggup, lalu memberi tahu apakah ringan, cukup, atau berat di PC itu. Tema baru **FluxSky** (ungu malam dengan aksen persik, dari senja di website) membawa awannya sendiri, dan latar yang kamu pakai sebelumnya kembali saat memilih tema lain. Ganti tema sekarang berpindah warna dengan halus, bukan melompat.
+Latar beranimasi sekarang baru: **dua belas scene yang digambar langsung**, bukan video piksel lagi. Awan senja, laut di bawah bulan, pegunungan berkabut, aurora, hutan pinus dengan kunang-kunang, danau, pantai saat matahari terbenam, bukit pasir, kota dengan jendela yang menyala dan padam, hujan, salju, dan galaksi. Warnanya diambil dari tema kamu, jadi ganti tema langsung mewarnai ulang scene-nya (tema terang mengubahnya jadi siang), pas di ukuran jendela apa pun, dan tidak ada yang diunduh atau di-decode. Pengaturan > Tampilan menampilkan masing-masing sebagai pratinjau hidup dalam tema kamu. **Animasi latar sekarang mati secara default**: scene-nya diam dan tidak memakai CPU. Kalau dinyalakan, scene bergerak (sekitar 10 sampai 15% dari satu core CPU saat Tavryne Code di depan), dan Tavryne Code lebih dulu mengukur apakah PC kamu sanggup, lalu memberi tahu apakah ringan, cukup, atau berat di PC itu. Tema baru **TavryneSky** (ungu malam dengan aksen persik, dari senja di website) membawa awannya sendiri, dan latar yang kamu pakai sebelumnya kembali saat memilih tema lain. Ganti tema sekarang berpindah warna dengan halus, bukan melompat.
 
 @release 2026-11-16
-@title en: Open with FluxCode
-@title id: Buka dengan FluxCode
+@title en: Open with Tavryne Code
+@title id: Buka dengan Tavryne Code
 @en
-Files open from **Windows Explorer** now: right-click a file or folder and pick **Open with FluxCode**, or double-click a code file. The installer has this as an option (on by default) and **Settings > Windows** turns it on and off. It adds FluxCode to Open with for .js, .ts, .json, .html, .css, .py and other code and text files; types no app opens yet open in FluxCode right away, and for the rest Windows lets you pick FluxCode once and tick Always. A file opened this way joins the FluxCode window that is already open instead of starting a second one, and a fresh start opens it on top of your last session.
+Files open from **Windows Explorer** now: right-click a file or folder and pick **Open with Tavryne Code**, or double-click a code file. The installer has this as an option (on by default) and **Settings > Windows** turns it on and off. It adds Tavryne Code to Open with for .js, .ts, .json, .html, .css, .py and other code and text files; types no app opens yet open in Tavryne Code right away, and for the rest Windows lets you pick Tavryne Code once and tick Always. A file opened this way joins the Tavryne Code window that is already open instead of starting a second one, and a fresh start opens it on top of your last session.
 @id
-File sekarang bisa dibuka dari **Windows Explorer**: klik kanan file atau folder lalu pilih **Open with FluxCode**, atau klik ganda file kode. Installer menyediakannya sebagai opsi (aktif secara default) dan **Pengaturan > Windows** bisa menyalakan atau mematikannya. FluxCode ditambahkan ke Open with untuk file .js, .ts, .json, .html, .css, .py, dan file kode atau teks lainnya; jenis file yang belum punya aplikasi langsung terbuka di FluxCode, dan untuk yang lain Windows membiarkanmu memilih FluxCode sekali lalu mencentang Always. File yang dibuka begini masuk ke jendela FluxCode yang sudah terbuka, bukan membuka jendela kedua, dan kalau FluxCode belum jalan, file itu dibuka di atas sesi terakhirmu.
+File sekarang bisa dibuka dari **Windows Explorer**: klik kanan file atau folder lalu pilih **Open with Tavryne Code**, atau klik ganda file kode. Installer menyediakannya sebagai opsi (aktif secara default) dan **Pengaturan > Windows** bisa menyalakan atau mematikannya. Tavryne Code ditambahkan ke Open with untuk file .js, .ts, .json, .html, .css, .py, dan file kode atau teks lainnya; jenis file yang belum punya aplikasi langsung terbuka di Tavryne Code, dan untuk yang lain Windows membiarkanmu memilih Tavryne Code sekali lalu mencentang Always. File yang dibuka begini masuk ke jendela Tavryne Code yang sudah terbuka, bukan membuka jendela kedua, dan kalau Tavryne Code belum jalan, file itu dibuka di atas sesi terakhirmu.
 
 @release 2026-11-16
-@title en: VS Code themes in FluxCode
-@title id: Tema VS Code di FluxCode
+@title en: VS Code themes in Tavryne Code
+@title id: Tema VS Code di Tavryne Code
 @en
-A color theme you install from the VS Code Marketplace, such as **Dracula** or **One Dark Pro**, now shows up in the theme menu in the status bar and in Settings, and recolors the interface and the code. Text that would be hard to read on the theme's surfaces is lifted to a readable contrast. File types an extension adds (like `.svelte`) open as its language, and the extension's page lists what FluxCode applied, with buttons to switch to its themes.
+A color theme you install from the VS Code Marketplace, such as **Dracula** or **One Dark Pro**, now shows up in the theme menu in the status bar and in Settings, and recolors the interface and the code. Text that would be hard to read on the theme's surfaces is lifted to a readable contrast. File types an extension adds (like `.svelte`) open as its language, and the extension's page lists what Tavryne Code applied, with buttons to switch to its themes.
 @id
-Tema warna yang kamu pasang dari Marketplace VS Code, misalnya **Dracula** atau **One Dark Pro**, sekarang muncul di menu tema di bilah status dan di Pengaturan, lalu mewarnai antarmuka dan kode. Teks yang sulit dibaca di permukaan tema dinaikkan kontrasnya supaya tetap terbaca. Jenis file yang ditambahkan ekstensi (seperti `.svelte`) dibuka sebagai bahasanya, dan halaman ekstensi menampilkan apa saja yang dipakai FluxCode, dengan tombol untuk beralih ke temanya.
+Tema warna yang kamu pasang dari Marketplace VS Code, misalnya **Dracula** atau **One Dark Pro**, sekarang muncul di menu tema di bilah status dan di Pengaturan, lalu mewarnai antarmuka dan kode. Teks yang sulit dibaca di permukaan tema dinaikkan kontrasnya supaya tetap terbaca. Jenis file yang ditambahkan ekstensi (seperti `.svelte`) dibuka sebagai bahasanya, dan halaman ekstensi menampilkan apa saja yang dipakai Tavryne Code, dengan tombol untuk beralih ke temanya.
 
 @release 2026-11-16
 @title en: Command Code, over ACP
 @title id: Command Code, lewat ACP
 @en
-The agent panel now lists **Command Code**, the coding agent for open models. FluxCode doesn't download it: install it once with `npm i -g command-code`, run `cmd login` in a terminal, and FluxCode finds it on PATH and starts it over the Agent Client Protocol when you pick it. Its logo ships with the app, so the panel shows the mark even though the registry lists no icon.
+The agent panel now lists **Command Code**, the coding agent for open models. Tavryne Code doesn't download it: install it once with `npm i -g command-code`, run `cmd login` in a terminal, and Tavryne Code finds it on PATH and starts it over the Agent Client Protocol when you pick it. Its logo ships with the app, so the panel shows the mark even though the registry lists no icon.
 @id
-Panel agent sekarang menampilkan **Command Code**, coding agent untuk model terbuka. FluxCode tidak mengunduhnya: pasang sekali dengan `npm i -g command-code`, jalankan `cmd login` di terminal, dan FluxCode menemukannya di PATH lalu menjalankannya lewat Agent Client Protocol saat kamu memilihnya. Logo-nya dibawa bareng aplikasi, jadi panel menampilkan mark-nya meskipun registry tidak menyediakan ikonnya.
+Panel agent sekarang menampilkan **Command Code**, coding agent untuk model terbuka. Tavryne Code tidak mengunduhnya: pasang sekali dengan `npm i -g command-code`, jalankan `cmd login` di terminal, dan Tavryne Code menemukannya di PATH lalu menjalankannya lewat Agent Client Protocol saat kamu memilihnya. Logo-nya dibawa bareng aplikasi, jadi panel menampilkan mark-nya meskipun registry tidak menyediakan ikonnya.
 
 @release 2026-11-15
 @title en: One-click Copilot setup
@@ -253,9 +253,9 @@ saran siap.
 @title en: HTML preview says it runs a WebView
 @title id: Pratinjau HTML bilang ia menjalankan WebView
 @en
-Opening the HTML preview now shows a notice first: the preview runs a WebView (WebView2), not FluxCode's native Rust UI. The preview only starts after you press Continue; Cancel opens nothing. A "Do not show again" box keeps the notice off from then on.
+Opening the HTML preview now shows a notice first: the preview runs a WebView (WebView2), not Tavryne Code's native Rust UI. The preview only starts after you press Continue; Cancel opens nothing. A "Do not show again" box keeps the notice off from then on.
 @id
-Membuka pratinjau HTML sekarang menampilkan pemberitahuan dulu: pratinjau menjalankan WebView (WebView2), bukan UI Rust native FluxCode. Pratinjau baru berjalan setelah kamu menekan Lanjutkan; Batal tidak membuka apa pun. Kotak "Jangan tampilkan lagi" membuat pemberitahuan tidak muncul lagi.
+Membuka pratinjau HTML sekarang menampilkan pemberitahuan dulu: pratinjau menjalankan WebView (WebView2), bukan UI Rust native Tavryne Code. Pratinjau baru berjalan setelah kamu menekan Lanjutkan; Batal tidak membuka apa pun. Kotak "Jangan tampilkan lagi" membuat pemberitahuan tidak muncul lagi.
 
 @release 2026-11-15
 @title en: File links for WSL and network folders
@@ -297,7 +297,7 @@ membawa entri baru, halaman menyatakan tidak ada catatan untuk build ini.
 @en
 Settings is now two panes: a narrow navigation on the left lists Appearance,
 Editor, WSL, AI agents and GitHub, Agent instructions, Keyboard shortcuts,
-Updates, and About FluxCode, and the main area shows one section at a time.
+Updates, and About Tavryne Code, and the main area shows one section at a time.
 Every setting is still there, with the same controls. Each section reads as one
 bordered card: one row per setting, its title and a short description on the
 left, the control at the right edge.
@@ -310,7 +310,7 @@ is no motion at all.
 @id
 Settings sekarang dua panel: navigasi sempit di kiri menampilkan Appearance,
 Editor, WSL, AI agents and GitHub, Agent instructions, Keyboard shortcuts,
-Updates, dan About FluxCode, dan area utama menampilkan satu seksi setiap kali.
+Updates, dan About Tavryne Code, dan area utama menampilkan satu seksi setiap kali.
 Setiap pengaturan tetap ada, dengan kontrol yang sama. Setiap seksi dibaca sebagai
 satu kartu berbingkai: satu baris per pengaturan, judul dan deskripsi singkat di
 kiri, kontrol di tepi kanan.
@@ -361,7 +361,7 @@ after the cursor a moment after you stop typing; Tab accepts it, Esc dismisses
 it. Turn it on or off in **Settings > Editor > Copilot suggestions**, and sign
 in in **Settings > AI agents and GitHub > GitHub Copilot**.
 
-FluxCode stays a thin client: the server runs as its own process and does the
+Tavryne Code stays a thin client: the server runs as its own process and does the
 model work, so the editor stays native and light. Install it once with
 `npm install -g @github/copilot-language-server` (needs Node.js 20.8 or later),
 then sign in with a Copilot plan. Only the open file is sent to the server, as
@@ -373,7 +373,7 @@ sesaat setelah kamu berhenti mengetik; Tab menerima, Esc menolak. Nyalakan atau
 matikan di **Settings > Editor > Copilot suggestions**, dan masuk di
 **Settings > AI agents and GitHub > GitHub Copilot**.
 
-FluxCode tetap klien tipis: server berjalan sebagai prosesnya sendiri dan
+Tavryne Code tetap klien tipis: server berjalan sebagai prosesnya sendiri dan
 mengerjakan model, jadi editor tetap native dan ringan. Pasang sekali dengan
 `npm install -g @github/copilot-language-server` (butuh Node.js 20.8 atau lebih
 baru), lalu masuk dengan paket Copilot. Hanya file yang terbuka dikirim ke server,
@@ -407,7 +407,7 @@ lewat GitHub Security Advisories, bukan di issue publik.
 @title en: Pull requests open to everyone, with automatic checks
 @title id: Pull request terbuka untuk semua, dengan pemeriksaan otomatis
 @en
-Pull requests from outside the MuaraAI organization are no longer closed. Anyone
+Pull requests from outside the Jashan Singla organization are no longer closed. Anyone
 can fork, change and open one; CONTRIBUTING.md says how. Every pull request gets
 a safety scan that only reads the diff (malware patterns, leaked secrets, Trojan
 Source characters, committed executables, dependencies from outside crates.io,
@@ -419,7 +419,7 @@ Changes to CI, build, packaging, updater and network code ask the maintainers fo
 a review automatically (`.github/CODEOWNERS`). Each check leaves one comment that
 updates on every push.
 @id
-Pull request dari luar organisasi MuaraAI tidak lagi ditutup. Siapa saja bisa
+Pull request dari luar organisasi Jashan Singla tidak lagi ditutup. Siapa saja bisa
 fork, mengubah dan membukanya; CONTRIBUTING.md menjelaskan caranya. Setiap pull
 request mendapat safety scan yang hanya membaca diff (pola malware, secret yang
 bocor, karakter Trojan Source, executable yang di-commit, dependensi dari luar
@@ -442,9 +442,9 @@ Opening a folder, walking the tree, opening and saving a file, find-in-files and
 git all go through it, so a home folder with 70,000 cache entries no longer takes
 seconds to list. It is off by default: turn it on in **Settings > WSL**.
 
-The helper is FluxCode itself, built for Linux, from the release of the build that
+The helper is Tavryne Code itself, built for Linux, from the release of the build that
 is running: the two are always the same version and nothing extra ships. It is
-installed once per build in `~/.fluxcode/helper/<build>/`. If it cannot be
+installed once per build in `~/.tavrynecode/helper/<build>/`. If it cannot be
 installed or started, everything falls back to the `\\wsl.localhost\...` path, so
 the folder still opens and saves.
 @id
@@ -454,9 +454,9 @@ menelusuri tree, membuka dan menyimpan file, find-in-files, dan git semuanya lew
 helper itu, jadi home folder dengan 70.000 entri cache tidak lagi butuh beberapa
 detik untuk didaftar. Fitur ini mati secara bawaan: nyalakan di **Settings > WSL**.
 
-Helper-nya adalah FluxCode sendiri, dibangun untuk Linux, dari rilis build yang
+Helper-nya adalah Tavryne Code sendiri, dibangun untuk Linux, dari rilis build yang
 sedang berjalan: keduanya selalu versi yang sama dan tidak ada yang perlu diunduh
-terpisah. Ia dipasang sekali per build di `~/.fluxcode/helper/<build>/`. Kalau
+terpisah. Ia dipasang sekali per build di `~/.tavrynecode/helper/<build>/`. Kalau
 helper gagal dipasang atau dijalankan, semuanya kembali ke path
 `\\wsl.localhost\...`, jadi folder tetap terbuka dan tersimpan.
 
@@ -470,7 +470,7 @@ inside the distro, so the paths, line endings and toolchains are the Linux ones.
 status bar says `WSL: Ubuntu`, and **File > Open Folder in WSL...** lists the distros
 that are installed.
 
-What it does not do yet: no language server (FluxCode has none), no interactive terminal
+What it does not do yet: no language server (Tavryne Code has none), no interactive terminal
 (the terminal runs one line at a time), and no file watcher (there is none). A folder
 under `/mnt/c` works but is slow, so keep the repo in the Linux filesystem.
 @id
@@ -480,7 +480,7 @@ di dalam distro, jadi path, line ending, dan toolchain yang dipakai adalah milik
 Status bar menunjukkan `WSL: Ubuntu`, dan **File > Buka Folder di WSL...** menampilkan
 distro yang terpasang.
 
-Yang belum: belum ada language server (FluxCode memang belum punya), terminal belum
+Yang belum: belum ada language server (Tavryne Code memang belum punya), terminal belum
 interaktif (terminal menjalankan satu baris sekaligus), dan belum ada file watcher
 (memang belum ada). Folder di `/mnt/c` bisa dibuka tapi lambat, jadi simpan repo di
 filesystem Linux.
@@ -516,20 +516,20 @@ Editornya tetap memegang teks aslinya, jadi editanmu muncul di gambar saat berpi
 kembali. Dokumen Flux tetap punya Preview dan Source sendiri, tidak berubah.
 
 @release 2026-11-13
-@title en: Two new color themes, FluxMuara and FluxMuara Dark
-@title id: Dua tema warna baru, FluxMuara dan FluxMuara Dark
+@title en: Two new color themes, TavryneBlue and TavryneBlue Dark
+@title id: Dua tema warna baru, TavryneBlue dan TavryneBlue Dark
 @en
-**FluxMuara** joins the color themes, with a dark companion. The light one is the Muara
+**TavryneBlue** joins the color themes, with a dark companion. The light one is the Muara
 AI brand palette: a mist water canvas, white surfaces, riverbed ink text and one river
-current blue accent (`#0369A1`). **FluxMuara Dark** is the same river at night: riverbed
+current blue accent (`#0369A1`). **TavryneBlue Dark** is the same river at night: riverbed
 ink surfaces with the accent lifted so it reads on the dark canvas. Pick either from
 the theme menu in the status bar, cycle to them with `Ctrl+K Ctrl+T`, or choose their
 cards in Settings. Every text on both passes the contrast the other themes are held
 to, and a test now keeps every theme to that bar.
 @id
-**FluxMuara** bergabung ke tema warna, bersama versi gelapnya. Yang terang adalah palet
+**TavryneBlue** bergabung ke tema warna, bersama versi gelapnya. Yang terang adalah palet
 merek Muara AI: kanvas air berkabut, permukaan putih, teks tinta dasar sungai, dan satu
-aksen biru arus sungai (`#0369A1`). **FluxMuara Dark** adalah sungai yang sama di malam
+aksen biru arus sungai (`#0369A1`). **TavryneBlue Dark** adalah sungai yang sama di malam
 hari: permukaan tinta dasar sungai dengan aksen dinaikkan agar terbaca di kanvas gelap.
 Pilih salah satu dari menu tema di status bar, siklus dengan `Ctrl+K Ctrl+T`, atau
 kartunya di Settings. Setiap teks di keduanya lolos kontras yang dipegang tema lain,
@@ -538,8 +538,8 @@ dan sebuah test sekarang menjaga setiap tema di standar itu.
 @title en: Our own Live Share relay, and a README in two languages
 @title id: Relay Live Share sendiri, dan README dalam dua bahasa
 @en
-**Live Share** now goes through MuaraAI's own relay at `live.muaraai.com` before it falls
-back to the free public one. The panel says which is in use: **Relay (MuaraAI)** when it is
+**Live Share** now goes through Jashan Singla's own relay at `live.jashansingla.com` before it falls
+back to the free public one. The panel says which is in use: **Relay (Jashan Singla)** when it is
 ours, **Relay (public)** when the fallback carries the session. Ours is faster and has a
 bandwidth ceiling, so it stops rather than runs up a bill.
 
@@ -552,8 +552,8 @@ The **README** and the Flux guide come in English and Indonesian (`README.id.md`
 `docs/flux.id.md`), with English first because that is what a first-time reader needs.
 The README link at the top switches between them.
 @id
-**Live Share** sekarang lewat relay milik MuaraAI di `live.muaraai.com` sebelum beralih
-ke relay publik gratis. Panelnya menunjukkan mana yang dipakai: **Relay MuaraAI** saat
+**Live Share** sekarang lewat relay milik Jashan Singla di `live.jashansingla.com` sebelum beralih
+ke relay publik gratis. Panelnya menunjukkan mana yang dipakai: **Relay Jashan Singla** saat
 memakai milik kita, **Relay publik** saat cadangannya yang membawa sesi. Yang punya kita
 lebih cepat dan punya batas bandwidth, jadi ia berhenti alih-alih menagih.
 
@@ -571,7 +571,7 @@ pertama kali. Tautan di atas README berpindah antara keduanya.
 @title id: Agent bertanya sebelum bertindak
 @en
 Before the agent **runs a command** or changes a file, a card in the chat shows exactly what it
-wants to do and it **waits for your answer**. The taskbar button flashes while FluxCode is in
+wants to do and it **waits for your answer**. The taskbar button flashes while Tavryne Code is in
 the background. **Full access** is one switch in the agent's new **settings dialog** (the gear
 in the panel's title row).
 
@@ -580,7 +580,7 @@ models say so under Usage. Text in the **terminal can be selected and copied**, 
 menu over the chat no longer selects its text.
 @id
 Sebelum agent **menjalankan perintah** atau mengubah file, kartu di chat menunjukkan persis apa
-yang mau dilakukan dan agent **menunggu jawabanmu**. Tombol taskbar berkedip saat FluxCode di
+yang mau dilakukan dan agent **menunggu jawabanmu**. Tombol taskbar berkedip saat Tavryne Code di
 belakang. **Akses penuh** cukup satu switch di **dialog pengaturan** agent yang baru (gear di
 baris judul panel).
 
@@ -592,26 +592,26 @@ tidak lagi memblok teksnya.
 @title en: A Windows installer and a macOS build
 @title id: Installer Windows dan build macOS
 @en
-Windows releases have an installer: `FluxCode-<build>-windows-x64-setup.exe`. It
-installs for your account without admin rights in `%USERPROFILE%\.fluxcode\app`
-(where FluxCode updates itself), adds Start Menu and Desktop shortcuts and an
-entry in Settings > Apps with a working Uninstall, and offers to open FluxCode
+Windows releases have an installer: `Tavryne Code-<build>-windows-x64-setup.exe`. It
+installs for your account without admin rights in `%USERPROFILE%\.tavrynecode\app`
+(where Tavryne Code updates itself), adds Start Menu and Desktop shortcuts and an
+entry in Settings > Apps with a working Uninstall, and offers to open Tavryne Code
 when it is done. The ZIP stays for a portable copy (and for the built-in
 updater).
 
-FluxCode runs on macOS 11 and newer: `FluxCode-<build>-macos-universal.dmg`, one
+Tavryne Code runs on macOS 11 and newer: `Tavryne Code-<build>-macos-universal.dmg`, one
 app for Apple silicon and Intel. It updates itself like the other builds. It is
 signed ad hoc, not notarized, so the first open asks once (Privacy & Security >
 Open Anyway).
 @id
-Rilis Windows punya installer: `FluxCode-<build>-windows-x64-setup.exe`. Ia
-terpasang untuk akunmu tanpa hak admin di `%USERPROFILE%\.fluxcode\app` (tempat
-FluxCode memperbarui dirinya), menambah shortcut Start Menu dan Desktop dan entri
+Rilis Windows punya installer: `Tavryne Code-<build>-windows-x64-setup.exe`. Ia
+terpasang untuk akunmu tanpa hak admin di `%USERPROFILE%\.tavrynecode\app` (tempat
+Tavryne Code memperbarui dirinya), menambah shortcut Start Menu dan Desktop dan entri
 di Settings > Apps dengan Uninstall yang berfungsi, dan menawarkan membuka
-FluxCode setelah selesai. ZIP tetap ada untuk salinan portable (dan untuk updater
+Tavryne Code setelah selesai. ZIP tetap ada untuk salinan portable (dan untuk updater
 bawaan).
 
-FluxCode berjalan di macOS 11 ke atas: `FluxCode-<build>-macos-universal.dmg`,
+Tavryne Code berjalan di macOS 11 ke atas: `Tavryne Code-<build>-macos-universal.dmg`,
 satu app untuk Apple silicon dan Intel. Ia memperbarui diri seperti build lain.
 Ia ditandatangani secara ad hoc, bukan notarized, jadi pembukaan pertama bertanya
 sekali (Privacy & Security > Open Anyway).
@@ -651,7 +651,7 @@ taskbar and in Start, because the shell caches a shortcut's icon by the exe's
 path. The updater now tells the shell the exe changed (and again on the first
 start after an update), and the installer refreshes the icon cache.
 
-Debug builds keep line numbers for FluxCode's own code and no debug info for
+Debug builds keep line numbers for Tavryne Code's own code and no debug info for
 the dependencies: the local build cache went from 48 GB to 2.5 GB. Release
 builds are unchanged.
 @id
@@ -660,7 +660,7 @@ taskbar dan Start, karena shell menyimpan cache ikon shortcut berdasarkan path
 exe. Updater sekarang memberi tahu shell bahwa exe berubah (dan lagi saat start
 pertama setelah update), dan installer menyegarkan cache ikon.
 
-Build debug menyimpan nomor baris untuk kode FluxCode sendiri dan tanpa info debug
+Build debug menyimpan nomor baris untuk kode Tavryne Code sendiri dan tanpa info debug
 untuk dependensi: cache build lokal menyusut dari 48 GB menjadi 2,5 GB. Build
 rilis tidak berubah.
 
@@ -835,7 +835,7 @@ panjang punya **kotak pencarian**, dan tombol panah, Enter serta Esc bisa dipaka
 @title id: Live share sekarang bisa lewat internet
 @en
 Friends outside your network can join your session, with no VPN and no server to rent.
-When you click **Start hosting**, FluxCode opens every way in it can and shows each one in
+When you click **Start hosting**, Tavryne Code opens every way in it can and shows each one in
 the panel:
 
 - **Same network**: your Wi-Fi or LAN.
@@ -844,11 +844,11 @@ the panel:
 - **Relay (bore.pub)**: a free public tunnel that works behind any router. It only passes
   bytes already encrypted with the invite code's secret.
 
-The invite code holds every address that opened, and the guest's FluxCode tries them all
+The invite code holds every address that opened, and the guest's Tavryne Code tries them all
 at once. Untick **Let people join over the internet** to keep a session on your network.
 @id
 Teman di luar jaringanmu bisa ikut sesi, tanpa VPN dan tanpa sewa server. Saat kamu klik
-**Mulai jadi host**, FluxCode membuka semua jalur masuk yang bisa dibuka dan menampilkan
+**Mulai jadi host**, Tavryne Code membuka semua jalur masuk yang bisa dibuka dan menampilkan
 masing-masing di panel:
 
 - **Jaringan yang sama**: Wi-Fi atau LAN-mu.
@@ -857,7 +857,7 @@ masing-masing di panel:
 - **Relay (bore.pub)**: tunnel publik gratis yang tembus router apa pun. Relay hanya
   meneruskan data yang sudah terenkripsi dengan rahasia di kode undangan.
 
-Kode undangan memuat semua alamat yang terbuka, dan FluxCode tamu mencoba semuanya sekaligus.
+Kode undangan memuat semua alamat yang terbuka, dan Tavryne Code tamu mencoba semuanya sekaligus.
 Hapus centang **Izinkan bergabung lewat internet** supaya sesi hanya di jaringanmu.
 
 @release 2026-11-10
@@ -901,23 +901,23 @@ PC.
 @title en: Less memory: 72 MB reserved, about 1 MB in Task Manager when idle
 @title id: Memori lebih kecil: 72 MB dipesan, sekitar 1 MB di Task Manager saat idle
 @en
-FluxCode now **reserves 72 MB instead of 121 MB**, and once idle Task Manager shows about
+Tavryne Code now **reserves 72 MB instead of 121 MB**, and once idle Task Manager shows about
 **1 MB** (about 5 MB after a click). On the same PC Zed 1.27 reserves 153 MB and shows 69 MB.
 
 - The window-sized textures GPUI keeps for drawing curved shapes (one of them 4x
   multisampled) are now made only while something curved is on screen, and the window
   keeps two frame buffers instead of three.
-- 6 s after start, and after 15 s in the background, FluxCode hands the memory it isn't
+- 6 s after start, and after 15 s in the background, Tavryne Code hands the memory it isn't
   using back to Windows. It comes back, a few milliseconds' worth, when needed.
 @id
-FluxCode sekarang **memesan 72 MB, bukan 121 MB**, dan saat idle Task Manager menunjukkan
+Tavryne Code sekarang **memesan 72 MB, bukan 121 MB**, dan saat idle Task Manager menunjukkan
 sekitar **1 MB** (sekitar 5 MB setelah satu klik). Di PC yang sama Zed 1.27 memesan 153 MB
 dan menunjukkan 69 MB.
 
 - Tekstur seukuran jendela yang disiapkan GPUI untuk menggambar bentuk lengkung (salah
   satunya 4x multisample) sekarang hanya dibuat saat ada bentuk lengkung di layar, dan
   jendela memakai dua frame buffer, bukan tiga.
-- 6 detik setelah dibuka, dan setelah 15 detik di belakang jendela lain, FluxCode
+- 6 detik setelah dibuka, dan setelah 15 detik di belakang jendela lain, Tavryne Code
   mengembalikan memori yang tidak dipakai ke Windows. Memorinya kembali saat dibutuhkan,
   hanya beberapa milidetik.
 
@@ -932,8 +932,8 @@ itself, split into two hooks that hold each other. It is named after the river M
 one of the oldest known is carved in mammoth ivory from Mezin, Ukraine. README > The icon
 tells the whole story.
 
-FluxDark is now ink and ivory with one muted ochre accent, instead of crimson on every
-button. FluxCream uses umber on paper, and FluxRed became a quieter oxblood. Every text
+TavryneDark is now ink and ivory with one muted ochre accent, instead of crimson on every
+button. TavryneCream uses umber on paper, and TavryneRed became a quieter oxblood. Every text
 color still passes WCAG AA (4.5:1).
 
 ### Agents: the whole ACP registry
@@ -941,8 +941,8 @@ color still passes WCAG AA (4.5:1).
 - The agent menu lists every agent in the [ACP registry](https://agentclientprotocol.com):
   Claude Agent, Codex, Gemini CLI, GitHub Copilot, Cursor, Qwen Code, goose and more,
   each with **its own icon** from the registry.
-- An agent that is not on your PC has a **download button**. FluxCode installs it into
-  `~/.fluxcode/agents`, checks the registry's SHA-256, and starts it only while you use
+- An agent that is not on your PC has a **download button**. Tavryne Code installs it into
+  `~/.tavrynecode/agents`, checks the registry's SHA-256, and starts it only while you use
   the panel. npm agents stay out of your global npm.
 - Installing shows a **liquid ring** that fills with the real byte count, then a **box
   that opens** as each file is unpacked. A failed install says why, in plain words, with
@@ -981,7 +981,7 @@ anything else. One question with one choice answers on a click. This is the ACP
   reads for its standing instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and so on),
   with Open, or Create when one is missing.
 - The agent is told which language the interface is in, so it answers in Indonesian when
-  FluxCode is in Indonesian and the message doesn't say otherwise.
+  Tavryne Code is in Indonesian and the message doesn't say otherwise.
 
 ### More settings
 
@@ -991,9 +991,9 @@ Keyboard shortcuts lists every command with its keys.
 
 ### Start-up, measured
 
-On the PC this was built on, FluxCode shows its window about **0.2 s** after launch and
+On the PC this was built on, Tavryne Code shows its window about **0.2 s** after launch and
 uses about 95 MB of memory 5 s later, in one process. About 25 ms of that start is
-FluxCode's own work; the rest is Windows and GPU set-up. Finding installed agents runs on
+Tavryne Code's own work; the rest is Windows and GPU set-up. Finding installed agents runs on
 a separate thread while the window opens.
 @id
 ### Ikon baru dan warna yang lebih tenang
@@ -1003,8 +1003,8 @@ dirinya sendiri, dibelah jadi dua kait yang saling mengunci. Namanya dari sungai
 salah satu yang tertua terukir di gading mammoth dari Mezin, Ukraina. Ceritanya lengkap
 di README > The icon.
 
-FluxDark sekarang tinta dan gading dengan satu aksen oker yang redup, tidak lagi merah
-crimson di setiap tombol. FluxCream memakai cokelat tua di atas kertas, dan FluxRed jadi
+TavryneDark sekarang tinta dan gading dengan satu aksen oker yang redup, tidak lagi merah
+crimson di setiap tombol. TavryneCream memakai cokelat tua di atas kertas, dan TavryneRed jadi
 oxblood yang lebih kalem. Semua warna teks tetap lolos WCAG AA (4.5:1).
 
 ### Agent: seluruh registry ACP
@@ -1012,8 +1012,8 @@ oxblood yang lebih kalem. Semua warna teks tetap lolos WCAG AA (4.5:1).
 - Menu agent memuat semua agent di [registry ACP](https://agentclientprotocol.com):
   Claude Agent, Codex, Gemini CLI, GitHub Copilot, Cursor, Qwen Code, goose dan lainnya,
   masing-masing dengan **ikonnya sendiri** dari registry.
-- Agent yang belum ada di PC punya **tombol unduh**. FluxCode memasangnya ke
-  `~/.fluxcode/agents`, mengecek SHA-256 dari registry, dan hanya menjalankannya saat panel
+- Agent yang belum ada di PC punya **tombol unduh**. Tavryne Code memasangnya ke
+  `~/.tavrynecode/agents`, mengecek SHA-256 dari registry, dan hanya menjalankannya saat panel
   dipakai. Agent npm tidak masuk ke npm global kamu.
 - Saat memasang, muncul **cincin cairan** yang terisi sesuai byte yang benar-benar
   terunduh, lalu **kotak yang terbuka** saat tiap file dibongkar. Kalau gagal, alasannya
@@ -1051,7 +1051,7 @@ permintaan *elicitation* dari ACP, sama dengan yang dipakai Claude Agent dan Ope
   instruksi tetapnya (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md` dan lainnya), dengan tombol
   Buka, atau Buat kalau belum ada.
 - Agent diberi tahu bahasa antarmuka, jadi dia menjawab dalam Bahasa Indonesia saat
-  FluxCode memakai Bahasa Indonesia dan pesannya tidak meminta bahasa lain.
+  Tavryne Code memakai Bahasa Indonesia dan pesannya tidak meminta bahasa lain.
 
 ### Pengaturan tambahan
 
@@ -1061,9 +1061,9 @@ Pengaturan > Shortcut keyboard memuat semua perintah beserta tombolnya.
 
 ### Waktu buka, diukur
 
-Di PC tempat build ini dibuat, jendela FluxCode muncul sekitar **0,2 detik** setelah
+Di PC tempat build ini dibuat, jendela Tavryne Code muncul sekitar **0,2 detik** setelah
 dibuka dan memakai sekitar 95 MB memori 5 detik kemudian, dalam satu proses. Sekitar
-25 ms dari waktu itu adalah kerja FluxCode sendiri; sisanya persiapan Windows dan GPU.
+25 ms dari waktu itu adalah kerja Tavryne Code sendiri; sisanya persiapan Windows dan GPU.
 Pencarian agent yang terpasang berjalan di thread terpisah selama jendela dibuka.
 
 @release 2026-11-09
@@ -1082,14 +1082,14 @@ baris di tengah kalimat.
 @title en: About section, title bar fix and the first public build
 @title id: Bagian About, perbaikan title bar, dan build publik pertama
 @en
-- FluxCode is public and builds for **Windows x64 and Linux x64** on every change.
+- Tavryne Code is public and builds for **Windows x64 and Linux x64** on every change.
 - A card offers each new build; one click downloads it, swaps the program and restarts.
-- Settings > About FluxCode links to the repository, the issue form and the changelog.
+- Settings > About Tavryne Code links to the repository, the issue form and the changelog.
 - The title bar search box no longer covers the Help menu in Indonesian.
 @id
-- FluxCode sekarang publik dan di-build untuk **Windows x64 dan Linux x64** di setiap
+- Tavryne Code sekarang publik dan di-build untuk **Windows x64 dan Linux x64** di setiap
   perubahan.
 - Kartu update menawarkan build baru; sekali klik mengunduh, mengganti program dan
   membuka ulang.
-- Pengaturan > Tentang FluxCode berisi tautan ke repository, form issue dan changelog.
+- Pengaturan > Tentang Tavryne Code berisi tautan ke repository, form issue dan changelog.
 - Kotak pencarian di title bar tidak lagi menutupi menu Bantuan dalam Bahasa Indonesia.

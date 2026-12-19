@@ -4722,7 +4722,7 @@ mod tests {
         ));
 
         // Temp workspace tests: Bedrock manifest.json vs Cargo.toml main.rs.
-        let tmp = std::env::temp_dir().join(format!("fluxcode_panel_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("tavrynecode_panel_test_{}", std::process::id()));
         let pack_scripts = tmp.join("my_pack").join("scripts");
         let _ = std::fs::create_dir_all(&pack_scripts);
         let _ = std::fs::write(

@@ -1034,7 +1034,7 @@ mod tests {
 
     #[test]
     fn a_huge_folder_does_not_hide_its_siblings() {
-        let root = std::env::temp_dir().join(format!("fluxcode-walk-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-walk-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("a-big")).unwrap();
         std::fs::create_dir_all(root.join("z-code")).unwrap();
@@ -1051,7 +1051,7 @@ mod tests {
 
     #[test]
     fn a_shallow_scan_lists_folders_without_reading_them() {
-        let root = std::env::temp_dir().join(format!("fluxcode-shallow-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-shallow-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("sub")).unwrap();
         std::fs::write(root.join("sub").join("deep.txt"), b"x").unwrap();
@@ -1103,7 +1103,7 @@ mod tests {
             std::cmp::Ordering::Less
         );
         assert_eq!(super::cmp_name("file", "file.rs"), std::cmp::Ordering::Less);
-        let root = std::env::temp_dir().join(format!("fluxcode-scanpaths-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("tavrynecode-scanpaths-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("src")).unwrap();
         std::fs::create_dir_all(root.join("node_modules/pkg")).unwrap();

@@ -1,4 +1,4 @@
-"""Generate vertical benchmark-styled FluxCode advantages SVGs for README (EN & ID, light & dark).
+"""Generate vertical benchmark-styled Tavryne Code advantages SVGs for README (EN & ID, light & dark).
 
     python tools/bench/advantages.py
 
@@ -77,8 +77,8 @@ NUMERIC = [
         "key": "disk_mb",
         "unit": "MiB",
         "decimals": 1,
-        "en": ("5. Install size on disk", "FluxCode executable or the Zed and VS Code installation folders.", "MiB, shorter is better"),
-        "id": ("5. Ukuran aplikasi di disk", "File executable FluxCode atau folder instalasi Zed dan VS Code.", "MiB, makin pendek makin baik"),
+        "en": ("5. Install size on disk", "Tavryne Code executable or the Zed and VS Code installation folders.", "MiB, shorter is better"),
+        "id": ("5. Ukuran aplikasi di disk", "File executable Tavryne Code atau folder instalasi Zed dan VS Code.", "MiB, makin pendek makin baik"),
     },
 ]
 
@@ -88,7 +88,7 @@ FEATURES = [
         "en": ("6. AI coding agents and memory controls", "Delegate coding tasks, review changes, and manage idle agent RAM."),
         "id": ("6. Agen AI coding dan penghemat RAM", "Serahkan tugas coding, periksa perubahan, dan kelola RAM agen saat menunggu."),
         "rows": [
-            ("FluxCode", "full", "ACP agents, edit review, turn undo, Memory Optimizer and Token Saver", "Agen ACP, tinjau edit, undo per giliran, Penghemat RAM Agen dan Hemat Token"),
+            ("Tavryne Code", "full", "ACP agents, edit review, turn undo, Memory Optimizer and Token Saver", "Agen ACP, tinjau edit, undo per giliran, Penghemat RAM Agen dan Hemat Token"),
             ("Zed", "partial", "Built-in agent + ACP (no live EcoQoS RAM trim or Job Object isolation)", "Agen bawaan + ACP (tanpa pemangkasan RAM EcoQoS atau isolasi Job Object)"),
             ("VS Code", "partial", "GitHub Copilot + third-party extensions", "GitHub Copilot + ekstensi pihak ketiga"),
         ],
@@ -97,7 +97,7 @@ FEATURES = [
         "en": ("7. VS Code Marketplace extensions", "Install your favorite icons, themes, and AI extensions from the same ecosystem."),
         "id": ("7. Ekstensi VS Code Marketplace", "Pasang ikon, tema, dan ekstensi AI favorit dari ekosistem yang sama."),
         "rows": [
-            ("FluxCode", "full", "Almost all VS Code extensions work (icons, themes, AI); report bugs in GitHub Issues", "Hampir semua ekstensi VS Code didukung (ikon, tema, AI); laporkan bug di GitHub Issues"),
+            ("Tavryne Code", "full", "Almost all VS Code extensions work (icons, themes, AI); report bugs in GitHub Issues", "Hampir semua ekstensi VS Code didukung (ikon, tema, AI); laporkan bug di GitHub Issues"),
             ("Zed", "partial", "Separate Zed extension catalog", "Katalog ekstensi tersendiri (bukan VS Code Marketplace)"),
             ("VS Code", "full", "Original full marketplace catalog", "Katalog marketplace asli terlengkap"),
         ],
@@ -106,7 +106,7 @@ FEATURES = [
         "en": ("8. Built-in WizTree disk analyzer", "See which folders eat your storage instantly, without installing a separate tool."),
         "id": ("8. Penganalisis disk WizTree bawaan", "Langsung lihat folder yang paling makan ruang penyimpanan tanpa aplikasi tambahan."),
         "rows": [
-            ("FluxCode", "full", "Built-in Rust treemap (Ctrl+Shift+Y) + @wiztree AI context in 0-1 tool calls", "Treemap Rust bawaan (Ctrl+Shift+Y) + konteks AI @wiztree dalam 0-1 tool call"),
+            ("Tavryne Code", "full", "Built-in Rust treemap (Ctrl+Shift+Y) + @wiztree AI context in 0-1 tool calls", "Treemap Rust bawaan (Ctrl+Shift+Y) + konteks AI @wiztree dalam 0-1 tool call"),
             ("Zed", "none", "Not built in", "Tidak tersedia"),
             ("VS Code", "partial", "Requires third-party extensions", "Perlu pasang ekstensi tambahan"),
         ],
@@ -115,7 +115,7 @@ FEATURES = [
         "en": ("9. Non-text & game files", "Open and edit databases, PDFs, Office docs, ZIPs, and Minecraft files in one app."),
         "id": ("9. File non-teks & file game", "Buka dan edit database, PDF, dokumen Office, ZIP, hingga file Minecraft langsung."),
         "rows": [
-            ("FluxCode", "full", "Editable Bedrock/Java NBT, LevelDB, SQLite, PDF, Office, ZIP, and Hex built in", "Edit NBT Bedrock/Java, LevelDB, SQLite, PDF, Office, ZIP, dan Hex bawaan"),
+            ("Tavryne Code", "full", "Editable Bedrock/Java NBT, LevelDB, SQLite, PDF, Office, ZIP, and Hex built in", "Edit NBT Bedrock/Java, LevelDB, SQLite, PDF, Office, ZIP, dan Hex bawaan"),
             ("Zed", "partial", "Images only", "Hanya gambar"),
             ("VS Code", "partial", "Images built in; other formats need extensions", "Gambar bawaan; format lain perlu ekstensi"),
         ],
@@ -124,7 +124,7 @@ FEATURES = [
         "en": ("10. Multi-language terminal & error jumps", "When code fails, click the error card to jump straight to the exact broken line."),
         "id": ("10. Terminal multibahasa & klik error", "Saat kode error, klik kartunya untuk langsung lompat ke baris yang bermasalah."),
         "rows": [
-            ("FluxCode", "full", "Multi-tab shell with clickable file:line:col error cards across 15+ languages", "Terminal multi-tab dengan kartu error file:baris:kolom lintas 15+ bahasa"),
+            ("Tavryne Code", "full", "Multi-tab shell with clickable file:line:col error cards across 15+ languages", "Terminal multi-tab dengan kartu error file:baris:kolom lintas 15+ bahasa"),
             ("Zed", "partial", "Standard integrated terminal", "Terminal bawaan standar"),
             ("VS Code", "partial", "Integrated terminal + task problem matchers", "Terminal bawaan + problem matcher per task"),
         ],
@@ -133,7 +133,7 @@ FEATURES = [
         "en": ("11. Git, project kits & WSL2", "Manage commits, incoming changes, project templates, and Windows-Linux files smoothly."),
         "id": ("11. Git, kit proyek & WSL2", "Kelola commit, cek pembaruan tim, template proyek, dan file Windows-Linux dengan cepat."),
         "rows": [
-            ("FluxCode", "full", "Commit graph, incoming fetch, 11 built-in manifests, fast WSL2 disk helper", "Grafik commit, cek incoming, 11 manifest bawaan, helper disk cepat WSL2"),
+            ("Tavryne Code", "full", "Commit graph, incoming fetch, 11 built-in manifests, fast WSL2 disk helper", "Grafik commit, cek incoming, 11 manifest bawaan, helper disk cepat WSL2"),
             ("Zed", "partial", "Built-in Git, SSH remote", "Git bawaan, remote SSH"),
             ("VS Code", "partial", "Built-in Git; SSH, Containers, and WSL via extensions", "Git bawaan; SSH, Container, dan WSL lewat ekstensi"),
         ],
@@ -142,7 +142,7 @@ FEATURES = [
         "en": ("12. Privacy & zero telemetry", "Does not track your habits or send usage data back to any server."),
         "id": ("12. Privasi & nol telemetri", "Tidak melacak aktivitas atau mengirim data penggunaan ke server mana pun."),
         "rows": [
-            ("FluxCode", "full", "Zero telemetry (only automatic network call is the update check)", "Nol telemetri (satu-satunya request otomatis hanya cek update)"),
+            ("Tavryne Code", "full", "Zero telemetry (only automatic network call is the update check)", "Nol telemetri (satu-satunya request otomatis hanya cek update)"),
             ("Zed", "partial", "Telemetry on by default (opt-out)", "Telemetri aktif secara bawaan (bisa dimatikan)"),
             ("VS Code", "partial", "Telemetry on by default (opt-out)", "Telemetri aktif secara bawaan (bisa dimatikan)"),
         ],
@@ -151,7 +151,7 @@ FEATURES = [
         "en": ("13. Honest trade-offs (not built yet)", "Still in active development; mature language servers and a debugger are on the roadmap."),
         "id": ("13. Catatan jujur (yang belum ada)", "Masih tahap pengembangan aktif; language server mendalam dan debugger sedang disiapkan."),
         "rows": [
-            ("FluxCode", "partial", "Dev builds; LSP and debugger planned (Run supported)", "Build pengembangan; LSP dan debugger terjadwal (Run sudah ada)"),
+            ("Tavryne Code", "partial", "Dev builds; LSP and debugger planned (Run supported)", "Build pengembangan; LSP dan debugger terjadwal (Run sudah ada)"),
             ("Zed", "full", "Stable release with built-in LSP and debugger", "Rilis stabil dengan LSP dan debugger bawaan"),
             ("VS Code", "full", "Stable release with debugger and extension LSPs", "Rilis stabil dengan debugger dan LSP via ekstensi"),
         ],
@@ -160,20 +160,20 @@ FEATURES = [
 
 COPY = {
     "en": {
-        "title": "Why FluxCode vs Zed & VS Code",
+        "title": "Why Tavryne Code vs Zed & VS Code",
         "sub": "Windows benchmarks and built-in features.",
         "part_a": "PART 1  /  SPEED & FOOTPRINT (SHORTER BAR WINS)",
         "part_b": "PART 2  /  BUILT-IN CAPABILITIES (OUT OF THE BOX)",
         "legend": "Filled accent square = built in  ·  Grey square = partial or via extension  ·  Empty square = not available",
-        "foot": "File render {render_date} · idle resources {date} · FluxCode project benchmark",
+        "foot": "File render {render_date} · idle resources {date} · Tavryne Code project benchmark",
     },
     "id": {
-        "title": "Keunggulan FluxCode vs Zed & VS Code",
+        "title": "Keunggulan Tavryne Code vs Zed & VS Code",
         "sub": "Benchmark Windows dan perbandingan fitur bawaan.",
         "part_a": "BAGIAN 1  /  KECEPATAN & RINGAN (BATANG MAKIN PENDEK MAKIN BAIK)",
         "part_b": "BAGIAN 2  /  FITUR BAWAAN (LANGSUNG ADA TANPA RIBET)",
         "legend": "Kotak warna = bawaan lengkap  ·  Kotak abu = sebagian / perlu ekstensi  ·  Kotak kosong = belum tersedia",
-        "foot": "File tampil {render_date} · penggunaan saat idle {date} · Benchmark proyek FluxCode",
+        "foot": "File tampil {render_date} · penggunaan saat idle {date} · Benchmark proyek Tavryne Code",
     },
 }
 
@@ -223,7 +223,7 @@ def render(lang, theme, data):
         top = max((value for _, value in values if value), default=1)
         for i, (name, val) in enumerate(values):
             ry = gy + i * row_h
-            me = name == "FluxCode"
+            me = name == "Tavryne Code"
             weight = "700" if me else "400"
             bw = plot_w * (val or 0) / top
             color = t["accent"] if me else t["other"]
@@ -262,7 +262,7 @@ def render(lang, theme, data):
         gy = y + 54
         for i, (name, level, text_en, text_id) in enumerate(item["rows"]):
             ry = gy + i * row_h
-            me = name == "FluxCode"
+            me = name == "Tavryne Code"
             weight = "700" if me else "400"
             txt = text_en if lang == "en" else text_id
             out.append(f'<text x="{label_x}" y="{ry + 11}" font-size="12" font-weight="{weight}" fill="{t["text"]}">{esc(name)}</text>')
