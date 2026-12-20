@@ -63,8 +63,23 @@ fn blocks_in_order() {
             _ => "other",
         })
         .collect();
-    assert_eq!(kinds, ["title", "para", "h", "item", "item", "item", "item", "row", "row", "row", "row", "row", "box", "flow", "image", "code", "para", "para", "para"]);
-    assert_eq!(text(SAMPLE, match d.blocks[1] { Block::Para(s) => s, _ => unreachable!() }), "Intro **bold** and *it*.\nSecond line.");
+    assert_eq!(
+        kinds,
+        [
+            "title", "para", "h", "item", "item", "item", "item", "row", "row", "row", "row",
+            "row", "box", "flow", "image", "code", "para", "para", "para"
+        ]
+    );
+    assert_eq!(
+        text(
+            SAMPLE,
+            match d.blocks[1] {
+                Block::Para(s) => s,
+                _ => unreachable!(),
+            }
+        ),
+        "Intro **bold** and *it*.\nSecond line."
+    );
     assert_eq!(d.style.accent, Some(0xd0a070));
     assert_eq!(d.style.width, Some(880.));
     assert!(matches!(d.blocks[4], Block::Item { depth: 1, .. }));
@@ -76,7 +91,13 @@ fn blocks_in_order() {
     assert_eq!(d.tables[0].row(7), (0, true));
     assert_eq!(d.tables[0].row(9), (2, false));
     assert_eq!(std::mem::size_of::<Block>(), 16, "blocks stay small");
-    assert!(matches!(d.blocks[12], Block::Boxed { kind: Kind::Note, .. }));
+    assert!(matches!(
+        d.blocks[12],
+        Block::Boxed {
+            kind: Kind::Note,
+            ..
+        }
+    ));
     assert_eq!(&d.lang[16..], [1, 2, 0]);
     assert_eq!(d.visible("en").len(), d.blocks.len() - 1);
 }
@@ -85,13 +106,22 @@ fn blocks_in_order() {
 fn inline_marks_and_links() {
     let i = inline("a **b** *c* `d` [e](https://x.y) {kbd Ctrl+S} ~~f~~ snake_case_name");
     assert_eq!(i.text, "a b c d e Ctrl+S f snake_case_name");
-    let marks = |t: &str| i.runs.iter().find(|(r, _)| &i.text[r.clone()] == t).map(|(_, m)| *m).unwrap();
+    let marks = |t: &str| {
+        i.runs
+            .iter()
+            .find(|(r, _)| &i.text[r.clone()] == t)
+            .map(|(_, m)| *m)
+            .unwrap()
+    };
     assert!(marks("b").bold);
     assert!(marks("c").italic);
     assert!(marks("d").code);
     assert!(marks("Ctrl+S").kbd);
     assert!(marks("f").strike);
-    assert!(!marks(" snake_case_name").italic, "underscores inside words are not italic");
+    assert!(
+        !marks(" snake_case_name").italic,
+        "underscores inside words are not italic"
+    );
     assert_eq!(i.links, [(8..9, "https://x.y".to_string())]);
     assert_eq!(inline(r"\*not italic\*").text, "*not italic*");
 }
@@ -115,40 +145,77 @@ fn credits_style_markdown_preserves_rules_bullets_and_lines() {
     );
     let flux = super::gfm::to_flux(raw);
     let doc = parse(&flux);
-    let rules = doc.blocks.iter().filter(|b| matches!(b, Block::Rule)).count();
-    let items = doc.blocks.iter().filter(|b| matches!(b, Block::Item { .. })).count();
-    assert_eq!(rules, 4, "=== and ─── dividers should become horizontal rules");
-    assert_eq!(items, 3, "Unicode • bullets should become distinct list items");
+    let rules = doc
+        .blocks
+        .iter()
+        .filter(|b| matches!(b, Block::Rule))
+        .count();
+    let items = doc
+        .blocks
+        .iter()
+        .filter(|b| matches!(b, Block::Item { .. }))
+        .count();
+    assert_eq!(
+        rules, 4,
+        "=== and ─── dividers should become horizontal rules"
+    );
+    assert_eq!(
+        items, 3,
+        "Unicode • bullets should become distinct list items"
+    );
 
     let meta_para = doc
         .blocks
         .iter()
         .find_map(|b| match b {
-            Block::Para(s) if text(&flux, *s).contains("Author") => Some(super::join_lines(text(&flux, *s), false)),
+            Block::Para(s) if text(&flux, *s).contains("Author") => {
+                Some(super::join_lines(text(&flux, *s), false))
+            }
             _ => None,
         })
         .expect("metadata paragraph");
-    assert!(meta_para.contains('\n'), "metadata lines must keep line breaks: {meta_para:?}");
+    assert!(
+        meta_para.contains('\n'),
+        "metadata lines must keep line breaks: {meta_para:?}"
+    );
     let inl = inline(&meta_para);
-    assert!(inl.text.contains('\n'), "inline() must preserve line breaks");
-    assert!(!inl.links.is_empty(), "bare URL must remain a clickable link");
+    assert!(
+        inl.text.contains('\n'),
+        "inline() must preserve line breaks"
+    );
+    assert!(
+        !inl.links.is_empty(),
+        "bare URL must remain a clickable link"
+    );
 
     // Long === strings must never trigger == highlight mode.
     let eq = inline("==== KiwEssentialsVIP ====");
     assert_eq!(eq.text, "==== KiwEssentialsVIP ====");
     assert!(eq.runs.iter().all(|(_, m)| !m.mark));
     let real_mark = inline("a ==hi== b");
-    assert!(real_mark.runs.iter().any(|(r, m)| &real_mark.text[r.clone()] == "hi" && m.mark));
+    assert!(real_mark
+        .runs
+        .iter()
+        .any(|(r, m)| &real_mark.text[r.clone()] == "hi" && m.mark));
 }
 
 #[test]
 fn flowchart_layers_and_loops() {
     let d = parse(SAMPLE);
     let f = &d.flows[0];
-    assert_eq!(f.nodes.iter().map(|n| n.id.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
+    assert_eq!(
+        f.nodes.iter().map(|n| n.id.as_str()).collect::<Vec<_>>(),
+        ["a", "b", "c"]
+    );
     assert_eq!(f.nodes[1].shape, flow::Shape::Diamond);
-    assert_eq!(f.nodes.iter().map(|n| n.layer).collect::<Vec<_>>(), [0, 1, 2]);
-    assert!(f.edges.iter().any(|e| e.back && e.label == "no"), "b -> a closes a loop");
+    assert_eq!(
+        f.nodes.iter().map(|n| n.layer).collect::<Vec<_>>(),
+        [0, 1, 2]
+    );
+    assert!(
+        f.edges.iter().any(|e| e.back && e.label == "no"),
+        "b -> a closes a loop"
+    );
     assert!(f.nodes[0].rect.1 < f.nodes[1].rect.1 && f.nodes[1].rect.1 < f.nodes[2].rect.1);
     let m = flow::to_mermaid(f);
     assert!(m.starts_with("flowchart TD"));
@@ -160,13 +227,21 @@ fn markdown_for_github() {
     let d = parse(SAMPLE);
     let m = md::to_markdown(&d, SAMPLE, "en", None);
     assert!(m.starts_with("# Flux\n\nIntro **bold** and *it*.\nSecond line.\n\n## Install\n\n- one\n  - nested\n- [x] done\n3. three\n"), "{m}");
-    assert!(m.contains("| Name | Size |\n| --- | ---: |\n| Tavryne Code | 16 MB |\n| Zed | 261 MB |"));
+    assert!(
+        m.contains("| Name | Size |\n| --- | ---: |\n| Tavryne Code | 16 MB |\n| Zed | 261 MB |")
+    );
     assert!(m.contains("> [!NOTE]\n> **Heads up**\n> Inside a **note**."));
     assert!(m.contains("```mermaid\nflowchart TD"));
     assert!(m.contains("<img src=\"shot.png\" width=\"480\" alt=\"The app\">"));
     assert!(m.contains("English only.") && !m.contains("Hanya Indonesia.") && m.contains("Both."));
-    assert_eq!(md::inline_md("{kbd Ctrl+P} ==hi=="), "<kbd>Ctrl+P</kbd> **hi**");
-    assert_eq!(md::slug("Tavryne Code, Zed and VS Code"), "tavrynecode-zed-and-vs-code");
+    assert_eq!(
+        md::inline_md("{kbd Ctrl+P} ==hi=="),
+        "<kbd>Ctrl+P</kbd> **hi**"
+    );
+    assert_eq!(
+        md::slug("Tavryne Code, Zed and VS Code"),
+        "tavryne-code-zed-and-vs-code"
+    );
 }
 
 #[test]
@@ -186,9 +261,12 @@ fn markdown_made_from_flux_is_up_to_date() {
         ("docs/flux.flux", "docs/flux.md", "en"),
         ("docs/flux.flux", "docs/flux.id.md", "id"),
     ] {
-        let src = std::fs::read_to_string(root.join(flux)).unwrap_or_else(|e| panic!("{flux}: {e}"));
+        let src =
+            std::fs::read_to_string(root.join(flux)).unwrap_or_else(|e| panic!("{flux}: {e}"));
         let want = md::to_markdown(&parse(&src), &src, lang, Some(&md::banner(flux, md_file)));
-        let have = std::fs::read_to_string(root.join(md_file)).unwrap_or_default().replace("\r\n", "\n");
+        let have = std::fs::read_to_string(root.join(md_file))
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert!(have == want, "{md_file} is out of date: run `tavrynecode --flux-to-md {flux} {md_file} --lang {lang}`");
     }
 }
@@ -213,14 +291,25 @@ fn both_languages_cover_the_same_sections() {
         };
         let (en, id) = (levels("en"), levels("id"));
         assert!(!en.is_empty(), "{flux} must have headings to compare");
-        assert_eq!(en, id, "{flux}: the Indonesian sections do not mirror the English ones");
+        assert_eq!(
+            en, id,
+            "{flux}: the Indonesian sections do not mirror the English ones"
+        );
     }
 }
 
 #[test]
 fn drawable_kinds() {
     use std::path::Path;
-    for (name, want) in [("a.md", Some(true)), ("a.markdown", Some(true)), ("a.MD", Some(true)), ("a.flux", Some(false)), ("a.txt", None), ("a.rs", None), ("a", None)] {
+    for (name, want) in [
+        ("a.md", Some(true)),
+        ("a.markdown", Some(true)),
+        ("a.MD", Some(true)),
+        ("a.flux", Some(false)),
+        ("a.txt", None),
+        ("a.rs", None),
+        ("a", None),
+    ] {
         assert_eq!(super::view::drawable_kind(Path::new(name)), want, "{name}");
     }
 }
@@ -246,7 +335,9 @@ fn million_lines() {
     }
     src.push_str("@end\n");
     for i in 0..300_000 {
-        src.push_str(&format!("Line {i} of plain text that goes on for a while.\n\n"));
+        src.push_str(&format!(
+            "Line {i} of plain text that goes on for a while.\n\n"
+        ));
     }
     let lines = src.lines().count();
     let t = std::time::Instant::now();
@@ -266,10 +357,19 @@ fn million_lines() {
     let first = &src[..src[..32 << 10].rfind("\n\n").unwrap() + 1];
     let t = std::time::Instant::now();
     let fd = parse(first);
-    println!("first part ({} KB, {} blocks) read in {:.3} ms", first.len() / 1024, fd.blocks.len(), t.elapsed().as_secs_f64() * 1e3);
+    println!(
+        "first part ({} KB, {} blocks) read in {:.3} ms",
+        first.len() / 1024,
+        fd.blocks.len(),
+        t.elapsed().as_secs_f64() * 1e3
+    );
     let t = std::time::Instant::now();
     let kept = super::view::prepare_size(src.clone());
-    println!("read and packed in {:.0} ms: text kept in {:.1} MB", t.elapsed().as_secs_f64() * 1e3, kept as f64 / 1e6);
+    println!(
+        "read and packed in {:.0} ms: text kept in {:.1} MB",
+        t.elapsed().as_secs_f64() * 1e3,
+        kept as f64 / 1e6
+    );
     let t = std::time::Instant::now();
     let mut n = 0;
     for b in d.blocks.iter().skip(1_000) {
@@ -282,5 +382,8 @@ fn million_lines() {
         }
     }
     assert_eq!(n, 40);
-    println!("inline marks for one screen (40 blocks): {:.3} ms", t.elapsed().as_secs_f64() * 1e3);
+    println!(
+        "inline marks for one screen (40 blocks): {:.3} ms",
+        t.elapsed().as_secs_f64() * 1e3
+    );
 }

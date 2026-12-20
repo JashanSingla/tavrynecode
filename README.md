@@ -11,7 +11,6 @@ Tavryne Code is a lightweight native code editor with AI coding agents for Windo
 [![Build](https://img.shields.io/github/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/JashanSingla/tavrynecode/actions/workflows/build.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-
 ## Key Strengths
 
 | Feature | Highlights |

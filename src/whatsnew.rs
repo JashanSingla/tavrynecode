@@ -207,7 +207,8 @@ pub struct Page {
 }
 
 pub fn fetch(tag: &str) -> Result<String, String> {
-    let url = format!("https://raw.githubusercontent.com/JashanSingla/tavrynecode/{tag}/changelog.flux");
+    let url =
+        format!("https://raw.githubusercontent.com/JashanSingla/tavrynecode/{tag}/changelog.flux");
     let out = crate::proc::command(if cfg!(windows) { "curl.exe" } else { "curl" })
         .args([
             "-s",
@@ -832,7 +833,7 @@ mod tests {
 
     #[test]
     fn an_entry_the_previous_build_already_has_is_not_shown() {
-        let src = "@release 2026-11-13\n@title en: WSL2 workspaces read through a helper in the distro\n@en\nx\n@release 2026-11-13\n@title en: WSL2 workspaces\n@en\ny\n";
+        let src = "@release 2026-11-13\n@title en: Old entry one\n@en\nx\n@release 2026-11-13\n@title en: Old entry two\n@en\ny\n";
         let all = parse(src);
         assert_eq!(
             since(&all, Some("BuildDev-2026-11-14-03-51-07")),

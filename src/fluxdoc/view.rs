@@ -556,11 +556,7 @@ impl Shared {
     }
 
     fn hscroll(&self, key: usize) -> ScrollHandle {
-        self.hscrolls
-            .borrow_mut()
-            .entry(key)
-            .or_default()
-            .clone()
+        self.hscrolls.borrow_mut().entry(key).or_default().clone()
     }
 }
 
@@ -1077,8 +1073,15 @@ impl Ctx<'_> {
                                 .text_color(c(theme::FG))
                                 .child(div().w_auto().whitespace_nowrap().child(code_text)),
                         )
-                        .child(ScrollableMask::new(Axis::Horizontal, &handle).id(("fx-code-mask", bi)))
-                        .child(div().absolute().inset_0().child(Scrollbar::horizontal(&handle)))
+                        .child(
+                            ScrollableMask::new(Axis::Horizontal, &handle).id(("fx-code-mask", bi)),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .child(Scrollbar::horizontal(&handle)),
+                        )
                         .into_any_element()
                 } else {
                     div()
@@ -1430,7 +1433,9 @@ impl Ctx<'_> {
                                     .rounded(px(4.))
                                     .cursor_pointer()
                                     .text_color(c(theme::FG_DIM))
-                                    .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                                    .hover(|s| {
+                                        s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG))
+                                    })
                                     .child(Icon::new(IconName::ChevronLeft).size(theme::u(12.)))
                                     .on_click(move |_, _, cx| {
                                         nudge_scroll_x(&h_left, 220.);
@@ -1447,7 +1452,9 @@ impl Ctx<'_> {
                                     .rounded(px(4.))
                                     .cursor_pointer()
                                     .text_color(c(theme::FG_DIM))
-                                    .hover(|s| s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG)))
+                                    .hover(|s| {
+                                        s.bg(c(theme::BG_HOVER)).text_color(c(theme::FG_STRONG))
+                                    })
                                     .child(Icon::new(IconName::ChevronRight).size(theme::u(12.)))
                                     .on_click(move |_, _, cx| {
                                         nudge_scroll_x(&h_right, -220.);
@@ -1468,12 +1475,11 @@ impl Ctx<'_> {
                             .pb(px(12.))
                             .overflow_x_scroll()
                             .track_scroll(&handle)
-                            .child(
-                                h_flex()
-                                    .justify_center()
-                                    .min_w_full()
-                                    .child(flow_stage(f, accent(self.sh), 1.)),
-                            ),
+                            .child(h_flex().justify_center().min_w_full().child(flow_stage(
+                                f,
+                                accent(self.sh),
+                                1.,
+                            ))),
                     )
                     .child(ScrollableMask::new(Axis::Horizontal, &handle).id(("fx-flow-mask", bi)))
                     .child(Scrollbar::horizontal(&handle).viewport_from_layout()),
@@ -1820,9 +1826,9 @@ fn render_ink_input(
                 CursorStyle::Crosshair
             });
 
-            let workspace = last_bounds.get().map(|[x, y, w, h]| {
-                Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
-            });
+            let workspace = last_bounds
+                .get()
+                .map(|[x, y, w, h]| Bounds::new(point(px(x), px(y)), size(px(w), px(h))));
             let stroke_point = move |position: Point<Pixels>| {
                 let bounds = workspace.filter(|bounds| bounds.contains(&position))?;
                 let local = position - bounds.origin;
@@ -1840,7 +1846,9 @@ fn render_ink_input(
                 cx.stop_propagation();
                 match ev.button {
                     MouseButton::Left => {
-                        let Some(pt) = stroke_point(ev.position) else { return };
+                        let Some(pt) = stroke_point(ev.position) else {
+                            return;
+                        };
                         st.active = Some(Stroke {
                             color: st.color,
                             width: st.tool.width(),
@@ -1861,7 +1869,9 @@ fn render_ink_input(
                     return;
                 }
                 let mut st = ink_move.borrow_mut();
-                if st.active.is_none() && st.toolbar_bounds.is_some_and(|b| b.contains(&ev.position)) {
+                if st.active.is_none()
+                    && st.toolbar_bounds.is_some_and(|b| b.contains(&ev.position))
+                {
                     return;
                 }
                 cx.stop_propagation();
@@ -1872,10 +1882,15 @@ fn render_ink_input(
                     }
                     return;
                 }
-                let (Some(active), Some(pt)) = (st.active.as_mut(), stroke_point(ev.position)) else {
+                let (Some(active), Some(pt)) = (st.active.as_mut(), stroke_point(ev.position))
+                else {
                     return;
                 };
-                if active.pts.last().is_none_or(|&(x, y)| (x - pt.0).hypot(y - pt.1) >= 1.5) {
+                if active
+                    .pts
+                    .last()
+                    .is_none_or(|&(x, y)| (x - pt.0).hypot(y - pt.1) >= 1.5)
+                {
                     active.pts.push(pt);
                     drop(st);
                     notify_move(cx);
@@ -2452,8 +2467,12 @@ impl crate::workbench::Workbench {
             _ = weak.update(cx, |_, cx| cx.notify());
         });
         Some(
-            deferred(render_ink_input(self.ink.clone(), self.ink_bounds.clone(), notify))
-                .with_priority(1),
+            deferred(render_ink_input(
+                self.ink.clone(),
+                self.ink_bounds.clone(),
+                notify,
+            ))
+            .with_priority(1),
         )
     }
 
@@ -2980,12 +2999,12 @@ mod tests {
             "See https://github.com/JashanSingla/tavrynecode/pull/138 and **bold** and [Keep me](https://example.com).",
         );
         super::format_bare_links(&mut parsed);
-        assert!(parsed.text.contains("Tavryne Code#138"));
+        assert!(parsed.text.contains("tavrynecode#138"));
         assert!(!parsed
             .text
             .contains("https://github.com/JashanSingla/tavrynecode/pull/138"));
         assert!(parsed.text.contains("Keep me"));
-        assert_eq!(&parsed.text[parsed.links[0].0.clone()], "Tavryne Code#138");
+        assert_eq!(&parsed.text[parsed.links[0].0.clone()], "tavrynecode#138");
         assert_eq!(
             parsed.links[0].1,
             "https://github.com/JashanSingla/tavrynecode/pull/138"
@@ -3067,8 +3086,26 @@ pub(crate) fn is_wide_diagram_text(s: &str) -> bool {
         .filter(|c| {
             matches!(
                 c,
-                '┌' | '┐' | '└' | '┘' | '─' | '│' | '├' | '┤' | '┬' | '┴' | '┼' | '╭' | '╮' | '╰'
-                    | '╯' | '╔' | '╗' | '╚' | '╝' | '═' | '║'
+                '┌' | '┐'
+                    | '└'
+                    | '┘'
+                    | '─'
+                    | '│'
+                    | '├'
+                    | '┤'
+                    | '┬'
+                    | '┴'
+                    | '┼'
+                    | '╭'
+                    | '╮'
+                    | '╰'
+                    | '╯'
+                    | '╔'
+                    | '╗'
+                    | '╚'
+                    | '╝'
+                    | '═'
+                    | '║'
             )
         })
         .take(3)
