@@ -1,7 +1,7 @@
 Tavryne Code for macOS 11 or newer (Apple silicon and Intel)
 
 Install
-  1. Open Tavryne Code-v*-macos-universal.dmg.
+  1. Open TavryneCode-v*-macos-universal.dmg.
   2. Drag Tavryne Code to Applications.
   3. Open Tavryne Code from Applications or Spotlight.
 

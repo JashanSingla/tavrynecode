@@ -1,6 +1,6 @@
 # Build a release of Tavryne Code on Windows and pack it like CI does:
 #   powershell -ExecutionPolicy Bypass -File packaging/windows/build.ps1 [-Install]
-# Output: dist\Tavryne Code-v0.0.1-pre.1-windows-x64.zip
+# Output: dist\TavryneCode-v0.0.1-pre.1-windows-x64.zip
 # -Install also installs it for this user (install.ps1).
 #
 # CARGO_TARGET_DIR defaults to a path without spaces (MinGW windres breaks on them).
@@ -21,7 +21,7 @@ Write-Host "Building $env:TAVRYNECODE_BUILD"
 Push-Location $root
 try { cargo build --release; if ($LASTEXITCODE) { throw "cargo build failed" } } finally { Pop-Location }
 
-$name = "Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64"
+$name = "TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64"
 $stage = Join-Path $root "dist\$name"
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $stage | Out-Null

@@ -82,7 +82,7 @@ jobs:
       - name: Pack
         shell: pwsh
         run: |
-          $name = "Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64"
+          $name = "TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64"
           New-Item -ItemType Directory "dist/$name" | Out-Null
           Copy-Item target/tavrynecode.exe "dist/$name/TavryneCode.exe"
           Copy-Item packaging/windows/install.ps1, packaging/windows/Install.cmd, packaging/windows/README.txt "dist/$name"
@@ -96,7 +96,7 @@ jobs:
             Compress-Archive -Path "dist/$name/*" -DestinationPath "dist/$name.zip" -CompressionLevel Optimal
           }
           # The update file: the exe alone, xz (installed copies update from it).
-          python packaging/xz.py target/tavrynecode.exe "dist/Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64.update.xz"
+          python packaging/xz.py target/tavrynecode.exe "dist/TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64.update.xz"
           if ($LASTEXITCODE) { throw "xz failed" }
           Get-ChildItem dist/*.zip, dist/*.xz | ForEach-Object { "{0:N2} MB  {1}" -f ($_.Length / 1MB), $_.Name }
       # One .exe that installs for the user (packaging/windows/installer.nsi). The ZIP
@@ -107,7 +107,7 @@ jobs:
           $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (-not (Test-Path $mk)) { choco install nsis -y --no-progress | Out-Null }
           $exe = (Resolve-Path target/tavrynecode.exe).Path
-          $out = Join-Path (Resolve-Path dist).Path "Tavryne Code-$env:TAVRYNECODE_BUILD-windows-x64-setup.exe"
+          $out = Join-Path (Resolve-Path dist).Path "TavryneCode-$env:TAVRYNECODE_BUILD-windows-x64-setup.exe"
           & $mk /V2 "/DBUILD=$env:TAVRYNECODE_BUILD" "/DEXE=$exe" "/DOUT=$out" packaging/windows/installer.nsi
           if ($LASTEXITCODE) { throw "makensis failed" }
           "{0:N2} MB  {1}" -f ((Get-Item $out).Length / 1MB), (Split-Path $out -Leaf)
@@ -174,7 +174,7 @@ jobs:
           ls -lh target/tavrynecode-bin
       - name: Pack
         run: |
-          name="Tavryne Code-$TAVRYNECODE_BUILD-linux-x64"
+          name="TavryneCode-$TAVRYNECODE_BUILD-linux-x64"
           mkdir -p "dist/$name"
           install -m 755 target/tavrynecode-bin "dist/$name/tavrynecode"
           install -m 755 packaging/linux/install.sh "dist/$name/install.sh"
@@ -232,7 +232,7 @@ jobs:
       - name: Pack
         run: |
           sh packaging/macos/bundle.sh "$TAVRYNECODE_BUILD" target/tavrynecode-universal dist
-          python3 packaging/xz.py target/tavrynecode-universal "dist/Tavryne Code-$TAVRYNECODE_BUILD-macos-universal.update.xz"
+          python3 packaging/xz.py target/tavrynecode-universal "dist/TavryneCode-$TAVRYNECODE_BUILD-macos-universal.update.xz"
           ls -lh dist
       # Open the packed app like a user would, and keep a screenshot of its window.
       - name: Test the app
@@ -293,10 +293,7 @@ jobs:
           merge-multiple: true
       - name: Release notes
         run: |
-          prev=$(git tag -l 'v*' --sort=-version:refname | head -n 1)
-          if [ -z "$prev" ]; then
-            prev=$(git tag -l 'BuildDev-*' | sort | tail -n 1)
-          fi
+          prev=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-version:refname | head -n 1)
           # The macOS screenshot is a CI artifact, not a release file.
           rm -f dist/*.png
           setup=$(cd dist && ls *windows-x64-setup.exe)
@@ -338,48 +335,6 @@ jobs:
             fi
           } > notes.md
           cat notes.md
-      - name: Update legacy BuildDev upgrade bridge
-        if: env.PRERELEASE == 'true'
-        run: |
-          # Old BuildDev-* installs only recognize tags starting with "BuildDev-".
-          # Keeping one prerelease bridge (updated before publishing $BUILD so $BUILD
-          # always stays newest at the top of Releases) lets legacy installs upgrade
-          # straight to the latest versioned pre-release in one click.
-          BRIDGE_TAG="BuildDev-2026-12-31-23-59-59"
-          prev_legacy=$(git tag -l 'BuildDev-*' | grep -v "^${BRIDGE_TAG}$" | sort | tail -n 1 || true)
-          if [ -n "$prev_legacy" ]; then
-            BRIDGE_TARGET=$(git rev-list -n 1 "$prev_legacy")
-          else
-            BRIDGE_TARGET="$GITHUB_SHA"
-          fi
-          mkdir -p bridge
-          for f in dist/*.update.xz; do
-            [ -f "$f" ] || continue
-            base=$(basename "$f")
-            suffix="${base#Tavryne Code-${BUILD}-}"
-            cp "$f" "bridge/Tavryne Code-${BRIDGE_TAG}-${suffix}"
-          done
-          if [ -n "$(ls -A bridge 2>/dev/null)" ]; then
-            cat > bridge-notes.md <<EOF
-          - Upgrade legacy BuildDev directly to **Tavryne Code ${BUILD}** (pre-release).
-          - After restarting, Tavryne Code switches automatically to the versioned pre-release channel.
-
-          Full release notes: [${BUILD}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${BUILD}).
-          EOF
-            if gh release view "$BRIDGE_TAG" >/dev/null 2>&1; then
-              gh release edit "$BRIDGE_TAG" \
-                --title "Upgrade ${BRIDGE_TAG} to Tavryne Code ${BUILD}" \
-                --notes-file bridge-notes.md \
-                --prerelease
-              gh release upload "$BRIDGE_TAG" bridge/* --clobber
-            else
-              gh release create "$BRIDGE_TAG" bridge/* \
-                --target "$BRIDGE_TARGET" \
-                --title "Upgrade ${BRIDGE_TAG} to Tavryne Code ${BUILD}" \
-                --notes-file bridge-notes.md \
-                --prerelease
-            fi
-          fi
       - name: Publish
         run: |
           if [ "$PRERELEASE" = "true" ]; then

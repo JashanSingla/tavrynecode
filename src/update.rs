@@ -256,7 +256,7 @@ fn feed_releases(xml: &str) -> serde_json::Value {
                 .or_else(|| title.split_whitespace().find(|w| is_release_tag(w)))?
                 .to_string();
             let notes = between(e, "<content type=\"html\">", "</content>").map(|h| feed_notes(&unescape(h))).unwrap_or_default();
-            let name = format!("Tavryne Code-{tag}-{XZ_SUFFIX}");
+            let name = format!("TavryneCode-{tag}-{XZ_SUFFIX}");
             Some(serde_json::json!({
                 "tag_name": tag, "draft": false, "body": notes, "html_url": page,
                 "assets": [{ "name": name, "browser_download_url": format!("{DOWNLOAD}/{tag}/{name}"), "size": 0 }],
@@ -439,7 +439,7 @@ fn download_path(r: &Release) -> PathBuf {
     } else {
         ASSET_SUFFIX
     };
-    staging_dir().join(format!("Tavryne Code-{}-{suffix}", r.tag))
+    staging_dir().join(format!("TavryneCode-{}-{suffix}", r.tag))
 }
 
 fn unpack_xz(archive: &Path) -> Result<Vec<u8>, String> {
@@ -1185,7 +1185,7 @@ mod tests {
         );
         assert!(
             r.url.ends_with(&format!(
-                "/v99.0.0-pre.2/Tavryne Code-v99.0.0-pre.2-{XZ_SUFFIX}"
+                "/v99.0.0-pre.2/TavryneCode-v99.0.0-pre.2-{XZ_SUFFIX}"
             )),
             "{}",
             r.url
@@ -1323,7 +1323,7 @@ mod tests {
     fn picks_the_newest_newer_build_with_this_platforms_file() {
         let text = r#"[
             { "tag_name": "v0.0.1-pre.2", "draft": false, "prerelease": true, "body": "- **Faster** start\n- See [notes](https://x)",
-              "html_url": "https://github.com/r/1", "assets": [{ "name": "Tavryne Code-v0.0.1-pre.2-SUFFIX", "browser_download_url": "https://dl/1", "size": 10 }] },
+              "html_url": "https://github.com/r/1", "assets": [{ "name": "TavryneCode-v0.0.1-pre.2-SUFFIX", "browser_download_url": "https://dl/1", "size": 10 }] },
             { "tag_name": "v0.0.1-pre.3", "draft": true, "assets": [] },
             { "tag_name": "v0.0.1-pre.4", "draft": false, "assets": [{ "name": "something-else.zip", "browser_download_url": "x", "size": 1 }] },
             { "tag_name": "gpui-v0.9.1-dev", "draft": false, "assets": [] }
