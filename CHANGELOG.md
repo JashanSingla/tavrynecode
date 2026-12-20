@@ -351,8 +351,8 @@ Everything merged after `v0.0.1-pre.16`.
 
 ## Two new color themes, TavryneBlue and TavryneBlue Dark (13 November 2026)
 
-- TavryneBlue joins the color themes, with a dark companion. The light one is the Muara
-  AI brand palette: a mist water canvas, white surfaces, riverbed ink text and one
+- TavryneBlue joins the color themes, with a dark companion. The light one uses a
+  mist water canvas, white surfaces, riverbed ink text and one
   river current blue accent (`#0369A1`). TavryneBlue Dark is the same river at night:
   riverbed ink surfaces (the design's code-block colors) with the accent lifted so it
   reads on the dark canvas. Both appear in the theme menu in the status bar, in
