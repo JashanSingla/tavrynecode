@@ -334,6 +334,7 @@ jobs:
               echo "No macOS files this time: GitHub had no macOS runner free for this build. The next build brings them back."
             fi
           } > notes.md
+          perl -i -pe 's/\s*\(#\d+\)//g; s/\s+#\d+\b//g' notes.md
           cat notes.md
       - name: Publish
         run: |
