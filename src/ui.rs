@@ -1,5 +1,6 @@
 use crate::theme::{self, c};
 use crate::workbench::Workbench;
+use gpui::svg;
 use gpui_kit::component::{
     input::{Input, InputState},
     Sizable, Size, StyledExt,
@@ -146,35 +147,42 @@ mod wheel_tests {
     }
 }
 
-pub fn meander(size: f32, a: Hsla, b: Hsla) -> Div {
-    const HALF_A: [(f32, f32); 6] = [(2., 8.), (8., 8.), (8., 2.), (2., 2.), (2., 4.), (4., 4.)];
-    const HALF_B: [(f32, f32); 6] = [(4., 4.), (6., 4.), (6., 6.), (0., 6.), (0., 0.), (6., 0.)];
-    let w = (size * theme::scale() / 9.).round() * 9.;
-    let u = w / 9.;
-    let mut root = div().relative().flex_none().size(px(w));
-    for (path, col) in [(&HALF_A, a), (&HALF_B, b)] {
-        for pair in path.windows(2) {
-            let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
-            let (left, top, width, height) = if x0 == x1 {
-                (x0 * u, y0.min(y1) * u, u, (y0 - y1).abs() * u + u)
-            } else {
-                let (l, r) = (x0.min(x1), x0.max(x1));
-                let le = if l == 4. { 4.5 * u } else { l * u };
-                let re = if r == 4. { 4.5 * u } else { r * u + u };
-                (le, y0 * u, re - le, u)
-            };
-            root = root.child(
-                div()
-                    .absolute()
-                    .left(px(left))
-                    .top(px(top))
-                    .w(px(width))
-                    .h(px(height))
-                    .bg(col),
-            );
-        }
-    }
-    root
+pub fn tavryne_mark(size: f32) -> impl IntoElement {
+    const S: f32 = 64.;
+    let w = (size * theme::scale() / S).round() * S;
+    let fill = |d: &'static str, color: u32| {
+        svg()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size(px(w))
+            .path(SharedString::from(d))
+            .text_color(gpui::rgb(color))
+    };
+    div()
+        .relative()
+        .flex_none()
+        .size(px(w))
+        .child(fill(
+            "M27.49 6.39 A26 26 0 0 1 57.75 35.62 A110 110 0 0 0 27.49 6.39 Z",
+            0x00ff_d199,
+        ))
+        .child(fill(
+            "M56.43 40.89 A26 26 0 0 1 15.99 52.49 A110 110 0 0 0 56.43 40.89 Z",
+            0x00ff_8a33,
+        ))
+        .child(fill(
+            "M12.08 48.71 A26 26 0 0 1 22.26 7.89 A110 110 0 0 0 12.08 48.71 Z",
+            0x00e8_590c,
+        ))
+        .child(fill(
+            "M32.00 25.00 L38.06 28.50 L38.06 35.50 L32.00 39.00 L25.94 35.50 L25.94 28.50 Z",
+            0x00ff_d9a8,
+        ))
+        .child(fill(
+            "M32.00 29.00 L34.60 30.50 L34.60 33.50 L32.00 35.00 L29.40 33.50 L29.40 30.50 Z",
+            0x0018_191b,
+        ))
 }
 
 pub struct SegItem {

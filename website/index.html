@@ -20,7 +20,7 @@
 <meta name="twitter:description" content="Tavryne Code is a lightweight native code editor for Windows, macOS and Linux. Use AI coding agents with a Windows Memory Optimizer, Token Saver and file-by-file review.">
 <meta name="twitter:image" content="https://github.com/JashanSingla/tavrynecode/img/backgrounds.webp">
 <link rel="canonical" href="https://github.com/JashanSingla/tavrynecode">
-<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.svg">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://api.github.com" crossorigin>
 <link rel="preload" href="fonts/plus-jakarta-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -33,9 +33,9 @@
   out of a cloud bank that parts as it reaches the middle. Below, a dark editor-tool
   language with live data panels, dial ENERGY 2 / RHYTHM 3 / MOTION 2.
   Yellow #F0D55B is the only accent (primary button, Tavryne Code's numbers, active tab); ivory
-  and clay come from the meander logo. Fonts: Plus Jakarta Sans for titles and text (drawn
-  for Jakarta, readable from 13 px to display sizes); Spline Sans Mono only for technical
-  data; Playwrite AU SA Guides only for handwritten notes.
+  Fonts: Plus Jakarta Sans for titles and text (drawn for Jakarta, readable from 13 px to
+  display sizes); Spline Sans Mono only for technical data; Playwrite AU SA Guides only
+  for handwritten notes.
 */
 :root {
   color-scheme: dark;
@@ -197,8 +197,7 @@ main, .top-nav, .brand small, .header-dl, footer { transition: opacity 0.15s eas
 .btn-ghost:active { background: var(--surface); }
 .btn-sm { min-height: 44px; padding: 0 14px; font-size: 0.92rem; }
 
-/* Section heads. The hook above each title is the meander from the logo: a line that
-   turns at a right angle, in the logo's clay colour. */
+/* Section heads: a small clay hook above each title. */
 section { scroll-margin-top: calc(var(--header-space) + 16px); }
 .head { max-width: 640px; margin-bottom: 36px; }
 .head h2 {
@@ -649,7 +648,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   will-change: transform;
 }
 .wordmark:hover span, .wordmark.lit span { background-position: 0 0; -webkit-text-stroke-color: var(--yellow); }
-/* Meander frieze: the logo's line, repeated and mirrored so it runs the whole width as
+/* Footer frieze line above the wordmark.
    one line that never crosses itself. It draws itself as the page reaches its end, then a
    short yellow "flux" runs along it. */
 .frieze { margin: 36px 0 26px; color: var(--clay); }
@@ -768,9 +767,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   .dl-row.rv:nth-child(even) { translate: 28px 0; }
   .dl-row.rv.in { translate: 0 0; }
 }
-/* Depth: a large meander from the logo behind each section, drifting and turning at its
-   own depth as the page scrolls. Added by JS on wide screens only. `overflow: clip` keeps
-   it inside its section without making a scroll container, so sticky blocks still stick. */
+/* Decorative section depth on larger screens (added by JS). */
 .has-glyph { position: relative; isolation: isolate; overflow: clip; }
 .depth-glyph {
   position: absolute; z-index: -1; top: 6%; width: min(44vw, 560px); aspect-ratio: 1;
@@ -2459,7 +2456,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   // - Hero: two screenshots at different depths that straighten as you scroll, the copy
   //   drifting and fading; with a mouse the front screen leans toward the pointer.
   // - Viewer: the screenshot leans back and settles flat as it reaches the middle.
-  // - Each section carries a large meander from the logo, drifting and turning at its own
+  // - Decorative section depth (disabled on small screens / reduced motion)
   //   depth; heads, stats, downloads and contributors shift a few pixels against the
   //   scroll, and the two feature columns move at opposite speeds.
   // Phones, data saver and machines with 4 cores or fewer keep the hero depth, the head
@@ -2470,9 +2467,12 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
     [".dl-list", 0.03, 36], [".open-layout", 0.03, 36], [".people-grid", -0.04, 36]
   ];
   var GLYPHS = [[".bench", "r", 0.22], [".features", "l", -0.18], [".compare", "r", 0.2], [".download", "l", -0.2], [".open", "r", 0.18]];
-  var MEANDER = '<svg viewBox="0 0 1024 1024" fill="none" stroke-width="58.9" stroke-linejoin="miter">' +
-    '<path d="M394.2 747.5 L747.5 747.5 L747.5 394.2 L394.2 394.2 L394.2 512.0 L512.0 512.0" stroke="#ebe4d6"/>' +
-    '<path d="M512.0 512.0 L629.8 512.0 L629.8 629.8 L276.5 629.8 L276.5 276.5 L629.8 276.5" stroke="#b98a5e"/></svg>';
+  var DEPTH_GLYPH = '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">' +
+    '<path d="M27.49 6.39 A26 26 0 0 1 57.75 35.62 A110 110 0 0 0 27.49 6.39 Z" fill="#ffd199"/>' +
+    '<path d="M56.43 40.89 A26 26 0 0 1 15.99 52.49 A110 110 0 0 0 56.43 40.89 Z" fill="#ff8a33"/>' +
+    '<path d="M12.08 48.71 A26 26 0 0 1 22.26 7.89 A110 110 0 0 0 12.08 48.71 Z" fill="#e8590c"/>' +
+    '<path d="M32.00 25.00 L38.06 28.50 L38.06 35.50 L32.00 39.00 L25.94 35.50 L25.94 28.50 Z" fill="#ffd9a8"/>' +
+    '<path d="M32.00 29.00 L34.60 30.50 L34.60 33.50 L32.00 35.00 L29.40 33.50 L29.40 30.50 Z" fill="#18191b"/></svg>';
   function initParallax() {
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     var narrow = window.matchMedia("(max-width: 720px)");
@@ -2498,7 +2498,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
         var sec = $(g[0]);
         if (!sec) return;
         var glyph = el("span", { "class": "depth-glyph " + g[1], "aria-hidden": "true" });
-        glyph.innerHTML = MEANDER;
+        glyph.innerHTML = DEPTH_GLYPH;
         sec.classList.add("has-glyph");
         sec.insertBefore(glyph, sec.firstChild);
         addDrift(glyph, g[2], 240, g[2] > 0 ? 0.016 : -0.016);
@@ -2658,18 +2658,13 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
   }
 
   /* ---------- Footer ---------- */
-  // The meander frieze is the logo's line, one unit after another, every other unit
-  // mirrored top to bottom: each unit ends on the edge where the next one starts, so the
-  // whole frieze is one line that never crosses itself (grid steps; a unit is 4 x 4).
-  var MEANDER_UNIT = [[1, 4], [4, 4], [4, 1], [1, 1], [1, 2], [3, 2], [3, 3], [0, 3], [0, 0], [3, 0]];
-  function meanderPath(units, step) {
+  function footerPath(units, step) {
     var d = "";
+    var h = 4 * step;
     for (var u = 0; u < units; u++) {
-      var flip = u % 2 === 1, ox = u * 5;
-      MEANDER_UNIT.forEach(function (pt, i) {
-        var x = (ox + pt[0]) * step, y = (flip ? 4 - pt[1] : pt[1]) * step;
-        d += (u === 0 && i === 0 ? "M" : "L") + x + " " + y;
-      });
+      var x = u * 5 * step;
+      var y = (u % 2 === 0) ? step : h - step;
+      d += (u === 0 ? "M" : "L") + x + " " + y + " L" + (x + 4 * step) + " " + y;
     }
     return d;
   }
@@ -2686,7 +2681,7 @@ footer { border-top: 1px solid var(--line); padding: 44px 0 0; color: var(--mute
       var step = w < 560 ? 7 : 9;
       var units = Math.max(3, Math.floor((w / step + 1) / 5));
       var width = (units * 5 - 1) * step, height = 4 * step;
-      var d = meanderPath(units, step);
+      var d = footerPath(units, step);
       if (!svg) {
         svg = document.createElementNS(NS, "svg");
         svg.setAttribute("focusable", "false");

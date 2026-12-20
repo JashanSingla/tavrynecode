@@ -383,11 +383,7 @@ impl Workbench {
                 h_flex()
                     .gap_3()
                     .items_center()
-                    .child(div().flex_none().child(crate::ui::meander(
-                        32.,
-                        c(theme::FG_STRONG),
-                        c(theme::ACCENT_TEXT),
-                    )))
+                    .child(div().flex_none().child(crate::ui::tavryne_mark(32.)))
                     .child(
                         div()
                             .flex_1()

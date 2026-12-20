@@ -7,7 +7,7 @@ For full architecture and contributor runbooks, load `.agents/skills/tavrynecode
 ## Project Architecture & Constraints
 
 - **Entry & State**: `src/main.rs` -> `src/boot.rs` -> `src/workbench.rs` (tabs, splits, commands, keybindings).
-- **UI & Theme Tokens**: All colors go through `theme::c(theme::Tok)` in `src/theme.rs` (`FG`, `FG_STRONG`, `FG_MUTED`, `ACCENT`, `BG_EDITOR`, `BG_SIDE`, `BORDER`, etc.). Never hardcode hex colors for UI chrome. Use shared primitives in `src/ui.rs` (`action_button`, `tool_button`, `meander`). Keep UI chrome still (hover/active states and theme fades only; no bounce or entrance animations).
+- **UI & Theme Tokens**: All colors go through `theme::c(theme::Tok)` in `src/theme.rs` (`FG`, `FG_STRONG`, `FG_MUTED`, `ACCENT`, `BG_EDITOR`, `BG_SIDE`, `BORDER`, etc.). Never hardcode hex colors for UI chrome. Use shared primitives in `src/ui.rs` (`action_button`, `tool_button`, `tavryne_mark`). Keep UI chrome still (hover/active states and theme fades only; no bounce or entrance animations).
 - **Localization (`i18n`)**: Wrap user-facing strings in `tr("...")` or `trf!("...")` (`src/i18n.rs`) and always add the matching everyday-developer Indonesian translation in `src/i18n_id.rs`.
 - **AI Agent Panel**: `src/agent.rs`, `src/agent/`, `src/acp.rs`, `src/copilot.rs`, `src/ws_context.rs`.
 - **Docs**: `README.md` and `README.id.md` are compiled from `README.flux` (`tavrynecode --flux-to-md`). Edit `README.flux`, never the generated Markdown files directly.

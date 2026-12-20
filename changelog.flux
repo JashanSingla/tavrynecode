@@ -927,10 +927,7 @@ dan menunjukkan 69 MB.
 @en
 ### A new icon and calmer colors
 
-The icon is a **meander**: one line that only turns at right angles and never crosses
-itself, split into two hooks that hold each other. It is named after the river Maeander;
-one of the oldest known is carved in mammoth ivory from Mezin, Ukraine. README > The icon
-tells the whole story.
+The icon is the Tavryne mark: a warm orange symbol on an ink background, used across the app and website.
 
 TavryneDark is now ink and ivory with one muted ochre accent, instead of crimson on every
 button. TavryneCream uses umber on paper, and TavryneRed became a quieter oxblood. Every text
@@ -998,10 +995,7 @@ a separate thread while the window opens.
 @id
 ### Ikon baru dan warna yang lebih tenang
 
-Ikonnya sebuah **meander**: satu garis yang hanya berbelok siku dan tidak pernah memotong
-dirinya sendiri, dibelah jadi dua kait yang saling mengunci. Namanya dari sungai Maeander;
-salah satu yang tertua terukir di gading mammoth dari Mezin, Ukraina. Ceritanya lengkap
-di README > The icon.
+Ikonnya adalah mark Tavryne: simbol oranye hangat di atas latar tinta, dipakai di app dan website.
 
 TavryneDark sekarang tinta dan gading dengan satu aksen oker yang redup, tidak lagi merah
 crimson di setiap tombol. TavryneCream memakai cokelat tua di atas kertas, dan TavryneRed jadi

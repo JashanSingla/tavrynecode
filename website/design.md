@@ -29,7 +29,7 @@ yang dibaca live dari sumbernya, satu warna aksen.
 | `--ink` | `#f2f0ea` | Teks utama |
 | `--muted`, `--faint` | `#a3a09a`, `#8a877f` | Teks pendukung (kontras di atas 4,5:1 pada `--bg`) |
 | `--yellow` | `#f0d55b` | Satu-satunya aksen: tombol utama, angka Tavryne Code, tab aktif |
-| `--clay`, `--ivory` | `#b98a5e`, `#ebe4d6` | Dari logo meander: kait judul bagian, kode inline |
+| `--clay`, `--ivory` | `#b98a5e`, `#ebe4d6` | Aksen hangat untuk kait judul bagian dan kode inline |
 
 Batang pembanding (Zed, VS Code) abu-abu netral, bukan warna merek mereka, supaya kuning
 hanya menandai Tavryne Code.
@@ -55,7 +55,7 @@ hanya menandai Tavryne Code.
   (kiri, dan kanan dicerminkan) di depan tangkapan layar.
 - **Kaca:** header dan tab tangkapan layar di atas langit memakai latar semi transparan
   dengan `backdrop-filter: blur`.
-- Kait meander di atas setiap judul bagian: garis yang berbelok tegak lurus, warna tanah liat
+- Kait kecil di atas setiap judul bagian, warna tanah liat
   dari logo.
 
 ## Urutan bagian
@@ -89,7 +89,7 @@ hanya menandai Tavryne Code.
   naik ke tengah. Hanya tampil kalau JavaScript jalan dan gerak tidak dikurangi.
 - **Screenshot viewer:** condong ke belakang (rotateX 18°, skala 0,9) saat mulai masuk layar
   lalu menegak rata begitu mencapai tengah.
-- **Kedalaman per bagian:** tiap bagian membawa meander besar dari logo (opasitas 6%) yang
+- **Kedalaman per bagian:** tiap bagian membawa bentuk dekoratif besar (opasitas 6%) yang
   bergerak 0,18-0,22x dan berputar sampai 18° pada kedalamannya sendiri (`GLYPHS`).
 - **Bagian lain:** judul bagian, statistik, kartu agen, daftar unduhan, panel repo, dan
   kontributor bergeser maksimal 36 px berlawanan arah scroll; dua kolom fitur bergerak
@@ -103,7 +103,7 @@ hanya menandai Tavryne Code.
   saudara 60 ms, maksimal 300 ms); batang grafik tumbuh dari nol. Memakai properti
   `translate`, jadi tidak bentrok dengan `transform` parallax.
 - **Ringan di ponsel:** di layar sempit, mode hemat data, atau CPU 4 inti ke bawah, parallax
-  hanya di hero dan judul bagian, viewer cuma membesar sedikit (tanpa 3D), tanpa meander dan
+  hanya di hero dan judul bagian, viewer cuma membesar sedikit (tanpa 3D), tanpa hiasan kedalaman dan
   tanpa condong ke pointer. Semua posisi dibaca dulu lalu ditulis sekaligus per frame, dan
   hanya elemen yang terlihat (IntersectionObserver) yang dihitung.
 - Hanya `transform`, `translate`, dan `opacity`, satu `requestAnimationFrame` per frame.

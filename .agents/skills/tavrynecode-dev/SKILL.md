@@ -14,7 +14,7 @@ Tavryne Code is a lightweight, single-process native code editor written in Rust
 
 - `main.rs`, `boot.rs`, `instance.rs`: Single-instance startup, CLI arguments (`--flux-to-md`), and window creation.
 - `workbench.rs`: Main editor state, tabs, splits, command palette, and keybindings.
-- `theme.rs`, `ui.rs`, `scene.rs`, `scene_art.rs`: Theme tokens (`theme::c(Tok)`), palettes (`TavryneDark`, `TavryneCream`, `TavryneMono`, `TavryneRed`, `TavryneBlue`, `TavryneSky`), and shared GPUI components (`action_button`, `tool_button`, `meander`).
+- `theme.rs`, `ui.rs`, `scene.rs`, `scene_art.rs`: Theme tokens (`theme::c(Tok)`), palettes (`TavryneDark`, `TavryneCream`, `TavryneMono`, `TavryneRed`, `TavryneBlue`, `TavryneSky`), and shared GPUI components (`action_button`, `tool_button`, `tavryne_mark`).
 - `agent.rs`, `agent/`: AI agent panel, sessions, tool rendering, token saver, and ACP/OpenCode/Copilot integration (`acp.rs`, `copilot.rs`, `agent_ctx.rs`, `agent_ask.rs`).
 - `explorer.rs`, `files.rs`, `search.rs`, `viewer.rs`: File tree, file icons (`fluxicon.rs`), syntax highlighting (`syntect`), and read-only binary/archive/office viewers.
 - `scm.rs`, `scm_incoming.rs`, `diff.rs`, `diff_view.rs`: Built-in Git source control and diff views.

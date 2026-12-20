@@ -730,7 +730,7 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
 
 | | Before | After |
 | --- | --- | --- |
-| Icon | blue tile with `</>` and a lightning bolt | a meander in ivory and ochre on ink (README, The icon) |
+| Icon | blue tile with `</>` and a lightning bolt | the Tavryne mark in warm orange on ink |
 | TavryneDark | near-black with a crimson accent on every button and switch | ink and ivory, one muted ochre accent |
 | TavryneCream, TavryneRed | red accents | umber accent on paper; TavryneRed is a quieter oxblood with a clay accent |
 | Agents | Mura or OpenCode, installed by hand | every agent in the ACP registry; the agent menu downloads any of them |
@@ -763,7 +763,7 @@ Measured on one Windows 11 PC, fresh profile, 9 s after launch, 3 runs each.
   without a percentage. A failed install leaves a broken red ring, the reason in plain
   words, and Try again. Under Windows' reduce-motion setting the liquid holds still.
 - The robot icon is gone from the activity bar, status bar and chat; the agent panel
-  uses a chat-with-code icon and the welcome screens show the meander.
+  uses a chat-with-code icon and the welcome screens show the Tavryne mark.
 - Every text color still reaches WCAG AA (4.5:1) on every surface, and over a
   background image at the Balanced strength.
 - Start-up, measured on one Windows 11 PC: the window shows about 0.21 s after launch
