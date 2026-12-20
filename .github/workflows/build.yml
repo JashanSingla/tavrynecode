@@ -337,7 +337,10 @@ jobs:
           cat notes.md
       - name: Publish
         run: |
-          if [ "$PRERELEASE" = "true" ]; then
+          if gh release view "$BUILD" >/dev/null 2>&1; then
+            gh release upload "$BUILD" dist/* --clobber
+            gh release edit "$BUILD" --title "Tavryne Code $BUILD" --notes-file notes.md
+          elif [ "$PRERELEASE" = "true" ]; then
             gh release create "$BUILD" dist/* \
               --target "$GITHUB_SHA" \
               --title "Tavryne Code $BUILD" \
