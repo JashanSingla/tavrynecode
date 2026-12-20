@@ -1842,31 +1842,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tavrynecode"
-version = "1.0.1"
-dependencies = [
- "anyhow",
- "base64 0.22.1",
- "chrono",
- "embed-resource",
- "futures",
- "getrandom 0.2.17",
- "gpui-kit",
- "gpui-webview",
- "hex",
- "image",
- "lb-wry",
- "libc",
- "lsp-types",
- "lzma-rs",
- "miniz_oxide 0.8.9",
- "serde",
- "serde_json",
- "sha1_smol",
- "sha2 0.10.9",
-]
-
-[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7575,6 +7550,31 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.62.2",
  "windows-version",
+]
+
+[[package]]
+name = "tavrynecode"
+version = "1.0.2"
+dependencies = [
+ "anyhow",
+ "base64 0.22.1",
+ "chrono",
+ "embed-resource",
+ "futures",
+ "getrandom 0.2.17",
+ "gpui-kit",
+ "gpui-webview",
+ "hex",
+ "image",
+ "lb-wry",
+ "libc",
+ "lsp-types",
+ "lzma-rs",
+ "miniz_oxide 0.8.9",
+ "serde",
+ "serde_json",
+ "sha1_smol",
+ "sha2 0.10.9",
 ]
 
 [[package]]

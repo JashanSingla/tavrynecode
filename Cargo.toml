@@ -1,6 +1,6 @@
 [package]
 name = "tavrynecode"
-version = "1.0.1"
+version = "1.0.2"
 description = "Tavryne Code: a lightweight native code editor with an AI agent panel"
 edition = "2021"
 license = "GPL-3.0-or-later"
