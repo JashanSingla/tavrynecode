@@ -239,7 +239,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/app" shots
           tar -xzf dist/*-macos-universal.tar.gz -C "$RUNNER_TEMP/app"
-          app=$(ls -d "$RUNNER_TEMP"/app/*/Tavryne Code.app)
+          app=$(ls -d "$RUNNER_TEMP"/app/*/"Tavryne Code.app")
           codesign --verify --verbose=2 "$app"
           "$app/Contents/MacOS/tavrynecode" --flux-to-md README.flux "$RUNNER_TEMP/readme.md"
           test -s "$RUNNER_TEMP/readme.md"
