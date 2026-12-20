@@ -519,16 +519,16 @@ kembali. Dokumen Flux tetap punya Preview dan Source sendiri, tidak berubah.
 @title en: Two new color themes, TavryneBlue and TavryneBlue Dark
 @title id: Dua tema warna baru, TavryneBlue dan TavryneBlue Dark
 @en
-**TavryneBlue** joins the color themes, with a dark companion. The light one is the Muara
-AI brand palette: a mist water canvas, white surfaces, riverbed ink text and one river
+**TavryneBlue** joins the color themes, with a dark companion. The light one uses a
+mist water canvas, white surfaces, riverbed ink text and one river
 current blue accent (`#0369A1`). **TavryneBlue Dark** is the same river at night: riverbed
 ink surfaces with the accent lifted so it reads on the dark canvas. Pick either from
 the theme menu in the status bar, cycle to them with `Ctrl+K Ctrl+T`, or choose their
 cards in Settings. Every text on both passes the contrast the other themes are held
 to, and a test now keeps every theme to that bar.
 @id
-**TavryneBlue** bergabung ke tema warna, bersama versi gelapnya. Yang terang adalah palet
-merek Muara AI: kanvas air berkabut, permukaan putih, teks tinta dasar sungai, dan satu
+**TavryneBlue** bergabung ke tema warna, bersama versi gelapnya. Yang terang memakai palet
+kanvas air berkabut, permukaan putih, teks tinta dasar sungai, dan satu
 aksen biru arus sungai (`#0369A1`). **TavryneBlue Dark** adalah sungai yang sama di malam
 hari: permukaan tinta dasar sungai dengan aksen dinaikkan agar terbaca di kanvas gelap.
 Pilih salah satu dari menu tema di status bar, siklus dengan `Ctrl+K Ctrl+T`, atau

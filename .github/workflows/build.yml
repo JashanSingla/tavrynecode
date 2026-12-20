@@ -312,7 +312,7 @@ jobs:
             if [ -n "$prev" ]; then
               git log --no-merges --format='- %s' "$prev..HEAD"
               echo
-              echo "Compared with [$prev](https://github.com/$GITHUB_REPOSITORY/compare/$prev...$BUILD). Full history: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."
+              echo "Full history: [CHANGELOG.md](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)."
             else
               awk '/^## /{n++; if (n==1) next} n==1' CHANGELOG.md
             fi
