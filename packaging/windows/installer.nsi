@@ -1,5 +1,5 @@
 ; Tavryne Code's Windows installer: one .exe that installs for the current user (no admin).
-;   makensis /DBUILD=v0.0.1-pre.1 /DEXE=path\TavryneCode.exe /DOUT=dist\Tavryne Code-Setup.exe packaging\windows\installer.nsi
+;   makensis /DBUILD=v0.0.1-pre.1 /DEXE=path\TavryneCode.exe /DOUT=dist\TavryneCode-Setup.exe packaging\windows\installer.nsi
 ;
 ; It does what install.ps1 does, so either can install or replace the other: the app in
 ; %USERPROFILE%\.tavrynecode\app (where Tavryne Code updates itself), a Start Menu shortcut (so
@@ -18,7 +18,7 @@
   !error "pass /DEXE=path\to\TavryneCode.exe"
 !endif
 !ifndef OUT
-  !define OUT "Tavryne Code-${BUILD}-windows-x64-setup.exe"
+  !define OUT "TavryneCode-${BUILD}-windows-x64-setup.exe"
 !endif
 
 Unicode true

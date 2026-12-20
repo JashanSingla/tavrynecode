@@ -1,8 +1,8 @@
 Tavryne Code for Linux (x86_64)
 
 Install
-  tar -xzf Tavryne Code-v*-linux-x64.tar.gz
-  cd Tavryne Code-v*-linux-x64
+  tar -xzf TavryneCode-v*-linux-x64.tar.gz
+  cd TavryneCode-v*-linux-x64
   ./install.sh
 
 It installs for your user only: the binary in ~/.local/share/tavrynecode (Tavryne Code

@@ -2,8 +2,8 @@
 # Pack a Tavryne Code binary as Tavryne Code.app, then as a disk image and an update archive:
 #   packaging/macos/bundle.sh v0.0.1-pre.1 target/tavrynecode dist
 # Output, in the given folder:
-#   Tavryne Code-<build>-macos-universal.dmg     drag Tavryne Code to Applications
-#   Tavryne Code-<build>-macos-universal.tar.gz  Tavryne Code.app, for the built-in updater
+#   TavryneCode-<build>-macos-universal.dmg     drag Tavryne Code to Applications
+#   TavryneCode-<build>-macos-universal.tar.gz  Tavryne Code.app, for the built-in updater
 # Needs macOS (sips, iconutil, hdiutil, codesign).
 set -eu
 
@@ -12,7 +12,7 @@ bin=$2
 out=$3
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-name="Tavryne Code-$build-macos-universal"
+name="TavryneCode-$build-macos-universal"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
