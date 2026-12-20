@@ -226,15 +226,17 @@ fn is_local_host(host: &str) -> bool {
         return true;
     }
     if let Some([a, b, ..]) = parse_ipv4(bare) {
-        return a == 127 || a == 10 || a == 0 || (a == 192 && b == 168) || (a == 172 && (16..=31).contains(&b));
+        return a == 127
+            || a == 10
+            || a == 0
+            || (a == 192 && b == 168)
+            || (a == 172 && (16..=31).contains(&b));
     }
     false
 }
 
 pub fn browser_target_url(raw: &str) -> Option<String> {
-    let trimmed = raw
-        .trim()
-        .trim_end_matches(['.', ',', ';', '!', '?']);
+    let trimmed = raw.trim().trim_end_matches(['.', ',', ';', '!', '?']);
     if trimmed.is_empty() {
         return None;
     }
@@ -2653,7 +2655,7 @@ mod tests {
     fn parses_github_and_registries_and_docs_and_any_site() {
         let pr = parse_link("https://github.com/JashanSingla/tavrynecode/pull/138");
         assert_eq!(pr.kind, LinkKind::GitPullRequest);
-        assert_eq!(pr.label, "Tavryne Code#138");
+        assert_eq!(pr.label, "tavrynecode#138");
         assert_eq!(
             pr.github_api.as_deref(),
             Some("https://api.github.com/repos/JashanSingla/tavrynecode/issues/138")
@@ -2661,12 +2663,13 @@ mod tests {
 
         let issue = parse_link("https://github.com/JashanSingla/tavrynecode/issues/42");
         assert_eq!(issue.kind, LinkKind::GitIssue);
-        assert_eq!(issue.label, "Tavryne Code#42");
+        assert_eq!(issue.label, "tavrynecode#42");
 
-        let file =
-            parse_link("https://github.com/JashanSingla/tavrynecode/blob/main/src/diff_view.rs#L120");
+        let file = parse_link(
+            "https://github.com/JashanSingla/tavrynecode/blob/main/src/diff_view.rs#L120",
+        );
         assert_eq!(file.kind, LinkKind::GitFile);
-        assert_eq!(file.label, "Tavryne Code/diff_view.rs:120");
+        assert_eq!(file.label, "tavrynecode/diff_view.rs:120");
 
         let krate = parse_link("https://crates.io/crates/gpui-component");
         assert_eq!(krate.kind, LinkKind::Package);
