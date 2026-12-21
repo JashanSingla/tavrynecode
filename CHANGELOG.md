@@ -5,6 +5,10 @@ Tavryne Code ships versioned pre-release builds (`v0.0.1-pre.N`) from `main` on 
 offer updates automatically. Earlier builds before `v0.0.1-pre.1` used `BuildDev-YYYY-MM-DD-HH-MM-SS`
 tags. Newest first.
 
+## Fresh history baseline and release packaging (21 December 2026)
+
+- **Fresh main history**: rebuilt the `main` branch history into a clean commit sequence that ends at the current code snapshot. The code in this release matches the previous snapshot.
+
 ## Restricted Mode, hot exit, local history, checked updates, VS Code settings import, Open VSX, Nix, and Liquid glass off by default (14 December 2026)
 
 Everything merged after `v0.0.1-pre.16`.

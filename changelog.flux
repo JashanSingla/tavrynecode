@@ -10,6 +10,14 @@
 //   @en / @id                the Markdown that follows is English / Indonesian
 // Lines starting with // before the first @release are comments.
 
+@release 2026-12-21
+@title en: Fresh history baseline and release packaging
+@title id: Riwayat git baru dan paket rilis
+@en
+**Fresh main history**: rebuilt the `main` branch history into a clean commit sequence that ends at the current code snapshot. The code in this release matches the previous snapshot. ([`e9f41d3`](https://github.com/JashanSingla/tavrynecode/commit/e9f41d3))
+@id
+**Riwayat main baru**: riwayat branch `main` disusun ulang menjadi urutan commit yang bersih dan berakhir di snapshot kode saat ini. Kode di rilis ini sama dengan snapshot sebelumnya. ([`e9f41d3`](https://github.com/JashanSingla/tavrynecode/commit/e9f41d3))
+
 @release 2026-12-18
 @title en: Chinese UI localization and a title bar fix for fullscreen on macOS
 @title id: Lokalisasi UI bahasa Mandarin dan perbaikan title bar saat fullscreen di macOS
